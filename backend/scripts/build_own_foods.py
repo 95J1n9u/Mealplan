@@ -148,6 +148,17 @@ SPECS = [
     Spec("토마토소스", ("기타 소스류",), include=("토마토",), exclude=("케첩",), aisle="sauce"),
     Spec("콩가루", ("두류가공품",), include=("콩가루",), aisle="grain"),
     Spec("조청", ("물엿",), include=("조청",), aisle="sauce", pantry=True),
+    # 외부 검토(GPT) 반영: 발사믹·육수를 식초·물로 대신하던 것을 제품 값으로 바꿔요.
+    Spec(
+        "발사믹식초", ("식초",), include=("발사믹",), exclude=("간장",), aisle="sauce", pantry=True
+    ),
+    Spec(
+        "사골육수",
+        ("국/탕류",),
+        include=("사골곰탕", "사골육수", "사골국물"),
+        exclude=("미역", "만두", "떡"),
+        aisle="sauce",
+    ),
     Spec("연유", ("연유", "당류가공품"), include=("연유",), aisle="dairy_egg", min_n=2),
 ]
 
