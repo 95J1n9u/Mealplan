@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from app.ingest.loaders import load_raw_recipes, parse_recipes
-from app.ingest.recipe_parser import load_aliases
+from app.ingest.recipe_parser import load_aliases, load_pinch_grams
 from scripts._common import DATA_DIR, RAW_DIR, REVIEW_DIR, run_db
 
 
@@ -34,7 +34,8 @@ def main() -> None:
         sys.exit("원본 파일이 없어요. 먼저 scripts.fetch_recipes를 실행하세요.")
     rows = load_raw_recipes(raw)
     aliases = load_aliases(DATA_DIR / "food_aliases.csv")
-    report = run_db(lambda s: parse_recipes(s, rows, aliases))
+    pinch = load_pinch_grams(DATA_DIR / "pinch_grams.csv")
+    report = run_db(lambda s: parse_recipes(s, rows, aliases, pinch))
 
     write_csv(
         REVIEW_DIR / "unmatched.csv",

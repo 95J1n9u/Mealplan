@@ -170,3 +170,11 @@ def test_guess_cuisine(name, cuisine):
 )
 def test_split_parts_mid_line_sections(text, parts):
     assert rp.split_parts(text) == parts
+
+
+def test_to_grams_pinch_only_for_listed_seasonings():
+    salt = rp.parse_line("소금 약간")
+    assert rp.to_grams(salt, {}) == (None, "수량 없음")
+    assert rp.to_grams(salt, {}, 0.5) == (0.5, rp.PINCH_NOTE)
+    # 수량이 있으면 기본 g을 쓰지 않아요
+    assert rp.to_grams(rp.parse_line("소금 2g"), {}, 0.5)[0] == 2

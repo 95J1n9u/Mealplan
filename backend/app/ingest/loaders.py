@@ -265,7 +265,10 @@ class ParseReport:
 
 
 async def parse_recipes(
-    session: AsyncSession, rows: list[dict[str, str]], aliases: dict[str, str]
+    session: AsyncSession,
+    rows: list[dict[str, str]],
+    aliases: dict[str, str],
+    pinch: dict[str, float] | None = None,
 ) -> ParseReport:
     """레시피 행을 draft 메뉴로 넣어요. 이미 draft가 아닌 메뉴(검수됨·숨김)는 건드리지 않아요."""
     names, per100, units = await _food_maps(session)
@@ -294,7 +297,11 @@ async def parse_recipes(
         for part in rp.split_parts(row.get("RCP_PARTS_DTLS")):
             line = rp.parse_line(part)
             match = matcher.match(line.name) if line.name else None
-            grams, note = rp.to_grams(line, units.get(match.food_id, {})) if match else (None, None)
+            grams, note = (
+                rp.to_grams(line, units.get(match.food_id, {}), (pinch or {}).get(match.food_name))
+                if match
+                else (None, None)
+            )
             if match is None or grams is None:
                 unmatched_parts.append(part)
                 report.unmatched.append(

@@ -238,11 +238,21 @@ def unit_key(unit: str | None) -> str | None:
     return None
 
 
-def to_grams(line: ParsedLine, food_units: dict[str, float]) -> tuple[float | None, str | None]:
-    """그램이 아직 없으면 food_units(해당 재료의 단위→g)로 바꿔요. (그램, 메모)"""
+PINCH_NOTE = "약간 → 기본 g"
+
+
+def to_grams(
+    line: ParsedLine, food_units: dict[str, float], pinch_g: float | None = None
+) -> tuple[float | None, str | None]:
+    """그램이 아직 없으면 food_units(해당 재료의 단위→g)로 바꿔요. (그램, 메모)
+
+    수량이 없는 줄("소금 약간")은 pinch_g(data/pinch_grams.csv)가 있을 때만 그 값을 써요.
+    """
     if line.grams is not None:
         return line.grams, line.note
     if line.qty is None:
+        if pinch_g is not None:
+            return pinch_g, PINCH_NOTE
         return None, line.note or "수량 없음"
     key = unit_key(line.unit)
     if key and key in food_units:
@@ -563,3 +573,13 @@ def guess_cuisine(dish_name: str) -> str:
         if any(w in name for w in words):
             return cuisine
     return "korean"
+
+
+def load_pinch_grams(path: Path) -> dict[str, float]:
+    """양념을 "약간"이라고만 적었을 때 쓸 기본 g (재료 이름 → g)."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return {
+            r["name_ko"].strip(): float(r["grams"]) for r in csv.DictReader(f) if r.get("name_ko")
+        }
