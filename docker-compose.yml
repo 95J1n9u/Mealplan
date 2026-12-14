@@ -1,0 +1,20 @@
+# 로컬 개발용 PostgreSQL 16. 아이디·비밀번호는 로컬 전용 기본값이에요 (운영 비밀값 아님).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mealplan
+      POSTGRES_PASSWORD: mealplan
+      POSTGRES_DB: mealplan
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mealplan -d mealplan"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,0 +1,85 @@
+# CLAUDE.md
+
+식단표 앱: 운동하는 20~30대를 위한 "목표 입력 → 일주일·한 달 식단 → 메뉴 바꾸기 → 먹은 메뉴로 고치기 → 장보기 목록" 모바일 앱.
+기준 문서는 [식단표 앱 개발 명세서 (v1)](https://claude.ai/artifact/SEYettUQAJqNyGZr4rFjF6). 이 파일과 명세서가 다르면 명세서를 따르고, 이 파일을 고쳐요.
+
+대화와 문서, 커밋 메시지 설명, 코드 주석은 한국어로 써요. 식별자(변수·함수·테이블 이름)는 영어로 써요.
+
+## 기술 스택
+
+| 부분 | 기술 |
+| --- | --- |
+| 앱 | Flutter (Dart), Riverpod, go_router, dio (이후 freezed, flutter_secure_storage) — iOS, Android만, 웹 없음 |
+| 서버 | Python 3.12, FastAPI(비동기), SQLAlchemy 2.0(async), Alembic, Pydantic v2, uv로 패키지 관리 |
+| DB | PostgreSQL 16 (로컬은 `docker compose`) |
+| 최적화 | OR-Tools `pywraplp` + SCIP (대안 PuLP/CBC, `planner/optimizer.py` 한 곳에 모음) |
+| AI | Claude API, 공식 `anthropic` Python SDK. 모델은 환경변수 `LLM_MODEL`, 기본 `claude-haiku-5-5` (`claude-sonnet-5-5`와 비교 예정) |
+| 결제 | RevenueCat (`purchases_flutter`), 권한 이름 `premium` |
+| 호스팅 | Railway (서비스 + PostgreSQL) |
+
+## 꼭 지킬 규칙
+
+1. **영양 숫자는 `foods` 테이블에서만 계산해요.** 기준은 언제나 `foods`(재료 100g당 영양)이고, 메뉴·식단 영양은 `dish_ingredients × foods`로 계산한 값이에요. 레시피 DB의 열량 같은 외부 값은 참고로만 저장하고 앱에 보여주지 않아요.
+2. **LLM은 메뉴 id만 골라요.** 칼로리·그램·영양 숫자는 LLM이 만들지 않고, 서버(검사기, 최적화)가 모두 계산해요. LLM 응답의 id는 카탈로그·금지 목록·끼니 틀로 다시 검사하고, 실패하면 규칙 선택기로 대체해요.
+3. **단백질은 목표 아래로 내려가지 않아요.** 최적화에서 단백질 합계 ≥ 목표는 강한 조건이에요. 다른 목표: 하루 칼로리 ±5%, 탄수화물·지방 각 ±10g.
+4. **알레르기 재료는 어떤 경로로도 식단에 들어가지 않아요.** (AI, 규칙 선택기, 바꾸기, 먹은 걸로 고치기 모두)
+5. **비밀값은 서버 환경변수에만 둬요.** `ANTHROPIC_API_KEY`, JWT 키, RevenueCat·카카오·Apple·식약처 키 모두. Flutter 코드, 앱 빌드 설정, 저장소 어디에도 넣지 않아요. `.env`는 git 제외, `backend/.env.example`에는 이름만 두고 값은 비워요. 앱은 우리 서버만 부르고, Claude는 서버만 불러요.
+6. **개인정보를 LLM에 보내지 않아요.** 이름, 몸무게, 키, 나이, user_id 등은 프롬프트에 넣지 않아요. 키·몸무게는 서버에 저장하지도 않아요(앱 안에서만 계산). `request_note`는 100자로 자르고, 로그에 키·요청 원문·건강 관련 값을 남기지 않아요. `llm_calls`에는 모델, 토큰 수, 캐시 토큰, 시간, 성공 여부만 남겨요.
+7. **레시피는 사진 대신 메뉴마다 유튜브 영상 1개를 연결해요.** `dish_videos` 테이블로 관리하고 나중 마일스톤에서 만들어요. 레시피 DB의 조리 사진은 앱에 쓰지 않아요.
+
+## 폴더 구조
+
+```
+CLAUDE.md
+docker-compose.yml        # 로컬 PostgreSQL 16
+.github/workflows/ci.yml  # ruff, pytest, flutter analyze, flutter test
+backend/
+  app/
+    main.py, config.py (환경변수), db.py (async 엔진·세션)
+    api/        # 라우터. 기능 API는 /v1 아래, /health만 밖에
+    models/     # SQLAlchemy 모델 (Base는 models/base.py, Alembic이 models/__init__ 를 읽음)
+    schemas/    # Pydantic 요청·응답 (예정)
+    planner/    # templates, rule_picker, llm_picker, validator, optimizer, rebalance, shopping (예정)
+    services/   # kakao, apple, revenuecat, anthropic_client, usage (예정)
+  alembic/      # 마이그레이션
+  scripts/      # import_foods, fetch_recipes, parse_recipes, ... (예정)
+  tests/
+app/            # Flutter
+  lib/core/     # api client, router (이후 auth, theme)
+  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
+data/           # food_aliases.csv, raw/(git 제외), review/ (M1)
+```
+
+## 자주 쓰는 명령
+
+서버 (`backend/`에서):
+
+```bash
+uv sync                                  # 의존성 설치 (Python 3.12)
+cp .env.example .env                     # 처음 한 번
+uv run alembic upgrade head              # 마이그레이션
+uv run uvicorn app.main:app --reload     # 서버 실행 → http://localhost:8000/health, /docs
+uv run pytest                            # 테스트
+uv run ruff check . && uv run ruff format --check .   # 린트
+uv run alembic revision --autogenerate -m "설명"       # 새 마이그레이션
+```
+
+DB (저장소 맨 위에서): `docker compose up -d db`
+
+앱 (`app/`에서):
+
+```bash
+flutter pub get
+flutter run                                         # 기본 주소: iOS 시뮬레이터 localhost:8000, Android 에뮬레이터 10.0.2.2:8000
+flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000   # 실제 폰
+flutter analyze && flutter test
+dart format lib test
+```
+
+## 작업 방식
+
+- 명세서의 마일스톤 순서(M0 준비 → M1 데이터 → M2 엔진 → M3 AI → M4 API → M5 앱 화면 → M6 결제·출시)대로 한 단계씩 하고, 각 단계 완료 기준을 통과한 뒤 다음으로 가요.
+- 변경을 마치기 전에 서버는 `ruff check`, `ruff format --check`, `pytest`, 앱은 `flutter analyze`, `flutter test`를 통과시켜요.
+- 테스트에서 Claude API는 FakeLLM으로 바꿔요. 실제 호출 평가는 `scripts/eval_llm.py`로 따로 손으로 실행해요(비용 발생).
+- DB 스키마 변경은 항상 Alembic 마이그레이션으로 해요.
+- 오류 응답 모양은 `{"error": {"code": "...", "message": "..."}}`.

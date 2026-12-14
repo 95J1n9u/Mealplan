@@ -1,0 +1,21 @@
+"""환경변수 설정. 비밀값은 환경변수(.env 또는 Railway 변수)로만 받아요."""
+
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = "local"
+    database_url: str = "postgresql+asyncpg://mealplan:mealplan@localhost:5432/mealplan"
+
+    llm_model: str = "claude-haiku-5-5"
+    anthropic_api_key: SecretStr | None = None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

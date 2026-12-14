@@ -1,0 +1,19 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# 식약처 원본 응답 (data/raw는 git 제외)
+data/raw/
+
+# 에디터·OS
+.idea/
+.vscode/
+.DS_Store
