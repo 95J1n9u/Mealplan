@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.api.deps import SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
+from app.display import food_label
 from app.models import Dish as DishRow
 from app.models import DishIngredient, Food, FoodAllergen
 from app.schemas.api import DishDetail, DishIngredientOut, DishOut, FoodOut, Nutrition, SlotRole
@@ -44,7 +45,10 @@ async def search_foods(
         .order_by(Food.name_ko.ilike(f"{q.strip()}%").desc(), Food.name_ko)
         .limit(SEARCH_LIMIT)
     )
-    return [FoodOut(id=f.id, name=f.name_ko, aisle_code=f.aisle_code) for f in rows.scalars()]
+    return [
+        FoodOut(id=f.id, name=food_label(f.name_ko), aisle_code=f.aisle_code)
+        for f in rows.scalars()
+    ]
 
 
 @router.get("/dishes/search", response_model=list[DishOut])
@@ -87,7 +91,7 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
         ingredients=[
             DishIngredientOut(
                 food_id=f.id,
-                name=f.name_ko,
+                name=food_label(f.name_ko),
                 grams=round(i.grams_per_serving, 1),
                 eaten=i.in_nutrition,
             )

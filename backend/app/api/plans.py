@@ -17,6 +17,7 @@ from app.api.errors import (
     validation_error,
 )
 from app.api.me import has_consent
+from app.display import food_label
 from app.models import Dish as DishRow
 from app.models import Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
@@ -367,7 +368,7 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
         out = ShoppingItemOut(
             id=row.id,
             food_id=row.food_id,
-            name=name,
+            name=food_label(name),
             need_g=row.need_g,
             buy_label=row.buy_label,
             buy_qty=row.buy_qty,

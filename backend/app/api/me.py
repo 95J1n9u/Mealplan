@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from app.api.deps import SessionDep, UserDep, revenuecat
 from app.api.errors import ERROR_RESPONSES, ApiError, not_found
 from app.auth.tokens import revoke_all
+from app.display import food_label
 from app.models import Consent, Food, Profile, User
 from app.schemas.api import ConsentIn, EntitlementsOut, FoodOut, ProfileIn, ProfileOut
 from app.services.revenuecat import get_subscription, is_premium, save_state
@@ -32,7 +33,7 @@ async def _profile_out(session, profile: Profile) -> ProfileOut:
         rows = (await session.execute(select(Food).where(Food.id.in_(ids)))).scalars()
         by_id = {f.id: f for f in rows}
         out.dislike_foods = [
-            FoodOut(id=i, name=by_id[i].name_ko, aisle_code=by_id[i].aisle_code)
+            FoodOut(id=i, name=food_label(by_id[i].name_ko), aisle_code=by_id[i].aisle_code)
             for i in ids
             if i in by_id
         ]

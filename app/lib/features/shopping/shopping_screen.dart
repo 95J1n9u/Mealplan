@@ -130,8 +130,13 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       return const Center(child: Text('장보기 목록이 비어 있어요.'));
     }
     final w = weeks[_week.clamp(0, weeks.length - 1)];
-    final all = [for (final a in w.aisles) ...a.items];
-    final done = all.where((i) => i.checked || i.notNeeded).length;
+    // 이제 필요 없는 줄은 개수에서 빼요.
+    final all = [
+      for (final a in w.aisles)
+        for (final i in a.items)
+          if (!i.notNeeded) i,
+    ];
+    final done = all.where((i) => i.checked).length;
     return Column(
       children: [
         if (v.offline) const OfflineBanner(),
@@ -236,7 +241,7 @@ class _ItemTile extends ConsumerWidget {
       if (item.notNeeded)
         '이제 필요 없어요'
       else if (!pantry) ...[
-        '필요 ${item.needG.round()}g',
+        item.needG < 1 ? '필요 조금 (1g 미만)' : '필요 ${item.needG.round()}g',
         if ((item.leftoverG ?? 0) >= 1) '남는 양 ${item.leftoverG!.round()}g',
       ],
       if (item.status == 'leftover') '산 것 중 남음',

@@ -30,7 +30,26 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
           .updateMeal(view.plan.id, meal.id, state: state);
       ref.read(currentPlanProvider.notifier).replaceDay(r.day);
       if (!mounted) return;
-      showSnack(context, r.carryOver?.message ?? _doneText(state));
+      final carry = r.carryOver;
+      if (carry == null) {
+        showSnack(context, _doneText(state));
+      } else {
+        // 다음 날로 넘긴 내용은 놓치지 않게 대화상자로 보여줘요.
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('남은 끼니를 다시 맞췄어요'),
+            content: Text(carry.message),
+            actions: [
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(80, 40)),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('확인'),
+              ),
+            ],
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -77,11 +96,22 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          if (meal.state == 'skipped')
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                '안 먹은 끼니라 아래 메뉴는 하루 합계에서 빠져요.',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ),
           for (final item in meal.items) ...[
-            _ItemCard(
-              item: item,
-              canSwap: editable && !item.isCustom && !_busy,
-              onSwap: () => _openSwap(view, meal, item),
+            Opacity(
+              opacity: meal.state == 'skipped' ? 0.45 : 1,
+              child: _ItemCard(
+                item: item,
+                canSwap: editable && !item.isCustom && !_busy,
+                onSwap: () => _openSwap(view, meal, item),
+              ),
             ),
             const SizedBox(height: 8),
           ],
