@@ -9,6 +9,8 @@ from alembic import context
 from app.config import get_settings
 from app.models import Base
 
+# DB 주소는 alembic.ini가 아니라 여기서 app.config(환경변수 DATABASE_URL)로 넣어요.
+# alembic.ini에는 한글을 쓰지 않아요. 윈도우에서 Alembic이 그 파일을 cp949로 읽어서 깨져요.
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 

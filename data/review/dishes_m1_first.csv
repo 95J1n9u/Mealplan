@@ -1,0 +1,36 @@
+﻿dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,kcal_calc,kcal_ref,kcal_diff_pct,protein_g,carb_g,fat_g,allergens,ingredient_count,unmatched_count,source_ref,problems
+1,새우 두부 계란찜,reviewed,side,korean,158,0.5,1.5,,연두부,1차 검수(Claude),206.3,220,-6.2,11.9,7.8,13.8,"egg,milk,shrimp,soybean",7,0,28,portion_min·portion_max 없음
+9,치커리샐러드와 올리브 마늘 소스,reviewed,side,korean,85,0.5,1.5,,,1차 검수(Claude),133.3,170,-21.6,1.2,9.7,10.1,,8,0,95,portion_min·portion_max 없음
+207,토마토두루치기,reviewed,main,korean,268.3,0.5,2.0,,,1차 검수(Claude); slot_role side→main,345.4,344.4,0.3,21,15.3,22.4,"pork,soybean,tomato,wheat",19,0,254,portion_min·portion_max 없음
+268,관자해장국,reviewed,soup,korean,,0.5,1.5,,,1차 검수(Claude); 발사믹식초가 '닭발'로 잘못 잘려 식초로 고침,378.9,440.3,-13.9,31.1,44.3,10.9,"chicken,shellfish,soybean,tomato",16,0,263,portion_min·portion_max 없음
+294,호박 고구마 스프,reviewed,one_dish,korean,252,0.7,1.5,,단호박,1차 검수(Claude); slot_role one_dish 유지 — 수프를 국(soup)으로 볼지 최종 확인 필요,194.7,165,18,4.2,35.8,4.2,milk,5,0,40,portion_min·portion_max 없음
+445,수박즙돼지목심구이,reviewed,main,korean,,0.5,2.0,,목살,1차 검수(Claude); '후추 0.25g - 소스: 수박 15g'이 흰후추 15g으로 들어가 수박 15g으로 고침; slot_role side→main,255.8,229,11.7,14.7,14.2,14.7,"pork,soybean,wheat",8,0,680,portion_min·portion_max 없음
+525,두릅부추 소고기말이,reviewed,main,korean,280,0.5,2.0,,홍두깨살,1차 검수(Claude); 홍두깨살이 DB에 없어 한우 등심으로 계산(열량 조금 높게 나옴); slot_role side→main,393.9,321.7,22.4,22.5,14.8,26.6,"beef,soybean,wheat",8,0,621,portion_min·portion_max 없음
+543,단호박푸딩,reviewed,snack,korean,172.5,0.5,2.0,,,1차 검수(Claude),166.5,143.4,16.1,6.4,16.7,8.6,"egg,milk",4,0,712,portion_min·portion_max 없음
+549,무대하무침,reviewed,side,korean,83.2,0.5,1.5,,,1차 검수(Claude); slot_role main→side,76.9,71.2,8,7.4,5.3,2.6,"shrimp,soybean,wheat",9,0,720,portion_min·portion_max 없음
+551,표고버섯쇠고기찜,reviewed,side,korean,,0.5,1.5,,등심,1차 검수(Claude); 다진 쇠고기 등심이 돼지 등심으로 매칭돼 소고기 등심으로 고침; slot_role main→side,62.1,78.7,-21.1,6.4,7.1,2,"pork,soybean,wheat",9,0,722,portion_min·portion_max 없음
+661,감자미역국,reviewed,soup,korean,300,0.5,1.5,,,1차 검수(Claude),41.1,35.4,16.1,1.3,7.2,1,"soybean,wheat",6,0,3065,portion_min·portion_max 없음
+778,단감피클,reviewed,side,korean,120,0.5,1.5,,,1차 검수(Claude),134.6,148.51,-9.4,0.2,34.9,0.1,,4,0,3172,portion_min·portion_max 없음
+929,오리고기곰피쌈,reviewed,main,korean,,0.5,2.0,,,1차 검수(Claude); '올리브유 4 소스: 오미자 액기스 1g' → 올리브유 4g(오미자 액기스 1g은 생략),122.7,137.3,-10.6,13.6,15.9,3,"soybean,wheat",8,0,765,portion_min·portion_max 없음
+936,가지볶음,reviewed,side,korean,77,0.5,1.5,,,1차 검수(Claude),45.4,37.6,20.7,1.1,5.6,2.3,"soybean,wheat",6,0,1034,portion_min·portion_max 없음
+963,청국장지짐 케일쌈밥,reviewed,staple,korean,430,0.7,1.5,,,1차 검수(Claude),367.6,398,-7.6,17.5,61.5,6.7,"pork,soybean",8,0,1059,portion_min·portion_max 없음
+986,파인애플떡갈비,reviewed,main,korean,142.7,0.5,2.0,,,1차 검수(Claude); slot_role side→main,277.9,336.8,-17.5,10.4,18.9,17.5,"beef,soybean,wheat",11,0,1068,portion_min·portion_max 없음
+1014,단호박전,reviewed,side,korean,120.2,0.5,1.5,,,1차 검수(Claude),298.2,310.4,-3.9,5.6,44.8,11,wheat,5,0,813,portion_min·portion_max 없음
+1022,과일 김치,reviewed,side,korean,92.5,0.5,1.5,,,1차 검수(Claude),73.9,98.3,-24.8,1.4,11,3.3,"peach,tomato",10,0,1087,portion_min·portion_max 없음
+1082,자두 라떼,reviewed,snack,korean,475,0.5,2.0,,,1차 검수(Claude),250.8,210,19.4,8.8,31.2,10.8,milk,4,0,1128,portion_min·portion_max 없음
+1105,단호박떡볶이,reviewed,side,korean,47,0.5,1.5,,,1차 검수(Claude),82,79.6,3,1.6,15.7,1.5,milk,6,0,3095,portion_min·portion_max 없음
+219,미역 닭가슴살전,reviewed,main,korean,,0.5,2.0,,가슴살,1차 검수(Claude); 유사도 매칭 확인: 레몬즙→레몬 생것,277.3,234.1,18.5,38.4,8.9,8.9,"chicken,egg,soybean,wheat",12,1,363,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+386,더덕얼갈이겉절이,reviewed,side,korean,,0.5,1.5,,얼갈이배추,1차 검수(Claude); 유사도 매칭 확인: 까나리액젓→액젓; slot_role main→side,33.4,35.5,-5.9,2.2,5.2,0.9,"soybean,wheat",11,1,727,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+391,오징어채소말이와 치킨양념소스,reviewed,main,korean,,0.5,2.0,,,1차 검수(Claude); 유사도 매칭 확인: 빨강파프리카→빨간 파프리카; 소스 줄에 합쳐져 빠진 노랑파프리카 20g 추가,111.2,106.4,4.5,16,7,1.2,"soybean,squid,tomato,wheat",8,1,732,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+464,유부완자탕,reviewed,soup,korean,,0.5,1.5,,,1차 검수(Claude); 유사도 매칭 확인: 저염소금→소금,252.2,297.5,-15.2,23.3,23.7,8.1,"shrimp,soybean,wheat",13,1,437,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+499,봄나물주먹밥,reviewed,staple,korean,,0.7,1.5,,,1차 검수(Claude); 유사도 매칭 확인: 빨강·노랑파프리카→빨간 파프리카,305.1,295.8,3.1,6.2,59.2,4.1,,9,2,696,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+547,사과소스폭찹,reviewed,main,korean,,0.5,2.0,,등심,1차 검수(Claude); 유사도 매칭 확인: 레몬즙→레몬 생것,167.2,184.2,-9.2,14.9,11.2,7.1,"milk,pork,tomato",11,1,718,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+590,코울슬로샐러드,reviewed,side,korean,,0.5,1.5,,양배추,1차 검수(Claude); 유사도 매칭 확인: 적파프리카·청피망 확인,49.9,44.1,13.2,0.6,4.3,3.6,egg,7,2,3015,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+700,배물김치,reviewed,side,korean,,0.5,1.5,,,1차 검수(Claude); 유사도 매칭 확인: 청홍고추→빨간 고추(0.2g),31.2,27.93,11.7,0.3,8,0,,8,1,3167,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+701,성주참외동치미,reviewed,side,korean,,0.5,1.5,,,1차 검수(Claude); 유사도 매칭 확인: 누룩소금→소금,32.1,37.47,-14.3,0.6,7.7,0.1,,11,1,3168,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+738,오징어보쌈과 저나트륨 된장소스,reviewed,main,korean,,0.5,2.0,,,1차 검수(Claude); 유사도 매칭 확인: 청고추→빨간 고추(0.2g); 상추 7g이 1.6g으로 잘못 들어가 고치고 된장 1.6g 추가,43.2,46.2,-6.5,7.8,1.3,0.6,squid,10,1,890,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+893,포항초사과샐러드,reviewed,side,korean,,0.5,1.5,,,1차 검수(Claude); 유사도 매칭 확인: 레몬즙→레몬 생것(0.2g); slot_role main→side,12.4,10.34,19.9,0.8,2.5,0.1,"soybean,wheat",8,1,3179,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+954,고구마 타락죽,reviewed,staple,korean,,0.7,1.5,,,1차 검수(Claude); 유사도 매칭 확인: 저지방우유→우유(지방 약간 많게 계산됨),409.8,362.9,12.9,7.2,37.8,25.8,milk,8,1,782,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+980,호박만두,reviewed,side,korean,,0.5,1.5,,애호박,"1차 검수(Claude); 유사도 매칭 확인: 청고추→빨간 고추; '물 20g [소스] 간장 2g' → 물 20g, 간장 2g으로 나눔",206.5,211.2,-2.2,5.6,36.1,5,wheat,13,1,794,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1053,두부 튀김 조림,reviewed,side,korean,,0.5,1.5,,,"1차 검수(Claude); 유사도 매칭 확인: 청·홍피망→초록 피망, 노랑파프리카→빨간 파프리카",232.3,221.7,4.8,6.6,15.8,15.7,"soybean,wheat",11,3,836,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1118,계란만두&토마토소스,reviewed,main,korean,,0.5,2.0,,,"1차 검수(Claude); 유사도 매칭 확인: 토마토홀→토마토, 월계수잎, 함초소금→소금",166.1,154.1,7.8,10.6,9.2,9.4,"egg,tomato",12,3,3092,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
