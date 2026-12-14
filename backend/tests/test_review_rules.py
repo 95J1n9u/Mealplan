@@ -74,3 +74,9 @@ def test_tree_nut_allergen_only_for_nuts():
     assert "tree_nut" in guess_allergens("캐슈넛", "가공식품")
     assert "tree_nut" in guess_allergens("아몬드_볶은것", "견과 및 종실류")
     assert "tree_nut" not in guess_allergens("참깨_흰깨_볶은것", "견과 및 종실류")
+
+
+@pytest.mark.parametrize("name", ["낙지_생것", "주꾸미_생것", "문어_삶은것", "오징어채"])
+def test_squid_covers_cephalopods(name):
+    assert "squid" in guess_allergens(name, "어패류")
+    assert "fish" not in guess_allergens(name, "어패류")
