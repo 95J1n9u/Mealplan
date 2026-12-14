@@ -16,6 +16,12 @@ from pathlib import Path
 _SECTION_PREFIX = re.compile(
     r"^\s*[●•·○■□◆◇▶▷※\-\*]*\s*(?:\[[^\]]*\]\s*|[^:：,()0-9]{1,15}\s*[:：]\s*)"
 )
+# 줄 맨 앞에 콜론 없이 붙은 묶음 이름 ("재료 양배추(40g)", "양념 소금 0.5g")
+_GROUP_WORD = re.compile(r"^(?:주재료|부재료|재료|양념장|양념|육수|고명|소스)\s+(?=\S)")
+# 줄 가운데에서 새 묶음이 시작되는 곳: "[소스소개]", " - 소스 :", "4 소스: 오미자 1g"
+_MID_BRACKET = re.compile(r"\s*\[[^\]]*\]\s*")
+_MID_DASH = re.compile(r"\s+-\s+(?=\D)")
+_MID_LABEL = re.compile(r"(?<=[\d)a-zA-Z가-힣])\s+(?=[^\s:：,()0-9\[\]]{1,15}\s*[:：])")
 _QTY_WORDS = ("약간", "적당량", "조금", "적량", "소량")
 _HAS_QTY = re.compile(r"\d|" + "|".join(_QTY_WORDS))
 
@@ -25,8 +31,9 @@ def split_parts(text: str | None) -> list[str]:
     if not text:
         return []
     items: list[str] = []
-    for line in re.split(r"[\r\n]+", text):
+    for line in re.split(r"[\r\n]+", _split_mid_sections(text)):
         line = _SECTION_PREFIX.sub("", line).strip()
+        line = _GROUP_WORD.sub("", line)
         if not line:
             continue
         pieces = _split_outside_parens(line)
@@ -35,6 +42,13 @@ def split_parts(text: str | None) -> list[str]:
             continue
         items.extend(p for p in (s.strip(" .·-") for s in pieces) if p)
     return items
+
+
+def _split_mid_sections(text: str) -> str:
+    """줄 가운데의 묶음 표시 앞에서 줄을 바꿔요. 그래야 묶음 이름이 재료 이름에 붙지 않아요."""
+    text = _MID_BRACKET.sub("\n", text)
+    text = _MID_DASH.sub("\n", text)
+    return _MID_LABEL.sub("\n", text)
 
 
 def _split_outside_parens(line: str) -> list[str]:

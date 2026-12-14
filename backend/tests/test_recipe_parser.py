@@ -155,3 +155,18 @@ def test_parse_tags():
 )
 def test_guess_cuisine(name, cuisine):
     assert rp.guess_cuisine(name) == cuisine
+
+
+@pytest.mark.parametrize(
+    ("text", "parts"),
+    [
+        ("상추 7g [소스소개] 저나트륨된장소스:된장 1.6g", ["상추 7g", "된장 1.6g"]),
+        ("후추 0.25g - 소스 : 수박 15g", ["후추 0.25g", "수박 15g"]),
+        ("물 20g [소스소개] 초간장:간장 2g", ["물 20g", "간장 2g"]),
+        ("올리브유 4 소스: 오미자 액기스 1g", ["올리브유 4", "오미자 액기스 1g"]),
+        ("재료 양배추(40g), 양념 소금(0.5g)", ["양배추(40g)", "양념 소금(0.5g)"]),
+        ("쌀 1-2컵, 물 1 - 2컵", ["쌀 1-2컵", "물 1 - 2컵"]),
+    ],
+)
+def test_split_parts_mid_line_sections(text, parts):
+    assert rp.split_parts(text) == parts
