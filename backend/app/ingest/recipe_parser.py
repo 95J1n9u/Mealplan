@@ -116,6 +116,7 @@ COUNT_UNITS = {
     "토막",
     "개입",
     "캔",
+    "공기",
 }
 # food_units가 없을 때 쓰는 부피 기본값 (밀도 1로 가정해 ml ≈ g)
 DEFAULT_VOLUME_G = {"큰술": 15.0, "작은술": 5.0, "컵": 200.0}
@@ -188,7 +189,8 @@ def _normalize_fractions(text: str) -> str:
     """'1½' → '1+1/2', '⅓' → '1/3'."""
     for ch, frac in _UNICODE_FRACTIONS.items():
         text = re.sub(rf"(\d){ch}", rf"\g<1>+{frac}", text).replace(ch, frac)
-    return text
+    # "1과1/2큰술" → "1+1/2큰술"
+    return re.sub(r"(\d)\s*과\s*(\d+/\d+)", r"\1+\2", text)
 
 
 def parse_line(raw: str) -> ParsedLine:

@@ -5,7 +5,7 @@
 
 | 파일 | 내용 | 누가 쓰나 |
 | --- | --- | --- |
-| `raw/` | 식약처 API 원본 응답 (`cookrcp01_YYYYMMDD.json`), 공공데이터포털 CSV (`foods_raw_*.csv` 원재료, `foods_processed_*.csv` 가공식품). **git 제외** | `fetch_recipes.py`, `download_foods.py` |
+| `raw/` | 식약처 API 원본 응답 (`cookrcp01_YYYYMMDD.json`), 농식품부 레시피 원본 (`mafra_recipes_YYYYMMDD.json`), 공공데이터포털 CSV (`foods_raw_*.csv` 원재료, `foods_processed_*.csv` 가공식품). **git 제외** | `fetch_recipes.py`, `download_foods.py` |
 | `food_aliases.csv` | 레시피 재료명 → foods 이름 (`alias,name_ko`, 예: `다진마늘,"마늘, 생것"` — 쉼표가 든 이름은 따옴표로 감싸요) | 사람 → `parse_recipes.py` |
 | `own_foods.csv` | 원재료 데이터에 없는 재료 (두부, 간장, 고추장, 그릭요거트, 오트밀 등). 100g당 값, `source_note`(출처) 필수. 지금 값은 `build_own_foods.py`가 가공식품 표준데이터의 같은 종류 제품 중앙값으로 만든 것 | `build_own_foods.py`(또는 사람) → `import_reference.py` |
 | `food_units.csv` | 단위 환산 (`계란 1개 = 50g`). unit은 개·큰술·작은술·컵·줌·g 중 하나 | 사람 → `import_reference.py` |

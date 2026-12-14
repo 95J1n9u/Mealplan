@@ -46,7 +46,7 @@ backend/
     services/   # kakao, apple, revenuecat, anthropic_client, usage (예정)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # import_own_dishes, export_review, apply_review, m1_status (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router (이후 auth, theme)
@@ -82,6 +82,8 @@ uv run python -m scripts.build_own_foods ../data/raw/foods_processed_<날짜>.cs
 uv run python -m scripts.import_reference      # data/*.csv 자체 보정 자료
 uv run python -m scripts.fetch_recipes         # 레시피 API 원본 저장 (반복 호출 금지)
 uv run python -m scripts.parse_recipes         # 원본 → draft 메뉴, review/unmatched.csv
+uv run python -m scripts.fetch_mafra           # 농식품부 레시피 원본 저장 (MAFRA_API_KEY, 등록한 공인 IP에서만, 반복 호출 금지)
+uv run python -m scripts.parse_mafra           # 농식품부 원본 → draft 메뉴(source=mafra), review/unmatched_mafra.csv
 uv run python -m scripts.import_own_dishes --apply   # data/own_dishes.csv 직접 작성 메뉴 → draft
 uv run python -m scripts.export_review         # 검수 시트 내보내기
 uv run python -m scripts.apply_review ../data/review/dishes_X.csv --ingredients ../data/review/dish_ingredients_X.csv          # 미리보기

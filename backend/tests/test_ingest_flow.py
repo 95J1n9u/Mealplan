@@ -11,6 +11,7 @@ from app.ingest.loaders import (
     import_own_dishes,
     import_reference,
     m1_status,
+    parse_mafra_recipes,
     parse_recipes,
     upsert_foods,
 )
@@ -178,3 +179,33 @@ async def test_import_own_dishes(db_session):
     mapo.status = "reviewed"
     again = await import_own_dishes(s, dishes, ings)
     assert (again.created, again.updated, again.skipped_not_draft) == (0, 1, 1)
+
+
+async def test_parse_mafra_recipes(db_session):
+    s = db_session
+    await upsert_foods(
+        s,
+        [
+            food("T-MF-PORK", "테스트돼지고기", "육류", 200, 20.0, 0.0, 13.0),
+            food("T-MF-ONION", "테스트양파2", "채소류", 40, 1.0, 9.0, 0.1),
+        ],
+        "test",
+    )
+    data = {
+        "basic": [
+            {"RECIPE_ID": 9901, "RECIPE_NM_KO": "테스트 돼지고기볶음", "NATION_NM": "중국",
+             "TY_NM": "볶음", "QNT": "2인분", "CALORIE": "240Kcal", "COOKING_TIME": "20분"},
+        ],
+        "ingredients": [
+            {"RECIPE_ID": 9901, "IRDNT_SN": 2, "IRDNT_NM": "테스트양파2", "IRDNT_CPCTY": "100g"},
+            {"RECIPE_ID": 9901, "IRDNT_SN": 1, "IRDNT_NM": "테스트돼지고기", "IRDNT_CPCTY": "200g"},
+        ],
+    }  # fmt: skip
+    report = await parse_mafra_recipes(s, data, aliases={})
+    assert report.dishes == 1 and not report.unmatched
+    dish = await s.scalar(select(Dish).where(Dish.source == "mafra", Dish.source_ref == "9901"))
+    # 2인분이라 g을 반으로 나눠요: 돼지고기 100g + 양파 50g
+    assert dish.serving_g == 150 and dish.kcal == 220
+    assert (dish.cuisine, dish.slot_role, dish.ref_kcal, dish.prep_minutes) == (
+        "chinese", "main", 240, 20,
+    )  # fmt: skip

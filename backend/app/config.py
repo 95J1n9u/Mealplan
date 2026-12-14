@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     # 가져오기 스크립트 전용 (backend/scripts/). 앱 서버는 쓰지 않아요.
     mfds_api_key: SecretStr | None = None  # 식품안전나라 Open API (조리식품 레시피 COOKRCP01)
     data_go_kr_api_key: SecretStr | None = None  # 공공데이터포털 (식품영양성분)
+    mafra_api_key: SecretStr | None = None  # 농식품 공공데이터포털 (레시피 기본정보·재료정보)
 
 
 @lru_cache

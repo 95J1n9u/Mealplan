@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -292,38 +293,18 @@ async def parse_recipes(
             report.skipped_not_draft += 1
             continue
 
-        ingredients: list[tuple[int, float, str]] = []
-        unmatched_parts: list[str] = []
         # 재료가 "2인분 기준"이면 g을 인분 수로 나눠 1인분으로 맞춰요.
         servings = rp.servings_in_parts(row.get("RCP_PARTS_DTLS"))
-        for part in rp.split_parts(row.get("RCP_PARTS_DTLS")):
-            line = rp.parse_line(part)
-            match = matcher.match(line.name) if line.name else None
-            grams, note = (
-                rp.to_grams(line, units.get(match.food_id, {}), (pinch or {}).get(match.food_name))
-                if match
-                else (None, None)
-            )
-            if match is None or grams is None:
-                unmatched_parts.append(part)
-                report.unmatched.append(
-                    {
-                        "rcp_seq": ref,
-                        "dish_name": dish_name,
-                        "raw": part,
-                        "name": line.name,
-                        "matched_food": match.food_name if match else "",
-                        "reason": "재료 못 찾음" if match is None else (note or "그램 모름"),
-                    }
-                )
-                continue
-            if match.method == "similar":
-                # 이름이 비슷하다는 이유로만 맞춘 재료는 사람이 확인하기 전까지 reviewed를 막아요.
-                unmatched_parts.append(f"{SIMILAR_PREFIX} {part} → {match.food_name}")
-                report.fuzzy.append(
-                    {"rcp_seq": ref, "name": line.name, "matched_food": match.food_name}
-                )
-            ingredients.append((match.food_id, round(grams / servings, 1), part))
+        ingredients, unmatched_parts = _match_parts(
+            rp.split_parts(row.get("RCP_PARTS_DTLS")),
+            servings,
+            matcher,
+            units,
+            pinch or {},
+            report,
+            ref,
+            dish_name,
+        )
 
         totals = sum_ingredients((per100[fid], g) for fid, g, _ in ingredients)
         ratio = (totals.protein_g * 4 / totals.kcal) if totals.kcal > 0 else None
@@ -358,6 +339,142 @@ async def parse_recipes(
         session.add_all(
             RecipeStep(dish_id=dish.id, step_no=i, text=text)
             for i, text in enumerate(rp.recipe_steps(row), start=1)
+        )
+        report.dishes += 1
+        report.ingredients += len(ingredients)
+    await session.flush()
+    return report
+
+
+def _match_parts(
+    parts: list[str],
+    servings: int,
+    matcher: "rp.FoodMatcher",
+    units: dict[int, dict[str, float]],
+    pinch: dict[str, float],
+    report: ParseReport,
+    ref: str,
+    dish_name: str,
+) -> tuple[list[tuple[int, float, str]], list[str]]:
+    """재료 줄을 foods와 맞추고 1인분 g으로 바꿔요. (맞춘 재료, 못 맞춘 줄)"""
+    ingredients: list[tuple[int, float, str]] = []
+    unmatched_parts: list[str] = []
+    for part in parts:
+        line = rp.parse_line(part)
+        match = matcher.match(line.name) if line.name else None
+        grams, note = (
+            rp.to_grams(line, units.get(match.food_id, {}), pinch.get(match.food_name))
+            if match
+            else (None, None)
+        )
+        if match is None or grams is None:
+            unmatched_parts.append(part)
+            report.unmatched.append(
+                {
+                    "rcp_seq": ref,
+                    "dish_name": dish_name,
+                    "raw": part,
+                    "name": line.name,
+                    "matched_food": match.food_name if match else "",
+                    "reason": "재료 못 찾음" if match is None else (note or "그램 모름"),
+                }
+            )
+            continue
+        if match.method == "similar":
+            # 이름이 비슷하다는 이유로만 맞춘 재료는 사람이 확인하기 전까지 reviewed를 막아요.
+            unmatched_parts.append(f"{SIMILAR_PREFIX} {part} → {match.food_name}")
+            report.fuzzy.append(
+                {"rcp_seq": ref, "name": line.name, "matched_food": match.food_name}
+            )
+        ingredients.append((match.food_id, round(grams / servings, 1), part))
+    return ingredients, unmatched_parts
+
+
+# 농식품부 레시피: 나라 이름 → cuisine, 유형 → slot_role
+MAFRA_CUISINE = {"한식": "korean", "서양": "western", "이탈리아": "western", "중국": "chinese",
+                 "일본": "japanese"}  # fmt: skip
+MAFRA_SLOT = {
+    "밥": "staple", "국": "soup", "찌개/전골/스튜": "soup", "만두/면류": "one_dish",
+    "나물/생채/샐러드": "side", "밑반찬/김치": "side", "양식": "one_dish",
+    "그라탕/리조또": "one_dish", "피자": "one_dish", "샌드위치/햄버거": "one_dish",
+    "도시락/간식": "snack", "떡/한과": "snack", "빵/과자": "snack", "음료": "snack",
+}  # fmt: skip
+MAFRA_PROTEIN_SIDES = {"볶음", "구이", "찜", "조림", "부침", "튀김/커틀릿"}
+
+
+def mafra_slot_role(ty_nm: str | None, protein_kcal_ratio: float | None) -> str | None:
+    """유형으로 역할을 정해요. 볶음·구이 같은 반찬은 단백질 열량 비율 25% 이상이면 main."""
+    ty = (ty_nm or "").strip()
+    if ty in MAFRA_PROTEIN_SIDES:
+        return "main" if (protein_kcal_ratio or 0) >= 0.25 else "side"
+    return MAFRA_SLOT.get(ty)
+
+
+async def parse_mafra_recipes(
+    session: AsyncSession,
+    data: dict[str, list[dict[str, Any]]],
+    aliases: dict[str, str],
+    pinch: dict[str, float] | None = None,
+) -> ParseReport:
+    """농식품부 레시피(기본정보·재료정보)를 source=mafra draft 메뉴로 넣어요.
+
+    재료 g은 분량(QNT, "2인분")으로 나눠 1인분으로 맞추고, 열량(CALORIE)은 참고값으로만 둬요.
+    이미 draft가 아닌 메뉴(검수됨·숨김)는 건드리지 않아요.
+    """
+    names, per100, units = await _food_maps(session)
+    usable = {fid: n for fid, n in names.items() if per100[fid].kcal is not None}
+    matcher = rp.FoodMatcher(foods=usable, aliases=aliases)
+    report = ParseReport()
+    existing = {
+        d.source_ref: d
+        for d in (await session.execute(select(Dish).where(Dish.source == "mafra"))).scalars()
+    }
+    parts_by_recipe: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for r in data.get("ingredients", []):
+        text = f"{r.get('IRDNT_NM') or ''} {r.get('IRDNT_CPCTY') or ''}".strip()
+        parts_by_recipe[str(r.get("RECIPE_ID"))].append((int(r.get("IRDNT_SN") or 0), text))
+
+    for row in data.get("basic", []):
+        ref = str(row.get("RECIPE_ID", "")).strip()
+        dish_name = (row.get("RECIPE_NM_KO") or "").strip()
+        if not ref or not dish_name:
+            continue
+        dish = existing.get(ref)
+        if dish is not None and dish.status != "draft":
+            report.skipped_not_draft += 1
+            continue
+        parts = [t for _, t in sorted(parts_by_recipe.get(ref, []))]
+        servings = rp.servings_in_parts(row.get("QNT"))
+        ingredients, unmatched_parts = _match_parts(
+            parts, servings, matcher, units, pinch or {}, report, f"mafra:{ref}", dish_name
+        )
+        totals = sum_ingredients((per100[fid], g) for fid, g, _ in ingredients)
+        ratio = (totals.protein_g * 4 / totals.kcal) if totals.kcal > 0 else None
+
+        if dish is None:
+            dish = Dish(source="mafra", source_ref=ref)
+            session.add(dish)
+        dish.name_ko = dish_name
+        dish.slot_role = mafra_slot_role(row.get("TY_NM"), ratio)
+        dish.cuisine = MAFRA_CUISINE.get((row.get("NATION_NM") or "").strip(), "other")
+        dish.serving_g = totals.grams or None
+        dish.kcal = totals.kcal if ingredients else None
+        dish.protein_g = totals.protein_g if ingredients else None
+        dish.carb_g = totals.carb_g if ingredients else None
+        dish.fat_g = totals.fat_g if ingredients else None
+        dish.ref_kcal = rp.number_or_none(re.sub(r"[^\d.]", "", row.get("CALORIE") or ""))
+        dish.prep_minutes = (
+            int(m.group()) if (m := re.search(r"\d+", row.get("COOKING_TIME") or "")) else None
+        )
+        dish.tags = [t for t in (row.get("TY_NM"), row.get("NATION_NM")) if t]
+        dish.unmatched_parts = unmatched_parts
+        dish.status = "draft"
+        await session.flush()
+
+        await session.execute(delete(DishIngredient).where(DishIngredient.dish_id == dish.id))
+        session.add_all(
+            DishIngredient(dish_id=dish.id, food_id=fid, grams_per_serving=g, raw_text=raw[:200])
+            for fid, g, raw in ingredients
         )
         report.dishes += 1
         report.ingredients += len(ingredients)
