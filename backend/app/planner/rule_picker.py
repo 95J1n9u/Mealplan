@@ -59,15 +59,21 @@ class RulePicker:
         ]
         choices: list[Choice] = []
         for i, spec in enumerate(specs):
-            patterns = self.usable_patterns(spec.kind)
-            if not patterns:
-                continue
-            for role, lo, hi in self.rng.choice(patterns):
-                for n in range(hi):
-                    cands = self.sample(role)
-                    if cands:
-                        choices.append(Choice(meal_index=i, candidates=cands, required=n < lo))
+            choices += self.propose_meal(spec, i)
         return meals, choices
+
+    def propose_meal(self, spec: SlotSpec, meal_index: int) -> list[Choice]:
+        """끼니 하나의 자리별 후보. AI가 고른 끼니가 검사에 걸렸을 때도 이걸로 다시 채워요."""
+        patterns = self.usable_patterns(spec.kind)
+        if not patterns:
+            return []
+        choices: list[Choice] = []
+        for role, lo, hi in self.rng.choice(patterns):
+            for n in range(hi):
+                cands = self.sample(role)
+                if cands:
+                    choices.append(Choice(meal_index=meal_index, candidates=cands, required=n < lo))
+        return choices
 
     def boost_choices(self, meals: list[PlanMeal]) -> list[Choice]:
         """단백질 보충 자리: 간식 끼니(없으면 저녁)에 단백질 보충 메뉴 후보를 하나 더 둬요."""
@@ -104,10 +110,12 @@ class RulePicker:
 
     def commit_day(self, meals: list[PlanMeal]) -> None:
         """최적화가 고른 메뉴를 이번 주 사용 횟수·재료에 반영해요."""
-        for meal in meals:
-            for item in meal.items:
-                self.week_counts[item.dish.id] += 1
-                self.week_foods |= item.dish.food_ids
+        self.commit_dishes(item.dish for meal in meals for item in meal.items)
+
+    def commit_dishes(self, dishes: Iterable[Dish]) -> None:
+        for dish in dishes:
+            self.week_counts[dish.id] += 1
+            self.week_foods |= dish.food_ids
 
     # ── 메뉴 하나 ────────────────────────────────────────────────────
 

@@ -1,0 +1,376 @@
+"""AI 메뉴 고르기: 검사기, 대체 경로, 프롬프트, 기록 (실제 Claude 대신 FakeLLM)."""
+
+import asyncio
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import anthropic
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.planner import ai_week
+from app.planner import llm as llm_mod
+from app.planner.ai_week import pick_alternatives, plan_month_ai, plan_week_ai
+from app.planner.candidates import filter_candidates
+from app.planner.llm import AnthropicLLM, LLMResult
+from app.planner.llm_prompt import (
+    REQUEST_NOTE_MAX,
+    AlternativePick,
+    DayPick,
+    MealPick,
+    WeekPick,
+    WeekRequest,
+    build_system_prompt,
+    build_user_message,
+)
+from app.planner.templates import day_template, fits_template
+from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.validator import validate_week
+from app.planner.week import WeekPlan
+
+
+def dish(i, role, kcal, p, c, f, **kw):
+    return Dish(id=i, name=f"메뉴{i}", slot_role=role, per_serving=Macros(kcal, p, c, f), **kw)
+
+
+# 메뉴가 넉넉해야 한 주 2번 제한 안에서 다시 채울 수 있어요.
+CATALOG = (
+    [dish(101 + i, "staple", 280 + 7 * i, 5 + i % 3, 62 + i, 1 + i % 2) for i in range(11)]
+    + [
+        dish(
+            201 + i,
+            "main",
+            250 + 10 * i,
+            24 + i,
+            4 + i % 5,
+            10 + i % 4,
+            food_ids=frozenset({1000 + i}),
+        )
+        for i in range(11)
+    ]
+    + [dish(301 + i, "side", 60 + 9 * i, 2 + i % 4, 6 + i % 5, 2 + i % 3) for i in range(11)]
+    + [dish(401 + i, "soup", 80 + 6 * i, 5 + i % 4, 5 + i % 6, 3 + i % 4) for i in range(11)]
+    + [dish(501 + i, "one_dish", 540 + 20 * i, 26 + i, 72 + 2 * i, 14 + i) for i in range(4)]
+    + [dish(601 + i, "snack", 180 + 15 * i, 6 + i, 26 + i, 5 + i % 2) for i in range(4)]
+    + [dish(680, "snack", 150, 22, 3, 5, tags=frozenset({"protein_boost"}), portion_max=2.0)]
+    + [dish(690, "main", 240, 26, 5, 12, allergens=frozenset({"egg"}))]
+)
+BY_ID = {d.id: d for d in CATALOG}
+START = date(2027, 1, 4)
+TARGETS = Targets(2200, 120, 250, 60)
+
+
+def good_week(days=7, meals=3) -> WeekPick:
+    """끼니 틀에 맞고, 같은 날 중복 없고, 한 주 2번 이하인 답."""
+    out = []
+    for d in range(days):
+        day_meals = []
+        for s in range(meals):
+            n = d * meals + s
+            day_meals.append(
+                MealPick(
+                    slot_index=s,
+                    dish_ids=[101 + n % 11, 201 + n % 11, 301 + n % 11, 401 + n % 11],
+                )
+            )
+        out.append(DayPick(date=(START + timedelta(days=d)).isoformat(), meals=day_meals))
+    return WeekPick(days=out)
+
+
+class FakeLLM:
+    """정상 응답, 상태(거절 등), 시간 초과를 흉내 내요."""
+
+    def __init__(self, parsed=None, status=llm_mod.OK, delay=0.0):
+        self.model = "fake"
+        self.parsed = parsed
+        self.status = status
+        self.delay = delay
+        self.calls: list[tuple[str, str]] = []
+
+    async def complete(self, system, user, schema, *, cache_system=True):
+        self.calls.append((system, user))
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        parsed = self.parsed(user) if callable(self.parsed) else self.parsed
+        return LLMResult(
+            status=self.status,
+            model=self.model,
+            parsed=parsed if self.status == llm_mod.OK else None,
+            input_tokens=100,
+            output_tokens=50,
+            cache_read_tokens=80,
+            latency_ms=5,
+        )
+
+
+async def run(llm, allowed=None, **kw):
+    allowed = allowed if allowed is not None else CATALOG
+    return await plan_week_ai(
+        llm,
+        catalog=CATALOG,
+        allowed=allowed,
+        targets=TARGETS,
+        meals_per_day=3,
+        start_date=START,
+        seed=7,
+        **kw,
+    )
+
+
+def ai_ids(plan, di, si):
+    return [i.dish.id for i in plan.days[di].meals[si].items]
+
+
+async def test_valid_answer_is_used_as_is():
+    pick = good_week()
+    result = await run(FakeLLM(pick))
+    assert result.plan.generator == "llm"
+    assert result.fallback_reason is None
+    assert result.plan.refilled == []
+    for d, day in enumerate(pick.days):
+        for m in day.meals:
+            got = ai_ids(result.plan, d, m.slot_index)
+            # AI 메뉴는 그대로, 단백질 보충 메뉴만 더해질 수 있어요.
+            assert [i for i in got if i != 680] == m.dish_ids
+    for day in result.plan.days:
+        for meal in day.meals:
+            for item in meal.items:
+                assert item.dish.portion_min <= item.portion <= item.dish.portion_max
+
+
+async def test_wrong_ids_are_refilled_by_rules():
+    pick = good_week()
+    pick.days[0].meals[0].dish_ids = [999, 201, 301]  # 없는 메뉴
+    pick.days[2].meals[1].dish_ids = [108, 208]  # 끼니 틀 위반 (반찬 없음)
+    result = await run(FakeLLM(pick))
+    assert result.plan.generator == "llm"
+    assert result.plan.refilled == [(0, 0), (2, 1)]
+    reasons = {(i.date, i.slot_index): i.reason for i in result.issues}
+    assert reasons[("2027-01-04", 0)] == "not_allowed"
+    assert reasons[("2027-01-06", 1)] == "template"
+    refilled = ai_ids(result.plan, 0, 0)
+    assert 999 not in refilled and refilled
+    roles = [(BY_ID[i].slot_role, BY_ID[i].tags) for i in refilled]
+    assert fits_template(roles, "meal")
+
+
+async def test_too_many_invalid_meals_falls_back_to_rules():
+    pick = good_week(2)
+    for m in pick.days[0].meals:  # 6끼 중 3끼 (50%)
+        m.dish_ids = [999]
+    result = await run(FakeLLM(pick), days=2)
+    assert result.plan.generator == "rules"
+    assert result.fallback_reason == "too_many_invalid"
+    assert len(result.plan.days) == 2
+
+
+@pytest.mark.parametrize("status", ["refusal", "max_tokens", llm_mod.PARSE_ERROR, "http_500"])
+async def test_failed_call_falls_back_to_rules(status):
+    result = await run(FakeLLM(good_week(2), status=status), days=2)
+    assert result.plan.generator == "rules"
+    assert result.fallback_reason == f"llm_failed:{status}"
+
+
+async def test_timeout_falls_back_to_rules():
+    result = await run(FakeLLM(good_week(2), delay=1.0), timeout_s=0.05, days=2)
+    assert result.plan.generator == "rules"
+    assert result.fallback_reason == "llm_failed:timeout"
+    assert result.call.status == llm_mod.TIMEOUT
+
+
+async def test_allergen_dish_never_passes_even_if_ai_picks_it():
+    allowed = filter_candidates(CATALOG, allergens=["egg"])
+    pick = good_week()
+    pick.days[1].meals[2].dish_ids = [106, 690, 306]  # 계란 든 메뉴
+    result = await run(FakeLLM(pick), allowed=allowed, banned_allergens=("egg",))
+    assert result.plan.generator == "llm"
+    assert all(i.dish.id != 690 for d in result.plan.days for m in d.meals for i in m.items)
+    sent = FakeLLM(pick)
+    await run(sent, allowed=allowed, banned_allergens=("egg",))
+    assert '"banned_dish_ids": [690]' in sent.calls[0][1]
+
+
+async def test_fixed_slot_is_kept_and_ai_cannot_touch_it():
+    fixed_item = PlanItem(BY_ID[501], portion=1.2, fixed=True)
+    pick = good_week()
+    result = await run(FakeLLM(pick), fixed={(0, 1): [fixed_item]})
+    assert result.plan.generator == "llm"
+    meal = result.plan.days[0].meals[1]
+    assert [(i.dish.id, i.portion) for i in meal.items] == [(501, 1.2)]
+    assert any(i.reason == "fixed_slot_touched" for i in result.issues)
+
+
+async def test_weekly_repeat_over_two_is_rejected():
+    pick = good_week()
+    for d in range(3):
+        pick.days[d].meals[0].dish_ids = [501]
+    result = await run(FakeLLM(pick))
+    reasons = [i.reason for i in result.issues]
+    assert reasons.count("weekly_repeat") == 1
+    count = sum(i.dish.id == 501 for d in result.plan.days for m in d.meals for i in m.items)
+    assert count <= 2
+
+
+async def test_month_passes_previous_week_as_recent(monkeypatch):
+    def fast_rules(allowed, targets, meals, start, seed, days, recent, fixed=None):
+        meal = PlanMeal(0, "점심", 0.5, [PlanItem(BY_ID[101 + seed % 5])])
+        return WeekPlan(start_date=start, days=[PlanDay(meals=[meal], targets=targets)])
+
+    monkeypatch.setattr(ai_week, "plan_days", fast_rules)
+    llm = FakeLLM(lambda user: WeekPick(days=[]))  # 모든 끼니가 빠짐 → 규칙 식단
+    weeks = await plan_month_ai(
+        llm,
+        catalog=CATALOG,
+        allowed=CATALOG,
+        targets=TARGETS,
+        meals_per_day=3,
+        start_date=START,
+        seed=1,
+    )
+    assert len(weeks) == 4 and len(llm.calls) == 4
+    assert '"avoid_recent_dish_ids": []' in llm.calls[0][1]
+    assert '"avoid_recent_dish_ids": []' not in llm.calls[1][1]
+    assert weeks[3].plan.start_date == START + timedelta(days=21)
+
+
+async def test_swap_note_picks_only_from_candidates():
+    cands = [BY_ID[i] for i in (202, 203, 204, 205, 206)]
+    llm = FakeLLM(AlternativePick(dish_ids=[204, 999, 204, 206]))
+    picked, call = await pick_alternatives(llm, BY_ID[201], "덜 매운 걸로", cands)
+    assert [d.id for d in picked] == [204, 206, 202]
+    assert call.ok
+    failed = FakeLLM(None, status="refusal")
+    picked, _ = await pick_alternatives(failed, BY_ID[201], "덜 매운 걸로", cands)
+    assert [d.id for d in picked] == [202, 203, 204]
+
+
+def test_system_prompt_is_stable_and_has_no_user_data():
+    a = build_system_prompt(CATALOG)
+    b = build_system_prompt(list(reversed(CATALOG)))
+    assert a == b  # 순서가 달라도 같은 글자열 → 캐시가 맞아요
+    assert "2027" not in a
+    assert "201|메뉴201|main|250|24|4|10|korean|-|-" in a
+
+
+def test_user_message_trims_note_and_has_no_personal_info():
+    req = WeekRequest(
+        dates=[START],
+        slots=day_template(3),
+        targets=TARGETS,
+        request_note="가" * 300,
+    )
+    msg = build_user_message(req)
+    assert "가" * REQUEST_NOTE_MAX in msg and "가" * (REQUEST_NOTE_MAX + 1) not in msg
+    for key in ("name", "weight", "age", "email"):
+        assert f'"{key}"' not in msg
+
+
+# ── 검사기 속성 테스트 ────────────────────────────────────────────────
+
+ids = st.sampled_from([d.id for d in CATALOG] + [999])
+meal_st = st.builds(
+    MealPick, slot_index=st.integers(-1, 3), dish_ids=st.lists(ids, min_size=0, max_size=6)
+)
+day_st = st.builds(
+    DayPick,
+    date=st.sampled_from([(START + timedelta(days=i)).isoformat() for i in range(8)]),
+    meals=st.lists(meal_st, max_size=5),
+)
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.builds(WeekPick, days=st.lists(day_st, max_size=9)))
+def test_validator_never_lets_bad_meals_through(pick):
+    allowed = {d.id: d for d in filter_candidates(CATALOG, allergens=["egg"])}
+    slots = day_template(3)
+    dates = [START + timedelta(days=i) for i in range(7)]
+    v = validate_week(pick, dates=dates, slots=slots, allowed=allowed, banned_allergens=["egg"])
+    assert v.total == 21
+    assert len(v.accepted) + len(v.failed) == 21
+    weekly: dict[int, int] = {}
+    for (di, si), dishes in v.accepted.items():
+        assert 0 <= di < 7 and 0 <= si < 3
+        assert all(d.id in allowed and "egg" not in d.allergens for d in dishes)
+        assert fits_template([(d.slot_role, d.tags) for d in dishes], slots[si].kind)
+        for d in dishes:
+            weekly[d.id] = weekly.get(d.id, 0) + 1
+    assert all(n <= 2 for n in weekly.values())
+    for di in range(7):
+        day_ids = [d.id for (dd, _), ds in v.accepted.items() if dd == di for d in ds]
+        assert len(day_ids) == len(set(day_ids))
+
+
+# ── 실제 SDK 응답 모양으로 상태 확인 (네트워크 없이) ─────────────────────
+
+
+class _FakeMessages:
+    def __init__(self, outcome):
+        self.outcome = outcome
+        self.kwargs = None
+
+    async def parse(self, **kwargs):
+        self.kwargs = kwargs
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+def _response(stop_reason="end_turn", parsed=None):
+    usage = SimpleNamespace(
+        input_tokens=1200,
+        output_tokens=300,
+        cache_read_input_tokens=9000,
+        cache_creation_input_tokens=0,
+    )
+    return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed, usage=usage)
+
+
+def _llm(outcome):
+    messages = _FakeMessages(outcome)
+    return AnthropicLLM("claude-haiku-5-5", client=SimpleNamespace(messages=messages)), messages
+
+
+async def test_anthropic_llm_ok_sends_cached_system_and_effort():
+    llm, messages = _llm(_response(parsed=good_week(1)))
+    result = await llm.complete("규칙", "{}", WeekPick)
+    assert result.ok and result.cache_read_tokens == 9000
+    assert messages.kwargs["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert messages.kwargs["output_config"] == {"effort": "low"}
+    assert messages.kwargs["output_format"] is WeekPick
+    assert messages.kwargs["max_tokens"] == 8000
+
+
+@pytest.mark.parametrize(
+    ("outcome", "status"),
+    [
+        (_response(stop_reason="refusal"), "refusal"),
+        (_response(stop_reason="max_tokens"), "max_tokens"),
+        (_response(parsed=None), llm_mod.PARSE_ERROR),
+        (anthropic.APITimeoutError(request=None), llm_mod.TIMEOUT),
+        (anthropic.APIConnectionError(request=None), llm_mod.CONNECTION_ERROR),
+    ],
+)
+async def test_anthropic_llm_failures_become_status(outcome, status):
+    llm, _ = _llm(outcome)
+    result = await llm.complete("규칙", "{}", WeekPick)
+    assert result.status == status and not result.ok
+
+
+async def test_llm_call_is_logged_without_text(db_session):
+    from sqlalchemy import select
+
+    from app.models import LlmCall
+    from app.planner.llm_log import save_llm_call
+
+    call = LLMResult(
+        status="ok",
+        model="claude-haiku-5-5",
+        input_tokens=1200,
+        output_tokens=300,
+        cache_read_tokens=9000,
+        latency_ms=2100,
+    )
+    row = await save_llm_call(db_session, call)
+    got = (await db_session.execute(select(LlmCall).where(LlmCall.id == row.id))).scalar_one()
+    assert (got.model, got.cache_read_tokens, got.status) == ("claude-haiku-5-5", 9000, "ok")

@@ -3,19 +3,24 @@
 하루마다 선택기가 끼니 자리별 후보를 내고, 최적화가 메뉴와 양을 같이 골라요.
 허용 오차를 못 맞추면 단백질 보충 자리를 더해 다시 풀고, 그래도 안 되면 후보를 새로 뽑아
 몇 번 더 해 본 뒤 가장 가까운 날을 써요.
+
+AI가 고른 식단(planner/ai_week.py)도 하루 풀기는 여기 `solve_day_with_boost`를 같이 써요.
 """
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import RulePicker
 from app.planner.templates import day_template
-from app.planner.types import Dish, PlanDay, PlanMeal, Targets
+from app.planner.types import Dish, PlanDay, PlanItem, PlanMeal, Targets
 
 DAY_ATTEMPTS = 3
+
+# (날짜 번호, 끼니 번호) → 그 끼니의 항목
+SlotItems = dict[tuple[int, int], list[PlanItem]]
 
 
 @dataclass
@@ -23,6 +28,8 @@ class WeekPlan:
     start_date: date
     days: list[PlanDay]
     generator: str = "rules"
+    # AI가 고른 끼니 중 검사에 걸려 규칙 선택기로 다시 채운 끼니 (날짜 번호, 끼니 번호)
+    refilled: list[tuple[int, int]] = field(default_factory=list)
 
     def date_of(self, index: int) -> date:
         return self.start_date + timedelta(days=index)
@@ -37,19 +44,20 @@ def plan_days(
     days: int = 7,
     recent_ids: tuple[int, ...] = (),
     attempts: int = DAY_ATTEMPTS,
+    fixed: SlotItems | None = None,
 ) -> WeekPlan:
+    """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요."""
+    fixed = fixed or {}
     specs = day_template(meals_per_day)
     picker = RulePicker(by_role(candidates), random.Random(seed), recent_ids)
     out: list[PlanDay] = []
-    for _ in range(days):
+    for d in range(days):
+        day_fixed = {s: items for (di, s), items in fixed.items() if di == d}
         best: tuple[tuple[int, float], PlanDay] | None = None
         for _attempt in range(attempts):
             meals, choices = picker.propose_day(specs)
-            day, objective = _solve(meals, choices, targets)
-            if not day.within_tolerance:
-                boost = picker.boost_choices(meals)
-                if boost:
-                    day, objective = _solve(meals, choices + boost, targets)
+            choices = [c for c in choices if c.meal_index not in day_fixed]
+            day, objective = solve_day_with_boost(picker, meals, day_fixed, choices, targets)
             score = (0 if day.within_tolerance else 1, objective)
             if best is None or score < best[0]:
                 best = (score, day)
@@ -61,11 +69,41 @@ def plan_days(
     return WeekPlan(start_date=start_date, days=out)
 
 
-def _solve(
-    template: list[PlanMeal], choices: list[Choice], targets: Targets
+def solve_day_with_boost(
+    picker: RulePicker,
+    template: list[PlanMeal],
+    items: dict[int, list[PlanItem]],
+    choices: list[Choice],
+    targets: Targets,
 ) -> tuple[PlanDay, float]:
+    """하루를 풀고, 허용 오차를 못 맞추면 단백질 보충 자리를 더해 한 번 더 풀어요."""
+    day, objective = _solve(template, items, choices, targets)
+    if not day.within_tolerance:
+        boost = picker.boost_choices(template)
+        if boost:
+            day, objective = _solve(template, items, choices + boost, targets)
+    return day, objective
+
+
+def _solve(
+    template: list[PlanMeal],
+    items: dict[int, list[PlanItem]],
+    choices: list[Choice],
+    targets: Targets,
+) -> tuple[PlanDay, float]:
+    # 다시 풀 때 앞선 결과가 섞이지 않게 항목을 새로 만들어요 (고정 항목은 양 그대로).
     meals = [
-        PlanMeal(slot_index=m.slot_index, label=m.label, kcal_share=m.kcal_share) for m in template
+        PlanMeal(
+            slot_index=m.slot_index,
+            label=m.label,
+            kcal_share=m.kcal_share,
+            items=[
+                PlanItem(dish=i.dish, portion=i.portion if i.fixed else 1.0, fixed=i.fixed)
+                for i in items.get(m.slot_index, [])
+            ],
+            state="locked" if any(i.fixed for i in items.get(m.slot_index, [])) else "planned",
+        )
+        for m in template
     ]
     day = PlanDay(meals=meals, targets=targets)
     result = solve_day(day, choices)

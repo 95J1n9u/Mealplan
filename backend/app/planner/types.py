@@ -47,6 +47,8 @@ class Dish:
     food_ids: frozenset[int] = frozenset()
     allergens: frozenset[str] = frozenset()
     tags: frozenset[str] = frozenset()
+    # AI 카탈로그에 보여 줄 주재료 이름 (많이 들어가는 순, 양념 제외)
+    main_foods: tuple[str, ...] = ()
 
 
 @dataclass

@@ -41,6 +41,20 @@ async def load_catalog(session: AsyncSession) -> list[Dish]:
         .where(DishIngredient.dish_id.in_(ids))
     ):
         allergens[dish_id].add(code)
+    main_foods: dict[int, list[str]] = defaultdict(list)
+    for dish_id, name in await session.execute(
+        select(DishIngredient.dish_id, Food.name_ko)
+        .join(Food, Food.id == DishIngredient.food_id)
+        .where(
+            DishIngredient.dish_id.in_(ids),
+            DishIngredient.in_nutrition.is_(True),
+            Food.is_pantry.is_(False),
+        )
+        .order_by(DishIngredient.dish_id, DishIngredient.grams_per_serving.desc())
+    ):
+        short = name.split("_")[0]
+        if short != "물" and short not in main_foods[dish_id] and len(main_foods[dish_id]) < 3:
+            main_foods[dish_id].append(short)
     return [
         Dish(
             id=r.id,
@@ -53,6 +67,7 @@ async def load_catalog(session: AsyncSession) -> list[Dish]:
             food_ids=frozenset(foods[r.id]),
             allergens=frozenset(allergens[r.id]),
             tags=frozenset(r.tags or []),
+            main_foods=tuple(main_foods[r.id]),
         )
         for r in rows
         if r.slot_role and r.kcal

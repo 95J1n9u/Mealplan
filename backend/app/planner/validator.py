@@ -1,0 +1,134 @@
+"""서버 검사: AI가 고른 메뉴를 끼니마다 확인해요 (명세서 "4. 서버 검사와 고치기").
+
+- 쓸 수 있는 메뉴(검수됨 + 금지 목록 밖 + 고른 분류)인지. 알레르기는 메뉴 재료로 다시 확인해요.
+- 끼니 틀에 맞는지 (역할 조합, 개수 1~4)
+- 같은 날 중복, 한 주 3회 이상 반복이 없는지
+- 고정한 끼니를 건드리지 않았는지, 날짜와 끼니 번호가 요청과 맞는지
+
+걸린 끼니는 AI를 다시 부르지 않고 규칙 선택기로 그 끼니만 다시 채워요.
+걸린 끼니가 전체의 30%를 넘으면 식단 전체를 규칙 선택기로 만들어요.
+"""
+
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date
+
+from app.planner.llm_prompt import WeekPick
+from app.planner.rule_picker import MAX_PER_WEEK
+from app.planner.templates import SlotSpec, fits_template
+from app.planner.types import Dish
+
+MAX_FAIL_RATIO = 0.30
+
+
+@dataclass(frozen=True)
+class Issue:
+    date: str
+    slot_index: int | None
+    reason: str
+
+
+@dataclass
+class ValidatedWeek:
+    # (날짜 번호, 끼니 번호) → 통과한 메뉴
+    accepted: dict[tuple[int, int], list[Dish]] = field(default_factory=dict)
+    # 다시 채워야 하는 끼니 (빠졌거나 검사에 걸림)
+    failed: list[tuple[int, int]] = field(default_factory=list)
+    issues: list[Issue] = field(default_factory=list)
+    total: int = 0
+
+    @property
+    def fail_ratio(self) -> float:
+        return len(self.failed) / self.total if self.total else 0.0
+
+    @property
+    def too_many_failed(self) -> bool:
+        return self.fail_ratio > MAX_FAIL_RATIO
+
+
+def validate_week(
+    pick: WeekPick,
+    *,
+    dates: list[date],
+    slots: tuple[SlotSpec, ...],
+    allowed: dict[int, Dish],
+    banned_allergens: Iterable[str] = (),
+    fixed: dict[tuple[int, int], list[Dish]] | None = None,
+) -> ValidatedWeek:
+    """allowed는 이 사용자가 쓸 수 있는 메뉴(후보 거르기를 통과한 것)예요.
+
+    fixed는 고정한 끼니의 메뉴로, 같은 날 중복과 한 주 횟수에 같이 셈해요.
+    """
+    fixed = fixed or {}
+    banned = set(banned_allergens)
+    out = ValidatedWeek()
+    date_index = {d.isoformat(): i for i, d in enumerate(dates)}
+
+    # 날짜별 AI 답 모으기 (같은 날짜·끼니가 두 번 나오면 처음 것만)
+    by_slot: dict[tuple[int, int], list[int]] = {}
+    for day in pick.days:
+        di = date_index.get(day.date)
+        if di is None:
+            out.issues.append(Issue(day.date, None, "unknown_date"))
+            continue
+        for meal in day.meals:
+            key = (di, meal.slot_index)
+            if not 0 <= meal.slot_index < len(slots):
+                out.issues.append(Issue(day.date, meal.slot_index, "unknown_slot"))
+            elif key in fixed:
+                out.issues.append(Issue(day.date, meal.slot_index, "fixed_slot_touched"))
+            elif key in by_slot:
+                out.issues.append(Issue(day.date, meal.slot_index, "duplicate_slot"))
+            else:
+                by_slot[key] = list(meal.dish_ids)
+
+    week_counts: Counter[int] = Counter(d.id for dishes in fixed.values() for d in dishes)
+    for di, d in enumerate(dates):
+        day_used = {dish.id for (fdi, _), dishes in fixed.items() if fdi == di for dish in dishes}
+        for si, spec in enumerate(slots):
+            key = (di, si)
+            if key in fixed:
+                continue
+            out.total += 1
+            ids = by_slot.get(key)
+            reason = (
+                "missing"
+                if ids is None
+                else _check_meal(ids, spec, allowed, banned, day_used, week_counts)
+            )
+            if reason:
+                out.failed.append(key)
+                out.issues.append(Issue(d.isoformat(), si, reason))
+                continue
+            assert ids is not None
+            dishes = [allowed[i] for i in ids]
+            out.accepted[key] = dishes
+            day_used |= set(ids)
+            week_counts.update(ids)
+    return out
+
+
+def _check_meal(
+    ids: list[int],
+    spec: SlotSpec,
+    allowed: dict[int, Dish],
+    banned: set[str],
+    day_used: set[int],
+    week_counts: Counter[int],
+) -> str | None:
+    if not ids:
+        return "empty"
+    for i in ids:
+        dish = allowed.get(i)
+        if dish is None:
+            return "not_allowed"
+        if dish.allergens & banned:
+            return "allergen"
+    if len(set(ids)) != len(ids) or day_used & set(ids):
+        return "same_day_repeat"
+    if any(week_counts[i] + 1 > MAX_PER_WEEK for i in ids):
+        return "weekly_repeat"
+    if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind):
+        return "template"
+    return None
