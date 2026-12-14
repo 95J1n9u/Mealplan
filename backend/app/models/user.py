@@ -24,6 +24,7 @@ from app.models.base import Base, created_at_column, in_values
 
 AUTH_PROVIDERS = ("kakao", "apple")
 CONSENT_KINDS = ("terms", "privacy", "sensitive", "ai_transfer")
+WORKOUT_TIMES = ("morning", "afternoon", "evening", "none")
 
 
 class User(Base):
@@ -64,6 +65,8 @@ class Profile(Base):
     household_size: Mapped[int] = mapped_column(SmallInteger, server_default="1")
     dislike_food_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default=text("'{}'"))
     allergen_codes: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
+    # 운동 시간대: morning / afternoon / evening / none (WORKOUT_TIMES)
+    workout_time: Mapped[str | None] = mapped_column(String(16))
     # 고른 메뉴 분류(CUISINES). 비어 있으면 전부 써요.
     cuisines: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
     updated_at: Mapped[datetime] = mapped_column(

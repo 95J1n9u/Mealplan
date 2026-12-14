@@ -1,0 +1,415 @@
+"""식단: 만들기(백그라운드), 목록·보기, 먹은 걸로 고치기, 바꾸기, 장보기 목록."""
+
+import uuid
+from collections import defaultdict
+from datetime import date, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response
+from sqlalchemy import select
+
+from app.api.deps import PlanEnvDep, SessionDep, UserDep
+from app.api.errors import (
+    ERROR_RESPONSES,
+    ApiError,
+    not_found,
+    premium_required,
+    validation_error,
+)
+from app.api.me import has_consent
+from app.models import Dish as DishRow
+from app.models import Food, Plan, Profile, ShoppingItem
+from app.models import PlanMeal as MealRow
+from app.models import PlanMealItem as ItemRow
+from app.planner.llm_prompt import trim_note
+from app.planner.optimizer import within_tolerance
+from app.planner.types import Dish, Macros, PlanItem
+from app.schemas.api import (
+    AisleGroup,
+    AlternativeOut,
+    AlternativesOut,
+    CarryOver,
+    CheckIn,
+    CustomItemIn,
+    DayOut,
+    DishOut,
+    ItemOut,
+    MealOut,
+    MealUpdate,
+    MealUpdateOut,
+    Nutrition,
+    PlanCreate,
+    PlanCreated,
+    PlanOut,
+    PlanSummary,
+    ShoppingItemOut,
+    ShoppingListOut,
+    ShoppingWeek,
+    SwapIn,
+    SwapOut,
+)
+from app.services import plans as svc
+from app.services import usage
+from app.services.revenuecat import get_subscription, is_premium
+
+router = APIRouter(prefix="/plans", tags=["plans"], responses=ERROR_RESPONSES)
+
+START_PAST_DAYS = 7
+START_FUTURE_DAYS = 60
+
+
+# ── 만들기와 보기 ────────────────────────────────────────────────────
+
+
+@router.post("", status_code=202, response_model=PlanCreated)
+async def create_plan(
+    body: PlanCreate, user: UserDep, session: SessionDep, env: PlanEnvDep
+) -> PlanCreated:
+    profile = await session.get(Profile, user.id)
+    if profile is None:
+        raise ApiError(409, "profile_required", "먼저 목표를 입력해 주세요")
+    today = usage.today_kst()
+    if not (
+        today - timedelta(days=START_PAST_DAYS)
+        <= body.start_date
+        <= today + timedelta(days=START_FUTURE_DAYS)
+    ):
+        raise validation_error("시작 날짜를 확인해 주세요")
+    premium = is_premium(await get_subscription(session, user.id))
+    if body.period == "month" and not premium:
+        raise premium_required("한 달 식단은 유료 구독에서 만들 수 있어요")
+    await usage.check_and_count_plan(session, user.id, premium)
+
+    ai_allowed = await has_consent(session, user.id, "ai_transfer")
+    plan = Plan(
+        user_id=user.id,
+        period=body.period,
+        start_date=body.start_date,
+        days=svc.WEEK_DAYS * (svc.MONTH_WEEKS if body.period == "month" else 1),
+        status="generating",
+        targets_snapshot=svc.make_snapshot(profile, ai_allowed, premium),
+        household_size=profile.household_size,
+        request_note=trim_note(body.request_note) or None,
+    )
+    session.add(plan)
+    await session.commit()
+    env.run_background(svc.generate_plan(env, plan.id))
+    return PlanCreated(plan_id=plan.id, status=plan.status)
+
+
+@router.get("", response_model=list[PlanSummary])
+async def list_plans(user: UserDep, session: SessionDep) -> list[PlanSummary]:
+    rows = await session.execute(
+        select(Plan).where(Plan.user_id == user.id).order_by(Plan.created_at.desc()).limit(100)
+    )
+    return [PlanSummary.model_validate(p, from_attributes=True) for p in rows.scalars()]
+
+
+async def _own_plan(session, user, plan_id: uuid.UUID) -> Plan:
+    plan = await session.get(Plan, plan_id)
+    if plan is None or plan.user_id != user.id:
+        raise not_found("식단을 찾을 수 없어요")
+    return plan
+
+
+async def _ready_plan(session, user, plan_id: uuid.UUID) -> Plan:
+    plan = await _own_plan(session, user, plan_id)
+    if plan.status != "ready":
+        raise ApiError(409, "plan_not_ready", "식단을 아직 만드는 중이에요")
+    return plan
+
+
+@router.get("/{plan_id}", response_model=PlanOut)
+async def get_plan(plan_id: uuid.UUID, user: UserDep, session: SessionDep) -> PlanOut:
+    plan = await _own_plan(session, user, plan_id)
+    prefs = svc.prefs_of(plan)
+    days = await _days_out(session, plan) if plan.status == "ready" else []
+    return PlanOut(
+        id=plan.id,
+        period=plan.period,
+        start_date=plan.start_date,
+        status=plan.status,
+        generator=plan.generator,
+        targets=_n(prefs.targets),
+        household_size=plan.household_size,
+        request_note=plan.request_note,
+        days=days,
+    )
+
+
+def _n(m: Macros) -> Nutrition:
+    r = m.rounded()
+    return Nutrition(kcal=r.kcal, protein_g=r.protein, carb_g=r.carb, fat_g=r.fat)
+
+
+def _n_dict(d: dict | None) -> Nutrition:
+    d = d or {}
+    return Nutrition(
+        kcal=d.get("kcal", 0),
+        protein_g=d.get("protein_g", 0),
+        carb_g=d.get("carb_g", 0),
+        fat_g=d.get("fat_g", 0),
+    )
+
+
+async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOut]:
+    stmt = select(MealRow).where(MealRow.plan_id == plan.id)
+    if only is not None:
+        stmt = stmt.where(MealRow.date == only)
+    meals = list((await session.execute(stmt.order_by(MealRow.date, MealRow.slot_index))).scalars())
+    items: dict[int, list[tuple[ItemRow, str | None]]] = defaultdict(list)
+    if meals:
+        rows = await session.execute(
+            select(ItemRow, DishRow.name_ko)
+            .outerjoin(DishRow, DishRow.id == ItemRow.dish_id)
+            .where(ItemRow.plan_meal_id.in_([m.id for m in meals]))
+            .order_by(ItemRow.id)
+        )
+        for item, name in rows:
+            items[item.plan_meal_id].append((item, name))
+    prefs = svc.prefs_of(plan)
+    by_date: dict[date, list[MealRow]] = defaultdict(list)
+    for m in meals:
+        by_date[m.date].append(m)
+    out = []
+    for d, day_meals in sorted(by_date.items()):
+        targets = svc.day_targets(prefs, d)
+        meal_outs = []
+        total = Macros()
+        for m in day_meals:
+            t = _n_dict(m.totals)
+            total = total + Macros(t.kcal, t.protein_g, t.carb_g, t.fat_g)
+            meal_outs.append(
+                MealOut(
+                    id=m.id,
+                    slot_index=m.slot_index,
+                    label=m.slot_label,
+                    state=m.state,
+                    totals=t,
+                    items=[
+                        ItemOut(
+                            id=i.id,
+                            dish_id=i.dish_id,
+                            name=name or i.custom_name or "",
+                            portion=i.portion,
+                            grams=i.grams,
+                            nutrition=Nutrition(
+                                kcal=i.kcal, protein_g=i.protein_g, carb_g=i.carb_g, fat_g=i.fat_g
+                            ),
+                        )
+                        for i, name in items[m.id]
+                    ],
+                )
+            )
+        out.append(
+            DayOut(
+                date=d,
+                targets=_n(targets),
+                totals=_n(total),
+                within_tolerance=within_tolerance(total, targets),
+                meals=meal_outs,
+            )
+        )
+    return out
+
+
+async def _day_out(session, plan: Plan, d: date) -> DayOut:
+    return (await _days_out(session, plan, only=d))[0]
+
+
+async def _own_meal(session, plan: Plan, meal_id: int) -> MealRow:
+    meal = await session.get(MealRow, meal_id)
+    if meal is None or meal.plan_id != plan.id:
+        raise not_found("끼니를 찾을 수 없어요")
+    return meal
+
+
+async def _own_item(session, meal: MealRow, item_id: int) -> ItemRow:
+    item = await session.get(ItemRow, item_id)
+    if item is None or item.plan_meal_id != meal.id:
+        raise not_found("메뉴를 찾을 수 없어요")
+    return item
+
+
+# ── 먹은 걸로 고치기 ─────────────────────────────────────────────────
+
+
+@router.put("/{plan_id}/meals/{meal_id}", response_model=MealUpdateOut)
+async def update_meal(
+    plan_id: uuid.UUID, meal_id: int, body: MealUpdate, user: UserDep, session: SessionDep
+) -> MealUpdateOut:
+    plan = await _ready_plan(session, user, plan_id)
+    meal = await _own_meal(session, plan, meal_id)
+    new_items = None
+    if body.items is not None:
+        new_items = await _items_from(session, body.items)
+    result = await svc.update_meal(session, plan, meal, body.state, new_items)
+    await session.commit()
+    carry = (
+        CarryOver(
+            date=result.carry_date,
+            protein_g=result.carry_g,
+            message=svc.carry_message(result.carry_g),
+        )
+        if result.carry_date
+        else None
+    )
+    return MealUpdateOut(
+        day=await _day_out(session, plan, meal.date),
+        carry_over=carry,
+        shopping_changed=result.shopping_changed,
+    )
+
+
+async def _items_from(session, items) -> list[PlanItem]:
+    out: list[PlanItem] = []
+    dish_ids = [i.dish_id for i in items if not isinstance(i, CustomItemIn)]
+    from app.planner.catalog import load_dishes
+
+    dishes = await load_dishes(session, dish_ids)
+    for n, i in enumerate(items):
+        if isinstance(i, CustomItemIn):
+            per = Macros(i.kcal, i.protein_g, i.carb_g, i.fat_g)
+            dish = Dish(id=-(n + 1), name=i.custom_name, slot_role=svc.CUSTOM_ROLE, per_serving=per)
+            out.append(PlanItem(dish=dish, portion=1.0, fixed=True))
+        else:
+            if i.dish_id not in dishes:
+                raise validation_error(f"메뉴 {i.dish_id}을(를) 찾을 수 없어요")
+            out.append(PlanItem(dish=dishes[i.dish_id], portion=round(i.portion, 1)))
+    return out
+
+
+# ── 바꾸기 ──────────────────────────────────────────────────────────
+
+
+@router.get("/{plan_id}/meals/{meal_id}/alternatives", response_model=AlternativesOut)
+async def get_alternatives(
+    plan_id: uuid.UUID,
+    meal_id: int,
+    user: UserDep,
+    session: SessionDep,
+    env: PlanEnvDep,
+    item_id: int,
+    note: Annotated[str | None, Query(max_length=100)] = None,
+) -> AlternativesOut:
+    plan = await _ready_plan(session, user, plan_id)
+    meal = await _own_meal(session, plan, meal_id)
+    item = await _own_item(session, meal, item_id)
+    if note and note.strip():
+        # 메모가 있으면 AI를 부르니, 무료 바꾸기가 남았을 때만 해요.
+        premium = is_premium(await get_subscription(session, user.id))
+        await usage.check_swap(session, user.id, premium)
+    alts = await svc.alternatives(env, session, plan, meal, item, note)
+    await session.commit()
+    return AlternativesOut(
+        item_id=item.id,
+        alternatives=[
+            AlternativeOut(
+                dish=_dish_out(a.dish),
+                portion=a.portion,
+                day_totals=_n(a.totals),
+                within_tolerance=a.ok,
+            )
+            for a in alts
+        ],
+    )
+
+
+def _dish_out(d: Dish) -> DishOut:
+    return DishOut(
+        id=d.id,
+        name=d.name,
+        slot_role=d.slot_role,
+        cuisine=d.cuisine,
+        serving_g=d.serving_g,
+        per_serving=_n(d.per_serving),
+    )
+
+
+@router.post("/{plan_id}/meals/{meal_id}/swap", response_model=SwapOut)
+async def swap(
+    plan_id: uuid.UUID,
+    meal_id: int,
+    body: SwapIn,
+    user: UserDep,
+    session: SessionDep,
+    env: PlanEnvDep,
+) -> SwapOut:
+    plan = await _ready_plan(session, user, plan_id)
+    meal = await _own_meal(session, plan, meal_id)
+    item = await _own_item(session, meal, body.item_id)
+    premium = is_premium(await get_subscription(session, user.id))
+    counter = await usage.check_swap(session, user.id, premium)
+    dish = await svc.check_swap_dish(env, session, plan, meal, body.dish_id)
+    if dish is None:
+        raise validation_error("이 메뉴로는 바꿀 수 없어요")
+    _, changed = await svc.swap_item(session, plan, meal, item, dish)
+    counter.swaps += 1
+    await session.commit()
+    return SwapOut(day=await _day_out(session, plan, meal.date), shopping_changed=changed)
+
+
+# ── 장보기 ──────────────────────────────────────────────────────────
+
+
+@router.get("/{plan_id}/shopping-list", response_model=ShoppingListOut)
+async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) -> ShoppingListOut:
+    plan = await _ready_plan(session, user, plan_id)
+    aisles = await svc.aisle_names(session)
+    rows = await session.execute(
+        select(ShoppingItem, Food.name_ko, Food.is_pantry)
+        .join(Food, Food.id == ShoppingItem.food_id)
+        .where(ShoppingItem.plan_id == plan.id)
+        .order_by(ShoppingItem.week_index, Food.name_ko)
+    )
+    weeks: dict[int, dict] = defaultdict(lambda: {"aisles": defaultdict(list), "pantry": []})
+    for row, name, pantry in rows:
+        out = ShoppingItemOut(
+            id=row.id,
+            food_id=row.food_id,
+            name=name,
+            need_g=row.need_g,
+            buy_label=row.buy_label,
+            buy_qty=row.buy_qty,
+            leftover_g=row.leftover_g,
+            checked=row.checked,
+            status=row.status,
+        )
+        w = weeks[row.week_index]
+        if pantry:
+            w["pantry"].append(out)
+        else:
+            w["aisles"][row.aisle_code].append(out)
+    return ShoppingListOut(
+        plan_id=plan.id,
+        weeks=[
+            ShoppingWeek(
+                week_index=wi,
+                aisles=[
+                    AisleGroup(
+                        aisle_code=code,
+                        aisle_name=aisles.get(code, (code, 99))[0],
+                        items=items,
+                    )
+                    for code, items in sorted(
+                        w["aisles"].items(), key=lambda kv: aisles.get(kv[0], (kv[0], 99))[1]
+                    )
+                ],
+                pantry=w["pantry"],
+            )
+            for wi, w in sorted(weeks.items())
+        ],
+    )
+
+
+@router.patch("/{plan_id}/shopping-list/items/{item_id}", status_code=204)
+async def check_item(
+    plan_id: uuid.UUID, item_id: int, body: CheckIn, user: UserDep, session: SessionDep
+) -> Response:
+    plan = await _own_plan(session, user, plan_id)
+    row = await session.get(ShoppingItem, item_id)
+    if row is None or row.plan_id != plan.id:
+        raise not_found("장보기 항목을 찾을 수 없어요")
+    row.checked = body.checked
+    await session.commit()
+    return Response(status_code=204)

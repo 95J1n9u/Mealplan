@@ -1,8 +1,9 @@
 """먹은 걸로 수정한 뒤 남은 끼니 양을 다시 맞춰요 (AI는 부르지 않아요).
 
-- eaten(먹은 걸로 고친 끼니), locked(고정한 끼니)의 항목은 양을 바꾸지 않아요.
+- eaten(먹은 걸로 고친 끼니)의 항목은 양을 바꾸지 않아요.
+- locked(고정한 끼니)는 메뉴는 그대로 두고 양만 바꿀 수 있어요.
 - skipped(건너뛴 끼니)는 0으로 쳐요.
-- planned 끼니의 양만 다시 풀어요.
+- planned, locked 끼니의 양을 다시 풀어요.
 - 남은 끼니로 못 맞추고 단백질이 모자라면, 모자란 만큼(최대 30g)을 다음 날 단백질 목표에 더해요.
   칼로리를 넘겼어도 다음 날 칼로리는 깎지 않아요.
 """
@@ -35,7 +36,7 @@ def rebalance_day(day: PlanDay) -> RebalanceResult:
         )
         if meal.state != "skipped":
             for item in meal.items:
-                fixed = item.fixed or meal.state in ("eaten", "locked")
+                fixed = item.fixed or meal.state == "eaten"
                 copy = PlanItem(dish=item.dish, portion=item.portion, fixed=fixed)
                 work.items.append(copy)
                 if not fixed:

@@ -1,0 +1,110 @@
+"""내 정보: 프로필(목표), 동의, 구독 상태, 회원 탈퇴."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy import delete, select
+
+from app.api.deps import SessionDep, UserDep, revenuecat
+from app.api.errors import ERROR_RESPONSES, ApiError, not_found
+from app.auth.tokens import revoke_all
+from app.models import Consent, Profile, User
+from app.schemas.api import ConsentIn, EntitlementsOut, ProfileIn, ProfileOut
+from app.services.revenuecat import get_subscription, is_premium, save_state
+
+router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
+
+# 저칼로리 안전 하한 (임시값). 숫자와 안내 문구는 영양사 검토 뒤 확정해요.
+MIN_KCAL = 1200
+
+
+async def has_consent(session, user_id, kind: str) -> bool:
+    row = await session.execute(
+        select(Consent.id).where(Consent.user_id == user_id, Consent.kind == kind).limit(1)
+    )
+    return row.first() is not None
+
+
+@router.get("/profile", response_model=ProfileOut)
+async def get_profile(user: UserDep, session: SessionDep) -> ProfileOut:
+    profile = await session.get(Profile, user.id)
+    if profile is None:
+        raise not_found("아직 목표를 입력하지 않았어요")
+    return ProfileOut.model_validate(profile, from_attributes=True)
+
+
+@router.put("/profile", response_model=ProfileOut)
+async def put_profile(body: ProfileIn, user: UserDep, session: SessionDep) -> ProfileOut:
+    # 식단 목표와 알레르기는 민감할 수 있는 정보라서 따로 동의를 받아야 저장해요.
+    if not await has_consent(session, user.id, "sensitive"):
+        raise ApiError(403, "consent_required", "식단 목표 저장에 대한 동의가 필요해요")
+    if body.kcal < MIN_KCAL:
+        raise ApiError(
+            422,
+            "target_too_low",
+            f"하루 {MIN_KCAL}kcal 아래 목표는 만들 수 없어요. 전문가와 상의해 주세요",
+        )
+    profile = await session.get(Profile, user.id)
+    if profile is None:
+        profile = Profile(user_id=user.id, **body.model_dump())
+        session.add(profile)
+    else:
+        for k, v in body.model_dump().items():
+            setattr(profile, k, v)
+    await session.commit()
+    await session.refresh(profile)
+    return ProfileOut.model_validate(profile, from_attributes=True)
+
+
+@router.post("/consents", status_code=204)
+async def post_consent(body: ConsentIn, user: UserDep, session: SessionDep) -> Response:
+    """agreed가 false면 그 동의를 거둬요 (기록을 지워요)."""
+    if body.agreed:
+        session.add(Consent(user_id=user.id, kind=body.type, version=body.version))
+    else:
+        await session.execute(
+            delete(Consent).where(Consent.user_id == user.id, Consent.kind == body.type)
+        )
+    await session.commit()
+    return Response(status_code=204)
+
+
+def _entitlements(sub) -> EntitlementsOut:
+    premium = is_premium(sub)
+    return EntitlementsOut(
+        premium=premium,
+        expires_at=sub.expires_at if sub else None,
+        product_id=sub.product_id if sub else None,
+    )
+
+
+@router.get("/entitlements", response_model=EntitlementsOut)
+async def get_entitlements(user: UserDep, session: SessionDep) -> EntitlementsOut:
+    return _entitlements(await get_subscription(session, user.id))
+
+
+@router.post("/entitlements/refresh", response_model=EntitlementsOut)
+async def refresh_entitlements(
+    user: UserDep, session: SessionDep, rc: Annotated[object, Depends(revenuecat)]
+) -> EntitlementsOut:
+    """결제 직후 웹훅이 늦을 수 있어서 RevenueCat에서 바로 다시 읽어요."""
+    try:
+        state = await rc.fetch(str(user.id))
+    except Exception as e:  # noqa: BLE001
+        raise ApiError(502, "store_unavailable", "구독 정보를 읽지 못했어요") from e
+    if state is not None:
+        await save_state(session, user.id, state)
+        await session.commit()
+    return _entitlements(await get_subscription(session, user.id))
+
+
+@router.delete("", status_code=204)
+async def delete_me(user: UserDep, session: SessionDep) -> Response:
+    """계정과 연결된 개인 데이터를 모두 지워요 (식단, 프로필, 동의, 구독 캐시, 토큰).
+
+    Apple 토큰 해지는 Apple 키 정보가 준비되는 M6에서 붙여요.
+    """
+    await revoke_all(session, user.id)
+    await session.execute(delete(User).where(User.id == user.id))
+    await session.commit()
+    return Response(status_code=204)

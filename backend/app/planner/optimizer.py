@@ -63,12 +63,18 @@ def solve_day(
 ) -> SolveResult:
     """고정되지 않은 항목의 양을 맞추고, choices가 있으면 그 자리의 메뉴도 골라 끼니에 넣어요.
 
-    결과는 day에 바로 써요. 단백질 조건 때문에 풀 수 없으면 단백질을 벌점으로 바꿔 다시 풀어요.
+    결과는 day에 바로 써요. 단백질 조건 때문에 풀 수 없으면 단백질을 벌점으로 바꿔 다시 풀고,
+    그래도 안 되면 꼭 넣을 자리를 선택으로 바꿔 한 번 더 풀어요.
     """
     choices = choices or []
     result = _solve(day, choices, protein_hard=True, time_limit_ms=time_limit_ms)
     if not result.solved:
         result = _solve(day, choices, protein_hard=False, time_limit_ms=time_limit_ms)
+    if not result.solved and any(c.required for c in choices):
+        # 꼭 넣을 자리끼리 후보가 겹쳐 풀 수 없을 때 (예: 이번 주에 남은 밥 메뉴가 하나뿐인데
+        # 두 끼니가 모두 밥을 원함): 자리를 선택으로 바꿔 하루가 통째로 비지 않게 해요.
+        loose = [Choice(c.meal_index, c.candidates, required=False) for c in choices]
+        result = _solve(day, loose, protein_hard=False, time_limit_ms=time_limit_ms)
     if result.solved:
         free_items = [item for meal in day.meals for item in meal.items if not item.fixed]
         for item, portion in zip(free_items, result.portions, strict=True):

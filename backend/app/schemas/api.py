@@ -1,0 +1,266 @@
+"""API 요청·응답 모양. 앱(Flutter)의 모델은 이 스키마(/docs의 OpenAPI)에 맞춰요."""
+
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.allergens import ALLERGENS
+from app.models.food import CUISINES, SLOT_ROLES
+from app.models.user import CONSENT_KINDS, WORKOUT_TIMES
+
+AllergenCode = Literal[tuple(ALLERGENS)]  # type: ignore[valid-type]
+Cuisine = Literal[CUISINES]  # type: ignore[valid-type]
+SlotRole = Literal[SLOT_ROLES]  # type: ignore[valid-type]
+ConsentKind = Literal[CONSENT_KINDS]  # type: ignore[valid-type]
+WorkoutTime = Literal[WORKOUT_TIMES]  # type: ignore[valid-type]
+MealState = Literal["planned", "locked", "eaten", "skipped"]
+
+# ── 로그인 ──────────────────────────────────────────────────────────
+
+
+class KakaoLogin(BaseModel):
+    access_token: str = Field(min_length=1)
+
+
+class AppleLogin(BaseModel):
+    identity_token: str = Field(min_length=1)
+    authorization_code: str | None = None
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1)
+
+
+class UserOut(BaseModel):
+    id: uuid.UUID
+    is_new: bool
+
+
+class TokenPair(BaseModel):
+    access_token: str
+    refresh_token: str
+
+
+class LoginResponse(TokenPair):
+    user: UserOut
+
+
+# ── 내 정보 ──────────────────────────────────────────────────────────
+
+
+class ProfileIn(BaseModel):
+    kcal: int = Field(ge=0, le=6000)
+    protein_g: float = Field(ge=0, le=500)
+    carb_g: float = Field(ge=0, le=1000)
+    fat_g: float = Field(ge=0, le=400)
+    meals_per_day: int = Field(3, ge=2, le=5)
+    workout_time: WorkoutTime | None = None
+    household_size: int = Field(1, ge=1, le=6)
+    allergen_codes: list[AllergenCode] = []
+    dislike_food_ids: list[int] = Field([], max_length=50)
+    cuisines: list[Cuisine] = []
+
+
+class ProfileOut(ProfileIn):
+    updated_at: datetime | None = None
+
+
+class ConsentIn(BaseModel):
+    type: ConsentKind
+    version: str = Field(min_length=1, max_length=32)
+    agreed: bool
+
+
+class EntitlementsOut(BaseModel):
+    premium: bool
+    expires_at: datetime | None = None
+    product_id: str | None = None
+
+
+# ── 재료와 메뉴 ──────────────────────────────────────────────────────
+
+
+class FoodOut(BaseModel):
+    id: int
+    name: str
+    aisle_code: str
+
+
+class Nutrition(BaseModel):
+    kcal: float
+    protein_g: float
+    carb_g: float
+    fat_g: float
+
+
+class DishOut(BaseModel):
+    id: int
+    name: str
+    slot_role: str
+    cuisine: str
+    serving_g: float | None
+    per_serving: Nutrition
+
+
+class DishIngredientOut(BaseModel):
+    food_id: int
+    name: str
+    grams: float
+    # False면 국물만 내고 건지는 재료처럼 먹지 않는 재료예요 (영양 계산에서 빠짐)
+    eaten: bool
+
+
+class DishDetail(DishOut):
+    allergens: list[str]
+    ingredients: list[DishIngredientOut]
+
+
+# ── 식단 ────────────────────────────────────────────────────────────
+
+
+class PlanCreate(BaseModel):
+    period: Literal["week", "month"] = "week"
+    start_date: date
+    request_note: str | None = Field(None, max_length=500)
+
+
+class PlanCreated(BaseModel):
+    plan_id: uuid.UUID
+    status: str
+
+
+class PlanSummary(BaseModel):
+    id: uuid.UUID
+    period: str
+    start_date: date
+    days: int
+    status: str
+    generator: str | None
+    created_at: datetime
+
+
+class ItemOut(BaseModel):
+    id: int
+    dish_id: int | None
+    name: str
+    portion: float
+    grams: float | None
+    nutrition: Nutrition
+
+
+class MealOut(BaseModel):
+    id: int
+    slot_index: int
+    label: str
+    state: MealState
+    totals: Nutrition
+    items: list[ItemOut]
+
+
+class DayOut(BaseModel):
+    date: date
+    targets: Nutrition
+    totals: Nutrition
+    within_tolerance: bool
+    meals: list[MealOut]
+
+
+class PlanOut(BaseModel):
+    id: uuid.UUID
+    period: str
+    start_date: date
+    status: str
+    generator: str | None
+    targets: Nutrition
+    household_size: int
+    request_note: str | None
+    days: list[DayOut]
+
+
+class DishItemIn(BaseModel):
+    dish_id: int
+    portion: float = Field(1.0, gt=0, le=5)
+
+
+class CustomItemIn(BaseModel):
+    custom_name: str = Field(min_length=1, max_length=100)
+    kcal: float = Field(ge=0, le=5000)
+    protein_g: float = Field(0, ge=0, le=500)
+    carb_g: float = Field(0, ge=0, le=1000)
+    fat_g: float = Field(0, ge=0, le=500)
+
+
+class MealUpdate(BaseModel):
+    state: MealState
+    # 비우면 지금 메뉴를 그대로 둬요. 보내면 그 끼니의 메뉴를 이걸로 바꿔요.
+    items: list[DishItemIn | CustomItemIn] | None = Field(None, max_length=8)
+
+
+class CarryOver(BaseModel):
+    date: date
+    protein_g: float
+    message: str
+
+
+class MealUpdateOut(BaseModel):
+    day: DayOut
+    carry_over: CarryOver | None
+    shopping_changed: bool
+
+
+class AlternativeOut(BaseModel):
+    dish: DishOut
+    portion: float
+    day_totals: Nutrition
+    within_tolerance: bool
+
+
+class AlternativesOut(BaseModel):
+    item_id: int
+    alternatives: list[AlternativeOut]
+
+
+class SwapIn(BaseModel):
+    item_id: int
+    dish_id: int
+
+
+class SwapOut(BaseModel):
+    day: DayOut
+    shopping_changed: bool
+
+
+class ShoppingItemOut(BaseModel):
+    id: int
+    food_id: int
+    name: str
+    need_g: float
+    buy_label: str | None
+    buy_qty: float | None
+    leftover_g: float | None
+    checked: bool
+    status: str
+
+
+class AisleGroup(BaseModel):
+    aisle_code: str
+    aisle_name: str
+    items: list[ShoppingItemOut]
+
+
+class ShoppingWeek(BaseModel):
+    week_index: int
+    aisles: list[AisleGroup]
+    # 소금·간장처럼 수량 없이 "집에 있는지 확인"만 하는 재료
+    pantry: list[ShoppingItemOut]
+
+
+class ShoppingListOut(BaseModel):
+    plan_id: uuid.UUID
+    weeks: list[ShoppingWeek]
+
+
+class CheckIn(BaseModel):
+    checked: bool

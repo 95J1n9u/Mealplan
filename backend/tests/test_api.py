@@ -1,0 +1,596 @@
+"""API 통합 테스트: httpx로 실제 PostgreSQL에 붙어 로그인 → 목표 → 식단 → 고치기 → 바꾸기 → 장보기.
+
+외부 연결(카카오·Apple·RevenueCat·Claude)은 가짜로 바꾸고, 테스트용 작은 메뉴 카탈로그를 써요.
+모든 변경은 테스트가 끝나면 되돌려요 (conftest.db_session).
+"""
+
+import json
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import func, select, text, update
+
+from app.db import get_session
+from app.main import create_app
+from app.models import Dish as DishRow
+from app.models import DishIngredient, Food, FoodAllergen, LlmCall, Plan, UsageCounter
+from app.planner import llm as llm_mod
+from app.planner.catalog import load_dishes
+from app.planner.llm import LLMResult
+from app.planner.llm_prompt import DayPick, MealPick, WeekPick
+from app.services.plans import PlanEnv
+from app.services.revenuecat import EntitlementState
+from app.services.usage import today_kst
+
+WEBHOOK_SECRET = "test-webhook-secret"
+
+# (이름, 역할, kcal, 단백질, 탄수화물, 지방, 재료[(재료 키, g)], 태그)
+DISHES = [
+    ("테스트 흰밥", "staple", 300, 5, 66, 1, [("rice", 90)], []),
+    ("테스트 현미밥", "staple", 320, 7, 68, 2, [("rice", 95)], []),
+    ("테스트 잡곡밥", "staple", 290, 6, 62, 2, [("rice", 85)], []),
+    ("테스트 보리밥", "staple", 310, 6, 67, 1, [("rice", 92)], []),
+    ("테스트 흑미밥", "staple", 305, 6, 65, 2, [("rice", 90)], []),
+    ("테스트 콩밥", "staple", 330, 9, 64, 3, [("rice", 85), ("tofu", 20)], []),
+    ("테스트 제육볶음", "main", 380, 30, 14, 22, [("pork", 120), ("soy", 10)], []),
+    ("테스트 두부조림", "main", 220, 18, 10, 12, [("tofu", 150), ("soy", 10)], []),
+    ("테스트 계란말이", "main", 240, 16, 4, 17, [("egg", 120)], []),
+    ("테스트 닭가슴살구이", "main", 260, 40, 3, 9, [("chicken", 150)], []),
+    ("테스트 돼지수육", "main", 330, 28, 2, 23, [("pork", 110)], []),
+    ("테스트 두부스테이크", "main", 280, 24, 12, 15, [("tofu", 180)], []),
+    ("테스트 시금치나물", "side", 70, 4, 7, 3, [("spinach", 80), ("soy", 5)], []),
+    ("테스트 콩나물무침", "side", 55, 4, 6, 2, [("spinach", 60)], []),
+    ("테스트 두부부침", "side", 140, 10, 4, 9, [("tofu", 90)], []),
+    ("테스트 계란찜", "side", 110, 9, 2, 7, [("egg", 80)], []),
+    ("테스트 무생채", "side", 45, 1, 9, 1, [("spinach", 50)], []),
+    ("테스트 닭가슴살샐러드", "side", 150, 22, 6, 4, [("chicken", 90), ("spinach", 40)], []),
+    ("테스트 된장국", "soup", 90, 7, 8, 3, [("tofu", 50), ("soy", 8)], []),
+    ("테스트 시금치국", "soup", 70, 5, 6, 3, [("spinach", 60)], []),
+    ("테스트 돼지고기김치찌개", "soup", 180, 14, 8, 10, [("pork", 60)], []),
+    ("테스트 제육덮밥", "one_dish", 650, 32, 85, 20, [("rice", 100), ("pork", 120)], []),
+    ("테스트 닭가슴살비빔밥", "one_dish", 560, 38, 80, 10, [("rice", 100), ("chicken", 110)], []),
+    ("테스트 두부덮밥", "one_dish", 520, 24, 82, 11, [("rice", 100), ("tofu", 150)], []),
+    ("테스트 돼지국밥", "one_dish", 600, 30, 70, 18, [("rice", 100), ("pork", 90)], []),
+    ("테스트 닭죽", "one_dish", 450, 28, 65, 7, [("rice", 70), ("chicken", 80)], []),
+]
+FOODS = {
+    "rice": ("테스트쌀_백미", "grain", False, None),
+    "pork": ("테스트돼지고기_앞다리", "meat", False, None),
+    "tofu": ("테스트두부", "dairy_egg", False, "soybean"),
+    "egg": ("테스트달걀", "dairy_egg", False, "egg"),
+    "chicken": ("테스트닭고기_가슴살", "meat", False, "chicken"),
+    "spinach": ("테스트시금치", "veg", False, None),
+    "soy": ("테스트간장", "sauce", True, "soybean"),
+}
+AISLES = [
+    ("veg", "채소·과일", 1),
+    ("meat", "정육·계란", 2),
+    ("seafood", "수산", 3),
+    ("dairy_egg", "두부·유제품", 4),
+    ("grain", "곡물·면", 5),
+    ("sauce", "양념·소스", 6),
+    ("frozen", "냉동", 7),
+    ("etc", "기타", 8),
+]
+
+
+@pytest.fixture
+async def catalog(db_session):
+    """테스트 메뉴를 DB에 넣고 id 목록을 돌려줘요."""
+    for code, name, sort in AISLES:
+        await db_session.execute(
+            text(
+                "INSERT INTO aisles(code, name_ko, sort) VALUES (:c, :n, :s) "
+                "ON CONFLICT (code) DO NOTHING"
+            ),
+            {"c": code, "n": name, "s": sort},
+        )
+    food_ids = {}
+    for key, (name, aisle, pantry, allergen) in FOODS.items():
+        f = Food(name_ko=name, aisle_code=aisle, is_pantry=pantry, source="own")
+        db_session.add(f)
+        await db_session.flush()
+        food_ids[key] = f.id
+        if allergen:
+            db_session.add(FoodAllergen(food_id=f.id, allergen_code=allergen))
+    dish_ids = []
+    for n, (name, role, kcal, p, c, f, ings, tags) in enumerate(DISHES):
+        d = DishRow(
+            name_ko=name,
+            slot_role=role,
+            cuisine="korean",
+            serving_g=sum(g for _, g in ings),
+            kcal=kcal,
+            protein_g=p,
+            carb_g=c,
+            fat_g=f,
+            portion_min=0.5,
+            portion_max=1.5,
+            tags=tags,
+            status="reviewed",
+            source="own",
+            source_ref=f"api-test-{n}",
+        )
+        db_session.add(d)
+        await db_session.flush()
+        dish_ids.append(d.id)
+        for key, grams in ings:
+            db_session.add(
+                DishIngredient(dish_id=d.id, food_id=food_ids[key], grams_per_serving=grams)
+            )
+    await db_session.flush()
+    by_name = {row[0]: i for row, i in zip(DISHES, dish_ids, strict=True)}
+    return {"dish_ids": dish_ids, "food_ids": food_ids, "by_name": by_name}
+
+
+class FakeVerifier:
+    def __init__(self, prefix: str) -> None:
+        self.prefix = prefix
+
+    async def verify(self, token: str) -> str:
+        if token == "bad":
+            from app.api.errors import unauthorized
+
+            raise unauthorized("확인하지 못했어요")
+        return f"{self.prefix}-{token}"
+
+
+class FakeRevenueCat:
+    def __init__(self) -> None:
+        self.state: EntitlementState | None = None
+
+    async def fetch(self, app_user_id: str):
+        return self.state
+
+
+class RolePickLLM:
+    """사용자 메시지의 날짜·끼니에 맞춰 테스트 카탈로그에서 끼니 틀대로 골라 주는 가짜 AI."""
+
+    model = "fake-llm"
+
+    def __init__(self, dishes) -> None:
+        self.by_role = {}
+        for d in dishes:
+            self.by_role.setdefault(d.slot_role, []).append(d.id)
+
+    async def complete(self, system, user, schema, *, cache_system=True):
+        req = json.loads(user)
+        banned = set(req["banned_dish_ids"])
+        pools = {r: [i for i in ids if i not in banned] for r, ids in self.by_role.items()}
+        days = []
+        n = 0
+        for d in req["dates"]:
+            meals = []
+            for s in req["slots"]:
+                k = n // 2
+                if n % 2 == 0:  # 밥 + 주반찬 + 곁반찬
+                    pick = [pools[r][k % len(pools[r])] for r in ("staple", "main", "side")]
+                else:  # 한 그릇 요리
+                    pick = [pools["one_dish"][k % len(pools["one_dish"])]]
+                meals.append(MealPick(slot_index=s["slot_index"], dish_ids=pick))
+                n += 1
+            days.append(DayPick(date=d, meals=meals))
+        return LLMResult(
+            status=llm_mod.OK,
+            model=self.model,
+            parsed=WeekPick(days=days),
+            input_tokens=10,
+            output_tokens=5,
+            cache_read_tokens=8,
+            latency_ms=1,
+        )
+
+
+class Api:
+    def __init__(self, client, env, rc) -> None:
+        self.c = client
+        self.env = env
+        self.rc = rc
+        self.pending = []
+
+    async def run_pending(self) -> None:
+        while self.pending:
+            await self.pending.pop(0)
+
+    async def login(self, token: str = "u1") -> dict:
+        r = await self.c.post("/v1/auth/kakao", json={"access_token": token})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        self.c.headers["Authorization"] = f"Bearer {body['access_token']}"
+        return body
+
+    async def setup_profile(self, **overrides) -> None:
+        for kind in ("terms", "privacy", "sensitive"):
+            r = await self.c.post(
+                "/v1/me/consents", json={"type": kind, "version": "1", "agreed": True}
+            )
+            assert r.status_code == 204
+        profile = {
+            "kcal": 1800,
+            "protein_g": 110,
+            "carb_g": 200,
+            "fat_g": 55,
+            "meals_per_day": 2,
+            "household_size": 2,
+            "allergen_codes": ["egg"],
+        }
+        profile.update(overrides)
+        r = await self.c.put("/v1/me/profile", json=profile)
+        assert r.status_code == 200, r.text
+
+    async def make_plan(self, period="week") -> dict:
+        start = today_kst().isoformat()
+        r = await self.c.post("/v1/plans", json={"period": period, "start_date": start})
+        assert r.status_code == 202, r.text
+        await self.run_pending()
+        r = await self.c.get(f"/v1/plans/{r.json()['plan_id']}")
+        assert r.status_code == 200
+        return r.json()
+
+
+@pytest.fixture
+async def api(db_session, catalog, monkeypatch):
+    from pydantic import SecretStr
+
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "revenuecat_webhook_auth", SecretStr(WEBHOOK_SECRET))
+    app = create_app()
+
+    async def same_session():
+        yield db_session
+
+    @asynccontextmanager
+    async def session_factory():
+        yield db_session
+
+    async def test_catalog(session):
+        return list((await load_dishes(session, catalog["dish_ids"])).values())
+
+    holder = {}
+    env = PlanEnv(
+        session_factory=session_factory,
+        catalog_loader=test_catalog,
+        llm_factory=None,
+        spawn=lambda coro: holder["api"].pending.append(coro),
+    )
+    rc = FakeRevenueCat()
+    app.dependency_overrides[get_session] = same_session
+    app.state.plan_env = env
+    app.state.verifiers = {"kakao": FakeVerifier("kakao"), "apple": FakeVerifier("apple")}
+    app.state.revenuecat = rc
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        holder["api"] = Api(client, env, rc)
+        yield holder["api"]
+
+
+def all_items(plan):
+    return [i for d in plan["days"] for m in d["meals"] for i in m["items"]]
+
+
+# ── 로그인 ──────────────────────────────────────────────────────────
+
+
+async def test_login_new_then_existing_user(api):
+    first = await api.login("same")
+    again = await api.login("same")
+    assert first["user"]["is_new"] is True
+    assert again["user"]["is_new"] is False
+    assert first["user"]["id"] == again["user"]["id"]
+    r = await api.c.post("/v1/auth/kakao", json={"access_token": "bad"})
+    assert r.status_code == 401
+    assert r.json()["error"]["code"] == "unauthorized"
+
+
+async def test_refresh_rotates_and_reuse_revokes_everything(api):
+    body = await api.login()
+    old = body["refresh_token"]
+    r = await api.c.post("/v1/auth/refresh", json={"refresh_token": old})
+    assert r.status_code == 200
+    new = r.json()["refresh_token"]
+    assert new != old
+    # 이미 쓴 refresh token이 다시 오면 도난으로 보고 모두 폐기해요.
+    r = await api.c.post("/v1/auth/refresh", json={"refresh_token": old})
+    assert r.status_code == 401
+    r = await api.c.post("/v1/auth/refresh", json={"refresh_token": new})
+    assert r.status_code == 401
+
+
+async def test_requires_login_and_error_shape(api):
+    r = await api.c.get("/v1/plans")
+    assert r.status_code == 401
+    assert r.json() == {"error": {"code": "unauthorized", "message": "다시 로그인해 주세요"}}
+    api.c.headers["Authorization"] = "Bearer not-a-jwt"
+    assert (await api.c.get("/v1/plans")).status_code == 401
+
+
+# ── 프로필과 동의 ────────────────────────────────────────────────────
+
+
+async def test_profile_needs_consent_and_safe_target(api):
+    await api.login()
+    assert (await api.c.get("/v1/me/profile")).status_code == 404
+    profile = {"kcal": 2000, "protein_g": 120, "carb_g": 230, "fat_g": 60}
+    r = await api.c.put("/v1/me/profile", json=profile)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "consent_required"
+    await api.c.post("/v1/me/consents", json={"type": "sensitive", "version": "1", "agreed": True})
+    r = await api.c.put("/v1/me/profile", json={**profile, "kcal": 900})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "target_too_low"
+    r = await api.c.put("/v1/me/profile", json={**profile, "allergen_codes": ["unknown"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
+    r = await api.c.put("/v1/me/profile", json={**profile, "workout_time": "evening"})
+    assert r.status_code == 200
+    got = (await api.c.get("/v1/me/profile")).json()
+    assert got["kcal"] == 2000 and got["workout_time"] == "evening"
+
+
+async def test_search_foods_and_dishes(api, catalog):
+    await api.login()
+    r = await api.c.get("/v1/foods/search", params={"q": "테스트두"})
+    assert [f["name"] for f in r.json()] == ["테스트두부"]
+    r = await api.c.get("/v1/dishes/search", params={"q": "테스트", "role": "soup"})
+    assert {d["name"] for d in r.json()} == {
+        "테스트 된장국",
+        "테스트 시금치국",
+        "테스트 돼지고기김치찌개",
+    }
+    egg_roll = catalog["by_name"]["테스트 계란말이"]
+    r = await api.c.get(f"/v1/dishes/{egg_roll}")
+    assert r.status_code == 200
+    assert r.json()["allergens"] == ["egg"]
+    assert (await api.c.get("/v1/dishes/999999999")).status_code == 404
+
+
+# ── 식단 ────────────────────────────────────────────────────────────
+
+
+async def test_full_plan_flow(api, catalog, db_session):
+    await api.login()
+    await api.setup_profile()
+    plan = await api.make_plan()
+    assert plan["status"] == "ready" and plan["generator"] == "rules"
+    assert len(plan["days"]) == 7
+    egg_dishes = {catalog["by_name"]["테스트 계란말이"], catalog["by_name"]["테스트 계란찜"]}
+    items = all_items(plan)
+    assert items and not ({i["dish_id"] for i in items} & egg_dishes)  # 알레르기 메뉴 없음
+    for day in plan["days"]:
+        assert len(day["meals"]) == 2
+        assert all(m["items"] for m in day["meals"])
+
+    # 장보기: 진열대별 묶음 + 집에 있는지 확인 칸(간장), 가족 2명 몫
+    r = await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")
+    assert r.status_code == 200
+    week = r.json()["weeks"][0]
+    assert [p["name"] for p in week["pantry"]] == ["테스트간장"]
+    rice = next(i for a in week["aisles"] for i in a["items"] if i["name"] == "테스트쌀_백미")
+    r = await api.c.patch(
+        f"/v1/plans/{plan['id']}/shopping-list/items/{rice['id']}", json={"checked": True}
+    )
+    assert r.status_code == 204
+
+    # 첫날 첫 끼니를 먹은 걸로 고치기 (직접 입력)
+    day0 = plan["days"][0]
+    meal = day0["meals"][0]
+    r = await api.c.put(
+        f"/v1/plans/{plan['id']}/meals/{meal['id']}",
+        json={
+            "state": "eaten",
+            "items": [
+                {
+                    "custom_name": "편의점 샌드위치",
+                    "kcal": 420,
+                    "protein_g": 18,
+                    "carb_g": 45,
+                    "fat_g": 17,
+                }
+            ],
+        },
+    )
+    assert r.status_code == 200, r.text
+    out = r.json()
+    eaten = out["day"]["meals"][0]
+    assert eaten["state"] == "eaten" and eaten["items"][0]["name"] == "편의점 샌드위치"
+    assert eaten["totals"]["kcal"] == 420
+    assert isinstance(out["shopping_changed"], bool)
+    # 산 쌀 줄은 다시 계산해도 checked가 유지돼요.
+    r = await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")
+    rows = [i for w in r.json()["weeks"] for a in w["aisles"] for i in a["items"]]
+    assert any(i["id"] == rice["id"] and i["checked"] for i in rows)
+
+    # 바꾸기: 둘째 날 저녁의 메뉴 하나
+    meal2 = plan["days"][1]["meals"][1]
+    item = meal2["items"][0]
+    r = await api.c.get(
+        f"/v1/plans/{plan['id']}/meals/{meal2['id']}/alternatives", params={"item_id": item["id"]}
+    )
+    assert r.status_code == 200, r.text
+    alts = r.json()["alternatives"]
+    assert 1 <= len(alts) <= 3
+    assert all(
+        a["dish"]["id"] != item["dish_id"] and a["dish"]["id"] not in egg_dishes for a in alts
+    )
+    r = await api.c.post(
+        f"/v1/plans/{plan['id']}/meals/{meal2['id']}/swap",
+        json={"item_id": item["id"], "dish_id": alts[0]["dish"]["id"]},
+    )
+    assert r.status_code == 200, r.text
+    swapped = r.json()["day"]["meals"][1]
+    assert alts[0]["dish"]["id"] in [i["dish_id"] for i in swapped["items"]]
+
+    # 알레르기 메뉴로는 못 바꿔요.
+    item2 = swapped["items"][0]
+    r = await api.c.post(
+        f"/v1/plans/{plan['id']}/meals/{meal2['id']}/swap",
+        json={"item_id": item2["id"], "dish_id": catalog["by_name"]["테스트 계란말이"]},
+    )
+    assert r.status_code == 422
+
+    # 무료 바꾸기는 하루 3번이에요.
+    await db_session.execute(
+        update(UsageCounter).where(UsageCounter.day == today_kst()).values(swaps=3)
+    )
+    r = await api.c.post(
+        f"/v1/plans/{plan['id']}/meals/{meal2['id']}/swap",
+        json={"item_id": item2["id"], "dish_id": alts[-1]["dish"]["id"]},
+    )
+    assert r.status_code == 429 and r.json()["error"]["code"] == "limit_reached"
+
+    # 무료 식단은 주 1회, 한 달 식단은 유료만
+    start = today_kst().isoformat()
+    r = await api.c.post("/v1/plans", json={"period": "week", "start_date": start})
+    assert r.status_code == 429 and r.json()["error"]["code"] == "limit_reached"
+    r = await api.c.post("/v1/plans", json={"period": "month", "start_date": start})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "premium_required"
+
+    r = await api.c.get("/v1/plans")
+    assert [p["id"] for p in r.json()] == [plan["id"]]
+
+
+async def test_skipped_meal_moves_protein_to_next_day(api):
+    await api.login()
+    await api.setup_profile()
+    plan = await api.make_plan()
+    day0 = plan["days"][0]
+    # 두 끼 모두 건너뛰면 남은 끼니가 없어서 단백질 부족분(최대 30g)을 다음 날로 넘겨요.
+    for meal in day0["meals"]:
+        r = await api.c.put(f"/v1/plans/{plan['id']}/meals/{meal['id']}", json={"state": "skipped"})
+        assert r.status_code == 200
+    carry = r.json()["carry_over"]
+    assert carry["protein_g"] == 30
+    got = (await api.c.get(f"/v1/plans/{plan['id']}")).json()
+    assert got["days"][1]["targets"]["protein_g"] == 140
+    assert got["days"][0]["totals"]["kcal"] == 0
+
+
+async def test_plans_are_private(api):
+    await api.login("owner")
+    await api.setup_profile()
+    plan = await api.make_plan()
+    await api.login("other")
+    assert (await api.c.get(f"/v1/plans/{plan['id']}")).status_code == 404
+    meal = plan["days"][0]["meals"][0]
+    r = await api.c.put(f"/v1/plans/{plan['id']}/meals/{meal['id']}", json={"state": "skipped"})
+    assert r.status_code == 404
+
+
+async def test_ai_plan_needs_ai_consent_and_logs_calls(api, catalog, db_session):
+    dishes = list((await load_dishes(db_session, catalog["dish_ids"])).values())
+    api.env.llm_factory = lambda: RolePickLLM(dishes)
+    await api.login()
+    await api.setup_profile()
+    plan = await api.make_plan()
+    assert plan["generator"] == "rules"  # AI 전송 동의가 없으면 AI를 안 써요
+
+    await api.login("ai-user")
+    await api.c.post(
+        "/v1/me/consents", json={"type": "ai_transfer", "version": "1", "agreed": True}
+    )
+    await api.setup_profile()
+    plan = await api.make_plan()
+    assert plan["generator"] == "llm"
+    calls = await db_session.scalar(
+        select(func.count()).select_from(LlmCall).where(LlmCall.plan_id == plan["id"])
+    )
+    assert calls == 1
+    row = await db_session.get(Plan, plan["id"])
+    assert row.llm_model == "fake-llm"
+
+
+async def test_webhook_turns_on_premium_and_month_plan(api):
+    body = await api.login()
+    user_id = body["user"]["id"]
+    expires = int((datetime.now(UTC) + timedelta(days=30)).timestamp() * 1000)
+    event = {
+        "event": {
+            "type": "INITIAL_PURCHASE",
+            "app_user_id": user_id,
+            "entitlement_ids": ["premium"],
+            "product_id": "monthly",
+            "store": "APP_STORE",
+            "expiration_at_ms": expires,
+        }
+    }
+    r = await api.c.post("/v1/webhooks/revenuecat", json=event, headers={"Authorization": "wrong"})
+    assert r.status_code == 401
+    r = await api.c.post(
+        "/v1/webhooks/revenuecat", json=event, headers={"Authorization": WEBHOOK_SECRET}
+    )
+    assert r.status_code == 200
+    ent = (await api.c.get("/v1/me/entitlements")).json()
+    assert ent["premium"] is True and ent["product_id"] == "monthly"
+
+    await api.setup_profile()
+    start = today_kst().isoformat()
+    r = await api.c.post("/v1/plans", json={"period": "month", "start_date": start})
+    assert r.status_code == 202
+    api.pending.clear()  # 한 달(28일) 생성은 오래 걸려서 여기서는 돌리지 않아요
+
+    event["event"]["type"] = "EXPIRATION"
+    event["event"]["expiration_at_ms"] = int(datetime.now(UTC).timestamp() * 1000) - 1000
+    await api.c.post(
+        "/v1/webhooks/revenuecat", json=event, headers={"Authorization": WEBHOOK_SECRET}
+    )
+    assert (await api.c.get("/v1/me/entitlements")).json()["premium"] is False
+
+
+async def test_entitlement_refresh_reads_store(api):
+    await api.login()
+    api.rc.state = EntitlementState(
+        True, datetime.now(UTC) + timedelta(days=365), "yearly", "PLAY_STORE"
+    )
+    r = await api.c.post("/v1/me/entitlements/refresh")
+    assert r.status_code == 200 and r.json()["premium"] is True
+
+
+async def test_delete_me_removes_everything(api, db_session):
+    body = await api.login()
+    await api.setup_profile()
+    plan = await api.make_plan()
+    r = await api.c.delete("/v1/me")
+    assert r.status_code == 204
+    assert (await api.c.get("/v1/me/profile")).status_code == 401
+    assert await db_session.get(Plan, plan["id"]) is None
+    r = await api.c.post("/v1/auth/refresh", json={"refresh_token": body["refresh_token"]})
+    assert r.status_code == 401
+    # 같은 카카오 계정으로 다시 로그인하면 새 사용자예요.
+    assert (await api.login())["user"]["is_new"] is True
+
+
+async def test_validation_error_shape(api):
+    await api.login()
+    r = await api.c.post("/v1/plans", json={"period": "year", "start_date": "2027-01-01"})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "validation_error"
+    r = await api.c.post("/v1/plans", json={"period": "week", "start_date": "2027-01-01"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "profile_required"
+
+
+async def test_openapi_lists_spec_paths(api):
+    paths = set((await api.c.get("/openapi.json")).json()["paths"])
+    expected = {
+        "/v1/auth/kakao",
+        "/v1/auth/apple",
+        "/v1/auth/refresh",
+        "/v1/me",
+        "/v1/me/profile",
+        "/v1/me/consents",
+        "/v1/me/entitlements",
+        "/v1/me/entitlements/refresh",
+        "/v1/foods/search",
+        "/v1/dishes/search",
+        "/v1/dishes/{dish_id}",
+        "/v1/plans",
+        "/v1/plans/{plan_id}",
+        "/v1/plans/{plan_id}/meals/{meal_id}",
+        "/v1/plans/{plan_id}/meals/{meal_id}/alternatives",
+        "/v1/plans/{plan_id}/meals/{meal_id}/swap",
+        "/v1/plans/{plan_id}/shopping-list",
+        "/v1/plans/{plan_id}/shopping-list/items/{item_id}",
+        "/v1/webhooks/revenuecat",
+        "/health",
+    }
+    assert expected <= paths

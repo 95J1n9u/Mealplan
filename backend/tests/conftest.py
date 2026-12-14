@@ -25,7 +25,10 @@ async def db_session():
         await conn.close()
         await engine.dispose()
         pytest.skip("마이그레이션이 안 돼 있어요: uv run alembic upgrade head")
-    session = AsyncSession(bind=conn, join_transaction_mode="create_savepoint")
+    # 앱의 SessionLocal과 같게 commit 뒤에도 값을 다시 읽지 않아요.
+    session = AsyncSession(
+        bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
     try:
         yield session
     finally:

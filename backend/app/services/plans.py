@@ -1,0 +1,752 @@
+"""식단 저장·읽기·고치기 (DB와 엔진 사이).
+
+- 생성: POST /plans가 plans 행(status = generating)을 만들고, 백그라운드 작업이 엔진을 돌려
+  plan_meals, plan_meal_items, shopping_items를 채운 뒤 ready로 바꿔요. 실패하면 failed예요.
+- 엔진(최적화)은 계산이 무거워서 이벤트 루프를 막지 않게 따로 스레드에서 돌려요.
+- 만든 당시의 목표와 거르기 조건은 plans.targets_snapshot에 저장해요. 나중에 프로필을 바꿔도
+  이미 만든 식단의 고치기·바꾸기는 그 당시 조건으로 해요.
+"""
+
+import asyncio
+import logging
+import random
+import uuid
+from collections import Counter, defaultdict
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Aisle, Food, Plan, Profile, ShoppingItem
+from app.models import PlanMeal as MealRow
+from app.models import PlanMealItem as ItemRow
+from app.planner.ai_week import pick_alternatives, plan_week_ai
+from app.planner.candidates import by_role, filter_candidates
+from app.planner.catalog import ShoppingRefs, load_catalog, load_dishes, load_shopping_refs
+from app.planner.llm import LLMClient
+from app.planner.llm_log import save_llm_call
+from app.planner.optimizer import within_tolerance
+from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
+from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for
+from app.planner.shopping import ShoppingLine, build_shopping_list, needs_for
+from app.planner.templates import day_template
+from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.week import WeekPlan, plan_days
+from app.services import usage
+
+log = logging.getLogger(__name__)
+
+WEEK_DAYS = 7
+MONTH_WEEKS = 4
+ALTERNATIVES = 3
+# 메모 없이 바꿀 때 하루 합계를 직접 풀어 보고 가장 잘 맞는 3개를 골라요.
+ALT_TRIALS = 8
+ALT_POOL = 40
+CUSTOM_ROLE = "custom"
+
+
+# ── 실행 환경 (테스트에서 바꿔 끼워요) ──────────────────────────────────
+
+
+@dataclass
+class PlanEnv:
+    session_factory: Callable[[], AbstractAsyncContextManager[AsyncSession]]
+    # 메뉴 카탈로그 읽기. 테스트는 작은 카탈로그로 바꿔요.
+    catalog_loader: Callable = load_catalog
+    # AI 클라이언트를 새로 만들어요. None이면 AI 없이 규칙 식단만 만들어요.
+    llm_factory: Callable[[], LLMClient] | None = None
+    # 백그라운드 실행. 테스트는 바로 기다려요.
+    spawn: Callable | None = None
+    tasks: set = field(default_factory=set)
+
+    def run_background(self, coro) -> None:
+        if self.spawn is not None:
+            self.spawn(coro)
+            return
+        task = asyncio.create_task(coro)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+
+# ── 스냅샷 (만든 당시 조건) ──────────────────────────────────────────
+
+
+@dataclass
+class Prefs:
+    targets: Targets
+    meals_per_day: int
+    household_size: int
+    allergens: tuple[str, ...]
+    dislike_food_ids: tuple[int, ...]
+    cuisines: tuple[str, ...]
+    ai_allowed: bool
+    premium: bool
+    # 날짜(ISO) → 다음 날로 넘긴 단백질 g
+    carry: dict[str, float]
+
+
+def make_snapshot(profile: Profile, ai_allowed: bool, premium: bool) -> dict:
+    return {
+        "kcal": profile.kcal,
+        "protein_g": profile.protein_g,
+        "carb_g": profile.carb_g,
+        "fat_g": profile.fat_g,
+        "meals_per_day": profile.meals_per_day,
+        "household_size": profile.household_size,
+        "allergen_codes": list(profile.allergen_codes or []),
+        "dislike_food_ids": list(profile.dislike_food_ids or []),
+        "cuisines": list(profile.cuisines or []),
+        "ai_allowed": ai_allowed,
+        "premium": premium,
+        "carry": {},
+    }
+
+
+def prefs_of(plan: Plan) -> Prefs:
+    s = plan.targets_snapshot
+    return Prefs(
+        targets=Targets(s["kcal"], s["protein_g"], s["carb_g"], s["fat_g"]),
+        meals_per_day=s["meals_per_day"],
+        household_size=s.get("household_size", plan.household_size),
+        allergens=tuple(s.get("allergen_codes", [])),
+        dislike_food_ids=tuple(s.get("dislike_food_ids", [])),
+        cuisines=tuple(s.get("cuisines", [])),
+        ai_allowed=bool(s.get("ai_allowed")),
+        premium=bool(s.get("premium")),
+        carry=dict(s.get("carry", {})),
+    )
+
+
+def day_targets(prefs: Prefs, d: date) -> Targets:
+    t = prefs.targets
+    return Targets(t.kcal, t.protein + prefs.carry.get(d.isoformat(), 0.0), t.carb, t.fat)
+
+
+def allowed_dishes(catalog: list[Dish], prefs: Prefs) -> list[Dish]:
+    return filter_candidates(
+        catalog,
+        allergens=prefs.allergens,
+        dislike_food_ids=prefs.dislike_food_ids,
+        cuisines=prefs.cuisines,
+    )
+
+
+# ── 생성 ────────────────────────────────────────────────────────────
+
+
+async def generate_plan(env: PlanEnv, plan_id: uuid.UUID) -> None:
+    """백그라운드 작업: 식단을 만들어 저장해요. 어떤 오류든 status = failed로 끝내요."""
+    async with env.session_factory() as session:
+        plan = await session.get(Plan, plan_id)
+        if plan is None:
+            return
+        try:
+            await _generate(env, session, plan)
+            plan.status = "ready"
+            await session.commit()
+        except Exception as e:  # noqa: BLE001 - 사용자에게는 failed만 보여 줘요
+            log.error("식단 생성 실패 plan=%s: %s", plan_id, type(e).__name__)
+            await session.rollback()
+            plan = await session.get(Plan, plan_id)
+            if plan is not None:
+                plan.status = "failed"
+                await session.commit()
+
+
+async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
+    prefs = prefs_of(plan)
+    catalog = await env.catalog_loader(session)
+    allowed = allowed_dishes(catalog, prefs)
+    recent = await _recent_dish_ids(session, plan)
+    leftovers = await _leftover_names(session, plan) if prefs.premium else ()
+    weeks = MONTH_WEEKS if plan.period == "month" else 1
+    use_ai = env.llm_factory is not None and prefs.ai_allowed
+
+    def run_all() -> list[tuple[WeekPlan, object]]:
+        """스레드에서 돌려요. AI 클라이언트도 이 스레드의 이벤트 루프에서 만들어요."""
+
+        async def inner():
+            llm = env.llm_factory() if use_ai else None
+            out = []
+            recent_ids = list(recent)
+            for w in range(weeks):
+                start = plan.start_date + timedelta(days=WEEK_DAYS * w)
+                seed = seed_for(plan.user_id, start)
+                if llm is not None:
+                    r = await plan_week_ai(
+                        llm,
+                        catalog=catalog,
+                        allowed=allowed,
+                        targets=prefs.targets,
+                        meals_per_day=prefs.meals_per_day,
+                        start_date=start,
+                        seed=seed,
+                        banned_allergens=prefs.allergens,
+                        cuisines=prefs.cuisines,
+                        recent_ids=tuple(recent_ids),
+                        leftover_foods=tuple(leftovers) if w == 0 else (),
+                        request_note=plan.request_note or "",
+                    )
+                    out.append((r.plan, r.call))
+                    week = r.plan
+                else:
+                    week = plan_days(
+                        allowed,
+                        prefs.targets,
+                        prefs.meals_per_day,
+                        start,
+                        seed,
+                        recent_ids=tuple(recent_ids),
+                    )
+                    out.append((week, None))
+                recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
+            return out
+
+        return asyncio.run(inner())
+
+    results = await asyncio.to_thread(run_all)
+    for week, call in results:
+        if call is not None:
+            await save_llm_call(session, call, plan.id)
+            await usage.count_llm_call(session, plan.user_id)
+        await _save_week(session, plan, week)
+    gens = {week.generator for week, _ in results}
+    plan.generator = "llm" if "llm" in gens else "rules"
+    if plan.generator == "llm" and env.llm_factory is not None:
+        plan.llm_model = next((c.model for _, c in results if c is not None), None)
+    await session.flush()
+    await sync_shopping(session, plan)
+
+
+async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]:
+    """바로 앞 식단(같은 사용자, ready)의 메뉴. 최근에 나온 메뉴는 덜 고르게 해요."""
+    prev = (
+        await session.execute(
+            select(Plan.id)
+            .where(Plan.user_id == plan.user_id, Plan.id != plan.id, Plan.status == "ready")
+            .order_by(Plan.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if prev is None:
+        return ()
+    rows = await session.execute(
+        select(ItemRow.dish_id)
+        .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
+        .where(MealRow.plan_id == prev, ItemRow.dish_id.is_not(None))
+    )
+    return tuple({r[0] for r in rows})
+
+
+async def _leftover_names(session: AsyncSession, plan: Plan) -> list[str]:
+    """유료: 앞 식단에서 사고 남은 재료를 AI에 넘겨 먼저 쓰게 해요."""
+    prev = (
+        await session.execute(
+            select(Plan.id)
+            .where(Plan.user_id == plan.user_id, Plan.id != plan.id, Plan.status == "ready")
+            .order_by(Plan.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if prev is None:
+        return []
+    rows = await session.execute(
+        select(Food.name_ko)
+        .join(ShoppingItem, ShoppingItem.food_id == Food.id)
+        .where(ShoppingItem.plan_id == prev, ShoppingItem.status == "leftover")
+    )
+    return sorted({r[0].split("_")[0] for r in rows})[:20]
+
+
+async def _save_week(session: AsyncSession, plan: Plan, week: WeekPlan) -> None:
+    for di, day in enumerate(week.days):
+        d = week.date_of(di)
+        for meal in day.meals:
+            row = MealRow(
+                plan_id=plan.id,
+                date=d,
+                slot_index=meal.slot_index,
+                slot_label=meal.label,
+                state="locked" if meal.state == "locked" else "planned",
+                totals=_nutrition(meal.macros),
+            )
+            session.add(row)
+            await session.flush()
+            for item in meal.items:
+                session.add(_item_row(row.id, item))
+    await session.flush()
+
+
+def _item_row(meal_id: int, item: PlanItem) -> ItemRow:
+    m = item.macros
+    d = item.dish
+    return ItemRow(
+        plan_meal_id=meal_id,
+        dish_id=d.id if d.id > 0 else None,
+        custom_name=d.name if d.id <= 0 else None,
+        portion=item.portion,
+        grams=round(d.serving_g * item.portion, 1) if d.serving_g else None,
+        kcal=round(m.kcal, 1),
+        protein_g=round(m.protein, 1),
+        carb_g=round(m.carb, 1),
+        fat_g=round(m.fat, 1),
+    )
+
+
+def _nutrition(m: Macros) -> dict:
+    r = m.rounded()
+    return {"kcal": r.kcal, "protein_g": r.protein, "carb_g": r.carb, "fat_g": r.fat}
+
+
+# ── 하루 읽기·쓰기 ───────────────────────────────────────────────────
+
+
+@dataclass
+class LoadedDay:
+    date: date
+    day: PlanDay
+    meal_rows: list[MealRow]
+    # PlanItem → DB 행 (같은 순서)
+    item_rows: dict[int, list[ItemRow]]
+
+
+async def load_day(session: AsyncSession, plan: Plan, d: date) -> LoadedDay:
+    prefs = prefs_of(plan)
+    specs = day_template(prefs.meals_per_day)
+    meal_rows = list(
+        (
+            await session.execute(
+                select(MealRow)
+                .where(MealRow.plan_id == plan.id, MealRow.date == d)
+                .order_by(MealRow.slot_index)
+            )
+        ).scalars()
+    )
+    items_by_meal: dict[int, list[ItemRow]] = defaultdict(list)
+    if meal_rows:
+        for row in (
+            await session.execute(
+                select(ItemRow)
+                .where(ItemRow.plan_meal_id.in_([m.id for m in meal_rows]))
+                .order_by(ItemRow.id)
+            )
+        ).scalars():
+            items_by_meal[row.plan_meal_id].append(row)
+    dishes = await load_dishes(
+        session, [i.dish_id for rows in items_by_meal.values() for i in rows if i.dish_id]
+    )
+    meals = []
+    for m in meal_rows:
+        spec = specs[m.slot_index] if m.slot_index < len(specs) else None
+        meal = PlanMeal(
+            slot_index=m.slot_index,
+            label=m.slot_label,
+            kcal_share=spec.kcal_share if spec else 0.0,
+            state=m.state,
+        )
+        for row in items_by_meal[m.id]:
+            meal.items.append(_plan_item(row, dishes))
+        meals.append(meal)
+    day = PlanDay(meals=meals, targets=day_targets(prefs, d))
+    return LoadedDay(d, day, meal_rows, {m.id: items_by_meal[m.id] for m in meal_rows})
+
+
+def _plan_item(row: ItemRow, dishes: dict[int, Dish]) -> PlanItem:
+    if row.dish_id is not None and row.dish_id in dishes:
+        return PlanItem(dish=dishes[row.dish_id], portion=row.portion)
+    # 직접 입력한 메뉴(또는 영양값이 없어진 메뉴)는 저장된 숫자 그대로, 양은 바꾸지 않아요.
+    per = Macros(row.kcal, row.protein_g, row.carb_g, row.fat_g).scaled(1 / (row.portion or 1))
+    dish = Dish(
+        id=-row.id,
+        name=row.custom_name or "직접 입력",
+        slot_role=CUSTOM_ROLE,
+        per_serving=per,
+        serving_g=(row.grams / row.portion) if row.grams and row.portion else None,
+    )
+    return PlanItem(dish=dish, portion=row.portion, fixed=True)
+
+
+async def write_day(session: AsyncSession, loaded: LoadedDay) -> None:
+    """PlanDay의 메뉴·양을 DB 행에 다시 써요.
+
+    항목 행은 순서대로 고쳐 써서 항목 번호(item id)가 바뀌지 않아요 (바꾸기 뒤에도 같은 번호).
+    항목 수가 줄면 남는 행을 지우고, 늘면 새 행을 만들어요.
+    """
+    for meal, row in zip(loaded.day.meals, loaded.meal_rows, strict=True):
+        row.state = meal.state
+        row.totals = _nutrition(meal_macros(meal))
+        old_rows = loaded.item_rows.get(row.id, [])
+        for old, item in zip(old_rows, meal.items, strict=False):
+            new = _item_row(row.id, item)
+            for col in ITEM_COLUMNS:
+                setattr(old, col, getattr(new, col))
+        extra = [r.id for r in old_rows[len(meal.items) :]]
+        if extra:
+            await session.execute(delete(ItemRow).where(ItemRow.id.in_(extra)))
+        for item in meal.items[len(old_rows) :]:
+            session.add(_item_row(row.id, item))
+    await session.flush()
+
+
+ITEM_COLUMNS = (
+    "dish_id",
+    "custom_name",
+    "portion",
+    "grams",
+    "kcal",
+    "protein_g",
+    "carb_g",
+    "fat_g",
+)
+
+
+def meal_macros(meal: PlanMeal) -> Macros:
+    return Macros() if meal.state == "skipped" else meal.macros
+
+
+def day_macros(day: PlanDay) -> Macros:
+    total = Macros()
+    for meal in day.meals:
+        total = total + meal_macros(meal)
+    return total
+
+
+def day_ok(day: PlanDay) -> bool:
+    return within_tolerance(day_macros(day), day.targets)
+
+
+# ── 먹은 걸로 고치기 ─────────────────────────────────────────────────
+
+
+@dataclass
+class UpdateResult:
+    loaded: LoadedDay
+    carry_date: date | None
+    carry_g: float
+    shopping_changed: bool
+
+
+async def update_meal(
+    session: AsyncSession,
+    plan: Plan,
+    meal_row: MealRow,
+    state: str,
+    new_items: list[PlanItem] | None,
+) -> UpdateResult:
+    loaded = await load_day(session, plan, meal_row.date)
+    meal = next(m for m in loaded.day.meals if m.slot_index == meal_row.slot_index)
+    meal.state = state
+    if new_items is not None:
+        meal.items = new_items
+    for item in meal.items:
+        # 먹은 끼니는 사용자가 적은 양 그대로예요.
+        item.fixed = item.fixed or state == "eaten"
+    result = await asyncio.to_thread(rebalance_day, loaded.day)
+    await write_day(session, loaded)
+
+    # 단백질이 모자라면 다음 날 목표에 넘기고 다음 날을 다시 맞춰요.
+    prefs = prefs_of(plan)
+    next_date = meal_row.date + timedelta(days=1)
+    in_plan = next_date < plan.start_date + timedelta(days=plan.days)
+    carry = result.carry_protein_g if in_plan else 0.0
+    key = next_date.isoformat()
+    if in_plan and prefs.carry.get(key, 0.0) != carry:
+        snapshot = dict(plan.targets_snapshot)
+        snapshot["carry"] = (
+            {**prefs.carry, key: carry}
+            if carry
+            else {k: v for k, v in prefs.carry.items() if k != key}
+        )
+        plan.targets_snapshot = snapshot
+        await session.flush()
+        nxt = await load_day(session, plan, next_date)
+        await asyncio.to_thread(rebalance_day, nxt.day)
+        await write_day(session, nxt)
+    changed = await sync_shopping(session, plan, weeks={_week_of(plan, meal_row.date)})
+    return UpdateResult(loaded, next_date if carry else None, carry, changed)
+
+
+def carry_message(carry_g: float) -> str:
+    return (
+        f"오늘 단백질이 {carry_g:.0f}g 부족해서 내일 목표에 더했어요 "
+        f"(최대 {MAX_PROTEIN_CARRY_G:.0f}g)"
+    )
+
+
+# ── 바꾸기 ──────────────────────────────────────────────────────────
+
+
+@dataclass
+class Alternative:
+    dish: Dish
+    portion: float
+    totals: Macros
+    ok: bool
+
+
+async def alternatives(
+    env: PlanEnv,
+    session: AsyncSession,
+    plan: Plan,
+    meal_row: MealRow,
+    item_row: ItemRow,
+    note: str | None,
+) -> list[Alternative]:
+    prefs = prefs_of(plan)
+    loaded = await load_day(session, plan, meal_row.date)
+    meal_i = [m.id for m in loaded.meal_rows].index(meal_row.id)
+    item_i = [r.id for r in loaded.item_rows[meal_row.id]].index(item_row.id)
+    current = loaded.day.meals[meal_i].items[item_i].dish
+    role = current.slot_role if current.slot_role != CUSTOM_ROLE else "main"
+
+    catalog = await env.catalog_loader(session)
+    allowed = allowed_dishes(catalog, prefs)
+    used_today = {i.dish.id for m in loaded.day.meals for i in m.items}
+    week_counts = await _week_counts(session, plan, meal_row.date)
+    picker = RulePicker(
+        by_role(allowed),
+        random.Random(seed_for(plan.user_id, meal_row.date) + item_row.id),
+        recent_ids=(),
+    )
+    picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
+    pool = [d for d in picker.sample(role, ALT_POOL) if d.id not in used_today]
+
+    if note and note.strip() and env.llm_factory is not None and prefs.ai_allowed:
+        llm = env.llm_factory()
+        picked, call = await pick_alternatives(llm, current, note, pool)
+        await save_llm_call(session, call, plan.id)
+        await usage.count_llm_call(session, plan.user_id)
+        trials = picked
+    else:
+        trials = pool[:ALT_TRIALS]
+
+    def try_all() -> list[Alternative]:
+        out = []
+        for dish in trials:
+            day = _copy_day(loaded.day)
+            day.meals[meal_i].items[item_i] = PlanItem(dish=dish)
+            rebalance_day(day)
+            totals = day_macros(day)
+            portion = day.meals[meal_i].items[item_i].portion
+            out.append(Alternative(dish, portion, totals, within_tolerance(totals, day.targets)))
+        return out
+
+    results = await asyncio.to_thread(try_all)
+    if not (note and note.strip()):
+        t = loaded.day.targets
+        results.sort(key=lambda a: (not a.ok, abs(a.totals.kcal - t.kcal) / max(t.kcal, 1)))
+    return results[:ALTERNATIVES]
+
+
+async def swap_item(
+    session: AsyncSession, plan: Plan, meal_row: MealRow, item_row: ItemRow, dish: Dish
+) -> tuple[LoadedDay, bool]:
+    loaded = await load_day(session, plan, meal_row.date)
+    meal_i = [m.id for m in loaded.meal_rows].index(meal_row.id)
+    item_i = [r.id for r in loaded.item_rows[meal_row.id]].index(item_row.id)
+    loaded.day.meals[meal_i].items[item_i] = PlanItem(dish=dish)
+    await asyncio.to_thread(rebalance_day, loaded.day)
+    await write_day(session, loaded)
+    changed = await sync_shopping(session, plan, weeks={_week_of(plan, meal_row.date)})
+    return loaded, changed
+
+
+async def check_swap_dish(
+    env: PlanEnv, session: AsyncSession, plan: Plan, meal_row: MealRow, dish_id: int
+) -> Dish | None:
+    """바꿀 메뉴가 이 식단 조건(알레르기 등)에서 쓸 수 있는지, 같은 날·한 주 제한을 지키는지."""
+    prefs = prefs_of(plan)
+    catalog = await env.catalog_loader(session)
+    dish = next((d for d in allowed_dishes(catalog, prefs) if d.id == dish_id), None)
+    if dish is None:
+        return None
+    week_counts = await _week_counts(session, plan, meal_row.date)
+    if week_counts[dish_id] >= MAX_PER_WEEK:
+        return None
+    loaded = await load_day(session, plan, meal_row.date)
+    if any(i.dish.id == dish_id for m in loaded.day.meals for i in m.items):
+        return None
+    return dish
+
+
+def _copy_day(day: PlanDay) -> PlanDay:
+    return PlanDay(
+        meals=[
+            PlanMeal(
+                slot_index=m.slot_index,
+                label=m.label,
+                kcal_share=m.kcal_share,
+                state=m.state,
+                items=[PlanItem(i.dish, i.portion, i.fixed) for i in m.items],
+            )
+            for m in day.meals
+        ],
+        targets=day.targets,
+    )
+
+
+async def _week_counts(session: AsyncSession, plan: Plan, d: date) -> Counter[int]:
+    w = _week_of(plan, d)
+    start = plan.start_date + timedelta(days=WEEK_DAYS * w)
+    rows = await session.execute(
+        select(ItemRow.dish_id)
+        .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
+        .where(
+            MealRow.plan_id == plan.id,
+            MealRow.date >= start,
+            MealRow.date < start + timedelta(days=WEEK_DAYS),
+            ItemRow.dish_id.is_not(None),
+        )
+    )
+    return Counter(r[0] for r in rows)
+
+
+def _week_of(plan: Plan, d: date) -> int:
+    return (d - plan.start_date).days // WEEK_DAYS
+
+
+# ── 장보기 ──────────────────────────────────────────────────────────
+
+
+async def sync_shopping(session: AsyncSession, plan: Plan, weeks: set[int] | None = None) -> bool:
+    """식단의 재료 필요량을 다시 계산해 shopping_items에 반영해요. 바뀐 게 있으면 True.
+
+    - 안 산 줄(checked = false): 수량을 새 필요량에 맞추고, 0이 되면 not_needed
+    - 산 줄(checked = true): 수량은 그대로, 남는 양을 leftover_g에 적고 남으면 leftover
+    - 산 양보다 더 필요해지면 모자란 만큼 안 산 줄을 늘리거나 새로 만들어요
+    """
+    prefs = prefs_of(plan)
+    n_weeks = max(1, plan.days // WEEK_DAYS)
+    weeks = weeks if weeks is not None else set(range(n_weeks))
+    rows = await session.execute(
+        select(MealRow.date, ItemRow.dish_id, ItemRow.portion)
+        .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
+        .where(
+            MealRow.plan_id == plan.id,
+            MealRow.state != "skipped",
+            ItemRow.dish_id.is_not(None),
+        )
+    )
+    items_by_week: dict[int, list[tuple[int, float]]] = defaultdict(list)
+    for d, dish_id, portion in rows:
+        items_by_week[_week_of(plan, d)].append((dish_id, portion))
+    refs = await load_shopping_refs(
+        session, [i for w in weeks for i, _ in items_by_week.get(w, [])]
+    )
+
+    changed = False
+    for w in sorted(weeks):
+        needs = needs_for(items_by_week.get(w, []), refs.ingredients, prefs.household_size)
+        existing = list(
+            (
+                await session.execute(
+                    select(ShoppingItem)
+                    .where(ShoppingItem.plan_id == plan.id, ShoppingItem.week_index == w)
+                    .order_by(ShoppingItem.id)
+                )
+            ).scalars()
+        )
+        missing = {r.food_id for r in existing} - set(refs.foods)
+        if missing:
+            more = await load_shopping_refs_foods(session, missing)
+            refs.foods.update(more)
+        by_food: dict[int, list[ShoppingItem]] = defaultdict(list)
+        for r in existing:
+            by_food[r.food_id].append(r)
+        for food_id in set(needs) | set(by_food):
+            if food_id not in refs.foods:
+                continue
+            changed |= _sync_food(
+                session, plan, w, food_id, needs.get(food_id, 0.0), by_food[food_id], refs
+            )
+    await session.flush()
+    return changed
+
+
+async def load_shopping_refs_foods(session: AsyncSession, food_ids: set[int]):
+    from app.planner.shopping import FoodInfo
+
+    return {
+        f.id: FoodInfo(id=f.id, name=f.name_ko, aisle_code=f.aisle_code, is_pantry=f.is_pantry)
+        for f in (await session.execute(select(Food).where(Food.id.in_(food_ids)))).scalars()
+    }
+
+
+def _line(food_id: int, need: float, refs: ShoppingRefs) -> ShoppingLine | None:
+    lines = build_shopping_list(
+        {food_id: need}, refs.foods, refs.purchase_units, refs.count_units, refs.aisle_order
+    )
+    return lines[0] if lines else None
+
+
+def _bought_g(row: ShoppingItem) -> float:
+    """산 줄이 실제로 산 양(g). 체크할 때의 필요량 + 남는 양이에요."""
+    return row.need_g + (row.leftover_g or 0.0)
+
+
+def _set(row: ShoppingItem, **values) -> bool:
+    changed = False
+    for k, v in values.items():
+        if isinstance(v, float):
+            v = round(v, 1)
+        if getattr(row, k) != v:
+            setattr(row, k, v)
+            changed = True
+    return changed
+
+
+def _sync_food(
+    session: AsyncSession,
+    plan: Plan,
+    week: int,
+    food_id: int,
+    need: float,
+    rows: list[ShoppingItem],
+    refs: ShoppingRefs,
+) -> bool:
+    food = refs.foods[food_id]
+    changed = False
+    remaining = need
+    checked = [r for r in rows if r.checked]
+    unchecked = [r for r in rows if not r.checked]
+    for r in checked:
+        bought = _bought_g(r)
+        use = min(bought, max(remaining, 0.0))
+        remaining -= use
+        leftover = bought - use
+        changed |= _set(
+            r,
+            need_g=float(use),
+            leftover_g=float(leftover),
+            status="leftover" if leftover > 0.05 and not food.is_pantry else "needed",
+        )
+    line = _line(food_id, remaining, refs) if remaining > 0.05 else None
+    if line is None:
+        for r in unchecked:
+            changed |= _set(
+                r, need_g=0.0, buy_label=None, buy_qty=None, leftover_g=None, status="not_needed"
+            )
+        return changed
+    values = {
+        "need_g": float(line.need_g),
+        "buy_label": line.buy_label,
+        "buy_qty": float(line.buy_qty) if line.buy_qty is not None else None,
+        "leftover_g": float(line.leftover_g) if line.leftover_g is not None else None,
+        "status": "needed",
+        "aisle_code": line.aisle_code,
+    }
+    if unchecked:
+        changed |= _set(unchecked[0], **values)
+        for r in unchecked[1:]:
+            changed |= _set(r, need_g=0.0, buy_label=None, buy_qty=None, status="not_needed")
+    else:
+        session.add(ShoppingItem(plan_id=plan.id, week_index=week, food_id=food_id, **values))
+        changed = True
+    return changed
+
+
+async def aisle_names(session: AsyncSession) -> dict[str, tuple[str, int]]:
+    return {a.code: (a.name_ko, a.sort) for a in (await session.execute(select(Aisle))).scalars()}

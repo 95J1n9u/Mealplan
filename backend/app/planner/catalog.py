@@ -23,9 +23,20 @@ class ShoppingRefs:
 
 
 async def load_catalog(session: AsyncSession) -> list[Dish]:
-    rows = (
-        (await session.execute(select(DishRow).where(DishRow.status == "reviewed"))).scalars().all()
-    )
+    """식단에 쓸 수 있는 메뉴 (status = reviewed)."""
+    return await _load(session, DishRow.status == "reviewed")
+
+
+async def load_dishes(session: AsyncSession, ids: Iterable[int]) -> dict[int, Dish]:
+    """저장된 식단의 메뉴를 id로 읽어요 (상태와 관계없이)."""
+    ids = list(set(ids))
+    if not ids:
+        return {}
+    return {d.id: d for d in await _load(session, DishRow.id.in_(ids))}
+
+
+async def _load(session: AsyncSession, where) -> list[Dish]:
+    rows = (await session.execute(select(DishRow).where(where))).scalars().all()
     ids = [r.id for r in rows]
     foods: dict[int, set[int]] = defaultdict(set)
     for dish_id, food_id in await session.execute(
@@ -68,6 +79,7 @@ async def load_catalog(session: AsyncSession) -> list[Dish]:
             allergens=frozenset(allergens[r.id]),
             tags=frozenset(r.tags or []),
             main_foods=tuple(main_foods[r.id]),
+            serving_g=r.serving_g,
         )
         for r in rows
         if r.slot_role and r.kcal

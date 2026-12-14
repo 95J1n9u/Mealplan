@@ -45,11 +45,15 @@ class RulePicker:
     # ── 하루 제안 ────────────────────────────────────────────────────
 
     def usable_patterns(self, kind: str) -> list[Pattern]:
+        """꼭 들어가야 하는 역할마다 이번 주에 아직 쓸 수 있는 메뉴가 있는 끼니 틀만 골라요."""
         return [
             p
             for p in patterns_for(kind)
-            if all(lo == 0 or self.by_role.get(role) for role, lo, _ in p)
+            if all(lo == 0 or self._available(role) for role, lo, _ in p)
         ]
+
+    def _available(self, role: str) -> bool:
+        return any(self.week_counts[d.id] < MAX_PER_WEEK for d in self.by_role.get(role, []))
 
     def propose_day(self, specs: tuple[SlotSpec, ...]) -> tuple[list[PlanMeal], list[Choice]]:
         """빈 끼니들과, 끼니 자리마다 후보 메뉴 몇 개를 만들어요. 최적화가 그중에서 골라요."""

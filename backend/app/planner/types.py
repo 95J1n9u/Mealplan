@@ -49,6 +49,8 @@ class Dish:
     tags: frozenset[str] = frozenset()
     # AI 카탈로그에 보여 줄 주재료 이름 (많이 들어가는 순, 양념 제외)
     main_foods: tuple[str, ...] = ()
+    # 1인분 무게(g). 화면에 양(g)을 보여 줄 때 써요.
+    serving_g: float | None = None
 
 
 @dataclass
