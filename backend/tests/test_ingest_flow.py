@@ -8,6 +8,7 @@ from app.ingest.foods_csv import FoodRow
 from app.ingest.loaders import (
     apply_review,
     export_review,
+    import_own_dishes,
     import_reference,
     m1_status,
     parse_recipes,
@@ -142,3 +143,38 @@ async def test_import_parse_review_flow(db_session, tmp_path):
         .all()
     )
     assert {"soybean", "wheat"} <= set(allergens)
+
+
+async def test_import_own_dishes(db_session):
+    s = db_session
+    await upsert_foods(
+        s,
+        [
+            food("T-OWN-TOFU", "테스트두부2", "두류", 84, 9.6, 1.4, 4.6, {"soybean"}),
+            food("T-OWN-RICE", "테스트밥", "곡류", 150, 2.5, 33.0, 0.3),
+        ],
+        "test",
+    )
+    dishes = [
+        {"key": "t-mapo", "name_ko": "테스트 마파두부덮밥", "cuisine": "chinese",
+         "slot_role": "one_dish", "tags": "고단백|덮밥"},
+        {"key": "t-bad", "name_ko": "테스트 없는재료", "slot_role": "main"},
+    ]  # fmt: skip
+    ings = [
+        {"key": "t-mapo", "food_name": "테스트두부2", "grams": "150"},
+        {"key": "t-mapo", "food_name": "테스트밥", "grams": "200"},
+        {"key": "t-bad", "food_name": "없는재료", "grams": "10"},
+    ]
+    report = await import_own_dishes(s, dishes, ings)
+    assert (report.created, report.unknown) == (2, ["t-bad: 없는재료"])
+
+    mapo = await s.scalar(select(Dish).where(Dish.source == "own", Dish.source_ref == "t-mapo"))
+    assert mapo.status == "draft" and mapo.cuisine == "chinese" and mapo.tags == ["고단백", "덮밥"]
+    assert mapo.serving_g == 350 and mapo.kcal == round(84 * 1.5 + 150 * 2, 1)
+    bad = await s.scalar(select(Dish).where(Dish.source_ref == "t-bad"))
+    assert bad.unmatched_parts == ["없는재료 10"]
+
+    # reviewed가 된 메뉴는 다시 넣어도 덮어쓰지 않아요
+    mapo.status = "reviewed"
+    again = await import_own_dishes(s, dishes, ings)
+    assert (again.created, again.updated, again.skipped_not_draft) == (0, 1, 1)

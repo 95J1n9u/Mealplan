@@ -618,3 +618,92 @@ async def m1_status(session: AsyncSession) -> dict[str, int]:
     )
     total_foods = len((await session.execute(select(Food.id))).all())
     return {"foods": total_foods, "reviewed": len(dishes), "reviewed_within_25pct": within}
+
+
+# ── 직접 작성한 메뉴 (data/own_dishes.csv) ──────────────────────────────
+
+
+@dataclass
+class OwnDishReport:
+    created: int = 0
+    updated: int = 0
+    skipped_not_draft: int = 0
+    unknown: list[str] = field(default_factory=list)
+
+
+async def import_own_dishes(
+    session: AsyncSession, dishes: list[dict[str, str]], ingredients: list[dict[str, str]]
+) -> OwnDishReport:
+    """직접 작성한 메뉴(source=own)를 draft로 넣어요. 영양은 재료 g × foods로만 계산해요.
+
+    - dishes: key, name_ko, cuisine, slot_role, prep_minutes, tags, note
+    - ingredients: key, food_name(foods.name_ko와 글자까지 같음), grams(1인분), optional
+    검수가 끝난 메뉴(reviewed·hidden)는 덮어쓰지 않아요.
+    식약처 참고 열량이 없어서 사람 검수가 꼭 필요해요.
+    """
+    names, per100, _ = await _food_maps(session)
+    id_by_name: dict[str, int] = {}
+    for fid in sorted(names):
+        id_by_name.setdefault(names[fid], fid)
+    by_key: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in ingredients:
+        if row.get("key"):
+            by_key[row["key"]].append(row)
+    existing = {
+        d.source_ref: d
+        for d in (await session.execute(select(Dish).where(Dish.source == "own"))).scalars()
+    }
+    report = OwnDishReport()
+    for row in dishes:
+        key, name = row.get("key", ""), row.get("name_ko", "")
+        if not key or not name:
+            continue
+        dish = existing.get(key)
+        if dish is not None and dish.status != "draft":
+            report.skipped_not_draft += 1
+            continue
+        if dish is None:
+            dish = Dish(source="own", source_ref=key)
+            session.add(dish)
+            report.created += 1
+        else:
+            report.updated += 1
+
+        ings: list[tuple[int, float, bool, str]] = []
+        unmatched: list[str] = []
+        for ir in by_key.get(key, []):
+            food_name = ir.get("food_name", "")
+            fid = id_by_name.get(food_name)
+            grams = _num(ir.get("grams"))
+            if fid is None or grams is None or grams <= 0:
+                unmatched.append(f"{food_name} {ir.get('grams', '')}".strip())
+                report.unknown.append(f"{key}: {food_name}")
+                continue
+            optional = ir.get("optional", "") in ("1", "true", "y")
+            ings.append((fid, grams, optional, f"{food_name} {grams:g}g"))
+        totals = sum_ingredients((per100[fid], g) for fid, g, _, _ in ings)
+
+        dish.name_ko = name
+        dish.cuisine = row.get("cuisine") or rp.guess_cuisine(name)
+        dish.slot_role = row.get("slot_role") or None
+        dish.prep_minutes = int(row["prep_minutes"]) if row.get("prep_minutes") else None
+        dish.tags = [t.strip() for t in (row.get("tags") or "").split("|") if t.strip()]
+        dish.review_note = row.get("note") or None
+        dish.serving_g = totals.grams or None
+        dish.kcal = totals.kcal if ings else None
+        dish.protein_g = totals.protein_g if ings else None
+        dish.carb_g = totals.carb_g if ings else None
+        dish.fat_g = totals.fat_g if ings else None
+        dish.unmatched_parts = unmatched
+        dish.status = "draft"
+        await session.flush()
+
+        await session.execute(delete(DishIngredient).where(DishIngredient.dish_id == dish.id))
+        session.add_all(
+            DishIngredient(
+                dish_id=dish.id, food_id=fid, grams_per_serving=g, optional=opt, raw_text=raw
+            )
+            for fid, g, opt, raw in ings
+        )
+    await session.flush()
+    return report

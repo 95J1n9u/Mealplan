@@ -107,6 +107,31 @@ SPECS = [
     Spec("단무지", ("단무지/피클",), include=("단무지",), aisle="veg"),
     Spec("땅콩버터", ("땅콩버터",), aisle="sauce"),
     Spec("프로틴음료", ("액상음료",), include=("프로틴",), aisle="dairy_egg"),
+    # 중식·일식·양식 메뉴용 양념과 재료 (원재료 데이터에 없음)
+    Spec("짜장소스", ("기타 소스류",), include=("짜장",), aisle="sauce", pantry=True),
+    Spec("쯔유", ("기타 소스류",), include=("쯔유",), aisle="sauce", pantry=True),
+    Spec(
+        "데리야끼소스",
+        ("기타 소스류",),
+        include=("데리야끼", "데리야키"),
+        aisle="sauce",
+        pantry=True,
+    ),
+    Spec(
+        "돈가스소스",
+        ("기타 소스류",),
+        include=("돈까스소스", "돈가스소스"),
+        aisle="sauce",
+        pantry=True,
+    ),
+    Spec("칠리소스", ("기타 소스류",), include=("칠리",), aisle="sauce", pantry=True),
+    Spec("고추기름", ("향미유",), include=("고추기름",), aisle="sauce", pantry=True),
+    Spec("와사비", ("향신료",), include=("와사비",), aisle="sauce", pantry=True),
+    Spec("미소된장", ("기타 소스류", "된장"), include=("미소",), aisle="sauce", pantry=True),
+    Spec("크림치즈", ("치즈",), include=("크림치즈",), aisle="dairy_egg"),
+    Spec("파마산치즈", ("치즈",), include=("파마산",), aisle="dairy_egg"),
+    Spec("라이스페이퍼", ("라이스페이퍼",), aisle="grain"),
+    Spec("캐슈넛", ("견과류",), include=("캐슈",), aisle="grain"),
 ]
 
 FIELDS = [
