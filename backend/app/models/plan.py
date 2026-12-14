@@ -1,0 +1,136 @@
+"""식단과 장보기 (명세서: 데이터 모델 > 식단과 장보기)."""
+
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    Float,
+    ForeignKey,
+    Integer,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, created_at_column, in_values
+
+PLAN_PERIODS = ("week", "month")
+PLAN_STATUSES = ("generating", "ready", "failed")
+PLAN_GENERATORS = ("llm", "rules")
+MEAL_STATES = ("planned", "locked", "eaten", "skipped")
+SHOPPING_STATUSES = ("needed", "leftover", "not_needed")
+
+
+class Plan(Base):
+    __tablename__ = "plans"
+    __table_args__ = (
+        CheckConstraint(in_values("period", PLAN_PERIODS), name="period"),
+        CheckConstraint(in_values("status", PLAN_STATUSES), name="status"),
+        CheckConstraint(f"generator IS NULL OR {in_values('generator', PLAN_GENERATORS)}", "gen"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    period: Mapped[str] = mapped_column(String(8))
+    start_date: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(SmallInteger)
+    status: Mapped[str] = mapped_column(String(16), server_default="generating")
+    generator: Mapped[str | None] = mapped_column(String(8))
+    # 만든 당시 목표
+    targets_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    household_size: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    request_note: Mapped[str | None] = mapped_column(String(100))
+    llm_model: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class PlanMeal(Base):
+    """끼니 하나. 하루 합계는 date로 묶어서 계산해요 (plan_days 테이블 없음)."""
+
+    __tablename__ = "plan_meals"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "date", "slot_index"),
+        CheckConstraint(in_values("state", MEAL_STATES), name="state"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id", ondelete="CASCADE"))
+    date: Mapped[date] = mapped_column(Date)
+    slot_index: Mapped[int] = mapped_column(SmallInteger)
+    slot_label: Mapped[str] = mapped_column(String(16))
+    state: Mapped[str] = mapped_column(String(8), server_default="planned")
+    totals: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class PlanMealItem(Base):
+    """직접 입력한 메뉴는 dish_id 없이 숫자만."""
+
+    __tablename__ = "plan_meal_items"
+    __table_args__ = (
+        CheckConstraint("dish_id IS NOT NULL OR custom_name IS NOT NULL", name="dish_or_custom"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_meal_id: Mapped[int] = mapped_column(
+        ForeignKey("plan_meals.id", ondelete="CASCADE"), index=True
+    )
+    dish_id: Mapped[int | None] = mapped_column(ForeignKey("dishes.id"))
+    custom_name: Mapped[str | None] = mapped_column(String(100))
+    portion: Mapped[float] = mapped_column(Float, server_default="1")
+    grams: Mapped[float | None] = mapped_column(Float)
+    kcal: Mapped[float] = mapped_column(Float)
+    protein_g: Mapped[float] = mapped_column(Float)
+    carb_g: Mapped[float] = mapped_column(Float)
+    fat_g: Mapped[float] = mapped_column(Float)
+
+
+class ShoppingItem(Base):
+    """식단이 바뀌면 다시 계산하고, checked는 유지해요."""
+
+    __tablename__ = "shopping_items"
+    __table_args__ = (CheckConstraint(in_values("status", SHOPPING_STATUSES), name="status"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), index=True
+    )
+    # 한 달 식단은 주마다 목록을 따로 만들어요 (0부터).
+    week_index: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    food_id: Mapped[int] = mapped_column(ForeignKey("foods.id"))
+    need_g: Mapped[float] = mapped_column(Float)
+    buy_label: Mapped[str | None] = mapped_column(String(64))
+    buy_qty: Mapped[float | None] = mapped_column(Float)
+    aisle_code: Mapped[str] = mapped_column(ForeignKey("aisles.code"))
+    checked: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    status: Mapped[str] = mapped_column(String(16), server_default="needed")
+    leftover_g: Mapped[float | None] = mapped_column(Float)
+
+
+class LlmCall(Base):
+    """AI 호출 기록. 개인정보와 요청 원문은 넣지 않아요."""
+
+    __tablename__ = "llm_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("plans.id", ondelete="SET NULL"), index=True
+    )
+    model: Mapped[str] = mapped_column(String(64))
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    cache_read_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = created_at_column()

@@ -1,0 +1,129 @@
+"""사용자와 결제 (명세서: 데이터 모델 > 사용자와 결제)."""
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import (
+    ARRAY,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, created_at_column, in_values
+
+AUTH_PROVIDERS = ("kakao", "apple")
+CONSENT_KINDS = ("terms", "privacy", "sensitive", "ai_transfer")
+
+
+class User(Base):
+    """이메일·이름은 받지 않아요."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("auth_provider", "provider_sub"),
+        CheckConstraint(in_values("auth_provider", AUTH_PROVIDERS), name="auth_provider"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    auth_provider: Mapped[str] = mapped_column(String(16))
+    provider_sub: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = created_at_column()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Profile(Base):
+    """목표값. 키·몸무게는 서버에 저장하지 않아요 (앱에서만 계산)."""
+
+    __tablename__ = "profiles"
+    __table_args__ = (
+        CheckConstraint("meals_per_day BETWEEN 2 AND 5", name="meals_per_day"),
+        CheckConstraint("household_size BETWEEN 1 AND 6", name="household_size"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    kcal: Mapped[int] = mapped_column(Integer)
+    protein_g: Mapped[float] = mapped_column(Float)
+    carb_g: Mapped[float] = mapped_column(Float)
+    fat_g: Mapped[float] = mapped_column(Float)
+    meals_per_day: Mapped[int] = mapped_column(SmallInteger, server_default="3")
+    household_size: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    dislike_food_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default=text("'{}'"))
+    allergen_codes: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Consent(Base):
+    __tablename__ = "consents"
+    __table_args__ = (CheckConstraint(in_values("kind", CONSENT_KINDS), name="kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16))
+    version: Mapped[str] = mapped_column(String(32))
+    agreed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Subscription(Base):
+    """RevenueCat 웹훅으로 갱신하는 캐시. 유료 확인은 항상 이 테이블 기준."""
+
+    __tablename__ = "subscriptions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    entitlement: Mapped[str] = mapped_column(String(32), server_default="premium")
+    store: Mapped[str | None] = mapped_column(String(32))
+    product_id: Mapped[str | None] = mapped_column(String(128))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(32))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class UsageCounter(Base):
+    """무료 한도와 비용 보호. (user_id, day) 유일."""
+
+    __tablename__ = "usage_counters"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    plans_generated: Mapped[int] = mapped_column(Integer, server_default="0")
+    swaps: Mapped[int] = mapped_column(Integer, server_default="0")
+    llm_calls: Mapped[int] = mapped_column(Integer, server_default="0")
+
+
+class RefreshToken(Base):
+    """refresh token은 해시만 저장해요."""
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(128), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()

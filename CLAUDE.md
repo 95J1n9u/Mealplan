@@ -37,17 +37,22 @@ backend/
   app/
     main.py, config.py (환경변수), db.py (async 엔진·세션)
     api/        # 라우터. 기능 API는 /v1 아래, /health만 밖에
-    models/     # SQLAlchemy 모델 (Base는 models/base.py, Alembic이 models/__init__ 를 읽음)
+    models/     # SQLAlchemy 모델 19개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
+    allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
+    nutrition.py  # foods 100g당 값으로만 영양 합계 계산
+    ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
     planner/    # templates, rule_picker, llm_picker, validator, optimizer, rebalance, shopping (예정)
     services/   # kakao, apple, revenuecat, anthropic_client, usage (예정)
   alembic/      # 마이그레이션
-  scripts/      # import_foods, fetch_recipes, parse_recipes, ... (예정)
+  scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
+                # export_review, apply_review, m1_status (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router (이후 auth, theme)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
-data/           # food_aliases.csv, raw/(git 제외), review/ (M1)
+data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/
+                # 파일별 설명은 data/README.md
 ```
 
 ## 자주 쓰는 명령
@@ -66,6 +71,20 @@ uv run alembic revision --autogenerate -m "설명"       # 새 마이그레이�
 
 DB (저장소 맨 위에서): `docker compose up -d db`
 
+식약처 데이터 (`backend/`에서, 순서대로). 키는 `backend/.env`의 `MFDS_API_KEY`:
+
+```bash
+uv run python -m scripts.import_foods ../data/raw/<원재료 CSV> --show-columns   # 열 이름 확인
+uv run python -m scripts.import_foods ../data/raw/<원재료 CSV>                  # foods 넣기
+uv run python -m scripts.import_reference      # data/*.csv 자체 보정 자료
+uv run python -m scripts.fetch_recipes         # 레시피 API 원본 저장 (반복 호출 금지)
+uv run python -m scripts.parse_recipes         # 원본 → draft 메뉴, review/unmatched.csv
+uv run python -m scripts.export_review         # 검수 시트 내보내기
+uv run python -m scripts.apply_review ../data/review/dishes_X.csv --ingredients ../data/review/dish_ingredients_X.csv          # 미리보기
+uv run python -m scripts.apply_review ... --apply                                   # 저장
+uv run python -m scripts.m1_status             # 완료 기준 확인
+```
+
 앱 (`app/`에서):
 
 ```bash
@@ -81,5 +100,7 @@ dart format lib test
 - 명세서의 마일스톤 순서(M0 준비 → M1 데이터 → M2 엔진 → M3 AI → M4 API → M5 앱 화면 → M6 결제·출시)대로 한 단계씩 하고, 각 단계 완료 기준을 통과한 뒤 다음으로 가요.
 - 변경을 마치기 전에 서버는 `ruff check`, `ruff format --check`, `pytest`, 앱은 `flutter analyze`, `flutter test`를 통과시켜요.
 - 테스트에서 Claude API는 FakeLLM으로 바꿔요. 실제 호출 평가는 `scripts/eval_llm.py`로 따로 손으로 실행해요(비용 발생).
-- DB 스키마 변경은 항상 Alembic 마이그레이션으로 해요.
+- DB 스키마 변경은 항상 Alembic 마이그레이션으로 해요. CI가 `alembic check`로 모델과 마이그레이션이 맞는지 봐요.
+- 메뉴는 `check_dish()`(app/ingest/review.py) 검수 기준을 모두 넘어야 reviewed가 돼요. reviewed 메뉴는 다시 파싱해도 덮어쓰지 않아요.
+- 알레르기는 자동으로 넓게 붙이고 지우지 않아요. 빠뜨리는 쪽보다 더 붙는 쪽이 안전해요.
 - 오류 응답 모양은 `{"error": {"code": "...", "message": "..."}}`.

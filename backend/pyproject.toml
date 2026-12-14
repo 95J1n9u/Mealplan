@@ -11,13 +11,13 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30",
     "alembic>=1.14",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
-    "httpx>=0.28",
     "ruff>=0.8",
 ]
 
@@ -36,6 +36,11 @@ extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+# 개발자가 손으로 돌리는 가져오기 작업이라 파일을 바로 읽고 써요.
+"app/ingest/*" = ["ASYNC230", "ASYNC240"]
+"scripts/*" = ["ASYNC230", "ASYNC240"]
 
 [tool.ruff.format]
 quote-style = "double"
