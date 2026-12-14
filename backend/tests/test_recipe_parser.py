@@ -44,6 +44,12 @@ def test_parse_line(raw, name, grams):
     assert line.grams == grams
 
 
+def test_unicode_fractions():
+    assert rp.parse_line("물 1½컵").qty == 1.5
+    assert rp.parse_line("날콩가루 1⅓작은술").qty == 1 + 1 / 3
+    assert rp.parse_line("간장 ⅔큰술").qty == 2 / 3
+
+
 def test_split_parts_drops_titles_and_section_labels():
     text = (
         "새우두부계란찜\n연두부 75g(3/4모), 칵테일새우 20g(5마리), 달걀 30g(1/2개)\n"
@@ -75,24 +81,37 @@ def test_to_grams_uses_food_units_then_default_volume():
     assert rp.to_grams(rp.parse_line("소금 약간"), {"g": 1})[0] is None
 
 
-def test_matcher_order_exact_alias_base_similar():
+def test_matcher_order_exact_alias_token_similar():
     foods = {
-        1: "두부, 부침용",
-        2: "두부",
-        3: "마늘, 생것",
-        4: "닭고기, 가슴살, 생것",
-        5: "애호박, 생것",
+        1: "두부",
+        2: "마늘_구근_생것",
+        3: "마늘_ 가루",
+        4: "닭고기_가슴(껍질 제거)_생것",
+        5: "호박_애호박_생것",
+        6: "파_대파_생것",
+        7: "돼지고기_앞다리(주걱살)_생것",
+        8: "돼지고기_삼겹살_생것",
+        9: "새우류_꽃새우_육_생것_대표_평균",
+        10: "새우류_꽃새우_육_삶아서 말린것_대표_평균",
     }
-    m = rp.FoodMatcher(foods=foods, aliases={"닭가슴살": "닭고기, 가슴살, 생것"})
+    m = rp.FoodMatcher(foods=foods, aliases={"닭가슴살": "닭고기_가슴(껍질 제거)_생것"})
     assert m.match("두부").method == "exact"
-    assert m.match("두부").food_id == 2
-    assert m.match("닭가슴살").food_id == 4
-    assert m.match("닭가슴살").method == "alias"
-    assert m.match("마늘").food_id == 3
-    assert m.match("마늘").method == "base"
-    similar = m.match("애호박전용")
+    assert (m.match("닭가슴살").food_id, m.match("닭가슴살").method) == (4, "alias")
+    assert (m.match("마늘").food_id, m.match("마늘").method) == (2, "token")  # 가루보다 생것
+    assert m.match("애호박").food_id == 5  # 두 번째 단계로도 찾음
+    assert m.match("대파").food_id == 6
+    assert m.match("돼지고기 앞다리살").food_id == 7  # 부위 단어가 든 재료 우선
+    assert m.match("꽃새우").food_id == 9  # 말린 것보다 생것
+    similar = m.match("애호박즙")
     assert similar is not None and similar.method == "similar" and similar.food_id == 5
     assert m.match("트러플") is None
+    prefixed = m.match("조선대파")  # 꾸밈말을 떼고 찾은 건 사람 확인 대상
+    assert prefixed is not None and prefixed.food_id == 6 and prefixed.method == "similar"
+
+
+def test_name_tokens():
+    assert rp.name_tokens("닭고기_가슴(껍질 제거)_생것") == ["닭고기", "가슴", "생것"]
+    assert rp.base_name("두부, 부침용") == "두부"
 
 
 @pytest.mark.parametrize(

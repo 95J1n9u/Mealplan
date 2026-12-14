@@ -45,7 +45,9 @@ RECIPE = {
     "INFO_FAT": "9",
     "INFO_NA": "300",
     "HASH_TAG": "두부",
-    "RCP_PARTS_DTLS": "●주재료 : 두부 150g, 양파 1/2개\n●양념 : 테스트간장 1작은술(5ml), 소금 약간",
+    "RCP_PARTS_DTLS": (
+        "●주재료 : 테두부 150g, 테양파 1/2개\n●양념 : 테스트간장 1작은술(5ml), 소금 약간"
+    ),
     "MANUAL01": "1. 두부를 썬다.a",
     "MANUAL02": "2. 볶는다.b",
 }
@@ -69,7 +71,7 @@ async def test_import_parse_review_flow(db_session, tmp_path):
         ],
         "test",
     )
-    # 자체 자료: 양파 1개 = 200g, 동의어 '두부' → '테스트두부'
+    # 자체 자료: 양파 1개 = 200g, 동의어 '테두부' → '테스트두부'
     write_csv(
         tmp_path / "food_units.csv",
         ["name_ko", "unit", "grams"],
@@ -79,7 +81,7 @@ async def test_import_parse_review_flow(db_session, tmp_path):
     assert ref.food_units == 1 and not ref.errors
 
     report = await parse_recipes(
-        s, [RECIPE], aliases={"두부": "테스트두부", "양파": "테스트양파, 생것"}
+        s, [RECIPE], aliases={"테두부": "테스트두부", "테양파": "테스트양파, 생것"}
     )
     assert report.dishes == 1
     assert [u["raw"] for u in report.unmatched] == ["소금 약간"]

@@ -55,7 +55,7 @@ def _split_outside_parens(line: str) -> list[str]:
 
 # ── 2. 한 줄 해석 ──────────────────────────────────────────────────────
 
-_NUM = r"\d+\s*/\s*\d+|\d+(?:\.\d+)?(?:\s*[~∼-]\s*\d+(?:\.\d+)?)?"
+_NUM = r"\d+\+\d+/\d+|\d+\s*/\s*\d+|\d+(?:\.\d+)?(?:\s*[~∼-]\s*\d+(?:\.\d+)?)?"
 _LINE = re.compile(
     rf"^(?P<name>.+?)\s*"
     rf"(?:(?P<qty>{_NUM}|{'|'.join(_QTY_WORDS)})\s*(?P<unit>[a-zA-Z가-힣㎖㎎ℓ]*))?\s*"
@@ -143,6 +143,9 @@ def parse_qty(raw: str | None) -> float | None:
     if not raw or raw in _QTY_WORDS:
         return None
     raw = raw.replace(" ", "")
+    if "+" in raw:
+        whole, frac = raw.split("+", 1)
+        return float(whole) + float(Fraction(frac))
     if "/" in raw:
         return float(Fraction(raw))
     range_match = re.match(r"(\d+(?:\.\d+)?)[~∼-](\d+(?:\.\d+)?)", raw)
@@ -161,6 +164,16 @@ def clean_name(name: str) -> str:
     return name
 
 
+_UNICODE_FRACTIONS = {"½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "⅕": "1/5"}
+
+
+def _normalize_fractions(text: str) -> str:
+    """'1½' → '1+1/2', '⅓' → '1/3'."""
+    for ch, frac in _UNICODE_FRACTIONS.items():
+        text = re.sub(rf"(\d){ch}", rf"\g<1>+{frac}", text).replace(ch, frac)
+    return text
+
+
 def parse_line(raw: str) -> ParsedLine:
     """'두부 100g', '양파 1/2개(100g)', '간장 1큰술' 같은 한 줄을 해석해요.
 
@@ -168,7 +181,7 @@ def parse_line(raw: str) -> ParsedLine:
     food_units로 바꿔요.
     """
     raw = raw.strip()
-    m = _LINE.match(raw)
+    m = _LINE.match(_normalize_fractions(raw))
     if not m:
         return ParsedLine(raw=raw, name=clean_name(raw), note="해석 실패")
     name = clean_name(m.group("name"))
@@ -232,62 +245,129 @@ def to_grams(line: ParsedLine, food_units: dict[str, float]) -> tuple[float | No
 class FoodMatch:
     food_id: int
     food_name: str
-    method: str  # exact / alias / base / similar
+    method: str  # exact / alias / token / similar
+
+
+# 재료명 단계 중 이런 말이 들어 있으면 "기본 재료"가 아니라서 뒤로 미뤄요.
+_PROCESSED_WORDS = (
+    "말린", "분말", "가루", "절여", "젓갈", "통조림", "튀긴", "훈제", "볶은", "구운", "삶은",
+    "찐것", "데친", "조린", "염장", "발효", "건조", "농축", "냉동",
+)  # fmt: skip
+# 몸통·살이 아닌 부위 (생선 알, 새우 껍질, 미역 귀 등)도 뒤로 미뤄요.
+_PART_WORDS = (
+    "알", "내장", "껍질", "귀", "뿌리", "줄기", "머리", "뼈", "잎", "싹", "순",
+    "난백", "난황", "목",
+)  # fmt: skip
+# 재료 종류가 아니라 상태·형태를 나타내는 단계는 찾기 열쇠로 쓰지 않아요 ('타임_ 가루'의 '가루').
+_GENERIC_TOKENS = {
+    "가루", "생것", "말린것", "삶은것", "데친것", "찐것", "구운것", "볶은것", "분말화한것",
+    "전체", "육", "대표", "평균", "기타",
+}  # fmt: skip
+_MONTH = re.compile(r"\d+월")
+
+
+def name_tokens(food_name: str) -> list[str]:
+    """식약처 재료명 '파_대파_생것' → ['파', '대파', '생것'] (괄호 설명은 뺌)."""
+    parts = re.split(r"[_,]", food_name)
+    return [t for t in (re.sub(r"\([^)]*\)", "", p).strip() for p in parts) if t]
+
+
+def base_name(food_name: str) -> str:
+    """대표 이름 (첫 단계): '두부, 부침용' → '두부', '양파_생것' → '양파'."""
+    tokens = name_tokens(food_name)
+    return tokens[0] if tokens else food_name.strip()
+
+
+def _preference(food_name: str, query_words: list[str]) -> tuple[float, int]:
+    """작을수록 기본 재료에 가까워요: 생것·대표·평균 우선, 가공·특정 월 뒤로."""
+    score = 0.0
+    if "생것" not in food_name:
+        score += 1
+    score += 2 * sum(1 for w in _PROCESSED_WORDS if w in food_name and w not in query_words)
+    tokens = name_tokens(food_name)
+    score += 2 * sum(1 for t in tokens[1:] if t in _PART_WORDS and t not in query_words)
+    if "육" in tokens[1:]:
+        score -= 0.5
+    if "대표" in food_name or "평균" in food_name:
+        score -= 0.5
+    if _MONTH.search(food_name):
+        score += 0.5
+    # 요리 이름에 들어 있는 다른 단어(부위 등)가 재료명에 있으면 우선
+    score -= 1.5 * sum(1 for w in query_words if w and w in food_name)
+    return score, len(food_name)
 
 
 @dataclass
 class FoodMatcher:
-    """정확 일치 → 동의어 표 → 대표 이름 → 문자 유사도 순서로 맞춰요."""
+    """정확 일치 → 동의어 표 → 이름 단계(앞 두 단계) → 문자 유사도 순서로 맞춰요."""
 
     foods: dict[int, str]
     aliases: dict[str, str] = field(default_factory=dict)
-    similarity_cutoff: float = 0.75
+    similarity_cutoff: float = 0.8
 
     def __post_init__(self) -> None:
         self._exact: dict[str, int] = {}
-        self._base: dict[str, int] = {}
+        self._token: dict[str, list[int]] = {}
         for food_id in sorted(self.foods):
             name = self.foods[food_id]
             self._exact.setdefault(name, food_id)
-            base = base_name(name)
-            current = self._base.get(base)
-            # 같은 대표 이름이 여럿이면 가장 짧은(가장 일반적인) 이름을 써요.
-            if current is None or len(name) < len(self.foods[current]):
-                self._base[base] = food_id
-        self._base_names = list(self._base)
+            for token in name_tokens(name)[:2]:
+                if token not in _GENERIC_TOKENS:
+                    self._token.setdefault(token, []).append(food_id)
+        self._token_keys = [k for k in self._token if len(k) >= 2]
+        self._suffix_keys = sorted(self._token_keys, key=len, reverse=True)
         self._cache: dict[str, FoodMatch | None] = {}
 
     def match(self, name: str) -> FoodMatch | None:
-        if name in self._cache:
-            return self._cache[name]
-        result = self._match(name)
-        self._cache[name] = result
-        return result
+        if name not in self._cache:
+            self._cache[name] = self._match(name.strip())
+        return self._cache[name]
 
     def _match(self, name: str) -> FoodMatch | None:
+        if not name:
+            return None
         if name in self._exact:
             return self._found(self._exact[name], "exact")
         if name in self.aliases:
             target = self.aliases[name]
-            food_id = self._exact.get(target) or self._base.get(base_name(target))
-            if food_id is not None:
-                return self._found(food_id, "alias")
-        if name in self._base:
-            return self._found(self._base[name], "base")
+            if target in self._exact:
+                return self._found(self._exact[target], "alias")
+            picked = self._best_for_token(target, [])
+            if picked is not None:
+                return self._found(picked, "alias")
+        words = name.split()
+        compact = name.replace(" ", "")
+        if compact in self._exact:
+            return self._found(self._exact[compact], "exact")
+        # '돼지고기 앞다리살' → '돼지고기'로 찾고 '앞다리'가 든 재료를 우선
+        for i, head in enumerate([compact, *words[:1], *words[-1:]]):
+            others = [w.rstrip("살") for w in words if w != head] if i else []
+            picked = self._best_for_token(head, others)
+            if picked is not None:
+                return self._found(picked, "token")
+        # '조선부추' → '부추', '멸치액젓' → '액젓'처럼 꾸밈말을 뗀 이름 (사람 확인 필요)
+        for key in self._suffix_keys:
+            if len(compact) > len(key) and compact.endswith(key):
+                picked = self._best_for_token(key, [])
+                if picked is not None:
+                    return self._found(picked, "similar")
         close = difflib.get_close_matches(
-            name, self._base_names, n=1, cutoff=self.similarity_cutoff
+            compact, self._token_keys, n=1, cutoff=self.similarity_cutoff
         )
         if close:
-            return self._found(self._base[close[0]], "similar")
+            picked = self._best_for_token(close[0], [])
+            if picked is not None:
+                return self._found(picked, "similar")
         return None
+
+    def _best_for_token(self, token: str, query_words: list[str]) -> int | None:
+        ids = self._token.get(token)
+        if not ids:
+            return None
+        return min(ids, key=lambda fid: (_preference(self.foods[fid], query_words), fid))
 
     def _found(self, food_id: int, method: str) -> FoodMatch:
         return FoodMatch(food_id=food_id, food_name=self.foods[food_id], method=method)
-
-
-def base_name(food_name: str) -> str:
-    """식약처 재료명 '두부, 부침용' → '두부'."""
-    return food_name.split(",")[0].strip()
 
 
 def load_aliases(path: Path) -> dict[str, str]:

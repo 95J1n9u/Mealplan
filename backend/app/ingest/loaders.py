@@ -28,6 +28,8 @@ from app.models import (
 from app.nutrition import FoodPer100, kcal_diff_pct, sum_ingredients
 
 BATCH = 500
+# 유사도로 맞춘 재료 표시. 검수 시트에서 확인한 뒤 이 줄을 지우면 돼요.
+SIMILAR_PREFIX = "[유사도 확인]"
 
 
 # ── 재료 (foods) ──────────────────────────────────────────────────────
@@ -267,7 +269,9 @@ async def parse_recipes(
 ) -> ParseReport:
     """레시피 행을 draft 메뉴로 넣어요. 이미 draft가 아닌 메뉴(검수됨·숨김)는 건드리지 않아요."""
     names, per100, units = await _food_maps(session)
-    matcher = rp.FoodMatcher(foods=names, aliases=aliases)
+    # 열량이 비어 있는 재료는 영양을 계산할 수 없어서 매칭 후보에서 빼요.
+    usable = {fid: n for fid, n in names.items() if per100[fid].kcal is not None}
+    matcher = rp.FoodMatcher(foods=usable, aliases=aliases)
     report = ParseReport()
 
     existing = {
@@ -305,6 +309,8 @@ async def parse_recipes(
                 )
                 continue
             if match.method == "similar":
+                # 이름이 비슷하다는 이유로만 맞춘 재료는 사람이 확인하기 전까지 reviewed를 막아요.
+                unmatched_parts.append(f"{SIMILAR_PREFIX} {part} → {match.food_name}")
                 report.fuzzy.append(
                     {"rcp_seq": ref, "name": line.name, "matched_food": match.food_name}
                 )

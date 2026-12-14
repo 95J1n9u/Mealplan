@@ -74,8 +74,11 @@ DB (저장소 맨 위에서): `docker compose up -d db`
 식약처 데이터 (`backend/`에서, 순서대로). 키는 `backend/.env`의 `MFDS_API_KEY`:
 
 ```bash
-uv run python -m scripts.import_foods ../data/raw/<원재료 CSV> --show-columns   # 열 이름 확인
-uv run python -m scripts.import_foods ../data/raw/<원재료 CSV>                  # foods 넣기
+uv run python -m scripts.download_foods                        # 원재료 CSV 받기 (키 필요 없음)
+uv run python -m scripts.download_foods --dataset processed    # 가공식품 CSV 받기
+uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv --show-columns   # 열 이름 확인
+uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv                  # foods 넣기
+uv run python -m scripts.build_own_foods ../data/raw/foods_processed_<날짜>.csv        # 가공 재료 중앙값 → own_foods.csv
 uv run python -m scripts.import_reference      # data/*.csv 자체 보정 자료
 uv run python -m scripts.fetch_recipes         # 레시피 API 원본 저장 (반복 호출 금지)
 uv run python -m scripts.parse_recipes         # 원본 → draft 메뉴, review/unmatched.csv
@@ -103,4 +106,5 @@ dart format lib test
 - DB 스키마 변경은 항상 Alembic 마이그레이션으로 해요. CI가 `alembic check`로 모델과 마이그레이션이 맞는지 봐요.
 - 메뉴는 `check_dish()`(app/ingest/review.py) 검수 기준을 모두 넘어야 reviewed가 돼요. reviewed 메뉴는 다시 파싱해도 덮어쓰지 않아요.
 - 알레르기는 자동으로 넓게 붙이고 지우지 않아요. 빠뜨리는 쪽보다 더 붙는 쪽이 안전해요.
+- 식약처 재료명은 `파_대파_생것`처럼 밑줄로 단계를 나눠요. 매칭은 앞 두 단계를 열쇠로 쓰고, 이름이 비슷해서(유사도·꾸밈말 제거) 맞춘 재료는 `[유사도 확인]`으로 표시돼 사람이 확인하기 전엔 reviewed가 안 돼요.
 - 오류 응답 모양은 `{"error": {"code": "...", "message": "..."}}`.
