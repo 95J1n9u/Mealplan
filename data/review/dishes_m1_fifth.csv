@@ -1,0 +1,37 @@
+﻿dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,kcal_calc,kcal_ref,kcal_diff_pct,protein_g,carb_g,fat_g,allergens,ingredient_count,unmatched_count,source_ref,problems
+79,닭고기또띠아,reviewed,one_dish,western,350,0.7,1.5,,,5차 검수(Claude); slot_role main→one_dish; cuisine other→western,470.7,516.4,-8.8,33,55.4,12.1,"chicken,milk",13,0,511,portion_min·portion_max 없음
+90,크림소스치킨롤,reviewed,main,western,390.2,0.5,2.0,,닭가슴살,5차 검수(Claude); slot_role one_dish→main,462.4,401,15.3,58,11.7,20.3,"chicken,milk,pork,shrimp",11,0,670,portion_min·portion_max 없음
+211,함초타락죽,reviewed,staple,korean,280,0.7,1.5,,크랜베리,5차 검수(Claude); 찹쌀은 흑미찹쌀 값으로 계산(재료 표 대체),327.1,354.3,-7.7,14,39.1,12.7,milk,6,0,355,portion_min·portion_max 없음
+287,완자된장국,reviewed,soup,korean,152,0.5,1.5,,,5차 검수(Claude),190.7,174.4,9.3,11.8,18.6,7.8,"pork,soybean",17,0,291,portion_min·portion_max 없음
+427,속채운대저토마토백김치,reviewed,side,korean,327,0.5,1.5,,,5차 검수(Claude),71.6,76,-5.8,4.1,15.8,0.4,tomato,8,0,555,portion_min·portion_max 없음
+476,토마토소스닭갈비,reviewed,main,korean,375,0.5,2.0,,,5차 검수(Claude); cuisine western→korean,383.9,338.6,13.4,35.4,48.4,4.6,"chicken,soybean,tomato,wheat",14,0,552,portion_min·portion_max 없음
+553,연근배추홍시샐러드,reviewed,side,western,251.8,0.5,1.5,,,5차 검수(Claude),165.3,171.5,-3.6,3.1,18.5,9.6,"milk,peanut,soybean,walnut",12,0,724,portion_min·portion_max 없음
+732,마 두부 오징어전,reviewed,side,korean,139.9,0.5,1.5,,,5차 검수(Claude),149.7,173.3,-13.6,8,12.4,8.1,"soybean,squid,wheat",13,0,883,portion_min·portion_max 없음
+737,오징어말이 케첩조림,reviewed,main,korean,206.8,0.5,2.0,,,5차 검수(Claude),151.1,152.2,-0.7,19.7,8.3,4.5,"egg,squid,tomato,wheat",12,0,889,portion_min·portion_max 없음
+786,향향 볶음밥,reviewed,staple,korean,110.5,0.7,1.5,,,5차 검수(Claude),115,104,10.6,5.7,19,1.5,chicken,9,0,931,portion_min·portion_max 없음
+855,토마토소스 달걀볶음,reviewed,side,chinese,60.5,0.5,1.5,,,5차 검수(Claude); cuisine western→chinese,117.1,111,5.5,4.7,9.7,6.2,"egg,tomato",7,0,982,portion_min·portion_max 없음
+885,니고랭,reviewed,one_dish,korean,140,0.7,1.5,,가슴살,5차 검수(Claude),252.4,229,10.2,12.4,34.6,6.9,"chicken,egg,milk,shellfish,shrimp,soybean,tomato,wheat",15,0,1010,portion_min·portion_max 없음
+897,매생이조랭이떡국,reviewed,one_dish,korean,496.2,0.7,1.5,,조랭이떡,5차 검수(Claude); slot_role soup→one_dish,336.1,380.8,-11.7,9.2,71.3,1.5,"shellfish,soybean,wheat",9,0,743,portion_min·portion_max 없음
+909,밥 샌드위치,reviewed,one_dish,western,220.5,0.7,1.5,,,5차 검수(Claude),333,322,3.4,12.7,48.3,9.1,"egg,milk",7,0,1016,portion_min·portion_max 없음
+918,커리향이 들어간 치킨샐러드 샌드위치,reviewed,snack,western,71.1,0.5,2.0,,가슴살,5차 검수(Claude); slot_role one_dish→snack,179.3,194,-7.6,8.7,21.5,6.5,"chicken,egg,wheat",11,0,1028,portion_min·portion_max 없음
+1073,카레소스를 얹은 두부 스테이크,reviewed,side,western,256,0.5,1.5,,,5차 검수(Claude),207.6,199.4,4.1,9.5,28.4,7.2,soybean,11,0,840,portion_min·portion_max 없음
+1253,동치미막국수,reviewed,one_dish,korean,608.8,0.7,1.5,30,"만두/면류,한식",5차 검수(Claude),422.7,400,5.7,15.2,66.9,8.8,"beef,egg,soybean,wheat",12,0,12,portion_min·portion_max 없음
+1260,두부조개탕,reviewed,soup,korean,135.4,0.5,1.5,30,"국,한식",5차 검수(Claude),135.2,130,4,15.8,7.8,4.1,"egg,shellfish,soybean,wheat",11,0,19,portion_min·portion_max 없음
+1273,죽순표고버섯볶음나물,reviewed,side,korean,125.8,0.5,1.5,20,"볶음,중국",5차 검수(Claude); cuisine chinese→korean,130.2,105,24,4.4,10.4,9.6,"soybean,wheat",12,0,32,portion_min·portion_max 없음
+1300,유부초밥,reviewed,one_dish,japanese,437.6,0.7,1.5,20,"도시락/간식,일본",5차 검수(Claude); slot_role snack→one_dish,624.9,560,11.6,21,104.2,12.5,"beef,soybean,wheat",9,0,59,portion_min·portion_max 없음
+1356,오믈렛,reviewed,main,western,135.9,0.5,2.0,20,"양식,서양",5차 검수(Claude); slot_role one_dish→main,272.3,311,-12.4,13.5,2.5,22.5,"egg,milk,tomato",7,0,115,portion_min·portion_max 없음
+1391,배추속댓국,reviewed,soup,korean,550.4,0.5,1.5,30,"국,한식",5차 검수(Claude),103,98,5.1,5.5,8.1,5.5,"beef,soybean,wheat",14,0,150,portion_min·portion_max 없음
+1446,고추장스파게티,reviewed,one_dish,western,262.6,0.7,1.5,30,"만두/면류,퓨전",5차 검수(Claude); cuisine other→western,381.6,380,0.4,9.3,52.1,16.4,"soybean,tomato,walnut,wheat",15,0,205,portion_min·portion_max 없음
+1457,두부오믈렛,reviewed,main,western,144.7,0.5,2.0,30,"볶음,서양",5차 검수(Claude),129.9,160,-18.8,11.4,5.3,6.8,"egg,milk,soybean,tomato",9,0,216,portion_min·portion_max 없음
+1463,오징어숙회,reviewed,side,korean,138,0.5,1.5,40,"나물/생채/샐러드,한식",5차 검수(Claude),172.4,150,14.9,19.8,15.1,2,"soybean,squid,wheat",5,0,222,portion_min·portion_max 없음
+1469,해물밥전,reviewed,one_dish,korean,293.7,0.7,1.5,30,"밥,한식",5차 검수(Claude); slot_role staple→one_dish,386.6,320,20.8,20,63.3,3.9,"egg,shrimp,soybean,squid,wheat",16,0,228,portion_min·portion_max 없음
+1486,사골우거지탕,reviewed,soup,korean,207.6,0.5,1.5,60,"국,한식",5차 검수(Claude),164,156,5.1,11.8,6.4,9.8,"beef,soybean",8,0,245,portion_min·portion_max 없음
+1494,오징어탕수,reviewed,main,chinese,264,0.5,2.0,40,"튀김/커틀릿,중국",5차 검수(Claude); slot_role side→main,514.4,420,22.5,18.4,101.9,3,"egg,soybean,squid,wheat",17,0,253,portion_min·portion_max 없음
+1520,돼지고기표고볶음,reviewed,main,chinese,183.8,0.5,2.0,30,"볶음,중국",5차 검수(Claude),181.5,221,-17.9,11.5,15.2,8.7,"pork,shellfish",13,0,279,portion_min·portion_max 없음
+1549,류산슬,reviewed,main,chinese,264.2,0.5,2.0,40,"볶음,중국",5차 검수(Claude); slot_role side→main,348.7,357,-2.3,13.4,31.3,18.7,"beef,shellfish,shrimp,soybean,wheat",18,0,308,portion_min·portion_max 없음
+1573,충무김밥,reviewed,one_dish,korean,355.5,0.7,1.5,50,"밥,한식",5차 검수(Claude); slot_role staple→one_dish,525.9,450,16.9,20,99.7,4.3,squid,12,0,332,portion_min·portion_max 없음
+1601,오곡주먹밥,reviewed,staple,korean,113.3,0.7,1.5,30,"밥,한식",5차 검수(Claude),370.3,349,6.1,15.5,60.1,7,"beef,soybean,wheat",13,0,360,portion_min·portion_max 없음
+1635,닭가슴살해파리샐러드,reviewed,side,korean,183.5,0.5,1.5,30,"나물/생채/샐러드,한식",5차 검수(Claude),179.7,198,-9.2,7.4,32.3,2.9,"chicken,soybean,wheat",12,0,394,portion_min·portion_max 없음
+1649,단호박구이,reviewed,side,korean,210.3,0.5,1.5,30,"구이,한식",5차 검수(Claude),162,215,-24.7,2.4,34.8,3.4,milk,5,0,408,portion_min·portion_max 없음
+1766,깻잎장아찌,reviewed,side,korean,74.4,0.5,1.5,10,"밑반찬/김치,한식",5차 검수(Claude),110,,,5.2,18.9,2.7,"soybean,wheat",9,0,120344,portion_min·portion_max 없음
+1771,단호박 고등어조림,reviewed,main,korean,671.9,0.5,2.0,30,"조림,한식",5차 검수(Claude); slot_role side→main,570.4,,,31.1,44.6,30.5,"mackerel,soybean,wheat",14,0,120441,portion_min·portion_max 없음

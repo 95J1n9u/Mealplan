@@ -46,7 +46,8 @@ SPECS = [
     Spec("식초", ("식초",), aisle="sauce", pantry=True),
     Spec("마요네즈", ("마요네즈",), aisle="sauce", pantry=True),
     Spec("토마토케첩", ("토마토케첩",), aisle="sauce", pantry=True),
-    Spec("카레가루", ("카레",), include=("분말", "가루"), aisle="sauce"),
+    # 카레 분말 제품이 2개뿐이라 최소 개수를 2로 낮춰요.
+    Spec("카레가루", ("카레",), include=("분말", "가루", "파우더"), aisle="sauce", min_n=2),
     Spec("굴소스", ("기타 소스류",), include=("굴소스",), aisle="sauce", pantry=True),
     Spec("액젓", ("젓갈/액젓",), include=("액젓",), aisle="sauce", pantry=True),
     Spec("슬라이스치즈", ("치즈",), include=("슬라이스",), aisle="dairy_egg"),
@@ -132,6 +133,22 @@ SPECS = [
     Spec("파마산치즈", ("치즈",), include=("파마산",), aisle="dairy_egg"),
     Spec("라이스페이퍼", ("라이스페이퍼",), aisle="grain"),
     Spec("캐슈넛", ("견과류",), include=("캐슈",), aisle="grain"),
+    # 5차 검수 때 레시피에 자주 나와 추가
+    Spec("만두피", ("만두피",), exclude=("춘권", "튀김", "야빙"), aisle="grain"),
+    Spec("게맛살", ("어육가공품",), include=("맛살",), exclude=("튀김", "칩"), aisle="seafood"),
+    Spec("또띠아", ("또띠아/난",), include=("또띠아", "또르띠야", "또띨라"), aisle="grain"),
+    Spec(
+        "머스터드",
+        ("기타 소스류", "향신료", "드레싱"),
+        include=("머스타드", "머스터드"),
+        exclude=("허니",),
+        aisle="sauce",
+        pantry=True,
+    ),
+    Spec("토마토소스", ("기타 소스류",), include=("토마토",), exclude=("케첩",), aisle="sauce"),
+    Spec("콩가루", ("두류가공품",), include=("콩가루",), aisle="grain"),
+    Spec("조청", ("물엿",), include=("조청",), aisle="sauce", pantry=True),
+    Spec("연유", ("연유", "당류가공품"), include=("연유",), aisle="dairy_egg", min_n=2),
 ]
 
 FIELDS = [
