@@ -294,6 +294,8 @@ async def parse_recipes(
 
         ingredients: list[tuple[int, float, str]] = []
         unmatched_parts: list[str] = []
+        # 재료가 "2인분 기준"이면 g을 인분 수로 나눠 1인분으로 맞춰요.
+        servings = rp.servings_in_parts(row.get("RCP_PARTS_DTLS"))
         for part in rp.split_parts(row.get("RCP_PARTS_DTLS")):
             line = rp.parse_line(part)
             match = matcher.match(line.name) if line.name else None
@@ -321,7 +323,7 @@ async def parse_recipes(
                 report.fuzzy.append(
                     {"rcp_seq": ref, "name": line.name, "matched_food": match.food_name}
                 )
-            ingredients.append((match.food_id, grams, part))
+            ingredients.append((match.food_id, round(grams / servings, 1), part))
 
         totals = sum_ingredients((per100[fid], g) for fid, g, _ in ingredients)
         ratio = (totals.protein_g * 4 / totals.kcal) if totals.kcal > 0 else None

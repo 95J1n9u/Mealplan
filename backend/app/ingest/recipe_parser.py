@@ -122,6 +122,9 @@ DEFAULT_VOLUME_G = {"큰술": 15.0, "작은술": 5.0, "컵": 200.0}
 
 _PAREN_G = re.compile(r"(\d+(?:\.\d+)?)\s*(?:g|그램)(?![a-zA-Z])")
 _PAREN_ML = re.compile(r"(\d+(?:\.\d+)?)\s*(?:ml|mL|㎖|cc)")
+_PAREN_COUNT = re.compile(
+    rf"(\d+/\d+|\d+(?:\.\d+)?)\s*({'|'.join(sorted(COUNT_UNITS, key=len, reverse=True))})"
+)
 _NAME_MODIFIERS = (
     "다진",
     "채 썬",
@@ -222,6 +225,9 @@ def parse_line(raw: str) -> ParsedLine:
     elif paren and (pm := _PAREN_ML.search(paren)):
         line.grams = float(pm.group(1))
         line.note = "부피 환산(밀도 1 가정)"
+    elif line.qty is None and paren and (pc := _PAREN_COUNT.search(paren)):
+        # "달걀(1개)", "새우(대하, 3마리)"처럼 개수가 괄호 안에만 있으면 그 개수를 써요.
+        line.qty, line.unit = parse_qty(pc.group(1)), pc.group(2)
     if line.grams is not None:
         line.grams = round(line.grams, 1)
     return line
@@ -491,6 +497,7 @@ _CUISINE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "chinese",
         (
+            "중국식",
             "짜장",
             "짬뽕",
             "탕수",
@@ -511,6 +518,7 @@ _CUISINE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "japanese",
         (
+            "일본식",
             "초밥",
             "스시",
             "돈부리",
@@ -532,6 +540,9 @@ _CUISINE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "western",
         (
+            "서양식",
+            "이탈리아",
+            "리소토",
             "샐러드",
             "스프",
             "수프",
@@ -583,3 +594,13 @@ def load_pinch_grams(path: Path) -> dict[str, float]:
         return {
             r["name_ko"].strip(): float(r["grams"]) for r in csv.DictReader(f) if r.get("name_ko")
         }
+
+
+_SERVINGS = re.compile(r"(\d+)\s*인분")
+
+
+def servings_in_parts(text: str | None) -> int:
+    """재료 문자열에 "[ 2인분 ]"처럼 적힌 인분 수. 없거나 이상하면 1."""
+    m = _SERVINGS.search(text or "")
+    n = int(m.group(1)) if m else 1
+    return n if 1 <= n <= 10 else 1

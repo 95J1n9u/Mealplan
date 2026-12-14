@@ -178,3 +178,25 @@ def test_to_grams_pinch_only_for_listed_seasonings():
     assert rp.to_grams(salt, {}, 0.5) == (0.5, rp.PINCH_NOTE)
     # 수량이 있으면 기본 g을 쓰지 않아요
     assert rp.to_grams(rp.parse_line("소금 2g"), {}, 0.5)[0] == 2
+
+
+@pytest.mark.parametrize(
+    ("raw", "qty", "unit", "grams"),
+    [
+        ("달걀(1개)", 1.0, "개", None),
+        ("새우(대하, 3마리)", 3.0, "마리", None),
+        ("양파 1/2개(100g)", 0.5, "개", 100.0),
+        ("두부(100g, 1/3모)", None, None, 100.0),
+    ],
+)
+def test_parse_line_count_in_parentheses(raw, qty, unit, grams):
+    line = rp.parse_line(raw)
+    assert (line.qty, line.unit, line.grams) == (qty, unit, grams)
+
+
+@pytest.mark.parametrize(
+    ("text", "n"),
+    [("[ 2인분 ] 삼겹살(200g)", 2), ("[1인분]조선부추 50g", 1), ("두부 100g", 1), ("100인분", 1)],
+)
+def test_servings_in_parts(text, n):
+    assert rp.servings_in_parts(text) == n
