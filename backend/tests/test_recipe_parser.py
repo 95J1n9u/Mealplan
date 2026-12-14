@@ -200,3 +200,26 @@ def test_parse_line_count_in_parentheses(raw, qty, unit, grams):
 )
 def test_servings_in_parts(text, n):
     assert rp.servings_in_parts(text) == n
+
+
+def test_bare_numbers_read_as_grams_only_when_most_lines_lack_units():
+    bare = [rp.parse_line(t) for t in ("양파 15", "간장 4", "밥 180", "소금 약간")]
+    assert rp.bare_numbers_are_grams(bare)
+    mixed = [rp.parse_line(t) for t in ("달걀 2", "양파 1/2개", "간장 1큰술", "물 200g")]
+    assert not rp.bare_numbers_are_grams(mixed)
+
+
+@pytest.mark.parametrize(
+    ("raw", "qty", "unit"), [("부추 1/2단", 0.5, "단"), ("팽이버섯 1팩", 1, "팩")]
+)
+def test_parse_line_bundle_units(raw, qty, unit):
+    line = rp.parse_line(raw)
+    assert (line.qty, line.unit, rp.unit_key(line.unit)) == (qty, unit, "개")
+
+
+def test_matcher_uses_last_word_after_group_label():
+    foods = {1: "파_생것", 2: "생강_뿌리줄기_생것"}
+    aliases = {"다진파": "파_생것", "생강즙": "생강_뿌리줄기_생것"}
+    m = rp.FoodMatcher(foods=foods, aliases=aliases)
+    assert m.match("[양념장] 다진파").food_id == 1
+    assert m.match("고기완자양념 생강즙").food_id == 2

@@ -94,6 +94,7 @@ SPOON_UNITS = {
     "작은스푼": "작은술",
     "컵": "컵",
     "종이컵": "컵",
+    "cup": "컵",
     "줌": "줌",
 }
 COUNT_UNITS = {
@@ -117,6 +118,9 @@ COUNT_UNITS = {
     "개입",
     "캔",
     "공기",
+    "단",
+    "팩",
+    "잎",
 }
 # food_units가 없을 때 쓰는 부피 기본값 (밀도 1로 가정해 ml ≈ g)
 DEFAULT_VOLUME_G = {"큰술": 15.0, "작은술": 5.0, "컵": 200.0}
@@ -247,6 +251,18 @@ def unit_key(unit: str | None) -> str | None:
 
 
 PINCH_NOTE = "약간 → 기본 g"
+BARE_G_NOTE = "단위 없는 숫자 → g"
+
+
+def bare_numbers_are_grams(lines: list[ParsedLine]) -> bool:
+    """'양파 15, 간장 4'처럼 단위 없이 숫자만 적은 레시피인지 봐요.
+
+    숫자가 있는 줄 중 3줄 이상이고 절반 넘게 단위가 없으면, 그 숫자를 g으로 읽어요
+    (식약처 레시피 일부가 g을 빼고 적어요). 이렇게 읽은 줄은 메모를 남기고 열량 대조로 확인해요.
+    """
+    with_qty = [ln for ln in lines if ln.qty is not None and ln.grams is None]
+    bare = [ln for ln in with_qty if ln.unit is None]
+    return len(bare) >= 3 and len(bare) * 2 > len(with_qty)
 
 
 def to_grams(
@@ -371,6 +387,10 @@ class FoodMatcher:
         compact = name.replace(" ", "")
         if compact in self._exact:
             return self._found(self._exact[compact], "exact")
+        # '[양념장] 다진파'처럼 앞에 묶음 이름이 붙은 줄은 마지막 낱말로 찾아요.
+        last = words[-1].strip("[]()") if len(words) > 1 else ""
+        if last and (last in self._exact or last in self.aliases):
+            return self._match(last)
         # '돼지고기 앞다리살' → '돼지고기'로 찾고 '앞다리'가 든 재료를 우선
         for i, head in enumerate([compact, *words[:1], *words[-1:]]):
             others = [w.rstrip("살") for w in words if w != head] if i else []

@@ -359,8 +359,11 @@ def _match_parts(
     """재료 줄을 foods와 맞추고 1인분 g으로 바꿔요. (맞춘 재료, 못 맞춘 줄)"""
     ingredients: list[tuple[int, float, str]] = []
     unmatched_parts: list[str] = []
-    for part in parts:
-        line = rp.parse_line(part)
+    lines = [rp.parse_line(part) for part in parts]
+    bare_g = rp.bare_numbers_are_grams(lines)
+    for part, line in zip(parts, lines, strict=True):
+        if bare_g and line.grams is None and line.qty is not None and line.unit is None:
+            line.grams, line.note = line.qty, rp.BARE_G_NOTE
         match = matcher.match(line.name) if line.name else None
         grams, note = (
             rp.to_grams(line, units.get(match.food_id, {}), pinch.get(match.food_name))
