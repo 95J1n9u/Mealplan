@@ -1,0 +1,352 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mealplan/app.dart';
+import 'package:mealplan/core/api/api_client.dart';
+import 'package:mealplan/core/api/repository.dart';
+import 'package:mealplan/core/models/models.dart';
+import 'package:mealplan/core/storage/local_store.dart';
+import 'package:material_ui/material_ui.dart';
+
+Map<String, dynamic> n(double k, double p, double c, double f) => {
+  'kcal': k,
+  'protein_g': p,
+  'carb_g': c,
+  'fat_g': f,
+};
+
+Map<String, dynamic> itemJson(int id, int dishId, String name, double k) => {
+  'id': id,
+  'dish_id': dishId,
+  'name': name,
+  'portion': 1.0,
+  'grams': 200.0,
+  'nutrition': n(k, k / 20, k / 8, k / 40),
+};
+
+Map<String, dynamic> mealJson(
+  int id,
+  int slot,
+  String label,
+  List<Map<String, dynamic>> items, {
+  String state = 'planned',
+}) {
+  double sum(String key) => items.fold(
+    0.0,
+    (a, i) => a + ((i['nutrition'] as Map)[key] as num).toDouble(),
+  );
+  return {
+    'id': id,
+    'slot_index': slot,
+    'label': label,
+    'state': state,
+    'totals': n(sum('kcal'), sum('protein_g'), sum('carb_g'), sum('fat_g')),
+    'items': items,
+  };
+}
+
+Map<String, dynamic> dayJson(String date, int base) => {
+  'date': date,
+  'targets': n(1800, 110, 200, 55),
+  'totals': n(1790, 112, 198, 54),
+  'within_tolerance': true,
+  'meals': [
+    mealJson(base + 1, 0, '아침', [
+      itemJson(base * 10 + 1, 1, '현미밥', 300),
+      itemJson(base * 10 + 2, 2, '닭가슴살 구이', 250),
+    ]),
+    mealJson(base + 2, 1, '점심', [itemJson(base * 10 + 3, 3, '제육덮밥', 650)]),
+    mealJson(base + 3, 2, '저녁', [
+      itemJson(base * 10 + 4, 4, '연어 스테이크', 420),
+      itemJson(base * 10 + 5, 5, '시금치나물', 80),
+    ]),
+  ],
+};
+
+Map<String, dynamic> planJson({String status = 'ready'}) => {
+  'id': 'p1',
+  'period': 'week',
+  'start_date': '2026-12-14',
+  'status': status,
+  'generator': 'rule',
+  'targets': n(1800, 110, 200, 55),
+  'household_size': 1,
+  'request_note': null,
+  'days': status == 'ready'
+      ? [dayJson('2026-12-14', 100), dayJson('2026-12-15', 200)]
+      : [],
+};
+
+Map<String, dynamic> shoppingJson() => {
+  'plan_id': 'p1',
+  'weeks': [
+    {
+      'week_index': 0,
+      'aisles': [
+        {
+          'aisle_code': 'meat',
+          'aisle_name': '정육·계란',
+          'items': [
+            {
+              'id': 1,
+              'food_id': 10,
+              'name': '닭가슴살',
+              'need_g': 700.0,
+              'buy_label': 'g',
+              'buy_qty': 700.0,
+              'leftover_g': 0.0,
+              'checked': false,
+              'status': 'needed',
+            },
+            {
+              'id': 2,
+              'food_id': 11,
+              'name': '달걀',
+              'need_g': 700.0,
+              'buy_label': '15구 1판',
+              'buy_qty': 1.0,
+              'leftover_g': 200.0,
+              'checked': false,
+              'status': 'needed',
+            },
+          ],
+        },
+      ],
+      'pantry': [
+        {
+          'id': 3,
+          'food_id': 12,
+          'name': '간장',
+          'need_g': 30.0,
+          'buy_label': null,
+          'buy_qty': null,
+          'leftover_g': null,
+          'checked': false,
+          'status': 'needed',
+        },
+      ],
+    },
+  ],
+};
+
+Dish makeDish(int id, String name, double k) => Dish(
+  id: id,
+  name: name,
+  slotRole: 'main',
+  cuisine: 'korean',
+  servingG: 200,
+  perServing: Nutrition(kcal: k, proteinG: k / 20, carbG: k / 8, fatG: k / 40),
+);
+
+/// 서버 대신 쓰는 가짜 저장소. 호출 기록을 남겨 테스트에서 확인해요.
+class FakeRepository implements Repository {
+  bool loggedIn = false;
+  Profile? profile;
+  Map<String, dynamic> planData = planJson();
+  bool hasPlan = true;
+  int planPolls = 0;
+  final consents = <String, bool>{};
+  final calls = <String>[];
+  final checked = <int, bool>{};
+  ApiException? alternativesError;
+
+  @override
+  set onSessionExpired(void Function()? f) {}
+
+  @override
+  Future<bool> hasToken() async => loggedIn;
+
+  @override
+  Future<bool> loginDev([String name = 'local']) async {
+    calls.add('loginDev');
+    loggedIn = true;
+    return true;
+  }
+
+  @override
+  Future<bool> loginKakao(String accessToken) async => true;
+
+  @override
+  Future<bool> loginApple(String identityToken, String? code) async => true;
+
+  @override
+  Future<void> logout() async => loggedIn = false;
+
+  @override
+  Future<void> deleteAccount() async => loggedIn = false;
+
+  @override
+  Future<Profile?> getProfile() async => profile;
+
+  @override
+  Future<Profile> saveProfile(Profile p) async {
+    calls.add('saveProfile:${p.kcal}');
+    return profile = p;
+  }
+
+  @override
+  Future<void> setConsent(
+    String type,
+    bool agreed, {
+    String version = 'v1',
+  }) async {
+    consents[type] = agreed;
+  }
+
+  @override
+  Future<Entitlements> entitlements({bool refresh = false}) async =>
+      const Entitlements(premium: false);
+
+  @override
+  Future<List<FoodRef>> searchFoods(String q) async => [
+    const FoodRef(id: 7, name: '오이'),
+  ];
+
+  @override
+  Future<List<Dish>> searchDishes(String q, {String? role}) async => [
+    makeDish(9, '편의점 샌드위치', 420),
+  ];
+
+  @override
+  Future<DishDetail> dish(int id) async => DishDetail(
+    dish: makeDish(id, '메뉴 $id', 300),
+    allergens: const ['egg'],
+    ingredients: const [DishIngredient(name: '달걀', grams: 50, eaten: true)],
+  );
+
+  @override
+  Future<String> createPlan({
+    required String period,
+    required DateTime startDate,
+    String? note,
+  }) async {
+    calls.add('createPlan:$period');
+    hasPlan = true;
+    return 'p1';
+  }
+
+  @override
+  Future<List<PlanSummary>> plans() async => hasPlan
+      ? [
+          PlanSummary(
+            id: 'p1',
+            period: 'week',
+            startDate: DateTime(2026, 12, 14),
+            days: 7,
+            status: 'ready',
+            createdAt: DateTime(2026, 12, 14),
+          ),
+        ]
+      : [];
+
+  @override
+  Future<(Plan, Map<String, dynamic>)> plan(String id) async {
+    planPolls++;
+    return (Plan.fromJson(planData), planData);
+  }
+
+  @override
+  Future<MealUpdateResult> updateMeal(
+    String planId,
+    int mealId, {
+    required String state,
+    List<MealItemInput>? items,
+  }) async {
+    calls.add('updateMeal:$mealId:$state:${items?.length}');
+    final day = Map<String, dynamic>.from(
+      (planData['days'] as List).first as Map<String, dynamic>,
+    );
+    day['meals'] = [
+      for (final m in day['meals'] as List)
+        (m as Map<String, dynamic>)['id'] == mealId
+            ? <String, dynamic>{...m, 'state': state}
+            : m,
+    ];
+    return MealUpdateResult(
+      day: PlanDay.fromJson(day),
+      carryOver: CarryOver(
+        date: DateTime(2026, 12, 15),
+        proteinG: 20,
+        message: '오늘 단백질이 20g 부족해서 내일 저녁에 조금 더 넣었어요.',
+      ),
+      shoppingChanged: true,
+    );
+  }
+
+  @override
+  Future<List<Alternative>> alternatives(
+    String planId,
+    int mealId,
+    int itemId, {
+    String? note,
+  }) async {
+    calls.add('alternatives:$itemId:${note ?? ''}');
+    if (alternativesError != null) throw alternativesError!;
+    return [
+      for (final (i, name) in ['두부조림', '고등어구이', '닭갈비'].indexed)
+        Alternative(
+          dish: makeDish(50 + i, name, 250.0 + i * 30),
+          portion: 1.0,
+          dayTotals: const Nutrition(
+            kcal: 1800,
+            proteinG: 111,
+            carbG: 201,
+            fatG: 55,
+          ),
+          withinTolerance: i != 2,
+        ),
+    ];
+  }
+
+  @override
+  Future<PlanDay> swap(
+    String planId,
+    int mealId,
+    int itemId,
+    int dishId,
+  ) async {
+    calls.add('swap:$itemId:$dishId');
+    return PlanDay.fromJson(
+      (planData['days'] as List).first as Map<String, dynamic>,
+    );
+  }
+
+  @override
+  Future<(ShoppingList, Map<String, dynamic>)> shopping(String planId) async {
+    final raw = shoppingJson();
+    return (ShoppingList.fromJson(raw), raw);
+  }
+
+  @override
+  Future<void> checkShopping(String planId, int itemId, bool c) async {
+    checked[itemId] = c;
+  }
+}
+
+/// 가짜 저장소로 앱 전체를 띄워요. ready=true면 로그인·동의·목표까지 끝난 상태예요.
+Future<(FakeRepository, MemoryStore)> pumpApp(
+  WidgetTester tester, {
+  bool ready = true,
+  FakeRepository? repo,
+}) async {
+  final r = repo ?? FakeRepository();
+  final store = MemoryStore();
+  if (ready) {
+    r.loggedIn = true;
+    r.profile = const Profile(kcal: 1800, proteinG: 110, carbG: 200, fatG: 55);
+    await store.setBool(Keys.introSeen, true);
+    await store.setBool('consent_done', true);
+  }
+  await tester.binding.setSurfaceSize(const Size(420, 900));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        repositoryProvider.overrideWithValue(r),
+        localStoreProvider.overrideWithValue(store),
+      ],
+      child: const MealPlanApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (r, store);
+}

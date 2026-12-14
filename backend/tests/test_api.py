@@ -311,7 +311,7 @@ async def test_requires_login_and_error_shape(api):
 # ── 프로필과 동의 ────────────────────────────────────────────────────
 
 
-async def test_profile_needs_consent_and_safe_target(api):
+async def test_profile_needs_consent_and_safe_target(api, catalog):
     await api.login()
     assert (await api.c.get("/v1/me/profile")).status_code == 404
     profile = {"kcal": 2000, "protein_g": 120, "carb_g": 230, "fat_g": 60}
@@ -326,6 +326,11 @@ async def test_profile_needs_consent_and_safe_target(api):
     assert r.status_code == 200
     got = (await api.c.get("/v1/me/profile")).json()
     assert got["kcal"] == 2000 and got["workout_time"] == "evening"
+    tofu = catalog["food_ids"]["tofu"]
+    r = await api.c.put("/v1/me/profile", json={**profile, "dislike_food_ids": [tofu]})
+    assert r.json()["dislike_foods"] == [
+        {"id": tofu, "name": "테스트두부", "aisle_code": "dairy_egg"}
+    ]
 
 
 async def test_search_foods_and_dishes(api, catalog):

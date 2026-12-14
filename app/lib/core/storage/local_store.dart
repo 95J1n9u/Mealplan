@@ -1,0 +1,97 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 기기에 두는 작은 값들: 안내를 봤는지, 마지막 식단 id, 오프라인용 식단·장보기 사본.
+/// 토큰은 여기 두지 않아요 (TokenStore 사용).
+abstract class LocalStore {
+  bool getBool(String key);
+  Future<void> setBool(String key, bool value);
+  String? getString(String key);
+  Future<void> setString(String key, String? value);
+
+  Map<String, dynamic>? getJson(String key) {
+    final raw = getString(key);
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> setJson(String key, Map<String, dynamic>? value) =>
+      setString(key, value == null ? null : jsonEncode(value));
+
+  Future<void> clearUserData();
+}
+
+class Keys {
+  static const introSeen = 'intro_seen';
+  static const currentPlanId = 'current_plan_id';
+  static String planCache(String id) => 'plan_cache_$id';
+  static String shoppingCache(String id) => 'shopping_cache_$id';
+}
+
+class PrefsStore extends LocalStore {
+  PrefsStore(this._p);
+
+  final SharedPreferences _p;
+
+  @override
+  bool getBool(String key) => _p.getBool(key) ?? false;
+
+  @override
+  Future<void> setBool(String key, bool value) => _p.setBool(key, value);
+
+  @override
+  String? getString(String key) => _p.getString(key);
+
+  @override
+  Future<void> setString(String key, String? value) async {
+    if (value == null) {
+      await _p.remove(key);
+    } else {
+      await _p.setString(key, value);
+    }
+  }
+
+  @override
+  Future<void> clearUserData() async {
+    for (final k in _p.getKeys().toList()) {
+      if (k != Keys.introSeen) await _p.remove(k);
+    }
+  }
+}
+
+class MemoryStore extends LocalStore {
+  final Map<String, Object> _m = {};
+
+  @override
+  bool getBool(String key) => _m[key] as bool? ?? false;
+
+  @override
+  Future<void> setBool(String key, bool value) async => _m[key] = value;
+
+  @override
+  String? getString(String key) => _m[key] as String?;
+
+  @override
+  Future<void> setString(String key, String? value) async {
+    if (value == null) {
+      _m.remove(key);
+    } else {
+      _m[key] = value;
+    }
+  }
+
+  @override
+  Future<void> clearUserData() async =>
+      _m.removeWhere((k, _) => k != Keys.introSeen);
+}
+
+/// main()에서 SharedPreferences를 읽은 뒤 override 해요.
+final localStoreProvider = Provider<LocalStore>(
+  (ref) => throw UnimplementedError('main에서 override 필요'),
+);

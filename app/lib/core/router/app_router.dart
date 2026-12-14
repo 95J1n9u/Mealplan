@@ -1,13 +1,122 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../features/health/health_screen.dart';
+import '../../features/auth/consent_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/home/home_shell.dart';
+import '../../features/intro/intro_screen.dart';
+import '../../features/plan/meal_detail_screen.dart';
+import '../../features/plan/meal_edit_screen.dart';
+import '../../features/plan/plan_create_screen.dart';
+import '../../features/plan/plan_screen.dart';
+import '../../features/plans/saved_plans_screen.dart';
+import '../../features/profile/goal_screen.dart';
+import '../../features/settings/settings_screen.dart';
+import '../../features/shopping/shopping_screen.dart';
+import '../../features/subscription/paywall_screen.dart';
+import '../auth/session.dart';
+
+/// 단계마다 갈 수 있는 첫 화면
+String? gate(SessionPhase phase, String loc) {
+  switch (phase) {
+    case SessionPhase.loading:
+      return loc == '/splash' ? null : '/splash';
+    case SessionPhase.intro:
+      return loc == '/intro' ? null : '/intro';
+    case SessionPhase.loggedOut:
+      return loc == '/login' ? null : '/login';
+    case SessionPhase.needsConsent:
+      return loc == '/consent' ? null : '/consent';
+    case SessionPhase.needsProfile:
+      return loc == '/goal' ? null : '/goal';
+    case SessionPhase.ready:
+      const setup = {'/splash', '/intro', '/login', '/consent'};
+      return setup.contains(loc) ? '/plan' : null;
+  }
+}
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final listenable = SessionListenable(ref);
+  ref.onDispose(listenable.dispose);
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/splash',
+    refreshListenable: listenable,
+    redirect: (context, state) =>
+        gate(ref.read(sessionProvider), state.matchedLocation),
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const HealthScreen()),
+      GoRoute(path: '/splash', builder: (_, _) => const _Splash()),
+      GoRoute(path: '/intro', builder: (_, _) => const IntroScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
+      GoRoute(
+        path: '/goal',
+        builder: (_, state) =>
+            GoalScreen(editing: state.uri.queryParameters['edit'] == '1'),
+      ),
+      GoRoute(
+        path: '/create',
+        builder: (_, state) => PlanCreateScreen(
+          month: state.uri.queryParameters['period'] == 'month',
+        ),
+      ),
+      GoRoute(path: '/paywall', builder: (_, _) => const PaywallScreen()),
+      GoRoute(
+        path: '/meal/:mealId',
+        builder: (_, state) => MealDetailScreen(
+          mealId: int.parse(state.pathParameters['mealId']!),
+        ),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => MealEditScreen(
+              mealId: int.parse(state.pathParameters['mealId']!),
+            ),
+          ),
+        ],
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => HomeShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/plan', builder: (_, _) => const PlanScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/shopping',
+                builder: (_, _) => const ShoppingScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/history',
+                builder: (_, _) => const SavedPlansScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (_, _) => const SettingsScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
     ],
   );
 });
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
+}

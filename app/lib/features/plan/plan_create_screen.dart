@@ -1,0 +1,211 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/api/api_client.dart';
+import '../../core/api/repository.dart';
+import '../../core/ui/widgets.dart';
+import 'plan_state.dart';
+
+/// 상태 확인 간격 (명세: 1.5초)
+const pollInterval = Duration(milliseconds: 1500);
+
+/// 4. 식단 만드는 중: 요청 메모(선택) → 만들기 → 1.5초마다 상태 확인
+class PlanCreateScreen extends ConsumerStatefulWidget {
+  const PlanCreateScreen({super.key, this.month = false});
+
+  final bool month;
+
+  @override
+  ConsumerState<PlanCreateScreen> createState() => _PlanCreateScreenState();
+}
+
+class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
+  final _note = TextEditingController();
+  late bool _month = widget.month;
+  bool _nextMonday = false;
+  bool _working = false;
+  Timer? _timer;
+  int _ticks = 0;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _note.dispose();
+    super.dispose();
+  }
+
+  DateTime get _start {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (!_nextMonday) return today;
+    final add = (DateTime.monday - today.weekday + 7) % 7;
+    return today.add(Duration(days: add == 0 ? 7 : add));
+  }
+
+  Future<void> _create() async {
+    setState(() {
+      _working = true;
+      _ticks = 0;
+    });
+    final repo = ref.read(repositoryProvider);
+    try {
+      final id = await repo.createPlan(
+        period: _month ? 'month' : 'week',
+        startDate: _start,
+        note: _note.text,
+      );
+      _poll(id);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _working = false);
+      _handleError(e);
+    }
+  }
+
+  void _handleError(ApiException e) {
+    switch (e.code) {
+      case 'premium_required' || 'limit_reached':
+        askUpgrade(context, e.message);
+      case 'profile_required':
+        showSnack(context, e.message);
+        context.push('/goal?edit=1');
+      default:
+        showError(context, e);
+    }
+  }
+
+  void _poll(String id) {
+    _timer?.cancel();
+    _timer = Timer.periodic(pollInterval, (t) async {
+      if (!mounted) return t.cancel();
+      setState(() => _ticks++);
+      try {
+        final (plan, _) = await ref.read(repositoryProvider).plan(id);
+        if (!mounted) return;
+        if (plan.isReady) {
+          t.cancel();
+          await ref.read(currentPlanProvider.notifier).select(id);
+          if (mounted) context.go('/plan');
+        } else if (plan.isFailed) {
+          t.cancel();
+          setState(() => _working = false);
+          showSnack(context, '식단을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        }
+      } on ApiException catch (e) {
+        // 잠깐 끊긴 건 다음 확인 때 다시 봐요. 계속 실패하면 멈춰요.
+        if (_ticks > 80 && mounted) {
+          t.cancel();
+          setState(() => _working = false);
+          showError(context, e);
+        }
+      }
+    });
+  }
+
+  String get _progressText {
+    final s = _ticks * pollInterval.inMilliseconds ~/ 1000;
+    if (s < 3) return '목표와 선호를 확인하고 있어요';
+    if (s < 8) return '끼니마다 메뉴를 고르고 있어요';
+    if (s < 15) return '탄단지에 맞게 양을 맞추고 있어요';
+    return '장보기 목록을 정리하고 있어요';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_working,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('식단 만들기')),
+        body: _working ? _progress() : _form(),
+      ),
+    );
+  }
+
+  Widget _progress() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 56,
+              height: 56,
+              child: CircularProgressIndicator(strokeWidth: 5),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              _progressText,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _month ? '한 달 식단은 1분쯤 걸릴 수 있어요.' : '보통 10~30초 걸려요.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _form() {
+    final start = _start;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('기간', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('일주일')),
+            ButtonSegment(
+              value: true,
+              label: Text('한 달'),
+              icon: Icon(Icons.workspace_premium, size: 18),
+            ),
+          ],
+          selected: {_month},
+          onSelectionChanged: (s) => setState(() => _month = s.first),
+        ),
+        const SizedBox(height: 20),
+        Text('시작일', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('오늘부터')),
+            ButtonSegment(value: true, label: Text('다음 월요일부터')),
+          ],
+          selected: {_nextMonday},
+          onSelectionChanged: (s) => setState(() => _nextMonday = s.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${start.year}년 ${mdKo(start)} (${weekdayKo(start)}) 시작',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 20),
+        Text('요청 메모 (선택)', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _note,
+          maxLength: 100,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: '예: 점심은 도시락으로 싸기 쉬운 메뉴, 국물 요리는 적게',
+          ),
+        ),
+        const Text(
+          '메모는 AI 추천에 쓰여요. 이름·몸무게 같은 개인정보는 적지 말아 주세요.',
+          style: TextStyle(fontSize: 12),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(onPressed: _create, child: const Text('식단 만들기')),
+      ],
+    );
+  }
+}

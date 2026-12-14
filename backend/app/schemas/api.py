@@ -65,6 +65,8 @@ class ProfileIn(BaseModel):
 
 class ProfileOut(ProfileIn):
     updated_at: datetime | None = None
+    # 싫어하는 재료 이름 (화면 표시용). dislike_food_ids와 같은 재료예요.
+    dislike_foods: list["FoodOut"] = []
 
 
 class ConsentIn(BaseModel):
@@ -264,3 +266,6 @@ class ShoppingListOut(BaseModel):
 
 class CheckIn(BaseModel):
     checked: bool
+
+
+ProfileOut.model_rebuild()

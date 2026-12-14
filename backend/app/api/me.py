@@ -8,8 +8,8 @@ from sqlalchemy import delete, select
 from app.api.deps import SessionDep, UserDep, revenuecat
 from app.api.errors import ERROR_RESPONSES, ApiError, not_found
 from app.auth.tokens import revoke_all
-from app.models import Consent, Profile, User
-from app.schemas.api import ConsentIn, EntitlementsOut, ProfileIn, ProfileOut
+from app.models import Consent, Food, Profile, User
+from app.schemas.api import ConsentIn, EntitlementsOut, FoodOut, ProfileIn, ProfileOut
 from app.services.revenuecat import get_subscription, is_premium, save_state
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
@@ -25,12 +25,26 @@ async def has_consent(session, user_id, kind: str) -> bool:
     return row.first() is not None
 
 
+async def _profile_out(session, profile: Profile) -> ProfileOut:
+    out = ProfileOut.model_validate(profile, from_attributes=True)
+    ids = list(profile.dislike_food_ids or [])
+    if ids:
+        rows = (await session.execute(select(Food).where(Food.id.in_(ids)))).scalars()
+        by_id = {f.id: f for f in rows}
+        out.dislike_foods = [
+            FoodOut(id=i, name=by_id[i].name_ko, aisle_code=by_id[i].aisle_code)
+            for i in ids
+            if i in by_id
+        ]
+    return out
+
+
 @router.get("/profile", response_model=ProfileOut)
 async def get_profile(user: UserDep, session: SessionDep) -> ProfileOut:
     profile = await session.get(Profile, user.id)
     if profile is None:
         raise not_found("아직 목표를 입력하지 않았어요")
-    return ProfileOut.model_validate(profile, from_attributes=True)
+    return await _profile_out(session, profile)
 
 
 @router.put("/profile", response_model=ProfileOut)
@@ -53,7 +67,7 @@ async def put_profile(body: ProfileIn, user: UserDep, session: SessionDep) -> Pr
             setattr(profile, k, v)
     await session.commit()
     await session.refresh(profile)
-    return ProfileOut.model_validate(profile, from_attributes=True)
+    return await _profile_out(session, profile)
 
 
 @router.post("/consents", status_code=204)

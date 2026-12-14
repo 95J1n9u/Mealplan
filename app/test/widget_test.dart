@@ -1,56 +1,155 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mealplan/app.dart';
-import 'package:mealplan/features/health/health_api.dart';
+import 'package:mealplan/core/api/api_client.dart';
+import 'package:mealplan/features/profile/macro_calculator.dart';
+import 'package:material_ui/material_ui.dart';
 
-class _FakeHealthApi implements HealthApi {
-  _FakeHealthApi(this.result);
-
-  final HealthStatus result;
-
-  @override
-  Future<HealthStatus> fetch() async => result;
-}
+import 'support/fakes.dart';
 
 void main() {
-  testWidgets('서버가 정상이면 정상 문구를 보여줌', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          healthApiProvider.overrideWithValue(
-            _FakeHealthApi(
-              const HealthStatus(httpStatus: 200, status: 'ok', db: 'ok'),
-            ),
-          ),
-        ],
-        child: const MealPlanApp(),
-      ),
-    );
+  testWidgets('처음 열면 안내 → 로그인 → 동의 → 목표 입력 순서로 가요', (tester) async {
+    final (repo, _) = await pumpApp(tester, ready: false);
+    expect(find.textContaining('의학적 조언이 아닙니다'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();
 
-    expect(find.text('서버 연결 정상'), findsOneWidget);
-    expect(find.text('HTTP 200 · status: ok · db: ok'), findsOneWidget);
+    await tester.tap(find.text('개발용 로그인 (로컬 서버)'));
+    await tester.pumpAndSettle();
+    expect(find.text('약관 동의'), findsOneWidget);
+    final go = find.widgetWithText(FilledButton, '동의하고 계속');
+    expect(tester.widget<FilledButton>(go).onPressed, isNull);
+    await tester.tap(find.text('모두 동의'));
+    await tester.pumpAndSettle();
+    await tester.tap(go);
+    await tester.pumpAndSettle();
+    expect(repo.consents, {
+      'terms': true,
+      'privacy': true,
+      'sensitive': true,
+      'ai_transfer': true,
+    });
+
+    expect(find.text('목표 입력'), findsOneWidget);
+    await tester.tap(find.text('저장하고 식단 만들러 가기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('saveProfile:2000'));
+    expect(find.text('이번 주 식단'), findsOneWidget);
   });
 
-  testWidgets('DB가 안 붙으면 경고 문구를 보여줌', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          healthApiProvider.overrideWithValue(
-            _FakeHealthApi(
-              const HealthStatus(
-                httpStatus: 503,
-                status: 'degraded',
-                db: 'unavailable',
-              ),
-            ),
-          ),
-        ],
-        child: const MealPlanApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets('식단표: 끼니 카드와 하루 합계를 보여줘요', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('이번 주 식단'), findsOneWidget);
+    expect(find.text('아침'), findsOneWidget);
+    expect(find.text('현미밥'), findsOneWidget);
+    expect(find.text('목표 범위 안'), findsOneWidget);
+    expect(find.text('1790 / 1800kcal'), findsOneWidget);
+  });
 
-    expect(find.text('서버는 켜졌지만 DB 연결 안 됨'), findsOneWidget);
+  testWidgets('식단이 없으면 첫 식단 만들기를 안내해요', (tester) async {
+    final repo = FakeRepository()..hasPlan = false;
+    await pumpApp(tester, repo: repo);
+    expect(find.text('아직 식단이 없어요'), findsOneWidget);
+    await tester.tap(find.text('첫 식단 만들기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
+    await tester.pump();
+    expect(repo.calls, contains('createPlan:week'));
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주 식단'), findsOneWidget);
+  });
+
+  testWidgets('바꾸기 시트: 후보 3개를 보여주고 고르면 바꿔요', (tester) async {
+    final (repo, _) = await pumpApp(tester);
+    await tester.tap(find.text('현미밥'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('바꾸기').first);
+    await tester.pumpAndSettle();
+    expect(find.text('두부조림'), findsOneWidget);
+    expect(find.text('고등어구이'), findsOneWidget);
+    expect(find.text('닭갈비'), findsOneWidget);
+    expect(find.text('목표와 조금 차이가 나요'), findsOneWidget);
+    await tester.tap(find.text('고등어구이'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('swap:1001:51'));
+    expect(find.textContaining('고등어구이(으)로 바꿨어요'), findsOneWidget);
+  });
+
+  testWidgets('바꾸기 횟수를 다 쓰면 구독 안내로 보내요', (tester) async {
+    final repo = FakeRepository()
+      ..alternativesError = const ApiException(
+        429,
+        'limit_reached',
+        '오늘 무료 바꾸기를 다 썼어요',
+      );
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('현미밥'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('바꾸기').first);
+    await tester.pumpAndSettle();
+    expect(find.text('오늘 무료 바꾸기를 다 썼어요'), findsWidgets);
+    await tester.tap(find.text('무제한 바꾸기 알아보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('프리미엄'), findsOneWidget);
+  });
+
+  testWidgets('먹은 걸로 고치면 다음 날로 넘긴 내용을 알려줘요', (tester) async {
+    final (repo, _) = await pumpApp(tester);
+    await tester.tap(find.text('현미밥'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다르게 먹었어요'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('메뉴 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '샌드위치');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('편의점 샌드위치'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('저장하고 다시 맞추기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:eaten:3'));
+    expect(find.textContaining('내일 저녁에 조금 더 넣었어요'), findsOneWidget);
+    expect(find.textContaining('장보기 목록도 바뀌었어요'), findsOneWidget);
+  });
+
+  testWidgets('장보기 목록: 진열대 묶음, 살 단위, 집에 있는지 확인, 체크', (tester) async {
+    final (repo, _) = await pumpApp(tester);
+    await tester.tap(find.text('장보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('정육·계란'), findsOneWidget);
+    expect(find.text('15구 1판 × 1'), findsOneWidget);
+    expect(find.textContaining('남는 양 200g'), findsOneWidget);
+    expect(find.text('집에 있는지 확인'), findsOneWidget);
+    expect(find.text('0 / 2 담음'), findsOneWidget);
+    await tester.tap(find.text('닭가슴살'));
+    await tester.pumpAndSettle();
+    expect(repo.checked, {1: true});
+    expect(find.text('1 / 2 담음'), findsOneWidget);
+  });
+
+  test('계산 도우미: 열량 하한과 단백질 계산', () {
+    final t = calculateTargets(
+      sex: Sex.male,
+      age: 28,
+      heightCm: 175,
+      weightKg: 72,
+      activity: Activity.moderate,
+      goal: Goal.cut,
+    );
+    expect(t.proteinG, 144);
+    expect(t.kcal, inInclusiveRange(2100, 2300));
+    final low = calculateTargets(
+      sex: Sex.female,
+      age: 60,
+      heightCm: 150,
+      weightKg: 40,
+      activity: Activity.low,
+      goal: Goal.cut,
+    );
+    expect(low.kcal, greaterThanOrEqualTo(minKcal));
   });
 }

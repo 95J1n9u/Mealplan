@@ -1,0 +1,643 @@
+// 서버 API(/docs의 OpenAPI) 모양에 맞춘 앱 모델이에요.
+// 서버 스키마: backend/app/schemas/api.py
+
+double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
+double? _dn(Object? v) => (v as num?)?.toDouble();
+
+class Nutrition {
+  const Nutrition({
+    required this.kcal,
+    required this.proteinG,
+    required this.carbG,
+    required this.fatG,
+  });
+
+  factory Nutrition.fromJson(Map<String, dynamic> j) => Nutrition(
+    kcal: _d(j['kcal']),
+    proteinG: _d(j['protein_g']),
+    carbG: _d(j['carb_g']),
+    fatG: _d(j['fat_g']),
+  );
+
+  static const zero = Nutrition(kcal: 0, proteinG: 0, carbG: 0, fatG: 0);
+
+  final double kcal;
+  final double proteinG;
+  final double carbG;
+  final double fatG;
+
+  Map<String, dynamic> toJson() => {
+    'kcal': kcal,
+    'protein_g': proteinG,
+    'carb_g': carbG,
+    'fat_g': fatG,
+  };
+}
+
+// ── 내 정보 ──────────────────────────────────────────────────────────
+
+const workoutTimes = {
+  'morning': '아침',
+  'afternoon': '오후',
+  'evening': '저녁',
+  'none': '운동 안 함',
+};
+
+const cuisineNames = {
+  'korean': '한식',
+  'western': '양식',
+  'chinese': '중식',
+  'japanese': '일식',
+  'other': '기타',
+};
+
+/// 서버 app/allergens.py의 ALLERGENS와 같은 순서예요.
+const allergenNames = {
+  'egg': '달걀',
+  'milk': '우유',
+  'buckwheat': '메밀',
+  'peanut': '땅콩',
+  'soybean': '대두',
+  'wheat': '밀',
+  'mackerel': '고등어',
+  'crab': '게',
+  'shrimp': '새우',
+  'pork': '돼지고기',
+  'peach': '복숭아',
+  'tomato': '토마토',
+  'sulfite': '아황산류',
+  'walnut': '호두',
+  'chicken': '닭고기',
+  'beef': '쇠고기',
+  'squid': '오징어·두족류',
+  'shellfish': '조개류',
+  'pine_nut': '잣',
+  'fish': '생선류',
+  'tree_nut': '견과류',
+};
+
+class Profile {
+  const Profile({
+    required this.kcal,
+    required this.proteinG,
+    required this.carbG,
+    required this.fatG,
+    this.mealsPerDay = 3,
+    this.workoutTime,
+    this.householdSize = 1,
+    this.allergenCodes = const [],
+    this.dislikeFoodIds = const [],
+    this.cuisines = const [],
+    this.dislikeFoods = const [],
+  });
+
+  factory Profile.fromJson(Map<String, dynamic> j) => Profile(
+    kcal: (j['kcal'] as num).toInt(),
+    proteinG: _d(j['protein_g']),
+    carbG: _d(j['carb_g']),
+    fatG: _d(j['fat_g']),
+    mealsPerDay: (j['meals_per_day'] as num?)?.toInt() ?? 3,
+    workoutTime: j['workout_time'] as String?,
+    householdSize: (j['household_size'] as num?)?.toInt() ?? 1,
+    allergenCodes: List<String>.from(j['allergen_codes'] as List? ?? []),
+    dislikeFoodIds: [
+      for (final v in j['dislike_food_ids'] as List? ?? []) (v as num).toInt(),
+    ],
+    cuisines: List<String>.from(j['cuisines'] as List? ?? []),
+    dislikeFoods: [
+      for (final f in j['dislike_foods'] as List? ?? [])
+        FoodRef.fromJson(f as Map<String, dynamic>),
+    ],
+  );
+
+  final int kcal;
+  final double proteinG;
+  final double carbG;
+  final double fatG;
+  final int mealsPerDay;
+  final String? workoutTime;
+  final int householdSize;
+  final List<String> allergenCodes;
+  final List<int> dislikeFoodIds;
+  final List<String> cuisines;
+
+  /// 싫어하는 재료 이름 (서버가 함께 돌려줘요. 보낼 때는 id만 써요)
+  final List<FoodRef> dislikeFoods;
+
+  Map<String, dynamic> toJson() => {
+    'kcal': kcal,
+    'protein_g': proteinG,
+    'carb_g': carbG,
+    'fat_g': fatG,
+    'meals_per_day': mealsPerDay,
+    'workout_time': workoutTime,
+    'household_size': householdSize,
+    'allergen_codes': allergenCodes,
+    'dislike_food_ids': dislikeFoodIds,
+    'cuisines': cuisines,
+  };
+}
+
+class Entitlements {
+  const Entitlements({required this.premium, this.expiresAt, this.productId});
+
+  factory Entitlements.fromJson(Map<String, dynamic> j) => Entitlements(
+    premium: j['premium'] as bool? ?? false,
+    expiresAt: j['expires_at'] == null
+        ? null
+        : DateTime.parse(j['expires_at'] as String),
+    productId: j['product_id'] as String?,
+  );
+
+  final bool premium;
+  final DateTime? expiresAt;
+  final String? productId;
+}
+
+// ── 재료와 메뉴 ──────────────────────────────────────────────────────
+
+class FoodRef {
+  const FoodRef({required this.id, required this.name});
+
+  factory FoodRef.fromJson(Map<String, dynamic> j) =>
+      FoodRef(id: (j['id'] as num).toInt(), name: j['name'] as String);
+
+  final int id;
+  final String name;
+}
+
+const slotRoleNames = {
+  'staple': '밥·주식',
+  'main': '메인',
+  'side': '반찬',
+  'soup': '국',
+  'one_dish': '한 그릇',
+  'snack': '간식',
+};
+
+class Dish {
+  const Dish({
+    required this.id,
+    required this.name,
+    required this.slotRole,
+    required this.cuisine,
+    required this.servingG,
+    required this.perServing,
+  });
+
+  factory Dish.fromJson(Map<String, dynamic> j) => Dish(
+    id: (j['id'] as num).toInt(),
+    name: j['name'] as String,
+    slotRole: j['slot_role'] as String? ?? '',
+    cuisine: j['cuisine'] as String? ?? '',
+    servingG: _dn(j['serving_g']),
+    perServing: Nutrition.fromJson(j['per_serving'] as Map<String, dynamic>),
+  );
+
+  final int id;
+  final String name;
+  final String slotRole;
+  final String cuisine;
+  final double? servingG;
+  final Nutrition perServing;
+}
+
+class DishIngredient {
+  const DishIngredient({
+    required this.name,
+    required this.grams,
+    required this.eaten,
+  });
+
+  factory DishIngredient.fromJson(Map<String, dynamic> j) => DishIngredient(
+    name: j['name'] as String,
+    grams: _d(j['grams']),
+    eaten: j['eaten'] as bool? ?? true,
+  );
+
+  final String name;
+  final double grams;
+  final bool eaten;
+}
+
+class DishDetail {
+  const DishDetail({
+    required this.dish,
+    required this.allergens,
+    required this.ingredients,
+  });
+
+  factory DishDetail.fromJson(Map<String, dynamic> j) => DishDetail(
+    dish: Dish.fromJson(j),
+    allergens: List<String>.from(j['allergens'] as List? ?? []),
+    ingredients: [
+      for (final i in j['ingredients'] as List? ?? [])
+        DishIngredient.fromJson(i as Map<String, dynamic>),
+    ],
+  );
+
+  final Dish dish;
+  final List<String> allergens;
+  final List<DishIngredient> ingredients;
+}
+
+// ── 식단 ────────────────────────────────────────────────────────────
+
+class PlanSummary {
+  const PlanSummary({
+    required this.id,
+    required this.period,
+    required this.startDate,
+    required this.days,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory PlanSummary.fromJson(Map<String, dynamic> j) => PlanSummary(
+    id: j['id'] as String,
+    period: j['period'] as String,
+    startDate: DateTime.parse(j['start_date'] as String),
+    days: (j['days'] as num).toInt(),
+    status: j['status'] as String,
+    createdAt: DateTime.parse(j['created_at'] as String),
+  );
+
+  final String id;
+  final String period;
+  final DateTime startDate;
+  final int days;
+  final String status;
+  final DateTime createdAt;
+}
+
+class PlanItem {
+  const PlanItem({
+    required this.id,
+    required this.dishId,
+    required this.name,
+    required this.portion,
+    required this.grams,
+    required this.nutrition,
+  });
+
+  factory PlanItem.fromJson(Map<String, dynamic> j) => PlanItem(
+    id: (j['id'] as num).toInt(),
+    dishId: (j['dish_id'] as num?)?.toInt(),
+    name: j['name'] as String,
+    portion: _d(j['portion']),
+    grams: _dn(j['grams']),
+    nutrition: Nutrition.fromJson(j['nutrition'] as Map<String, dynamic>),
+  );
+
+  final int id;
+  final int? dishId;
+  final String name;
+  final double portion;
+  final double? grams;
+  final Nutrition nutrition;
+
+  bool get isCustom => dishId == null;
+}
+
+const mealStateNames = {
+  'planned': '계획',
+  'locked': '고정',
+  'eaten': '먹음',
+  'skipped': '안 먹음',
+};
+
+class Meal {
+  const Meal({
+    required this.id,
+    required this.slotIndex,
+    required this.label,
+    required this.state,
+    required this.totals,
+    required this.items,
+  });
+
+  factory Meal.fromJson(Map<String, dynamic> j) => Meal(
+    id: (j['id'] as num).toInt(),
+    slotIndex: (j['slot_index'] as num).toInt(),
+    label: j['label'] as String,
+    state: j['state'] as String,
+    totals: Nutrition.fromJson(j['totals'] as Map<String, dynamic>),
+    items: [
+      for (final i in j['items'] as List? ?? [])
+        PlanItem.fromJson(i as Map<String, dynamic>),
+    ],
+  );
+
+  final int id;
+  final int slotIndex;
+  final String label;
+  final String state;
+  final Nutrition totals;
+  final List<PlanItem> items;
+}
+
+class PlanDay {
+  const PlanDay({
+    required this.date,
+    required this.targets,
+    required this.totals,
+    required this.withinTolerance,
+    required this.meals,
+  });
+
+  factory PlanDay.fromJson(Map<String, dynamic> j) => PlanDay(
+    date: DateTime.parse(j['date'] as String),
+    targets: Nutrition.fromJson(j['targets'] as Map<String, dynamic>),
+    totals: Nutrition.fromJson(j['totals'] as Map<String, dynamic>),
+    withinTolerance: j['within_tolerance'] as bool? ?? true,
+    meals: [
+      for (final m in j['meals'] as List? ?? [])
+        Meal.fromJson(m as Map<String, dynamic>),
+    ],
+  );
+
+  final DateTime date;
+  final Nutrition targets;
+  final Nutrition totals;
+  final bool withinTolerance;
+  final List<Meal> meals;
+}
+
+class Plan {
+  const Plan({
+    required this.id,
+    required this.period,
+    required this.startDate,
+    required this.status,
+    required this.generator,
+    required this.targets,
+    required this.householdSize,
+    required this.requestNote,
+    required this.days,
+  });
+
+  factory Plan.fromJson(Map<String, dynamic> j) => Plan(
+    id: j['id'] as String,
+    period: j['period'] as String,
+    startDate: DateTime.parse(j['start_date'] as String),
+    status: j['status'] as String,
+    generator: j['generator'] as String?,
+    targets: Nutrition.fromJson(j['targets'] as Map<String, dynamic>),
+    householdSize: (j['household_size'] as num?)?.toInt() ?? 1,
+    requestNote: j['request_note'] as String?,
+    days: [
+      for (final d in j['days'] as List? ?? [])
+        PlanDay.fromJson(d as Map<String, dynamic>),
+    ],
+  );
+
+  final String id;
+  final String period;
+  final DateTime startDate;
+  final String status;
+  final String? generator;
+  final Nutrition targets;
+  final int householdSize;
+  final String? requestNote;
+  final List<PlanDay> days;
+
+  bool get isReady => status == 'ready';
+  bool get isFailed => status == 'failed';
+
+  /// 하루를 바꾼 응답(PUT meal, swap)을 받아 그날만 갈아 끼워요.
+  Plan withDay(PlanDay day) => Plan(
+    id: id,
+    period: period,
+    startDate: startDate,
+    status: status,
+    generator: generator,
+    targets: targets,
+    householdSize: householdSize,
+    requestNote: requestNote,
+    days: [
+      for (final d in days)
+        if (_sameDate(d.date, day.date)) day else d,
+    ],
+  );
+}
+
+bool _sameDate(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+class CarryOver {
+  const CarryOver({
+    required this.date,
+    required this.proteinG,
+    required this.message,
+  });
+
+  factory CarryOver.fromJson(Map<String, dynamic> j) => CarryOver(
+    date: DateTime.parse(j['date'] as String),
+    proteinG: _d(j['protein_g']),
+    message: j['message'] as String,
+  );
+
+  final DateTime date;
+  final double proteinG;
+  final String message;
+}
+
+class MealUpdateResult {
+  const MealUpdateResult({
+    required this.day,
+    required this.carryOver,
+    required this.shoppingChanged,
+  });
+
+  factory MealUpdateResult.fromJson(Map<String, dynamic> j) => MealUpdateResult(
+    day: PlanDay.fromJson(j['day'] as Map<String, dynamic>),
+    carryOver: j['carry_over'] == null
+        ? null
+        : CarryOver.fromJson(j['carry_over'] as Map<String, dynamic>),
+    shoppingChanged: j['shopping_changed'] as bool? ?? false,
+  );
+
+  final PlanDay day;
+  final CarryOver? carryOver;
+  final bool shoppingChanged;
+}
+
+class Alternative {
+  const Alternative({
+    required this.dish,
+    required this.portion,
+    required this.dayTotals,
+    required this.withinTolerance,
+  });
+
+  factory Alternative.fromJson(Map<String, dynamic> j) => Alternative(
+    dish: Dish.fromJson(j['dish'] as Map<String, dynamic>),
+    portion: _d(j['portion']),
+    dayTotals: Nutrition.fromJson(j['day_totals'] as Map<String, dynamic>),
+    withinTolerance: j['within_tolerance'] as bool? ?? true,
+  );
+
+  final Dish dish;
+  final double portion;
+  final Nutrition dayTotals;
+  final bool withinTolerance;
+}
+
+/// 끼니를 고칠 때 보내는 항목: 카탈로그 메뉴 또는 직접 입력.
+sealed class MealItemInput {
+  const MealItemInput();
+  Map<String, dynamic> toJson();
+}
+
+class DishItemInput extends MealItemInput {
+  const DishItemInput({required this.dishId, this.portion = 1.0});
+  final int dishId;
+  final double portion;
+
+  @override
+  Map<String, dynamic> toJson() => {'dish_id': dishId, 'portion': portion};
+}
+
+class CustomItemInput extends MealItemInput {
+  const CustomItemInput({
+    required this.name,
+    required this.kcal,
+    this.proteinG = 0,
+    this.carbG = 0,
+    this.fatG = 0,
+  });
+  final String name;
+  final double kcal;
+  final double proteinG;
+  final double carbG;
+  final double fatG;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'custom_name': name,
+    'kcal': kcal,
+    'protein_g': proteinG,
+    'carb_g': carbG,
+    'fat_g': fatG,
+  };
+}
+
+// ── 장보기 ──────────────────────────────────────────────────────────
+
+class ShoppingItem {
+  const ShoppingItem({
+    required this.id,
+    required this.name,
+    required this.needG,
+    required this.buyLabel,
+    required this.buyQty,
+    required this.leftoverG,
+    required this.checked,
+    required this.status,
+  });
+
+  factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
+    id: (j['id'] as num).toInt(),
+    name: j['name'] as String,
+    needG: _d(j['need_g']),
+    buyLabel: j['buy_label'] as String?,
+    buyQty: _dn(j['buy_qty']),
+    leftoverG: _dn(j['leftover_g']),
+    checked: j['checked'] as bool? ?? false,
+    status: j['status'] as String? ?? 'needed',
+  );
+
+  final int id;
+  final String name;
+  final double needG;
+  final String? buyLabel;
+  final double? buyQty;
+  final double? leftoverG;
+  final bool checked;
+  final String status;
+
+  bool get notNeeded => status == 'not_needed';
+
+  /// 살 양: "300g", "2개", "15구 1판 × 1"
+  String get buyText {
+    final q = buyQty;
+    if (buyLabel == null || q == null) return '${needG.round()}g';
+    final n = q == q.roundToDouble() ? '${q.round()}' : '$q';
+    return switch (buyLabel) {
+      'g' => '${n}g',
+      '개' => '$n개',
+      _ => '$buyLabel × $n',
+    };
+  }
+
+  ShoppingItem copyWith({bool? checked}) => ShoppingItem(
+    id: id,
+    name: name,
+    needG: needG,
+    buyLabel: buyLabel,
+    buyQty: buyQty,
+    leftoverG: leftoverG,
+    checked: checked ?? this.checked,
+    status: status,
+  );
+}
+
+class AisleGroup {
+  const AisleGroup({
+    required this.code,
+    required this.name,
+    required this.items,
+  });
+
+  factory AisleGroup.fromJson(Map<String, dynamic> j) => AisleGroup(
+    code: j['aisle_code'] as String,
+    name: j['aisle_name'] as String,
+    items: [
+      for (final i in j['items'] as List? ?? [])
+        ShoppingItem.fromJson(i as Map<String, dynamic>),
+    ],
+  );
+
+  final String code;
+  final String name;
+  final List<ShoppingItem> items;
+}
+
+class ShoppingWeek {
+  const ShoppingWeek({
+    required this.weekIndex,
+    required this.aisles,
+    required this.pantry,
+  });
+
+  factory ShoppingWeek.fromJson(Map<String, dynamic> j) => ShoppingWeek(
+    weekIndex: (j['week_index'] as num).toInt(),
+    aisles: [
+      for (final a in j['aisles'] as List? ?? [])
+        AisleGroup.fromJson(a as Map<String, dynamic>),
+    ],
+    pantry: [
+      for (final i in j['pantry'] as List? ?? [])
+        ShoppingItem.fromJson(i as Map<String, dynamic>),
+    ],
+  );
+
+  final int weekIndex;
+  final List<AisleGroup> aisles;
+  final List<ShoppingItem> pantry;
+}
+
+class ShoppingList {
+  const ShoppingList({required this.planId, required this.weeks});
+
+  factory ShoppingList.fromJson(Map<String, dynamic> j) => ShoppingList(
+    planId: j['plan_id'] as String,
+    weeks: [
+      for (final w in j['weeks'] as List? ?? [])
+        ShoppingWeek.fromJson(w as Map<String, dynamic>),
+    ],
+  );
+
+  final String planId;
+  final List<ShoppingWeek> weeks;
+}

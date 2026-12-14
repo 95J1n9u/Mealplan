@@ -1,0 +1,181 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/token_store.dart';
+import '../models/models.dart';
+import 'api_client.dart';
+
+/// 서버 API를 앱 모델로 바꿔 주는 한 곳이에요. 화면은 이 클래스만 불러요.
+/// 테스트에서는 이 클래스를 가짜로 바꿔 끼워요.
+class Repository {
+  Repository(this._api, this._tokens);
+
+  final Api _api;
+  final TokenStore _tokens;
+
+  // ── 로그인 ──
+  Future<bool> hasToken() async => await _tokens.refreshToken() != null;
+
+  /// 로그인하고 새 사용자인지 돌려줘요.
+  Future<bool> _login(String path, Map<String, dynamic> body) async {
+    final data = await _api.postPublic(path, body) as Map<String, dynamic>;
+    await _tokens.save(
+      data['access_token'] as String,
+      data['refresh_token'] as String,
+    );
+    return (data['user'] as Map<String, dynamic>)['is_new'] as bool;
+  }
+
+  Future<bool> loginKakao(String accessToken) =>
+      _login('/auth/kakao', {'access_token': accessToken});
+
+  Future<bool> loginApple(String identityToken, String? code) => _login(
+    '/auth/apple',
+    {'identity_token': identityToken, 'authorization_code': code},
+  );
+
+  /// 로컬 서버(APP_ENV=local)에서만 되는 개발용 로그인
+  Future<bool> loginDev([String name = 'local']) =>
+      _login('/auth/dev', {'name': name});
+
+  Future<void> logout() => _tokens.clear();
+
+  Future<void> deleteAccount() async {
+    await _api.delete('/me');
+    await _tokens.clear();
+  }
+
+  set onSessionExpired(void Function()? f) => _api.onSessionExpired = f;
+
+  // ── 내 정보 ──
+  Future<Profile?> getProfile() async {
+    try {
+      return Profile.fromJson(await _api.get('/me/profile'));
+    } on ApiException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<Profile> saveProfile(Profile p) async =>
+      Profile.fromJson(await _api.put('/me/profile', p.toJson()));
+
+  Future<void> setConsent(String type, bool agreed, {String version = 'v1'}) =>
+      _api.post('/me/consents', {
+        'type': type,
+        'version': version,
+        'agreed': agreed,
+      });
+
+  Future<Entitlements> entitlements({bool refresh = false}) async =>
+      Entitlements.fromJson(
+        refresh
+            ? await _api.post('/me/entitlements/refresh')
+            : await _api.get('/me/entitlements'),
+      );
+
+  // ── 재료와 메뉴 ──
+  Future<List<FoodRef>> searchFoods(String q) async => [
+    for (final f in await _api.get('/foods/search', query: {'q': q}) as List)
+      FoodRef.fromJson(f as Map<String, dynamic>),
+  ];
+
+  Future<List<Dish>> searchDishes(String q, {String? role}) async => [
+    for (final d in await _api.get(
+      '/dishes/search',
+      query: {'q': q, 'role': ?role},
+    ) as List)
+      Dish.fromJson(d as Map<String, dynamic>),
+  ];
+
+  Future<DishDetail> dish(int id) async =>
+      DishDetail.fromJson(await _api.get('/dishes/$id'));
+
+  // ── 식단 ──
+  Future<String> createPlan({
+    required String period,
+    required DateTime startDate,
+    String? note,
+  }) async {
+    final data = await _api.post('/plans', {
+      'period': period,
+      'start_date': _ymd(startDate),
+      if (note != null && note.trim().isNotEmpty) 'request_note': note,
+    }) as Map<String, dynamic>;
+    return data['plan_id'] as String;
+  }
+
+  Future<List<PlanSummary>> plans() async => [
+    for (final p in await _api.get('/plans') as List)
+      PlanSummary.fromJson(p as Map<String, dynamic>),
+  ];
+
+  /// 원본 JSON도 같이 돌려줘요 (오프라인 사본 저장용).
+  Future<(Plan, Map<String, dynamic>)> plan(String id) async {
+    final data = await _api.get('/plans/$id') as Map<String, dynamic>;
+    return (Plan.fromJson(data), data);
+  }
+
+  Future<MealUpdateResult> updateMeal(
+    String planId,
+    int mealId, {
+    required String state,
+    List<MealItemInput>? items,
+  }) async => MealUpdateResult.fromJson(
+    await _api.put('/plans/$planId/meals/$mealId', {
+      'state': state,
+      if (items != null) 'items': [for (final i in items) i.toJson()],
+    }),
+  );
+
+  Future<List<Alternative>> alternatives(
+    String planId,
+    int mealId,
+    int itemId, {
+    String? note,
+  }) async {
+    final data = await _api.get(
+      '/plans/$planId/meals/$mealId/alternatives',
+      query: {
+        'item_id': itemId,
+        if (note != null && note.trim().isNotEmpty) 'note': note,
+      },
+    ) as Map<String, dynamic>;
+    return [
+      for (final a in data['alternatives'] as List)
+        Alternative.fromJson(a as Map<String, dynamic>),
+    ];
+  }
+
+  Future<PlanDay> swap(
+    String planId,
+    int mealId,
+    int itemId,
+    int dishId,
+  ) async {
+    final data = await _api.post('/plans/$planId/meals/$mealId/swap', {
+      'item_id': itemId,
+      'dish_id': dishId,
+    }) as Map<String, dynamic>;
+    return PlanDay.fromJson(data['day'] as Map<String, dynamic>);
+  }
+
+  Future<(ShoppingList, Map<String, dynamic>)> shopping(String planId) async {
+    final data =
+        await _api.get('/plans/$planId/shopping-list') as Map<String, dynamic>;
+    return (ShoppingList.fromJson(data), data);
+  }
+
+  Future<void> checkShopping(String planId, int itemId, bool checked) =>
+      _api.patch('/plans/$planId/shopping-list/items/$itemId', {
+        'checked': checked,
+      });
+}
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
+final repositoryProvider = Provider<Repository>(
+  (ref) => Repository(ref.watch(apiProvider), ref.watch(tokenStoreProvider)),
+);
