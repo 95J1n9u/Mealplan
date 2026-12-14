@@ -1,0 +1,32 @@
+﻿dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,kcal_calc,kcal_ref,kcal_diff_pct,protein_g,carb_g,fat_g,allergens,ingredient_count,unmatched_count,source_ref,problems
+1205,마파두부덮밥,reviewed,one_dish,chinese,540,0.7,1.5,20,"덮밥,두부,매운맛","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",634,,,29.6,86.8,16.4,"pork,soybean,wheat",13,0,own-cn-01,portion_min·portion_max 없음
+1206,토마토 달걀볶음,reviewed,main,chinese,317,0.5,2.0,10,"달걀,토마토","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",259.1,,,15,12.6,16.6,"egg,tomato",6,0,own-cn-02,portion_min·portion_max 없음
+1207,고추잡채,reviewed,main,chinese,259,0.5,2.0,20,"돼지고기,볶음","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",251.6,,,20.9,15.2,11.8,"pork,shellfish,soybean,wheat",9,0,own-cn-03,portion_min·portion_max 없음
+1208,소고기 브로콜리 굴소스볶음,reviewed,main,chinese,259,0.5,2.0,15,"소고기,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",242.4,,,21.1,13.2,11.8,"beef,shellfish,soybean,wheat",8,0,own-cn-04,portion_min·portion_max 없음
+1209,칠리새우,reviewed,main,chinese,211,0.5,2.0,20,"새우,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",282.5,,,26.5,18.6,9.2,"shrimp,tomato",8,0,own-cn-05,portion_min·portion_max 없음
+1210,닭가슴살 캐슈넛볶음,reviewed,main,chinese,264,0.5,2.0,20,"닭가슴살,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",340.1,,,32,17.1,15.7,"chicken,shellfish,soybean,wheat",10,0,own-cn-06,portion_min·portion_max 없음
+1211,청경채 버섯 굴소스볶음,reviewed,side,chinese,175,0.5,1.5,10,채소,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",71.8,,,2.8,8.5,4.3,shellfish,7,0,own-cn-07,portion_min·portion_max 없음
+1212,달걀볶음밥,reviewed,staple,chinese,363.5,0.7,1.5,10,"볶음밥,달걀","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",541.2,,,20.1,71.6,17.2,"egg,soybean,wheat",7,0,own-cn-08,portion_min·portion_max 없음
+1213,새우볶음밥,reviewed,staple,chinese,413,0.7,1.5,15,"볶음밥,새우","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",569.3,,,30.5,73.5,13.9,"egg,shellfish,shrimp",8,0,own-cn-09,portion_min·portion_max 없음
+1214,짜장덮밥,reviewed,one_dish,chinese,495,0.7,1.5,25,"덮밥,돼지고기","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",586.6,,,23.3,90.4,13.2,pork,7,0,own-cn-10,portion_min·portion_max 없음
+1215,닭가슴살 깐풍기,reviewed,main,chinese,189,0.5,2.0,25,"닭가슴살,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",278.4,,,31,16.2,9.3,"chicken,soybean,wheat",9,0,own-cn-11,portion_min·portion_max 없음
+1216,팔보채,reviewed,main,chinese,335,0.5,2.0,30,"해산물,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",243.5,,,27.5,14.3,7.7,"shellfish,shrimp,soybean,squid,wheat",13,0,own-cn-12,portion_min·portion_max 없음
+1217,산라탕,reviewed,soup,chinese,497.5,0.5,1.5,20,"국,두부","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",204.8,,,18.1,11.4,9.7,"egg,pork,soybean,wheat",12,0,own-cn-13,portion_min·portion_max 없음
+1218,중국식 오이무침,reviewed,side,chinese,176,0.5,1.5,5,채소,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",85.8,,,2.4,9.1,4.9,"soybean,wheat",7,0,own-cn-14,portion_min·portion_max 없음
+1219,돼지안심 탕수육,reviewed,main,chinese,320,0.5,2.0,30,돼지고기,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",342.1,,,27.8,34.9,9.9,"pork,soybean,wheat",11,0,own-cn-15,portion_min·portion_max 없음
+1220,연어덮밥,reviewed,one_dish,japanese,363,0.7,1.5,10,"덮밥,연어,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",583.3,,,26,72,19,"soybean,wheat",6,0,own-jp-01,portion_min·portion_max 없음
+1221,규동,reviewed,one_dish,japanese,501,0.7,1.5,20,"덮밥,소고기","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",632.3,,,26.6,81.5,19.7,beef,7,0,own-jp-02,portion_min·portion_max 없음
+1222,오야코동,reviewed,one_dish,japanese,560,0.7,1.5,20,"덮밥,닭고기,달걀","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",613.1,,,44.7,78.1,10.7,"chicken,egg",7,0,own-jp-03,portion_min·portion_max 없음
+1223,닭가슴살 데리야끼구이,reviewed,main,japanese,186,0.5,2.0,20,"닭가슴살,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",243.5,,,35.5,6.6,6.9,chicken,5,0,own-jp-04,portion_min·portion_max 없음
+1224,연어 데리야끼구이,reviewed,main,japanese,156,0.5,2.0,15,"연어,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",328,,,20,5.2,23.4,,4,0,own-jp-05,portion_min·portion_max 없음
+1225,미소된장국,reviewed,soup,japanese,322,0.5,1.5,10,"국,두부","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",78.7,,,6.3,5.8,3.3,soybean,5,0,own-jp-06,portion_min·portion_max 없음
+1226,냉메밀소바,reviewed,one_dish,japanese,298,0.7,1.5,15,면,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",342.1,,,9.8,72,1.1,"buckwheat,wheat",7,0,own-jp-07,portion_min·portion_max 없음
+1227,어묵 우동,reviewed,one_dish,japanese,595,0.7,1.5,15,면,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",445.7,,,14.8,85.2,4.6,"soybean,wheat",6,0,own-jp-08,portion_min·portion_max 없음
+1228,오븐 돈가스,reviewed,main,japanese,265,0.5,2.0,30,돼지고기,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",452.4,,,37.6,30.1,19,"egg,pork,wheat",7,0,own-jp-09,portion_min·portion_max 없음
+1229,일본식 달걀말이,reviewed,side,japanese,130,0.5,1.5,10,달걀,"Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",178.4,,,13.1,4.6,11.3,egg,5,0,own-jp-10,portion_min·portion_max 없음
+1230,참치덮밥,reviewed,one_dish,japanese,352,0.7,1.5,10,"덮밥,참치,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",589,,,36.9,71.1,12.8,"soybean,wheat",7,0,own-jp-11,portion_min·portion_max 없음
+1231,연어 주먹밥,reviewed,staple,japanese,225.5,0.7,1.5,15,"주먹밥,연어","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",371.7,,,13.2,60.1,7.7,,5,0,own-jp-12,portion_min·portion_max 없음
+1232,생강 돼지고기구이,reviewed,main,japanese,255,0.5,2.0,20,"돼지고기,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",288.3,,,30.2,16.6,10.7,"pork,soybean,wheat",8,0,own-jp-13,portion_min·portion_max 없음
+1233,소고기 샤브샤브,reviewed,main,japanese,680,0.5,2.0,20,"소고기,고단백,전골","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",254.3,,,29.4,12.8,9.8,"beef,soybean",7,0,own-jp-14,portion_min·portion_max 없음
+1234,연어 미소구이,reviewed,main,japanese,153,0.5,2.0,20,"연어,고단백","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",336.4,,,21,7.3,23.2,soybean,4,0,own-jp-15,portion_min·portion_max 없음
+1235,대구 맑은탕,reviewed,soup,japanese,665,0.5,1.5,25,"국,생선","Claude 작성 레시피, 7차 검수(Claude): 재료 g이 흔한 1인분 분량인지 확인 (참고 열량 없음)",195.7,,,32.8,6.9,3.7,"soybean,wheat",7,0,own-jp-16,portion_min·portion_max 없음
