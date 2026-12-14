@@ -1,0 +1,209 @@
+"""식단 엔진 (DB 없이)."""
+
+import random
+from datetime import date
+
+import pytest
+
+from app.planner.candidates import by_role, filter_candidates
+from app.planner.optimizer import Choice, solve_day, within_tolerance
+from app.planner.rebalance import next_day_targets, rebalance_day
+from app.planner.rule_picker import RulePicker, seed_for
+from app.planner.shopping import (
+    BuyUnit,
+    FoodInfo,
+    build_shopping_list,
+    choose_purchase,
+    needs_for,
+)
+from app.planner.templates import MAX_ITEMS_PER_MEAL, day_template
+from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.week import plan_days
+
+
+def dish(i, role, kcal, p, c, f, **kw):
+    return Dish(id=i, name=f"메뉴{i}", slot_role=role, per_serving=Macros(kcal, p, c, f), **kw)
+
+
+# 1인분: 밥 300kcal, 고기 반찬 250kcal, 나물 80kcal, 국 100kcal, 간식 200kcal 등
+CATALOG = [
+    dish(1, "staple", 300, 6, 66, 1, portion_min=0.5, portion_max=1.5),
+    dish(2, "staple", 330, 8, 70, 2, portion_min=0.5, portion_max=1.5),
+    dish(10, "main", 250, 28, 5, 13, food_ids=frozenset({100})),
+    dish(11, "main", 220, 30, 4, 9, food_ids=frozenset({101}), allergens=frozenset({"egg"})),
+    dish(12, "main", 300, 22, 10, 19, food_ids=frozenset({102})),
+    dish(20, "side", 80, 3, 8, 4),
+    dish(21, "side", 60, 2, 9, 2),
+    dish(22, "side", 120, 9, 6, 7, food_ids=frozenset({100})),
+    dish(30, "soup", 100, 8, 6, 5),
+    dish(31, "soup", 90, 6, 9, 3),
+    dish(40, "one_dish", 550, 25, 75, 15),
+    dish(41, "one_dish", 600, 30, 70, 20),
+    dish(50, "snack", 200, 5, 30, 7),
+    dish(51, "snack", 150, 20, 3, 6, tags=frozenset({"protein_boost"}), portion_max=2.0),
+]
+
+
+def test_within_tolerance_bounds():
+    t = Targets(2000, 120, 230, 60)
+    assert within_tolerance(Macros(2100, 120, 240, 50), t)
+    assert not within_tolerance(Macros(2101, 120, 230, 60), t)  # 칼로리 +5% 초과
+    assert not within_tolerance(Macros(2000, 119.9, 230, 60), t)  # 단백질 부족
+    assert not within_tolerance(Macros(2000, 130, 230, 71), t)  # 지방 +11g
+
+
+def test_solve_day_portions_only_hits_target():
+    meals = [
+        PlanMeal(
+            0, "점심", 0.5, [PlanItem(CATALOG[0]), PlanItem(CATALOG[2]), PlanItem(CATALOG[5])]
+        ),
+        PlanMeal(
+            1, "저녁", 0.5, [PlanItem(CATALOG[1]), PlanItem(CATALOG[4]), PlanItem(CATALOG[8])]
+        ),
+    ]
+    target = Targets(1300, 60, 160, 40)
+    day = PlanDay(meals=meals, targets=target)
+    solve_day(day)
+    for meal in day.meals:
+        for item in meal.items:
+            assert item.dish.portion_min <= item.portion <= item.dish.portion_max
+            assert round(item.portion * 10) == pytest.approx(item.portion * 10)
+    assert day.macros.protein >= target.protein - 1e-6
+    assert abs(day.macros.kcal - target.kcal) <= 0.05 * target.kcal
+
+
+def test_fixed_items_keep_their_portion():
+    fixed = PlanItem(CATALOG[11], portion=1.3, fixed=True)
+    meals = [PlanMeal(0, "점심", 0.5, [fixed]), PlanMeal(1, "저녁", 0.5, [PlanItem(CATALOG[2])])]
+    solve_day(PlanDay(meals=meals, targets=Targets(1100, 40, 110, 40)))
+    assert fixed.portion == 1.3
+
+
+def test_choices_pick_one_per_required_slot_and_no_duplicates():
+    meals = [PlanMeal(0, "점심", 0.5), PlanMeal(1, "저녁", 0.5)]
+    mains = [d for d in CATALOG if d.slot_role == "main"]
+    choices = [
+        Choice(0, [CATALOG[0], CATALOG[1]]),
+        Choice(0, mains),
+        Choice(1, [CATALOG[0], CATALOG[1]]),
+        Choice(1, mains),
+        Choice(1, [d for d in CATALOG if d.slot_role == "soup"], required=False),
+    ]
+    day = PlanDay(meals=meals, targets=Targets(1400, 70, 160, 40))
+    result = solve_day(day, choices)
+    assert result.solved
+    ids = [item.dish.id for m in day.meals for item in m.items]
+    assert len(ids) == len(set(ids))
+    for m in day.meals:
+        roles = [item.dish.slot_role for item in m.items]
+        assert roles.count("staple") == 1 and roles.count("main") == 1
+        assert len(m.items) <= MAX_ITEMS_PER_MEAL
+
+
+def test_protein_soft_when_impossible():
+    # 단백질 목표를 절대 못 맞추는 메뉴만 있으면 그래도 가장 가까운 식단을 내요.
+    meals = [PlanMeal(0, "점심", 1.0, [PlanItem(CATALOG[5])])]
+    day = PlanDay(meals=meals, targets=Targets(100, 50, 10, 5))
+    result = solve_day(day)
+    assert result.solved and not result.protein_hard
+    assert not day.within_tolerance
+
+
+def test_filter_candidates_allergen_dislike_cuisine():
+    cands = filter_candidates(CATALOG, allergens=["egg"], dislike_food_ids=[102])
+    ids = {d.id for d in cands}
+    assert 11 not in ids and 12 not in ids and 10 in ids
+    assert filter_candidates(CATALOG, cuisines=["western"]) == []
+
+
+def test_seed_is_stable():
+    assert seed_for("u1", date(2027, 1, 4)) == seed_for("u1", date(2027, 1, 4))
+    assert seed_for("u1", date(2027, 1, 4)) != seed_for("u1", date(2027, 1, 11))
+
+
+def test_plan_days_deterministic_and_within_limits():
+    target = Targets(1800, 90, 220, 55)
+    a = plan_days(CATALOG, target, 3, date(2027, 1, 4), seed=7, days=3)
+    b = plan_days(CATALOG, target, 3, date(2027, 1, 4), seed=7, days=3)
+    sig = lambda w: [(i.dish.id, i.portion) for d in w.days for m in d.meals for i in m.items]  # noqa: E731
+    assert sig(a) == sig(b)
+    counts: dict[int, int] = {}
+    for day in a.days:
+        ids = [i.dish.id for m in day.meals for i in m.items]
+        assert len(ids) == len(set(ids))  # 같은 날 중복 없음
+        for i in ids:
+            counts[i] = counts.get(i, 0) + 1
+        assert day.macros.protein >= target.protein - 1e-6 or not day.within_tolerance
+    assert max(counts.values()) <= 2  # 한 주 2번까지
+
+
+def test_picker_proposes_by_template():
+    picker = RulePicker(by_role(CATALOG), random.Random(1))
+    meals, choices = picker.propose_day(day_template(4))
+    assert [m.label for m in meals] == ["아침", "점심", "저녁", "운동 후 간식"]
+    snack_choices = [c for c in choices if c.meal_index == 3]
+    assert snack_choices and all(
+        d.slot_role == "snack" for c in snack_choices for d in c.candidates
+    )
+    assert all(d.slot_role == "snack" for c in picker.boost_choices(meals) for d in c.candidates)
+
+
+def test_rebalance_keeps_eaten_and_carries_protein():
+    eaten = PlanMeal(0, "점심", 0.5, [PlanItem(CATALOG[0], portion=1.0)], state="eaten")
+    skipped = PlanMeal(1, "저녁", 0.5, [PlanItem(CATALOG[2])], state="skipped")
+    day = PlanDay(meals=[eaten, skipped], targets=Targets(1800, 100, 220, 55))
+    result = rebalance_day(day)
+    assert eaten.items[0].portion == 1.0
+    assert not result.within_tolerance
+    assert result.carry_protein_g == 30.0  # 94g 부족해도 30g까지만
+    nxt = next_day_targets(day.targets, result.carry_protein_g)
+    assert (nxt.protein, nxt.kcal) == (130, 1800)
+
+
+def test_rebalance_refits_planned_meals():
+    eaten = PlanMeal(0, "점심", 0.5, [PlanItem(CATALOG[12], portion=1.0)], state="eaten")
+    dinner = PlanMeal(
+        1, "저녁", 0.5, [PlanItem(CATALOG[1]), PlanItem(CATALOG[2]), PlanItem(CATALOG[8])]
+    )
+    # 저녁을 밥 1.2인분으로 먹으면 딱 맞는 목표
+    day = PlanDay(meals=[eaten, dinner], targets=Targets(1046, 65, 105, 39))
+    result = rebalance_day(day)
+    assert result.within_tolerance and result.carry_protein_g == 0
+    assert any(item.portion != 1.0 for item in dinner.items)
+
+
+def test_shopping_needs_include_family():
+    ing = {1: [(100, 100.0), (200, 5.0)], 2: [(100, 50.0)]}
+    needs = needs_for([(1, 1.5), (2, 1.0)], ing, household_size=3)
+    # 사용자 몫 1.5인분 + 가족 2명 × 1인분
+    assert needs[100] == pytest.approx(100 * 3.5 + 50 * 3)
+    assert needs[200] == pytest.approx(5 * 3.5)
+
+
+def test_choose_purchase_least_leftover_then_fewer_units():
+    units = [BuyUnit("10구", 600), BuyUnit("15구 1판", 900), BuyUnit("30구", 1800)]
+    unit, qty, left = choose_purchase(700, units)
+    assert (unit.label, qty, left) == ("15구 1판", 1, 200)
+    unit, qty, _ = choose_purchase(1800, units)
+    assert (unit.label, qty) == ("30구", 1)
+
+
+def test_build_shopping_list_groups_and_skips_water():
+    foods = {
+        1: FoodInfo(1, "달걀", "dairy_egg"),
+        2: FoodInfo(2, "양파", "veg"),
+        3: FoodInfo(3, "간장", "sauce", is_pantry=True),
+        4: FoodInfo(4, "물", "etc"),
+        5: FoodInfo(5, "돼지고기", "meat"),
+    }
+    lines = build_shopping_list(
+        {1: 700, 2: 250, 3: 10, 4: 500, 5: 320},
+        foods,
+        purchase_units={1: [BuyUnit("15구 1판", 900)]},
+        count_units={2: 200},
+        aisle_order={"veg": 1, "meat": 2, "dairy_egg": 3},
+    )
+    assert [line.name for line in lines] == ["양파", "돼지고기", "달걀", "간장"]
+    by = {line.name: line for line in lines}
+    assert by["양파"].buy_qty == 2 and by["돼지고기"].buy_qty == 350
+    assert by["달걀"].leftover_g == 200 and by["간장"].pantry

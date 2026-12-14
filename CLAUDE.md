@@ -42,11 +42,13 @@ backend/
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
-    planner/    # templates, rule_picker, llm_picker, validator, optimizer, rebalance, shopping (예정)
+    planner/    # 식단 엔진 (DB 없는 순수 함수): templates(끼니 틀), candidates(후보 거르기), rule_picker(규칙 선택기),
+                # optimizer(메뉴·양 정수 최적화), week(AI 없는 일주일), rebalance(재조정), shopping(장보기), catalog(DB 읽기)
+                # llm_picker, validator는 M3에서 만들어요
     services/   # kakao, apple, revenuecat, anthropic_client, usage (예정)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router (이후 auth, theme)
@@ -90,6 +92,7 @@ uv run python -m scripts.export_review         # 검수 시트 내보내기
 uv run python -m scripts.apply_review ../data/review/dishes_X.csv --ingredients ../data/review/dish_ingredients_X.csv          # 미리보기
 uv run python -m scripts.apply_review ... --apply                                   # 저장
 uv run python -m scripts.m1_status             # 완료 기준 확인
+uv run python -m scripts.eval_engine           # M2 완료 기준: 목표 50개 × 7일 식단이 허용 오차 안인 비율 (몇 분 걸려요)
 ```
 
 앱 (`app/`에서):

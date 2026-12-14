@@ -1,0 +1,231 @@
+"""양 맞추기: 하루 단위 정수 최적화 (OR-Tools pywraplp, SCIP).
+
+변수는 항목마다 정수 k (양 = k/10 인분, 메뉴의 portion_min~portion_max).
+강한 조건은 단백질 합계 ≥ 목표이고, 칼로리·탄수화물·지방은 목표와의 차이를,
+1인분에서 멀어진 정도와 끼니 비율 벗어남을 벌점으로 더해 최소화해요 (명세서 "5. 양 맞추기").
+
+규칙 선택기로 만들 때는 끼니의 자리마다 후보 메뉴 몇 개(`Choice`)를 받아,
+그중 어느 메뉴를 쓸지도 같이 골라요. AI가 메뉴를 정한 식단은 양만 맞춰요.
+"""
+
+import math
+from dataclasses import dataclass, field
+
+from ortools.linear_solver import pywraplp
+
+from app.planner.templates import MAX_ITEMS_PER_MEAL, SHARE_BAND
+from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
+
+KCAL_TOL_RATIO = 0.05
+CARB_TOL_G = 10.0
+FAT_TOL_G = 10.0
+TIME_LIMIT_MS = 2000
+# 최적값과 2% 안이면 멈춰요 (허용 오차를 판단하기엔 충분하고 훨씬 빨라요)
+MIP_GAP = 0.02
+# 단백질 조건 때문에 풀 수 없을 때 단백질 부족에 주는 벌점 (다른 항보다 훨씬 크게)
+PROTEIN_SHORT_PENALTY = 100.0
+# 끼니 비율 벗어남 벌점은 허용 오차 항보다 약하게 둬요
+SHARE_PENALTY = 0.5
+
+
+@dataclass
+class Choice:
+    """끼니의 한 자리: 후보 중 하나를 고르거나(required면 꼭), 비워 둬요."""
+
+    meal_index: int
+    candidates: list[Dish]
+    required: bool = True
+
+
+@dataclass
+class SolveResult:
+    solved: bool
+    objective: float
+    protein_hard: bool
+    # 끼니에 이미 있던, 고정 안 된 항목의 양 (끼니·항목 순서)
+    portions: list[float] = field(default_factory=list)
+    # 새로 고른 메뉴: (끼니 번호, 메뉴, 양)
+    chosen: list[tuple[int, Dish, float]] = field(default_factory=list)
+
+
+def within_tolerance(totals: Macros, targets: Targets) -> bool:
+    """칼로리 ±5%, 탄수화물·지방 ±10g, 단백질은 목표 이상."""
+    return (
+        abs(totals.kcal - targets.kcal) <= KCAL_TOL_RATIO * targets.kcal + 1e-6
+        and abs(totals.carb - targets.carb) <= CARB_TOL_G + 1e-6
+        and abs(totals.fat - targets.fat) <= FAT_TOL_G + 1e-6
+        and totals.protein >= targets.protein - 1e-6
+    )
+
+
+def solve_day(
+    day: PlanDay, choices: list[Choice] | None = None, time_limit_ms: int = TIME_LIMIT_MS
+) -> SolveResult:
+    """고정되지 않은 항목의 양을 맞추고, choices가 있으면 그 자리의 메뉴도 골라 끼니에 넣어요.
+
+    결과는 day에 바로 써요. 단백질 조건 때문에 풀 수 없으면 단백질을 벌점으로 바꿔 다시 풀어요.
+    """
+    choices = choices or []
+    result = _solve(day, choices, protein_hard=True, time_limit_ms=time_limit_ms)
+    if not result.solved:
+        result = _solve(day, choices, protein_hard=False, time_limit_ms=time_limit_ms)
+    if result.solved:
+        free_items = [item for meal in day.meals for item in meal.items if not item.fixed]
+        for item, portion in zip(free_items, result.portions, strict=True):
+            item.portion = portion
+        for meal_index, dish, portion in result.chosen:
+            day.meals[meal_index].items.append(PlanItem(dish=dish, portion=portion))
+    day.within_tolerance = within_tolerance(day.macros, day.targets)
+    return result
+
+
+def _bounds(dish: Dish) -> tuple[int, int]:
+    lo = math.ceil(dish.portion_min * 10 - 1e-9)
+    hi = math.floor(dish.portion_max * 10 + 1e-9)
+    return lo, max(lo, hi)
+
+
+def _solve(
+    day: PlanDay, choices: list[Choice], protein_hard: bool, time_limit_ms: int
+) -> SolveResult:
+    t = day.targets
+    solver = pywraplp.Solver.CreateSolver("SCIP")
+    if solver is None:  # pragma: no cover - ortools 설치 문제
+        raise RuntimeError("SCIP 솔버를 만들 수 없어요")
+    solver.SetTimeLimit(time_limit_ms)
+    inf = solver.infinity()
+
+    n_meals = len(day.meals)
+    meal_const = [0.0] * n_meals
+    meal_terms: list[list] = [[] for _ in range(n_meals)]
+    meal_counts: list[list] = [[] for _ in range(n_meals)]
+    const = Macros()
+    p_terms, c_terms, f_terms, dev_terms = [], [], [], []
+    existing_free: list[pywraplp.Variable] = []
+    used_by_dish: dict[int, list] = {}
+    fixed_dish_ids: set[int] = set()
+
+    # 1) 이미 끼니에 있는 항목
+    for m_idx, meal in enumerate(day.meals):
+        for item in meal.items:
+            n = item.dish.per_serving
+            fixed_dish_ids.add(item.dish.id)
+            if item.fixed:
+                const = const + n.scaled(item.portion)
+                meal_const[m_idx] += n.kcal * item.portion
+                meal_counts[m_idx].append(1)
+                continue
+            lo, hi = _bounds(item.dish)
+            k = solver.IntVar(lo, hi, "")
+            existing_free.append(k)
+            _add_nutrition(solver, k, n, meal_terms[m_idx], p_terms, c_terms, f_terms)
+            meal_counts[m_idx].append(1)
+            d = solver.NumVar(0, inf, "")
+            solver.Add(d >= k - 10)
+            solver.Add(d >= 10 - k)
+            dev_terms.append(d)
+
+    # 2) 고를 자리
+    picks: list[tuple[int, Dish, pywraplp.Variable, pywraplp.Variable]] = []
+    for choice in choices:
+        ys = []
+        for dish in choice.candidates:
+            if dish.id in fixed_dish_ids:
+                continue
+            lo, hi = _bounds(dish)
+            y = solver.BoolVar("")
+            k = solver.IntVar(0, hi, "")
+            solver.Add(k >= lo * y)
+            solver.Add(k <= hi * y)
+            _add_nutrition(
+                solver,
+                k,
+                dish.per_serving,
+                meal_terms[choice.meal_index],
+                p_terms,
+                c_terms,
+                f_terms,
+            )
+            d = solver.NumVar(0, inf, "")
+            solver.Add(d >= k - 10 * y)
+            solver.Add(d >= 10 * y - k)
+            dev_terms.append(d)
+            ys.append(y)
+            meal_counts[choice.meal_index].append(y)
+            used_by_dish.setdefault(dish.id, []).append(y)
+            picks.append((choice.meal_index, dish, y, k))
+        if ys:
+            if choice.required:
+                solver.Add(solver.Sum(ys) == 1)
+            else:
+                solver.Add(solver.Sum(ys) <= 1)
+    # 같은 날 같은 메뉴는 한 번만, 끼니당 메뉴는 4개까지
+    for ys in used_by_dish.values():
+        if len(ys) > 1:
+            solver.Add(solver.Sum(ys) <= 1)
+    for counts in meal_counts:
+        if any(not isinstance(c, int) for c in counts):
+            solver.Add(solver.Sum(counts) <= MAX_ITEMS_PER_MEAL)
+
+    k_tot = const.kcal + solver.Sum([x for terms in meal_terms for x in terms])
+    p_tot = const.protein + solver.Sum(p_terms)
+    c_tot = const.carb + solver.Sum(c_terms)
+    f_tot = const.fat + solver.Sum(f_terms)
+
+    dk_p, dk_m = solver.NumVar(0, inf, ""), solver.NumVar(0, inf, "")
+    dc_p, dc_m = solver.NumVar(0, inf, ""), solver.NumVar(0, inf, "")
+    df_p, df_m = solver.NumVar(0, inf, ""), solver.NumVar(0, inf, "")
+    solver.Add(k_tot - t.kcal == dk_p - dk_m)
+    solver.Add(c_tot - t.carb == dc_p - dc_m)
+    solver.Add(f_tot - t.fat == df_p - df_m)
+
+    kcal_tol = max(KCAL_TOL_RATIO * t.kcal, 1.0)
+    objective = [
+        (dk_p + dk_m) * (1 / kcal_tol),
+        (dc_p + dc_m) * (1 / CARB_TOL_G),
+        (df_p + df_m) * (1 / FAT_TOL_G),
+        solver.Sum(dev_terms) * (0.2 / 10),
+    ]
+    if protein_hard:
+        solver.Add(p_tot >= t.protein)
+        objective.append((p_tot - t.protein) * (0.5 / 10))
+    else:
+        dp_p, dp_m = solver.NumVar(0, inf, ""), solver.NumVar(0, inf, "")
+        solver.Add(p_tot - t.protein == dp_p - dp_m)
+        objective.append(dp_m * (PROTEIN_SHORT_PENALTY / 10))
+        objective.append(dp_p * (0.5 / 10))
+    # 끼니 비율이 ±10%p를 벗어난 만큼 벌점
+    for m_idx, meal in enumerate(day.meals):
+        if not meal_terms[m_idx]:
+            continue  # 바꿀 수 없는 끼니(먹은 끼니 등)는 비율을 따지지 않아요
+        e = solver.NumVar(0, inf, "")
+        meal_kcal = meal_const[m_idx] + solver.Sum(meal_terms[m_idx])
+        solver.Add(meal_kcal <= (meal.kcal_share + SHARE_BAND) * t.kcal + e)
+        solver.Add(meal_kcal >= (meal.kcal_share - SHARE_BAND) * t.kcal - e)
+        objective.append(e * (SHARE_PENALTY / kcal_tol))
+
+    solver.Minimize(solver.Sum(objective))
+    params = pywraplp.MPSolverParameters()
+    params.SetDoubleParam(params.RELATIVE_MIP_GAP, MIP_GAP)
+    status = solver.Solve(params)
+    if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
+        return SolveResult(solved=False, objective=math.inf, protein_hard=protein_hard)
+
+    return SolveResult(
+        solved=True,
+        objective=solver.Objective().Value(),
+        protein_hard=protein_hard,
+        portions=[round(k.solution_value()) / 10 for k in existing_free],
+        chosen=[
+            (meal_index, dish, round(k.solution_value()) / 10)
+            for meal_index, dish, y, k in picks
+            if y.solution_value() > 0.5
+        ],
+    )
+
+
+def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:
+    kcal_terms.append(k * (n.kcal / 10))
+    p_terms.append(k * (n.protein / 10))
+    c_terms.append(k * (n.carb / 10))
+    f_terms.append(k * (n.fat / 10))

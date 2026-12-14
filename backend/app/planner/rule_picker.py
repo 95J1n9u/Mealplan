@@ -1,0 +1,121 @@
+"""규칙 선택기: 역할별 후보에서 가중치를 둔 무작위 선택.
+
+- 끼니 자리마다 후보를 몇 개 뽑고, 그중 무엇을 얼마나 쓸지는 최적화가 정해요.
+- 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 같은 메뉴는 2번까지예요.
+- 최근(지난 식단)에 나온 메뉴는 가중치를 낮춰요.
+- 이번 주에 이미 고른 메뉴와 재료가 겹치면 가중치를 높여요 (장보기 재료가 줄어요).
+- 난수 시드는 (user_id, start_date)로 정해 같은 입력이면 같은 결과가 나와요.
+"""
+
+import hashlib
+import random
+from collections import Counter
+from collections.abc import Iterable
+from datetime import date
+
+from app.planner.optimizer import Choice
+from app.planner.templates import PROTEIN_BOOST_TAG, Pattern, SlotSpec, patterns_for
+from app.planner.types import Dish, PlanMeal
+
+MAX_PER_WEEK = 2
+RECENT_WEIGHT = 0.3
+OVERLAP_BONUS = 0.5
+# 끼니 자리마다 최적화에 넘길 후보 메뉴 수
+CANDIDATES_PER_CHOICE = 5
+
+
+def seed_for(user_id: object, start_date: date) -> int:
+    digest = hashlib.sha256(f"{user_id}:{start_date.isoformat()}".encode()).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
+class RulePicker:
+    def __init__(
+        self,
+        candidates_by_role: dict[str, list[Dish]],
+        rng: random.Random,
+        recent_ids: Iterable[int] = (),
+    ) -> None:
+        self.by_role = candidates_by_role
+        self.rng = rng
+        self.recent = set(recent_ids)
+        self.week_counts: Counter[int] = Counter()
+        self.week_foods: set[int] = set()
+
+    # ── 하루 제안 ────────────────────────────────────────────────────
+
+    def usable_patterns(self, kind: str) -> list[Pattern]:
+        return [
+            p
+            for p in patterns_for(kind)
+            if all(lo == 0 or self.by_role.get(role) for role, lo, _ in p)
+        ]
+
+    def propose_day(self, specs: tuple[SlotSpec, ...]) -> tuple[list[PlanMeal], list[Choice]]:
+        """빈 끼니들과, 끼니 자리마다 후보 메뉴 몇 개를 만들어요. 최적화가 그중에서 골라요."""
+        meals = [
+            PlanMeal(slot_index=i, label=spec.label, kcal_share=spec.kcal_share)
+            for i, spec in enumerate(specs)
+        ]
+        choices: list[Choice] = []
+        for i, spec in enumerate(specs):
+            patterns = self.usable_patterns(spec.kind)
+            if not patterns:
+                continue
+            for role, lo, hi in self.rng.choice(patterns):
+                for n in range(hi):
+                    cands = self.sample(role)
+                    if cands:
+                        choices.append(Choice(meal_index=i, candidates=cands, required=n < lo))
+        return meals, choices
+
+    def boost_choices(self, meals: list[PlanMeal]) -> list[Choice]:
+        """단백질 보충 자리: 간식 끼니(없으면 저녁)에 단백질 보충 메뉴 후보를 하나 더 둬요."""
+        cands = self.sample_tagged(PROTEIN_BOOST_TAG)
+        if not cands:
+            return []
+        snacks = [m for m in meals if m.label.endswith("간식")]
+        dinners = [m for m in meals if m.label == "저녁"]
+        targets = snacks or dinners or meals[-1:]
+        return [Choice(meal_index=m.slot_index, candidates=cands, required=False) for m in targets]
+
+    def sample(self, role: str, k: int = CANDIDATES_PER_CHOICE) -> list[Dish]:
+        pool = [d for d in self.by_role.get(role, []) if self.week_counts[d.id] < MAX_PER_WEEK]
+        return self._weighted_sample(pool, k)
+
+    def sample_tagged(self, tag: str, k: int = CANDIDATES_PER_CHOICE) -> list[Dish]:
+        pool = [
+            d
+            for ds in self.by_role.values()
+            for d in ds
+            if tag in d.tags and self.week_counts[d.id] < MAX_PER_WEEK
+        ]
+        return self._weighted_sample(pool, k)
+
+    def _weighted_sample(self, pool: list[Dish], k: int) -> list[Dish]:
+        """가중치를 둔 비복원 추출."""
+        pool = list(pool)
+        out: list[Dish] = []
+        while pool and len(out) < k:
+            weights = [self.weight(d) for d in pool]
+            pick = self.rng.choices(range(len(pool)), weights=weights, k=1)[0]
+            out.append(pool.pop(pick))
+        return out
+
+    def commit_day(self, meals: list[PlanMeal]) -> None:
+        """최적화가 고른 메뉴를 이번 주 사용 횟수·재료에 반영해요."""
+        for meal in meals:
+            for item in meal.items:
+                self.week_counts[item.dish.id] += 1
+                self.week_foods |= item.dish.food_ids
+
+    # ── 메뉴 하나 ────────────────────────────────────────────────────
+
+    def weight(self, dish: Dish) -> float:
+        w = 1.0
+        if dish.id in self.recent:
+            w *= RECENT_WEIGHT
+        if dish.food_ids and self.week_foods:
+            overlap = len(dish.food_ids & self.week_foods) / len(dish.food_ids)
+            w *= 1 + OVERLAP_BONUS * overlap
+        return w
