@@ -165,6 +165,9 @@ class DishIngredient(Base):
     food_id: Mapped[int] = mapped_column(ForeignKey("foods.id"))
     grams_per_serving: Mapped[float] = mapped_column(Float)
     optional: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # False면 장보기·알레르기에만 쓰고 영양 계산(열량·탄단지·1인분 무게)에서는 빼요.
+    # 국물만 내고 건지는 멸치·다시마, 튀기고 남는 기름처럼 먹지 않는 재료예요.
+    in_nutrition: Mapped[bool] = mapped_column(Boolean, server_default="true")
     # 파싱한 원래 재료 문자열 (검수용)
     raw_text: Mapped[str | None] = mapped_column(String(200))
 

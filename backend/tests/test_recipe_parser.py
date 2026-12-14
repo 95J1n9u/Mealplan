@@ -223,3 +223,18 @@ def test_matcher_uses_last_word_after_group_label():
     m = rp.FoodMatcher(foods=foods, aliases=aliases)
     assert m.match("[양념장] 다진파").food_id == 1
     assert m.match("고기완자양념 생강즙").food_id == 2
+
+
+def test_matcher_marks_no_nutrition_aliases(tmp_path):
+    path = tmp_path / "aliases.csv"
+    path.write_text(
+        "alias,name_ko,nutrition\n국멸치,멸치_말린것,제외\n멸치,멸치_말린것,\n", encoding="utf-8"
+    )
+    m = rp.FoodMatcher(
+        foods={1: "멸치_말린것"},
+        aliases=rp.load_aliases(path),
+        no_nutrition=rp.load_alias_exclusions(path),
+    )
+    assert m.match("국멸치").in_nutrition is False
+    assert m.match("멸치").in_nutrition is True
+    assert m.match("멸치_말린것").in_nutrition is True

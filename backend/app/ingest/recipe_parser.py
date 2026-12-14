@@ -294,6 +294,8 @@ class FoodMatch:
     food_id: int
     food_name: str
     method: str  # exact / alias / token / similar
+    # 동의어 표에서 "영양 계산 제외"로 적은 재료면 False (국물용 멸치 등)
+    in_nutrition: bool = True
 
 
 # 재료명 단계 중 이런 말이 들어 있으면 "기본 재료"가 아니라서 뒤로 미뤄요.
@@ -351,6 +353,8 @@ class FoodMatcher:
 
     foods: dict[int, str]
     aliases: dict[str, str] = field(default_factory=dict)
+    # 이 동의어로 맞춘 재료는 영양 계산에서 빼요 (food_aliases.csv의 nutrition=제외)
+    no_nutrition: set[str] = field(default_factory=set)
     similarity_cutoff: float = 0.8
 
     def __post_init__(self) -> None:
@@ -378,11 +382,12 @@ class FoodMatcher:
             return self._found(self._exact[name], "exact")
         if name in self.aliases:
             target = self.aliases[name]
+            eaten = name not in self.no_nutrition
             if target in self._exact:
-                return self._found(self._exact[target], "alias")
+                return self._found(self._exact[target], "alias", eaten)
             picked = self._best_for_token(target, [])
             if picked is not None:
-                return self._found(picked, "alias")
+                return self._found(picked, "alias", eaten)
         words = name.split()
         compact = name.replace(" ", "")
         if compact in self._exact:
@@ -418,8 +423,13 @@ class FoodMatcher:
             return None
         return min(ids, key=lambda fid: (_preference(self.foods[fid], query_words), fid))
 
-    def _found(self, food_id: int, method: str) -> FoodMatch:
-        return FoodMatch(food_id=food_id, food_name=self.foods[food_id], method=method)
+    def _found(self, food_id: int, method: str, in_nutrition: bool = True) -> FoodMatch:
+        return FoodMatch(
+            food_id=food_id,
+            food_name=self.foods[food_id],
+            method=method,
+            in_nutrition=in_nutrition,
+        )
 
 
 def load_aliases(path: Path) -> dict[str, str]:
@@ -431,6 +441,18 @@ def load_aliases(path: Path) -> dict[str, str]:
             row["alias"].strip(): row["name_ko"].strip()
             for row in csv.DictReader(f)
             if row.get("alias") and row.get("name_ko")
+        }
+
+
+def load_alias_exclusions(path: Path) -> set[str]:
+    """food_aliases.csv에서 nutrition 열이 "제외"인 동의어 (장보기에만 쓰는 재료)."""
+    if not path.exists():
+        return set()
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return {
+            row["alias"].strip()
+            for row in csv.DictReader(f)
+            if row.get("alias") and (row.get("nutrition") or "").strip() == "제외"
         }
 
 

@@ -26,7 +26,7 @@ from app.models import (
     PurchaseUnit,
     RecipeStep,
 )
-from app.nutrition import FoodPer100, kcal_diff_pct, sum_ingredients
+from app.nutrition import FoodPer100, NutritionTotals, kcal_diff_pct, sum_ingredients
 
 BATCH = 500
 # 유사도로 맞춘 재료 표시. 검수 시트에서 확인한 뒤 이 줄을 지우면 돼요.
@@ -270,12 +270,13 @@ async def parse_recipes(
     rows: list[dict[str, str]],
     aliases: dict[str, str],
     pinch: dict[str, float] | None = None,
+    no_nutrition: set[str] | None = None,
 ) -> ParseReport:
     """레시피 행을 draft 메뉴로 넣어요. 이미 draft가 아닌 메뉴(검수됨·숨김)는 건드리지 않아요."""
     names, per100, units = await _food_maps(session)
     # 열량이 비어 있는 재료는 영양을 계산할 수 없어서 매칭 후보에서 빼요.
     usable = {fid: n for fid, n in names.items() if per100[fid].kcal is not None}
-    matcher = rp.FoodMatcher(foods=usable, aliases=aliases)
+    matcher = rp.FoodMatcher(foods=usable, aliases=aliases, no_nutrition=no_nutrition or set())
     report = ParseReport()
 
     existing = {
@@ -306,7 +307,7 @@ async def parse_recipes(
             dish_name,
         )
 
-        totals = sum_ingredients((per100[fid], g) for fid, g, _ in ingredients)
+        totals = sum_ingredients((per100[fid], g) for fid, g, _, eat in ingredients if eat)
         ratio = (totals.protein_g * 4 / totals.kcal) if totals.kcal > 0 else None
 
         if dish is None:
@@ -333,8 +334,14 @@ async def parse_recipes(
         await session.execute(delete(DishIngredient).where(DishIngredient.dish_id == dish.id))
         await session.execute(delete(RecipeStep).where(RecipeStep.dish_id == dish.id))
         session.add_all(
-            DishIngredient(dish_id=dish.id, food_id=fid, grams_per_serving=g, raw_text=raw[:200])
-            for fid, g, raw in ingredients
+            DishIngredient(
+                dish_id=dish.id,
+                food_id=fid,
+                grams_per_serving=g,
+                raw_text=raw[:200],
+                in_nutrition=eat,
+            )
+            for fid, g, raw, eat in ingredients
         )
         session.add_all(
             RecipeStep(dish_id=dish.id, step_no=i, text=text)
@@ -355,9 +362,12 @@ def _match_parts(
     report: ParseReport,
     ref: str,
     dish_name: str,
-) -> tuple[list[tuple[int, float, str]], list[str]]:
-    """재료 줄을 foods와 맞추고 1인분 g으로 바꿔요. (맞춘 재료, 못 맞춘 줄)"""
-    ingredients: list[tuple[int, float, str]] = []
+) -> tuple[list[tuple[int, float, str, bool]], list[str]]:
+    """재료 줄을 foods와 맞추고 1인분 g으로 바꿔요. (맞춘 재료, 못 맞춘 줄)
+
+    맞춘 재료는 (food_id, 1인분 g, 원래 줄, 영양 계산에 넣는지)예요.
+    """
+    ingredients: list[tuple[int, float, str, bool]] = []
     unmatched_parts: list[str] = []
     lines = [rp.parse_line(part) for part in parts]
     bare_g = rp.bare_numbers_are_grams(lines)
@@ -389,7 +399,7 @@ def _match_parts(
             report.fuzzy.append(
                 {"rcp_seq": ref, "name": line.name, "matched_food": match.food_name}
             )
-        ingredients.append((match.food_id, round(grams / servings, 1), part))
+        ingredients.append((match.food_id, round(grams / servings, 1), part, match.in_nutrition))
     return ingredients, unmatched_parts
 
 
@@ -418,6 +428,7 @@ async def parse_mafra_recipes(
     data: dict[str, list[dict[str, Any]]],
     aliases: dict[str, str],
     pinch: dict[str, float] | None = None,
+    no_nutrition: set[str] | None = None,
 ) -> ParseReport:
     """농식품부 레시피(기본정보·재료정보)를 source=mafra draft 메뉴로 넣어요.
 
@@ -426,7 +437,7 @@ async def parse_mafra_recipes(
     """
     names, per100, units = await _food_maps(session)
     usable = {fid: n for fid, n in names.items() if per100[fid].kcal is not None}
-    matcher = rp.FoodMatcher(foods=usable, aliases=aliases)
+    matcher = rp.FoodMatcher(foods=usable, aliases=aliases, no_nutrition=no_nutrition or set())
     report = ParseReport()
     existing = {
         d.source_ref: d
@@ -451,7 +462,7 @@ async def parse_mafra_recipes(
         ingredients, unmatched_parts = _match_parts(
             parts, servings, matcher, units, pinch or {}, report, f"mafra:{ref}", dish_name
         )
-        totals = sum_ingredients((per100[fid], g) for fid, g, _ in ingredients)
+        totals = sum_ingredients((per100[fid], g) for fid, g, _, eat in ingredients if eat)
         ratio = (totals.protein_g * 4 / totals.kcal) if totals.kcal > 0 else None
 
         if dish is None:
@@ -476,8 +487,14 @@ async def parse_mafra_recipes(
 
         await session.execute(delete(DishIngredient).where(DishIngredient.dish_id == dish.id))
         session.add_all(
-            DishIngredient(dish_id=dish.id, food_id=fid, grams_per_serving=g, raw_text=raw[:200])
-            for fid, g, raw in ingredients
+            DishIngredient(
+                dish_id=dish.id,
+                food_id=fid,
+                grams_per_serving=g,
+                raw_text=raw[:200],
+                in_nutrition=eat,
+            )
+            for fid, g, raw, eat in ingredients
         )
         report.dishes += 1
         report.ingredients += len(ingredients)
@@ -495,7 +512,8 @@ DISH_COLUMNS = [
     "ingredient_count", "unmatched_count", "source_ref", "problems",
 ]  # fmt: skip
 INGREDIENT_COLUMNS = [
-    "dish_id", "dish_name", "food_id", "food_name", "grams_per_serving", "optional", "raw_text",
+    "dish_id", "dish_name", "food_id", "food_name", "grams_per_serving", "optional",
+    "in_nutrition", "raw_text",
 ]  # fmt: skip
 
 
@@ -546,7 +564,7 @@ async def export_review(
         w.writeheader()
         for d in dishes:
             ings = by_dish[d.id]
-            totals = sum_ingredients((per100[i.food_id], i.grams_per_serving) for i in ings)
+            totals = _nutrition_of(per100, ings)
             problems = check_dish(_review_input(d, len(ings), len(totals.missing_food_ids)))
             w.writerow(
                 {
@@ -587,6 +605,7 @@ async def export_review(
                         "food_name": names.get(i.food_id, ""),
                         "grams_per_serving": _fmt(i.grams_per_serving),
                         "optional": "1" if i.optional else "",
+                        "in_nutrition": "1" if i.in_nutrition else "0",
                         "raw_text": i.raw_text or "",
                     }
                 )
@@ -679,6 +698,7 @@ async def apply_review(
                         food_id=fid,
                         grams_per_serving=grams,
                         optional=ir.get("optional", "") in ("1", "true", "y"),
+                        in_nutrition=_in_nutrition(ir.get("in_nutrition")),
                         raw_text=(ir.get("raw_text") or None),
                     )
                 )
@@ -690,7 +710,7 @@ async def apply_review(
             .scalars()
             .all()
         )
-        totals = sum_ingredients((per100[i.food_id], i.grams_per_serving) for i in ings)
+        totals = _nutrition_of(per100, ings)
         dish.kcal = totals.kcal if ings else None
         dish.protein_g = totals.protein_g if ings else None
         dish.carb_g = totals.carb_g if ings else None
@@ -714,6 +734,18 @@ async def apply_review(
         report.updated += 1
     await session.flush()
     return report
+
+
+def _nutrition_of(per100: dict[int, FoodPer100], ings) -> NutritionTotals:
+    """메뉴 재료 중 영양 계산에 넣는 것(in_nutrition)만 더해요."""
+    return sum_ingredients(
+        (per100[i.food_id], i.grams_per_serving) for i in ings if i.in_nutrition is not False
+    )
+
+
+def _in_nutrition(value: str | None) -> bool:
+    """검수 시트의 in_nutrition 칸. 비어 있으면 넣는 것으로 봐요."""
+    return (value or "").strip().lower() not in ("0", "false", "n", "no", "제외")
 
 
 def _resolve_food(row: dict[str, str], names: dict[int, str], id_by_name: dict[str, int]):

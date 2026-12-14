@@ -209,3 +209,40 @@ async def test_parse_mafra_recipes(db_session):
     assert (dish.cuisine, dish.slot_role, dish.ref_kcal, dish.prep_minutes) == (
         "chinese", "main", 240, 20,
     )  # fmt: skip
+
+
+async def test_broth_ingredient_kept_for_shopping_but_not_nutrition(db_session, tmp_path):
+    s = db_session
+    await upsert_foods(
+        s,
+        [
+            food("T-NN-ANCH", "테스트멸치_말린것", "어패류", 300, 60.0, 0.0, 5.0),
+            food("T-NN-TOFU", "테스트두부", "두류", 90, 9.0, 2.0, 5.0),
+        ],
+        "test",
+    )
+    data = {
+        "basic": [{"RECIPE_ID": 9902, "RECIPE_NM_KO": "테스트 된장국", "QNT": "1인분"}],
+        "ingredients": [
+            {"RECIPE_ID": 9902, "IRDNT_SN": 1, "IRDNT_NM": "테스트두부", "IRDNT_CPCTY": "100g"},
+            {"RECIPE_ID": 9902, "IRDNT_SN": 2, "IRDNT_NM": "국물멸치", "IRDNT_CPCTY": "10g"},
+        ],
+    }  # fmt: skip
+    report = await parse_mafra_recipes(
+        s, data, aliases={"국물멸치": "테스트멸치_말린것"}, no_nutrition={"국물멸치"}
+    )
+    assert not report.unmatched
+    dish = await s.scalar(select(Dish).where(Dish.source == "mafra", Dish.source_ref == "9902"))
+    # 멸치는 재료(장보기·알레르기)에 남지만 열량·1인분 무게에는 안 들어가요.
+    assert (dish.kcal, dish.serving_g) == (90, 100)
+    ings = (await s.scalars(select(DishIngredient).where(DishIngredient.dish_id == dish.id))).all()
+    assert sorted((i.grams_per_serving, i.in_nutrition) for i in ings) == [
+        (10, False),
+        (100, True),
+    ]
+
+    # 검수 시트로 내보내고 다시 반영해도 in_nutrition이 유지돼요.
+    _, ing_path, _ = await export_review(s, tmp_path, ["draft"], "t")
+    rows = [r for r in csv.DictReader(ing_path.open(encoding="utf-8-sig"))]
+    rows = [r for r in rows if r["dish_id"] == str(dish.id)]
+    assert {r["in_nutrition"] for r in rows} == {"0", "1"}
