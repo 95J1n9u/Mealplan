@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, catalog, health, me, plans, webhooks
+from app.api import auth, catalog, dev, health, me, plans, webhooks
 from app.api.errors import install_error_handlers
 from app.auth.providers import AppleVerifier, KakaoVerifier
 from app.config import get_settings
@@ -26,6 +26,9 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     for module in (auth, me, catalog, plans, webhooks):
         app.include_router(module.router, prefix="/v1")
+    if get_settings().app_env == "local":
+        # 키 없이 앱 화면을 볼 수 있는 개발용 로그인 (운영에는 붙지 않음)
+        app.include_router(dev.router, prefix="/v1")
 
     # 테스트에서 바꿔 끼우는 외부 연결
     app.state.plan_env = PlanEnv(session_factory=SessionLocal, llm_factory=_llm_factory())

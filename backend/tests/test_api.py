@@ -594,3 +594,39 @@ async def test_openapi_lists_spec_paths(api):
         "/health",
     }
     assert expected <= paths
+
+
+def _paths(app) -> set[str]:
+    return set(app.openapi()["paths"])
+
+
+def test_dev_login_only_in_local(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "app_env", "local")
+    assert "/v1/auth/dev" in _paths(create_app())
+    for env in ("production", "test", "staging"):
+        monkeypatch.setattr(get_settings(), "app_env", env)
+        assert "/v1/auth/dev" not in _paths(create_app())
+
+
+async def test_dev_login_issues_tokens(db_session, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "app_env", "local")
+    app = create_app()
+
+    async def same_session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = same_session
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as c:
+        first = (await c.post("/v1/auth/dev", json={"name": "tester"})).json()
+        again = (await c.post("/v1/auth/dev", json={"name": "tester"})).json()
+        assert first["user"]["is_new"] is True
+        assert again["user"]["is_new"] is False
+        assert again["user"]["id"] == first["user"]["id"]
+        bad = await c.post("/v1/auth/dev", json={"name": "Bad Name!"})
+        assert bad.status_code == 422
