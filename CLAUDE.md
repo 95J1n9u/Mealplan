@@ -80,6 +80,7 @@ uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv --show-
 uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv                  # foods 넣기
 uv run python -m scripts.build_own_foods ../data/raw/foods_processed_<날짜>.csv        # 가공 재료 중앙값 → own_foods.csv
 uv run python -m scripts.import_reference      # data/*.csv 자체 보정 자료
+uv run python -m scripts.refresh_allergens --apply  # 알레르기 규칙(app/allergens.py)을 바꾼 뒤 모든 재료에 다시 적용 (더하기만)
 uv run python -m scripts.fetch_recipes         # 레시피 API 원본 저장 (반복 호출 금지)
 uv run python -m scripts.parse_recipes         # 원본 → draft 메뉴, review/unmatched.csv
 uv run python -m scripts.fetch_mafra           # 농식품부 레시피 원본 저장 (MAFRA_API_KEY, 등록한 공인 IP에서만, 반복 호출 금지)

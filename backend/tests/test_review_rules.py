@@ -1,3 +1,5 @@
+import pytest
+
 from app.allergens import ALLERGEN_KEYWORDS, ALLERGENS, guess_allergens
 from app.ingest.review import DishReviewInput, check_dish
 from app.nutrition import FoodPer100, sum_ingredients
@@ -50,3 +52,25 @@ def test_allergen_keywords_use_known_codes():
     assert guess_allergens("간장, 양조") >= {"soybean", "wheat"}
     assert guess_allergens("돼지고기, 삼겹살") == {"pork"}
     assert guess_allergens("오이, 생것") == set()
+
+
+@pytest.mark.parametrize(
+    ("name", "group", "has_fish"),
+    [
+        ("연어류_연어_육_생것_수입_6월", "어패류 및 기타 수산물", True),
+        ("갈치류_갈치_육_생것_인천_평균", "어패류 및 기타 수산물", True),
+        ("게르치류_게르치_육_생것", "어패류 및 기타 수산물", True),
+        ("새우류_흰다리새우_육_생것_대표_평균", "어패류 및 기타 수산물", False),
+        ("홍합류_진주담치_육_생것_충무_평균", "어패류 및 기타 수산물", False),
+        ("어묵", "가공식품", True),
+        ("두부", "가공식품", False),
+    ],
+)
+def test_fish_allergen(name, group, has_fish):
+    assert ("fish" in guess_allergens(name, group)) is has_fish
+
+
+def test_tree_nut_allergen_only_for_nuts():
+    assert "tree_nut" in guess_allergens("캐슈넛", "가공식품")
+    assert "tree_nut" in guess_allergens("아몬드_볶은것", "견과 및 종실류")
+    assert "tree_nut" not in guess_allergens("참깨_흰깨_볶은것", "견과 및 종실류")

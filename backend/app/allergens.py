@@ -24,6 +24,9 @@ ALLERGENS: dict[str, str] = {
     "squid": "오징어",
     "shellfish": "조개류(굴, 전복, 홍합 포함)",
     "pine_nut": "잣",
+    # 아래 두 개는 법정 표시 대상이 아니지만 고를 수 있게 추가 (2026-12-14 사용자 결정).
+    "fish": "생선류 (고등어 외 연어·대구·멸치·어묵·액젓 등)",
+    "tree_nut": "견과류 (아몬드·캐슈넛·피스타치오·호두·잣 등)",
 }
 
 # 재료 이름·분류에 이 단어가 들어 있으면 알레르기 코드를 자동으로 붙여요.
@@ -88,12 +91,44 @@ ALLERGEN_KEYWORDS: dict[str, tuple[str, ...]] = {
         "소라",
         "피조개",
         "백합",
+        "대합",
+        "동죽",
+        "오분자기",
+        "수랑",
+        "대수리",
     ),
     "pine_nut": ("잣",),
+    "fish": ("생선", "어묵", "액젓", "참치", "멸치", "연어", "가쓰오", "쯔유", "게맛살", "고등어"),
+    "tree_nut": (
+        "아몬드",
+        "캐슈",
+        "피스타치오",
+        "헤이즐넛",
+        "개암",
+        "브라질너트",
+        "피칸",
+        "마카다미아",
+        "호두",
+        "잣",
+    ),
 }
+
+# 식약처 분류가 '어패류 및 기타 수산물'인 재료 중 대표 이름(첫 단계)에 이 말이 없으면 생선으로 봐요.
+_FISH_GROUP = "어패류"
+_NOT_FISH_WORDS = (
+    "새우", "게류", "가재", "크릴", "오징어", "문어", "낙지", "주꾸미", "꼴뚜기", "한치",
+    "굴", "전복", "홍합", "담치", "조개", "바지락", "가리비", "꼬막", "재첩", "키조개", "소라",
+    "고둥", "우렁", "다슬기", "백합", "맛", "해파리", "해삼", "멍게", "우렁쉥이", "성게",
+    "개불", "군소", "해면", "미더덕", "오만둥이", "대합", "동죽", "오분자기", "수랑", "대수리",
+    "갯강구", "쏙", "톳",
+)  # fmt: skip
 
 
 def guess_allergens(*texts: str | None) -> set[str]:
     """재료 이름과 분류 문자열에서 알레르기 코드를 추정해요 (넓게 잡음)."""
     joined = " ".join(t for t in texts if t)
-    return {code for code, words in ALLERGEN_KEYWORDS.items() if any(w in joined for w in words)}
+    codes = {code for code, words in ALLERGEN_KEYWORDS.items() if any(w in joined for w in words)}
+    base = (texts[0] or "").split("_")[0] if texts else ""
+    if _FISH_GROUP in joined and not any(w in base for w in _NOT_FISH_WORDS):
+        codes.add("fish")
+    return codes
