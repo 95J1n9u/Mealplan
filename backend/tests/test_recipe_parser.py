@@ -138,3 +138,20 @@ def test_recipe_steps_clean_and_skip_images():
 
 def test_parse_tags():
     assert rp.parse_tags("#두부, 저염,두부") == ["두부", "저염"]
+
+
+@pytest.mark.parametrize(
+    ("name", "cuisine"),
+    [
+        ("감자미역국", "korean"),
+        ("치커리샐러드와 올리브 마늘 소스", "western"),
+        ("사과소스폭찹", "western"),
+        ("두부 마파 덮밥", "chinese"),
+        ("연어 초밥", "japanese"),
+        ("새우 팟타이", "other"),
+        ("닭가슴살 그린커리 샐러드", "other"),
+        ("치커리 무침", "korean"),
+    ],
+)
+def test_guess_cuisine(name, cuisine):
+    assert rp.guess_cuisine(name) == cuisine

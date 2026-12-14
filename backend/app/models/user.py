@@ -64,6 +64,8 @@ class Profile(Base):
     household_size: Mapped[int] = mapped_column(SmallInteger, server_default="1")
     dislike_food_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default=text("'{}'"))
     allergen_codes: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
+    # 고른 메뉴 분류(CUISINES). 비어 있으면 전부 써요.
+    cuisines: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

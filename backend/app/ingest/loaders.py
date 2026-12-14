@@ -324,6 +324,7 @@ async def parse_recipes(
             session.add(dish)
         dish.name_ko = dish_name
         dish.slot_role = rp.slot_role_for(row.get("RCP_PAT2"), ratio)
+        dish.cuisine = rp.guess_cuisine(dish_name)
         dish.serving_g = rp.number_or_none(row.get("INFO_WGT")) or (totals.grams or None)
         dish.kcal = totals.kcal if ingredients else None
         dish.protein_g = totals.protein_g if ingredients else None

@@ -28,7 +28,10 @@ from app.models.base import Base, in_values
 
 FOOD_SOURCES = ("mfds", "own")
 SLOT_ROLES = ("staple", "main", "side", "soup", "one_dish", "snack")
-CUISINES = ("korean", "other")
+# 메뉴 분류: 한식·양식·중식·일식, 나머지(동남아·멕시칸·퓨전 등)는 other
+CUISINES = ("korean", "western", "chinese", "japanese", "other")
+# 메뉴 출처: mfds(식약처 COOKRCP01), mafra(농식품부 레시피), own(직접 작성·검수)
+DISH_SOURCES = ("mfds", "mafra", "own")
 DISH_STATUSES = ("draft", "reviewed", "hidden")
 FOOD_UNITS = ("개", "큰술", "작은술", "컵", "줌", "g")
 
@@ -114,7 +117,7 @@ class Dish(Base):
         CheckConstraint(f"slot_role IS NULL OR {in_values('slot_role', SLOT_ROLES)}", "slot_role"),
         CheckConstraint(in_values("cuisine", CUISINES), name="cuisine"),
         CheckConstraint(in_values("status", DISH_STATUSES), name="status"),
-        CheckConstraint(in_values("source", FOOD_SOURCES), name="source"),
+        CheckConstraint(in_values("source", DISH_SOURCES), name="source"),
         Index("ix_dishes_status_slot_role", "status", "slot_role"),
     )
 
