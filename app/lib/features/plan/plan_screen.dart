@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/models.dart';
+import '../../core/time/clock.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_state.dart';
 
@@ -79,7 +80,7 @@ class _PlanTabs extends ConsumerWidget {
     return DefaultTabController(
       key: ValueKey(plan.id),
       length: plan.days.length,
-      initialIndex: initialDayIndex(plan, DateTime.now()),
+      initialIndex: initialDayIndex(plan, ref.watch(clockProvider)()),
       child: Scaffold(
         appBar: AppBar(
           title: Text(plan.period == 'month' ? '한 달 식단' : '이번 주 식단'),

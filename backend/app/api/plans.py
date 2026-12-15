@@ -81,7 +81,9 @@ async def create_plan(
         raise premium_required("한 달 식단은 유료 구독에서 만들 수 있어요")
     await usage.check_and_count_plan(session, user.id, premium)
 
-    ai_allowed = await has_consent(session, user.id, "ai_transfer")
+    # 무료는 첫 식단만 AI로 만들어요. 요청 메모는 AI만 읽으니 규칙 식단이면 버려요.
+    ai_plan = await svc.ai_plan_available(session, user.id, premium)
+    ai_allowed = ai_plan and await has_consent(session, user.id, "ai_transfer")
     plan = Plan(
         user_id=user.id,
         period=body.period,
@@ -90,7 +92,7 @@ async def create_plan(
         status="generating",
         targets_snapshot=svc.make_snapshot(profile, ai_allowed, premium),
         household_size=profile.household_size,
-        request_note=trim_note(body.request_note) or None,
+        request_note=(trim_note(body.request_note) or None) if ai_plan else None,
     )
     session.add(plan)
     await session.commit()

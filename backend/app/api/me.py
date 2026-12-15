@@ -11,6 +11,7 @@ from app.auth.tokens import revoke_all
 from app.display import food_label
 from app.models import Consent, Food, Profile, User
 from app.schemas.api import ConsentIn, EntitlementsOut, FoodOut, ProfileIn, ProfileOut
+from app.services.plans import ai_plan_available
 from app.services.revenuecat import get_subscription, is_premium, save_state
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
@@ -84,10 +85,12 @@ async def post_consent(body: ConsentIn, user: UserDep, session: SessionDep) -> R
     return Response(status_code=204)
 
 
-def _entitlements(sub) -> EntitlementsOut:
+async def _entitlements(session, user_id) -> EntitlementsOut:
+    sub = await get_subscription(session, user_id)
     premium = is_premium(sub)
     return EntitlementsOut(
         premium=premium,
+        ai_plan_available=await ai_plan_available(session, user_id, premium),
         expires_at=sub.expires_at if sub else None,
         product_id=sub.product_id if sub else None,
     )
@@ -95,7 +98,7 @@ def _entitlements(sub) -> EntitlementsOut:
 
 @router.get("/entitlements", response_model=EntitlementsOut)
 async def get_entitlements(user: UserDep, session: SessionDep) -> EntitlementsOut:
-    return _entitlements(await get_subscription(session, user.id))
+    return await _entitlements(session, user.id)
 
 
 @router.post("/entitlements/refresh", response_model=EntitlementsOut)
@@ -110,7 +113,7 @@ async def refresh_entitlements(
     if state is not None:
         await save_state(session, user.id, state)
         await session.commit()
-    return _entitlements(await get_subscription(session, user.id))
+    return await _entitlements(session, user.id)
 
 
 @router.delete("", status_code=204)

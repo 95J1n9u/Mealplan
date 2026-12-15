@@ -77,6 +77,8 @@ class ConsentIn(BaseModel):
 
 class EntitlementsOut(BaseModel):
     premium: bool
+    # 다음 식단을 AI로 만들 수 있는지 (무료는 첫 식단만). 아니면 규칙 식단이고 요청 메모를 안 써요.
+    ai_plan_available: bool = True
     expires_at: datetime | None = None
     product_id: str | None = None
 

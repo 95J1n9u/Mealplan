@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/ui/widgets.dart';
+import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'plan_state.dart';
 
 /// 상태 확인 간격 (명세: 1.5초)
@@ -55,7 +56,9 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
       final id = await repo.createPlan(
         period: _month ? 'month' : 'week',
         startDate: _start,
-        note: _note.text,
+        note: (ref.read(entitlementsProvider).value?.aiPlanAvailable ?? true)
+            ? _note.text
+            : null,
       );
       _poll(id);
     } on ApiException catch (e) {
@@ -87,6 +90,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         if (!mounted) return;
         if (plan.isReady) {
           t.cancel();
+          ref.invalidate(entitlementsProvider); // 무료 AI 체험을 썼는지 다시 읽어요
           await ref.read(currentPlanProvider.notifier).select(id);
           if (mounted) context.go('/plan');
         } else if (plan.isFailed) {
@@ -104,6 +108,11 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
       }
     });
   }
+
+  /// 무료는 첫 식단만 AI로 만들어요. 상태를 아직 못 읽었으면 AI로 보고 메모 칸을 보여 줘요.
+  /// build 안에서만 불러요 (watch).
+  bool get _aiPlan =>
+      ref.watch(entitlementsProvider).value?.aiPlanAvailable ?? true;
 
   String get _progressText {
     final s = _ticks * pollInterval.inMilliseconds ~/ 1000;
@@ -189,20 +198,33 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 20),
-        Text('요청 메모 (선택)', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _note,
-          maxLength: 100,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            hintText: '예: 점심은 도시락으로 싸기 쉬운 메뉴, 국물 요리는 적게',
+        if (_aiPlan) ...[
+          Text('요청 메모 (선택)', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _note,
+            maxLength: 100,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              hintText: '예: 점심은 도시락으로 싸기 쉬운 메뉴, 국물 요리는 적게',
+            ),
           ),
-        ),
-        const Text(
-          '메모는 AI 추천에 쓰여요. 이름·몸무게 같은 개인정보는 적지 말아 주세요.',
-          style: TextStyle(fontSize: 12),
-        ),
+          const Text(
+            '메모는 AI 추천에 쓰여요. 이름·몸무게 같은 개인정보는 적지 말아 주세요.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ] else
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome),
+              title: const Text('이번 식단은 기본 식단으로 만들어요'),
+              subtitle: const Text(
+                '무료 AI 식단은 첫 식단에서 써 봤어요. 기본 식단도 목표 열량과 단백질은 똑같이 맞춰요. '
+                '프리미엄에서는 AI가 요청 메모까지 읽고 메뉴를 골라요.',
+              ),
+              onTap: () => context.push('/paywall'),
+            ),
+          ),
         const SizedBox(height: 24),
         FilledButton(onPressed: _create, child: const Text('식단 만들기')),
       ],

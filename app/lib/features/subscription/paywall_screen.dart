@@ -13,7 +13,7 @@ class PaywallScreen extends StatelessWidget {
     const features = [
       (Icons.calendar_month, '한 달 식단', '4주치 식단과 주차별 장보기 목록'),
       (Icons.swap_horiz, '무제한 바꾸기', '무료는 하루 3번까지'),
-      (Icons.auto_awesome, 'AI 식단 여러 번', '하루 10번까지 새 식단 만들기'),
+      (Icons.auto_awesome, 'AI 식단과 요청 메모', '무료는 첫 식단만 AI, 그 뒤로는 기본 식단이에요'),
       (Icons.kitchen, '남은 재료 활용', '산 재료 중 남은 걸 다음 식단에 먼저 써요'),
     ];
     return Scaffold(

@@ -5,6 +5,7 @@ import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/api/repository.dart';
 import 'package:mealplan/core/models/models.dart';
 import 'package:mealplan/core/storage/local_store.dart';
+import 'package:mealplan/core/time/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 Map<String, dynamic> n(double k, double p, double c, double f) => {
@@ -343,6 +344,8 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
       overrides: [
         repositoryProvider.overrideWithValue(r),
         localStoreProvider.overrideWithValue(store),
+        // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
+        clockProvider.overrideWithValue(() => DateTime(2026, 12, 14, 9)),
       ],
       child: const MealPlanApp(),
     ),

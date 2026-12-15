@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 
 from app.db import get_session
 from app.main import create_app
@@ -503,6 +503,37 @@ async def test_ai_plan_needs_ai_consent_and_logs_calls(api, catalog, db_session)
     assert calls == 1
     row = await db_session.get(Plan, plan["id"])
     assert row.llm_model == "fake-llm"
+
+
+async def test_free_user_gets_ai_only_for_first_plan(api, catalog, db_session):
+    dishes = list((await load_dishes(db_session, catalog["dish_ids"])).values())
+    api.env.llm_factory = lambda: RolePickLLM(dishes)
+    await api.login("free-user")
+    await api.c.post(
+        "/v1/me/consents", json={"type": "ai_transfer", "version": "1", "agreed": True}
+    )
+    await api.setup_profile()
+    assert (await api.c.get("/v1/me/entitlements")).json()["ai_plan_available"] is True
+    first = await api.make_plan()
+    assert first["generator"] == "llm"
+    assert (await api.c.get("/v1/me/entitlements")).json()["ai_plan_available"] is False
+
+    # 무료는 주 1번이라, 다음 주가 된 것처럼 사용량을 비워요
+    await db_session.execute(delete(UsageCounter))
+    start = today_kst().isoformat()
+    r = await api.c.post(
+        "/v1/plans",
+        json={"period": "week", "start_date": start, "request_note": "국물 요리는 적게"},
+    )
+    assert r.status_code == 202, r.text
+    await api.run_pending()
+    second = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert second["generator"] == "rules"
+    assert second["request_note"] is None  # 규칙 식단은 메모를 안 읽어서 저장하지 않아요
+    calls = await db_session.scalar(
+        select(func.count()).select_from(LlmCall).where(LlmCall.plan_id == second["id"])
+    )
+    assert calls == 0
 
 
 async def test_webhook_turns_on_premium_and_month_plan(api):

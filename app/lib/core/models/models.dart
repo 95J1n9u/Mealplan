@@ -139,10 +139,16 @@ class Profile {
 }
 
 class Entitlements {
-  const Entitlements({required this.premium, this.expiresAt, this.productId});
+  const Entitlements({
+    required this.premium,
+    this.aiPlanAvailable = true,
+    this.expiresAt,
+    this.productId,
+  });
 
   factory Entitlements.fromJson(Map<String, dynamic> j) => Entitlements(
     premium: j['premium'] as bool? ?? false,
+    aiPlanAvailable: j['ai_plan_available'] as bool? ?? true,
     expiresAt: j['expires_at'] == null
         ? null
         : DateTime.parse(j['expires_at'] as String),
@@ -150,6 +156,9 @@ class Entitlements {
   );
 
   final bool premium;
+
+  /// 다음 식단을 AI로 만들 수 있는지. 무료는 첫 식단만이고, 그 뒤로는 기본(규칙) 식단이에요.
+  final bool aiPlanAvailable;
   final DateTime? expiresAt;
   final String? productId;
 }

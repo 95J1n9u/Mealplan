@@ -221,6 +221,24 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     await sync_shopping(session, plan)
 
 
+async def ai_plan_available(session: AsyncSession, user_id, premium: bool) -> bool:
+    """AI 식단을 쓸 수 있는지. 유료는 언제나, 무료는 AI로 만든 식단이 아직 없을 때(첫 식단 체험)만.
+
+    무료 사용자의 두 번째 식단부터는 규칙 선택기로 만들어요. AI가 실패해 규칙으로
+    대신 만든 식단은 체험으로 치지 않아요.
+    """
+    if premium:
+        return True
+    used = (
+        await session.execute(
+            select(Plan.id)
+            .where(Plan.user_id == user_id, Plan.status == "ready", Plan.generator == "llm")
+            .limit(1)
+        )
+    ).first()
+    return used is None
+
+
 async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]:
     """바로 앞 식단(같은 사용자, ready)의 메뉴. 최근에 나온 메뉴는 덜 고르게 해요."""
     prev = (
