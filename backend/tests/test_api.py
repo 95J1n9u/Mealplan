@@ -547,9 +547,9 @@ async def test_meal_prep_plan_repeats_lunch(api, catalog, db_session):
     assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
     r = await api.c.post(
         "/v1/plans",
-        json={"period": "week", "start_date": start, "meal_prep": {"slots": [0], "batch_days": 5}},
+        json={"period": "week", "start_date": start, "meal_prep": {"slots": [0], "batch_days": 8}},
     )
-    assert r.status_code == 422  # 냉장 보관 때문에 4일분까지
+    assert r.status_code == 422  # 냉동 보관 기준으로 7일분까지
 
     r = await api.c.post(
         "/v1/plans",

@@ -226,18 +226,22 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         const SizedBox(height: 12),
         const Text('한 번에 며칠분'),
         const SizedBox(height: 6),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 2, label: Text('2일분')),
-            ButtonSegment(value: 3, label: Text('3일분')),
-            ButtonSegment(value: 4, label: Text('4일분')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var n = 2; n <= 7; n++)
+              ChoiceChip(
+                label: Text('$n일분'),
+                selected: _batchDays == n,
+                onSelected: (_) => setState(() => _batchDays = n),
+              ),
           ],
-          selected: {_batchDays},
-          onSelectionChanged: (s) => setState(() => _batchDays = s.first),
         ),
         const SizedBox(height: 6),
         Text(
-          '조리한 음식은 냉장 3~4일 안에 먹는 게 좋아서 4일분까지예요. '
+          '반복 끼니에는 냉동해 두기 좋은 메뉴만 넣어요. '
+          '냉동해 두고 먹기 전날 냉장실로 옮겨 녹이고, 녹인 건 다시 얼리지 마세요. '
           '일주일이면 ${(7 / _batchDays).ceil()}번 만들어요.',
           style: Theme.of(context).textTheme.bodySmall,
         ),

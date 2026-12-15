@@ -51,6 +51,8 @@ class Dish:
     main_foods: tuple[str, ...] = ()
     # 1인분 무게(g). 화면에 양(g)을 보여 줄 때 써요.
     serving_g: float | None = None
+    # 냉동해 두고 먹기 좋은 메뉴 (app/freezer.py). 밀프렙 반복 끼니에는 이것만 넣어요.
+    freezable: bool = True
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,7 @@ class MealPrep:
 
     한 주를 batch_days일씩 나눠(예: 3일 → 1~3일, 4~6일, 7일) 각 묶음의 첫날에 고른
     메뉴와 양을 묶음의 다른 날에 그대로 넣어요. 다른 끼니로 하루 목표를 맞춰요.
+    냉동 보관 기준이라 반복 끼니에는 냉동 추천 메뉴(Dish.freezable)만 넣어요.
     """
 
     slots: tuple[int, ...]
@@ -69,6 +72,10 @@ class MealPrep:
         if day_index % self.batch_days:
             return range(0)
         return range(day_index + 1, min(day_index + self.batch_days, days))
+
+    def freezer_slots(self, day_index: int, days: int) -> frozenset[int]:
+        """이날 냉동 추천 메뉴만 넣어야 하는 끼니: 뒤에 반복할 날이 있는 묶음 첫날의 반복 끼니."""
+        return frozenset(self.slots) if self.followers(day_index, days) else frozenset()
 
 
 @dataclass

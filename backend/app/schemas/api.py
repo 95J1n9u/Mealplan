@@ -127,11 +127,11 @@ class DishDetail(DishOut):
 class MealPrepIn(BaseModel):
     """밀프렙: 반복할 끼니 번호(0부터, 하루 끼니 틀 순서)와 며칠분씩 만들지.
 
-    조리한 음식은 냉장 3~4일 안에 먹는 게 안전해서 최대 4일분이에요.
+    냉동 보관 기준이라 최대 7일분이고, 반복 끼니에는 냉동 추천 메뉴만 넣어요.
     """
 
     slots: list[int] = Field(min_length=1, max_length=5)
-    batch_days: int = Field(ge=2, le=4)
+    batch_days: int = Field(ge=2, le=7)
 
 
 class PlanCreate(BaseModel):

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.freezer import is_freezable
 from app.models import Aisle, DishIngredient, Food, FoodAllergen, FoodUnit, PurchaseUnit
 from app.models import Dish as DishRow
 from app.planner.shopping import BuyUnit, FoodInfo
@@ -52,6 +53,13 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         .where(DishIngredient.dish_id.in_(ids))
     ):
         allergens[dish_id].add(code)
+    ingredients: dict[int, list[tuple[str, float]]] = defaultdict(list)
+    for dish_id, name, grams in await session.execute(
+        select(DishIngredient.dish_id, Food.name_ko, DishIngredient.grams_per_serving)
+        .join(Food, Food.id == DishIngredient.food_id)
+        .where(DishIngredient.dish_id.in_(ids))
+    ):
+        ingredients[dish_id].append((name, grams))
     main_foods: dict[int, list[str]] = defaultdict(list)
     for dish_id, name in await session.execute(
         select(DishIngredient.dish_id, Food.name_ko)
@@ -80,6 +88,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             tags=frozenset(r.tags or []),
             main_foods=tuple(main_foods[r.id]),
             serving_g=r.serving_g,
+            freezable=is_freezable(r.name_ko, ingredients[r.id], r.tags or []),
         )
         for r in rows
         if r.slot_role and r.kcal

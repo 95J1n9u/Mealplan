@@ -49,7 +49,8 @@ def plan_days(
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
 
-    prep(밀프렙)이 있으면 묶음 첫날의 반복 끼니를 묶음의 다른 날에 고정 끼니로 넣어요.
+    prep(밀프렙)이 있으면 묶음 첫날의 반복 끼니를 냉동 추천 메뉴로 채우고,
+    묶음의 다른 날에 고정 끼니로 넣어요.
     """
     fixed = dict(fixed or {})
     specs = day_template(meals_per_day)
@@ -57,11 +58,14 @@ def plan_days(
     out: list[PlanDay] = []
     for d in range(days):
         day_fixed = {s: items for (di, s), items in fixed.items() if di == d}
+        freezer = prep.freezer_slots(d, days) if prep else frozenset()
         best: tuple[tuple[int, float], PlanDay] | None = None
         for _attempt in range(attempts):
-            meals, choices = picker.propose_day(specs)
+            meals, choices = picker.propose_day(specs, freezer)
             choices = [c for c in choices if c.meal_index not in day_fixed]
-            day, objective = solve_day_with_boost(picker, meals, day_fixed, choices, targets)
+            day, objective = solve_day_with_boost(
+                picker, meals, day_fixed, choices, targets, freezer
+            )
             score = (0 if day.within_tolerance else 1, objective)
             if best is None or score < best[0]:
                 best = (score, day)
@@ -105,11 +109,17 @@ def solve_day_with_boost(
     items: dict[int, list[PlanItem]],
     choices: list[Choice],
     targets: Targets,
+    freezer_slots: frozenset[int] = frozenset(),
 ) -> tuple[PlanDay, float]:
-    """하루를 풀고, 허용 오차를 못 맞추면 단백질 보충 자리를 더해 한 번 더 풀어요."""
+    """하루를 풀고, 허용 오차를 못 맞추면 단백질 보충 자리를 더해 한 번 더 풀어요.
+
+    단백질 보충은 고정한 끼니에는 더하지 않고, freezer_slots(밀프렙 반복 끼니)에는
+    냉동 추천 메뉴만 더해요.
+    """
     day, objective = _solve(template, items, choices, targets)
     if not day.within_tolerance:
-        boost = picker.boost_choices(template)
+        fixed_slots = [si for si, its in items.items() if any(i.fixed for i in its)]
+        boost = picker.boost_choices(template, fixed_slots, freezer_slots)
         if boost:
             day, objective = _solve(template, items, choices + boost, targets)
     return day, objective

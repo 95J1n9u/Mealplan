@@ -50,7 +50,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--verbose", action="store_true")
-    parser.add_argument("--meal-prep", type=int, choices=(2, 3, 4), help="점심을 N일분씩 반복")
+    parser.add_argument("--meal-prep", type=int, choices=range(2, 8), help="점심을 N일분씩 반복")
     args = parser.parse_args()
 
     catalog = run_db(load_catalog)

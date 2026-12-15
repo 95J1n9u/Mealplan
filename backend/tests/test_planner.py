@@ -163,6 +163,36 @@ def test_meal_prep_repeats_slot_within_batch():
     )
 
 
+def test_meal_prep_uses_only_freezable_dishes():
+    # 반찬·국 일부를 냉동 비추천으로 두면 반복 끼니에는 나머지만 들어가요.
+    no_freeze = {20, 30, 12}
+    catalog = [Dish(**{**d.__dict__, "freezable": d.id not in no_freeze}) for d in CATALOG]
+    target = Targets(1800, 90, 220, 55)
+    prep = MealPrep(slots=(1,), batch_days=3)
+    for seed in range(5):
+        week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=seed, days=7, prep=prep)
+        for d in range(6):  # 두 묶음 (1~3일, 4~6일)
+            assert all(i.dish.freezable for i in week.days[d].meals[1].items)
+    assert MealPrep(slots=(1,), batch_days=3).freezer_slots(0, 7) == {1}
+    assert MealPrep(slots=(1,), batch_days=3).freezer_slots(6, 7) == frozenset()
+
+
+def test_freezable_rules():
+    from app.freezer import TAG_FREEZE_NO, TAG_FREEZE_OK, is_freezable
+
+    assert is_freezable("소고기 무국", [("소고기_한우_양지_생것", 60), ("무_뿌리_생것", 50)])
+    assert is_freezable("김치찌개", [("배추김치", 80), ("돼지고기_앞다리_생것", 50)])
+    assert is_freezable("닭가슴살 데리야끼구이", [("달걀_전란_생것", 5)])  # 반죽용 조금은 괜찮아요
+    assert not is_freezable("닭가슴살 샐러드", [])
+    assert not is_freezable("배추김치", [])
+    assert not is_freezable("어묵 우동", [])
+    assert not is_freezable("돼지고기 두부조림", [])
+    assert not is_freezable("제육볶음", [("두부_부침용", 40)])
+    assert not is_freezable("소고기덮밥", [("달걀_전란_생것", 50)])
+    assert not is_freezable("소고기 무국", [], tags=[TAG_FREEZE_NO])
+    assert is_freezable("닭가슴살 샐러드", [], tags=[TAG_FREEZE_OK])
+
+
 def test_meal_prep_followers():
     prep = MealPrep(slots=(0,), batch_days=3)
     assert list(prep.followers(0, 7)) == [1, 2]

@@ -544,7 +544,8 @@ async def alternatives(
         recent_ids=(),
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
-    pool = [d for d in picker.sample(role, ALT_POOL) if d.id not in used_today]
+    freezer = _is_prep_slot(prefs, meal_row)
+    pool = [d for d in picker.sample(role, ALT_POOL, freezer=freezer) if d.id not in used_today]
 
     if note and note.strip() and env.llm_factory is not None and prefs.ai_allowed:
         llm = env.llm_factory()
@@ -595,6 +596,8 @@ async def check_swap_dish(
     dish = next((d for d in allowed_dishes(catalog, prefs) if d.id == dish_id), None)
     if dish is None:
         return None
+    if _is_prep_slot(prefs, meal_row) and not dish.freezable:
+        return None
     week_counts = await _week_counts(session, plan, meal_row.date)
     if week_counts[dish_id] >= MAX_PER_WEEK:
         return None
@@ -602,6 +605,11 @@ async def check_swap_dish(
     if any(i.dish.id == dish_id for m in loaded.day.meals for i in m.items):
         return None
     return dish
+
+
+def _is_prep_slot(prefs: Prefs, meal_row: MealRow) -> bool:
+    """밀프렙 반복 끼니면 바꿀 때도 냉동 추천 메뉴만 써요."""
+    return prefs.prep is not None and meal_row.slot_index in prefs.prep.slots
 
 
 def _copy_day(day: PlanDay) -> PlanDay:
