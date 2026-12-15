@@ -2,8 +2,12 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 호스팅(Render, Railway)이 주는 DB 주소는 드라이버가 없는 postgres:// 나 postgresql:// 라서
+# 우리 비동기 드라이버(asyncpg) 주소로 바꿔요.
+_PLAIN_PG_PREFIXES = ("postgres://", "postgresql://")
 
 
 class Settings(BaseSettings):
@@ -26,6 +30,14 @@ class Settings(BaseSettings):
     mfds_api_key: SecretStr | None = None  # 식품안전나라 Open API (조리식품 레시피 COOKRCP01)
     data_go_kr_api_key: SecretStr | None = None  # 공공데이터포털 (식품영양성분)
     mafra_api_key: SecretStr | None = None  # 농식품 공공데이터포털 (레시피 기본정보·재료정보)
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, url: str) -> str:
+        for prefix in _PLAIN_PG_PREFIXES:
+            if url.startswith(prefix):
+                return "postgresql+asyncpg://" + url[len(prefix) :]
+        return url
 
 
 @lru_cache
