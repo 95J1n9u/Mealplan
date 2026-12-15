@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 
 /// 12. 구독 안내. 결제(RevenueCat) 연결은 M6에서 해요.
@@ -21,13 +22,12 @@ class PaywallScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Icon(Icons.workspace_premium, size: 56, color: scheme.primary),
+          const Center(child: Mascot(mood: MascotMood.proud, size: 120)),
           const SizedBox(height: 12),
           Text(
             '식단을 더 자유롭게',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 20),
           for (final (icon, title, body) in features)

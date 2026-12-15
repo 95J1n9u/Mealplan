@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/models.dart';
 import '../../core/time/clock.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_state.dart';
 
@@ -42,11 +43,7 @@ class _EmptyPlan extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.calendar_month,
-                size: 64,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              const Mascot(mood: MascotMood.cheer, size: 140),
               const SizedBox(height: 16),
               Text('아직 식단이 없어요', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -100,7 +97,7 @@ class _PlanTabs extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     '${mdKo(first)} ~ ${mdKo(last)} · '
-                    '${plan.generator == 'ai' ? 'AI 추천' : '규칙 추천'}',
+                    '${plan.generator == 'llm' ? 'AI 추천' : '기본 추천'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -186,12 +183,35 @@ class DayView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        _DayCheer(day: day),
+        const SizedBox(height: 12),
         for (final m in day.meals) ...[
           MealCard(meal: m, readOnly: readOnly),
           const SizedBox(height: 10),
         ],
       ],
     );
+  }
+}
+
+/// 든든이 한마디: 하루 합계를 보고 단백질과 목표 범위를 알려줘요.
+class _DayCheer extends StatelessWidget {
+  const _DayCheer({required this.day});
+
+  final PlanDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = (day.targets.proteinG - day.totals.proteinG).round();
+    final (mood, text) = switch (day) {
+      _ when !day.withinTolerance => (
+        MascotMood.worried,
+        '오늘은 목표에서 조금 벗어났어요. 메뉴를 바꾸면 다시 맞춰 볼게요.',
+      ),
+      _ when left > 0 => (MascotMood.basic, '단백질이 ${left}g 모자라요. 간식으로 채워 볼까요?'),
+      _ => (MascotMood.proud, '단백질 목표까지 든든하게 채웠어요!'),
+    };
+    return MascotBubble(message: text, mood: mood);
   }
 }
 

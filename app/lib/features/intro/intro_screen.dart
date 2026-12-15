@@ -2,27 +2,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
+import '../../core/ui/mascot.dart';
 
 class _Page {
-  const _Page(this.icon, this.title, this.body);
-  final IconData icon;
+  const _Page(this.mood, this.title, this.body);
+  final MascotMood mood;
   final String title;
   final String body;
 }
 
 const _pages = [
   _Page(
-    Icons.track_changes,
+    MascotMood.cheer,
     '목표만 넣으면\n일주일 식단이 나와요',
     '칼로리와 단백질·탄수화물·지방 목표에 맞춰 끼니마다 메뉴와 양을 정해 드려요.',
   ),
   _Page(
-    Icons.swap_horiz,
+    MascotMood.basic,
     '마음에 안 들면 바꾸고,\n다르게 먹었으면 고쳐요',
     '메뉴를 바꾸거나 실제로 먹은 걸 적으면 남은 끼니의 양을 다시 맞춰요.',
   ),
   _Page(
-    Icons.shopping_basket_outlined,
+    MascotMood.proud,
     '장보기 목록까지\n한 번에',
     '일주일치 재료를 진열대별로 묶고, 살 단위와 남는 양까지 알려 드려요.',
   ),
@@ -67,16 +68,11 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircleAvatar(
-                          radius: 36,
-                          backgroundColor: scheme.primaryContainer,
-                          child: Icon(p.icon, size: 36, color: scheme.primary),
-                        ),
+                        Center(child: Mascot(mood: p.mood, size: 168)),
                         const SizedBox(height: 28),
                         Text(
                           p.title,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 12),
                         Text(

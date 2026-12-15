@@ -6,6 +6,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 import '../plan/plan_state.dart';
 
@@ -165,6 +166,15 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
+                MascotBubble(
+                  mood: all.isNotEmpty && done == all.length
+                      ? MascotMood.proud
+                      : MascotMood.cheer,
+                  message: all.isNotEmpty && done == all.length
+                      ? '장보기 끝! 이번 주도 든든하게 먹어요.'
+                      : '진열대별로 모아 뒀어요. 담은 건 체크해 주세요.',
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Text(

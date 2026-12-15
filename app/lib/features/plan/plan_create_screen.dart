@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'plan_state.dart';
@@ -140,12 +141,13 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const Mascot(mood: MascotMood.cheer, size: 160),
+            const SizedBox(height: 20),
             const SizedBox(
-              width: 56,
-              height: 56,
-              child: CircularProgressIndicator(strokeWidth: 5),
+              width: 160,
+              child: LinearProgressIndicator(minHeight: 6),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
               _progressText,
               style: Theme.of(context).textTheme.titleMedium,
