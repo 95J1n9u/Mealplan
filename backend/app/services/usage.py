@@ -17,6 +17,8 @@ KST = timezone(timedelta(hours=9))
 FREE_PLANS_PER_WEEK = 1
 PREMIUM_PLANS_PER_DAY = 10
 FREE_SWAPS_PER_DAY = 3
+# 밀프렙을 유료 전용으로 할지 (무료·유료 미정, 바꾸려면 True)
+MEAL_PREP_PREMIUM_ONLY = False
 
 
 def today_kst(now: datetime | None = None) -> date:

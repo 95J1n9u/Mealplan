@@ -25,9 +25,16 @@ from app.planner.llm_prompt import (
 )
 from app.planner.rule_picker import RulePicker
 from app.planner.templates import day_template
-from app.planner.types import Dish, PlanItem, PlanMeal, Targets
+from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, Targets
 from app.planner.validator import Issue, ValidatedWeek, validate_week
-from app.planner.week import DAY_ATTEMPTS, SlotItems, WeekPlan, plan_days, solve_day_with_boost
+from app.planner.week import (
+    DAY_ATTEMPTS,
+    SlotItems,
+    WeekPlan,
+    carry_prep,
+    plan_days,
+    solve_day_with_boost,
+)
 
 # SDK 제한 시간(30초) × 재시도까지 기다리지 않도록 전체 호출에도 30초를 걸어요.
 CALL_TIMEOUT_S = 30.0
@@ -60,6 +67,7 @@ async def plan_week_ai(
     leftover_foods: tuple[str, ...] = (),
     request_note: str = "",
     fixed: SlotItems | None = None,
+    prep: MealPrep | None = None,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
@@ -82,7 +90,15 @@ async def plan_week_ai(
 
     def rules(reason: str, call, validation=None) -> AiWeekResult:
         plan = plan_days(
-            allowed, targets, meals_per_day, start_date, seed, days, recent_ids, fixed=fixed
+            allowed,
+            targets,
+            meals_per_day,
+            start_date,
+            seed,
+            days,
+            recent_ids,
+            fixed=fixed,
+            prep=prep,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)
@@ -105,7 +121,7 @@ async def plan_week_ai(
     if validation.too_many_failed:
         return rules("too_many_invalid", call, validation)
 
-    plan = _assemble(validation, allowed, targets, slots, dates, seed, recent_ids, fixed)
+    plan = _assemble(validation, allowed, targets, slots, dates, seed, recent_ids, fixed, prep)
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
 
@@ -178,8 +194,13 @@ def _assemble(
     seed: int,
     recent_ids: tuple[int, ...],
     fixed: SlotItems,
+    prep: MealPrep | None = None,
 ) -> WeekPlan:
-    """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요."""
+    """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
+
+    밀프렙이면 묶음 첫날의 반복 끼니를 다른 날에 그대로 넣어요 (그 자리의 AI 메뉴는 버려요).
+    """
+    fixed = dict(fixed)
     picker = RulePicker(by_role(allowed), random.Random(seed), recent_ids)
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
     picker.commit_dishes(d for dishes in validation.accepted.values() for d in dishes)
@@ -193,12 +214,18 @@ def _assemble(
             for si, s in enumerate(slots)
         ]
         items: dict[int, list[PlanItem]] = {}
+        fixed_ids = {i.dish.id for (d, _), its in fixed.items() if d == di for i in its}
+        refill = [si for si in range(len(slots)) if (di, si) in failed and (di, si) not in fixed]
         for si in range(len(slots)):
             if (di, si) in fixed:
                 items[si] = fixed[(di, si)]
             elif (di, si) in validation.accepted:
-                items[si] = [PlanItem(dish=d) for d in validation.accepted[(di, si)]]
-        refill = [si for si in range(len(slots)) if (di, si) in failed]
+                # 밀프렙 반복 메뉴와 같은 날 겹치는 AI 메뉴는 빼요. 끼니가 비면 다시 채워요.
+                kept = [d for d in validation.accepted[(di, si)] if d.id not in fixed_ids]
+                if kept:
+                    items[si] = [PlanItem(dish=d) for d in kept]
+                else:
+                    refill.append(si)
 
         best = None
         for _attempt in range(DAY_ATTEMPTS if refill else 1):
@@ -219,6 +246,7 @@ def _assemble(
             for item in meal.items
             if item.dish.id not in before[meal.slot_index]
         )
+        carry_prep(fixed, prep, di, len(dates), day)
         out.append(day)
     return WeekPlan(
         start_date=dates[0], days=out, generator="llm", refilled=sorted(validation.failed)

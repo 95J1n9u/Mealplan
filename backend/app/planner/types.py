@@ -53,6 +53,24 @@ class Dish:
     serving_g: float | None = None
 
 
+@dataclass(frozen=True)
+class MealPrep:
+    """밀프렙: 고른 끼니를 batch_days일씩 같은 메뉴·같은 양으로 반복해요.
+
+    한 주를 batch_days일씩 나눠(예: 3일 → 1~3일, 4~6일, 7일) 각 묶음의 첫날에 고른
+    메뉴와 양을 묶음의 다른 날에 그대로 넣어요. 다른 끼니로 하루 목표를 맞춰요.
+    """
+
+    slots: tuple[int, ...]
+    batch_days: int
+
+    def followers(self, day_index: int, days: int) -> range:
+        """day_index가 묶음의 첫날이면 같은 묶음의 나머지 날들, 아니면 빈 범위."""
+        if day_index % self.batch_days:
+            return range(0)
+        return range(day_index + 1, min(day_index + self.batch_days, days))
+
+
 @dataclass
 class PlanItem:
     dish: Dish

@@ -372,6 +372,29 @@ class PlanDay {
   final List<Meal> meals;
 }
 
+/// 하루 끼니 수별 끼니 이름 (서버 planner/templates.py DAY_TEMPLATES와 같은 순서).
+const mealSlotLabels = <int, List<String>>{
+  2: ['점심', '저녁'],
+  3: ['아침', '점심', '저녁'],
+  4: ['아침', '점심', '저녁', '운동 후 간식'],
+  5: ['아침', '간식', '점심', '운동 후 간식', '저녁'],
+};
+
+/// 밀프렙: 반복할 끼니 번호(0부터)와 며칠분씩 만들지 (2~4일).
+class MealPrep {
+  const MealPrep({required this.slots, required this.batchDays});
+
+  factory MealPrep.fromJson(Map<String, dynamic> j) => MealPrep(
+    slots: [for (final s in j['slots'] as List? ?? []) (s as num).toInt()],
+    batchDays: (j['batch_days'] as num?)?.toInt() ?? 3,
+  );
+
+  final List<int> slots;
+  final int batchDays;
+
+  Map<String, dynamic> toJson() => {'slots': slots, 'batch_days': batchDays};
+}
+
 class Plan {
   const Plan({
     required this.id,
@@ -383,6 +406,7 @@ class Plan {
     required this.householdSize,
     required this.requestNote,
     required this.days,
+    this.mealPrep,
   });
 
   factory Plan.fromJson(Map<String, dynamic> j) => Plan(
@@ -394,6 +418,9 @@ class Plan {
     targets: Nutrition.fromJson(j['targets'] as Map<String, dynamic>),
     householdSize: (j['household_size'] as num?)?.toInt() ?? 1,
     requestNote: j['request_note'] as String?,
+    mealPrep: j['meal_prep'] == null
+        ? null
+        : MealPrep.fromJson(j['meal_prep'] as Map<String, dynamic>),
     days: [
       for (final d in j['days'] as List? ?? [])
         PlanDay.fromJson(d as Map<String, dynamic>),
@@ -409,6 +436,7 @@ class Plan {
   final int householdSize;
   final String? requestNote;
   final List<PlanDay> days;
+  final MealPrep? mealPrep;
 
   bool get isReady => status == 'ready';
   bool get isFailed => status == 'failed';
@@ -423,6 +451,7 @@ class Plan {
     targets: targets,
     householdSize: householdSize,
     requestNote: requestNote,
+    mealPrep: mealPrep,
     days: [
       for (final d in days)
         if (_sameDate(d.date, day.date)) day else d,

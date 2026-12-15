@@ -62,6 +62,26 @@ void main() {
     expect(find.text('이번 주 식단'), findsOneWidget);
   });
 
+  testWidgets('밀프렙: 반복할 끼니와 며칠분을 골라 식단을 만들어요', (tester) async {
+    final repo = FakeRepository()..hasPlan = false;
+    await pumpApp(tester, repo: repo); // 하루 3끼: 아침 0, 점심 1, 저녁 2
+    await tester.tap(find.text('첫 식단 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.text('반복할 끼니'), findsNothing);
+    await tester.tap(find.text('밀프렙으로 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.text('반복할 끼니'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilterChip, '저녁'));
+    await tester.tap(find.text('4일분'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '식단 만들기'));
+    await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
+    await tester.pump();
+    expect(repo.calls, contains('createPlan:week:prep=1,2x4'));
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('바꾸기 시트: 후보 3개를 보여주고 고르면 바꿔요', (tester) async {
     final (repo, _) = await pumpApp(tester);
     await tester.tap(find.text('현미밥'));

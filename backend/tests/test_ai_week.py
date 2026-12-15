@@ -213,7 +213,7 @@ async def test_weekly_repeat_over_two_is_rejected():
 
 
 async def test_month_passes_previous_week_as_recent(monkeypatch):
-    def fast_rules(allowed, targets, meals, start, seed, days, recent, fixed=None):
+    def fast_rules(allowed, targets, meals, start, seed, days, recent, fixed=None, prep=None):
         meal = PlanMeal(0, "점심", 0.5, [PlanItem(BY_ID[101 + seed % 5])])
         return WeekPlan(start_date=start, days=[PlanDay(meals=[meal], targets=targets)])
 

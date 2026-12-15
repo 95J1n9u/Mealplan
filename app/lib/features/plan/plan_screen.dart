@@ -97,7 +97,8 @@ class _PlanTabs extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     '${mdKo(first)} ~ ${mdKo(last)} · '
-                    '${plan.generator == 'llm' ? 'AI 추천' : '기본 추천'}',
+                    '${plan.generator == 'llm' ? 'AI 추천' : '기본 추천'}'
+                    '${plan.mealPrep == null ? '' : ' · 밀프렙 ${plan.mealPrep!.batchDays}일분'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

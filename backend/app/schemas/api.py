@@ -124,10 +124,21 @@ class DishDetail(DishOut):
 # ── 식단 ────────────────────────────────────────────────────────────
 
 
+class MealPrepIn(BaseModel):
+    """밀프렙: 반복할 끼니 번호(0부터, 하루 끼니 틀 순서)와 며칠분씩 만들지.
+
+    조리한 음식은 냉장 3~4일 안에 먹는 게 안전해서 최대 4일분이에요.
+    """
+
+    slots: list[int] = Field(min_length=1, max_length=5)
+    batch_days: int = Field(ge=2, le=4)
+
+
 class PlanCreate(BaseModel):
     period: Literal["week", "month"] = "week"
     start_date: date
     request_note: str | None = Field(None, max_length=500)
+    meal_prep: MealPrepIn | None = None
 
 
 class PlanCreated(BaseModel):
@@ -180,6 +191,7 @@ class PlanOut(BaseModel):
     targets: Nutrition
     household_size: int
     request_note: str | None
+    meal_prep: MealPrepIn | None = None
     days: list[DayOut]
 
 

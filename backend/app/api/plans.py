@@ -24,7 +24,8 @@ from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
-from app.planner.types import Dish, Macros, PlanItem
+from app.planner.templates import day_template
+from app.planner.types import Dish, Macros, MealPrep, PlanItem
 from app.schemas.api import (
     AisleGroup,
     AlternativeOut,
@@ -36,6 +37,7 @@ from app.schemas.api import (
     DishOut,
     ItemOut,
     MealOut,
+    MealPrepIn,
     MealUpdate,
     MealUpdateOut,
     Nutrition,
@@ -79,6 +81,15 @@ async def create_plan(
     premium = is_premium(await get_subscription(session, user.id))
     if body.period == "month" and not premium:
         raise premium_required("한 달 식단은 유료 구독에서 만들 수 있어요")
+    prep = None
+    if body.meal_prep is not None:
+        if usage.MEAL_PREP_PREMIUM_ONLY and not premium:
+            raise premium_required("밀프렙 식단은 유료 구독에서 만들 수 있어요")
+        n_slots = len(day_template(profile.meals_per_day))
+        slots = sorted(set(body.meal_prep.slots))
+        if any(s < 0 or s >= n_slots for s in slots):
+            raise validation_error("반복할 끼니를 확인해 주세요")
+        prep = MealPrep(slots=tuple(slots), batch_days=body.meal_prep.batch_days)
     await usage.check_and_count_plan(session, user.id, premium)
 
     # 무료는 첫 식단만 AI로 만들어요. 요청 메모는 AI만 읽으니 규칙 식단이면 버려요.
@@ -90,7 +101,7 @@ async def create_plan(
         start_date=body.start_date,
         days=svc.WEEK_DAYS * (svc.MONTH_WEEKS if body.period == "month" else 1),
         status="generating",
-        targets_snapshot=svc.make_snapshot(profile, ai_allowed, premium),
+        targets_snapshot=svc.make_snapshot(profile, ai_allowed, premium, prep),
         household_size=profile.household_size,
         request_note=(trim_note(body.request_note) or None) if ai_plan else None,
     )
@@ -136,6 +147,11 @@ async def get_plan(plan_id: uuid.UUID, user: UserDep, session: SessionDep) -> Pl
         targets=_n(prefs.targets),
         household_size=plan.household_size,
         request_note=plan.request_note,
+        meal_prep=(
+            MealPrepIn(slots=list(prefs.prep.slots), batch_days=prefs.prep.batch_days)
+            if prefs.prep
+            else None
+        ),
         days=days,
     )
 

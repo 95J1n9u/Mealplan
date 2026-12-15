@@ -17,7 +17,7 @@ from app.planner.shopping import (
     needs_for,
 )
 from app.planner.templates import MAX_ITEMS_PER_MEAL, day_template
-from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.types import Dish, Macros, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
 from app.planner.week import plan_days
 
 
@@ -135,6 +135,39 @@ def test_plan_days_deterministic_and_within_limits():
             counts[i] = counts.get(i, 0) + 1
         assert day.macros.protein >= target.protein - 1e-6 or not day.within_tolerance
     assert max(counts.values()) <= 2  # 한 주 2번까지
+
+
+def test_meal_prep_repeats_slot_within_batch():
+    target = Targets(1800, 90, 220, 55)
+    prep = MealPrep(slots=(1,), batch_days=3)  # 점심을 3일분씩
+    week = plan_days(CATALOG, target, 3, date(2027, 1, 4), seed=7, days=7, prep=prep)
+    lunch = lambda d: [(i.dish.id, i.portion) for i in week.days[d].meals[1].items]  # noqa: E731
+    for batch in ((0, 1, 2), (3, 4, 5)):
+        first = lunch(batch[0])
+        assert first, "반복 끼니가 비면 안 돼요"
+        for d in batch[1:]:
+            assert lunch(d) == first  # 같은 메뉴, 같은 양
+        for d in batch:
+            assert week.days[d].meals[1].state == "locked"
+    assert week.days[6].meals[0].state == "planned"  # 반복 안 하는 끼니는 그대로
+    for day in week.days:
+        ids = [i.dish.id for m in day.meals for i in m.items]
+        assert len(ids) == len(set(ids))  # 반복 메뉴와 다른 끼니가 겹치지 않아요
+        if day.within_tolerance:
+            assert day.macros.protein >= target.protein - 1e-6
+    # 시험용 메뉴가 적어 밀프렙이 아니어도 모든 날이 맞진 않아요.
+    # 밀프렙 때문에 더 나빠지지 않는지만 봐요.
+    base = plan_days(CATALOG, target, 3, date(2027, 1, 4), seed=7, days=7)
+    assert (
+        sum(d.within_tolerance for d in week.days) >= sum(d.within_tolerance for d in base.days) - 1
+    )
+
+
+def test_meal_prep_followers():
+    prep = MealPrep(slots=(0,), batch_days=3)
+    assert list(prep.followers(0, 7)) == [1, 2]
+    assert list(prep.followers(1, 7)) == []
+    assert list(prep.followers(6, 7)) == []  # 마지막 묶음이 하루뿐이면 반복할 날이 없어요
 
 
 def test_picker_proposes_by_template():

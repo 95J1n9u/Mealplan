@@ -6,10 +6,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
+import '../../core/models/models.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'plan_state.dart';
+
+/// 하루 끼니 수 (밀프렙에서 반복할 끼니를 고를 때 써요)
+final _mealsPerDayProvider = FutureProvider.autoDispose<int>(
+  (ref) async =>
+      (await ref.read(repositoryProvider).getProfile())?.mealsPerDay ?? 3,
+);
 
 /// 상태 확인 간격 (명세: 1.5초)
 const pollInterval = Duration(milliseconds: 1500);
@@ -29,6 +36,10 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   late bool _month = widget.month;
   bool _nextMonday = false;
   bool _working = false;
+  // 밀프렙: 켜면 고른 끼니를 _batchDays일분씩 같은 메뉴로 반복해요. 기본은 점심, 3일분.
+  bool _prep = false;
+  Set<int>? _prepSlots;
+  int _batchDays = 3;
   Timer? _timer;
   int _ticks = 0;
 
@@ -59,6 +70,12 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         startDate: _start,
         note: (ref.read(entitlementsProvider).value?.aiPlanAvailable ?? true)
             ? _note.text
+            : null,
+        mealPrep: _prep && (_prepSlots?.isNotEmpty ?? false)
+            ? MealPrep(
+                slots: (_prepSlots!.toList()..sort()),
+                batchDays: _batchDays,
+              )
             : null,
       );
       _poll(id);
@@ -164,6 +181,70 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     );
   }
 
+  /// 밀프렙 선택: 반복할 끼니와 며칠분씩 만들지
+  List<Widget> _prepSection() {
+    final loaded = ref.watch(_mealsPerDayProvider).value;
+    final labels = mealSlotLabels[loaded ?? 3] ?? mealSlotLabels[3]!;
+    final lunch = {labels.contains('점심') ? labels.indexOf('점심') : 0};
+    // 끼니 수를 읽기 전에는 기본값만 보여 주고, 읽은 뒤에 선택을 정해요.
+    final slots = loaded == null ? lunch : (_prepSlots ??= lunch);
+    return [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(
+          '밀프렙으로 만들기',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: const Text(
+          '고른 끼니를 같은 메뉴·같은 양으로 며칠씩 반복해요. 도시락을 한 번에 준비하기 좋아요.',
+        ),
+        value: _prep,
+        onChanged: (v) => setState(() => _prep = v),
+      ),
+      if (_prep) ...[
+        const SizedBox(height: 4),
+        const Text('반복할 끼니'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              FilterChip(
+                label: Text(labels[i]),
+                selected: slots.contains(i),
+                onSelected: (on) => setState(() {
+                  if (on) {
+                    slots.add(i);
+                  } else if (slots.length > 1) {
+                    slots.remove(i); // 하나는 남겨요
+                  }
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text('한 번에 며칠분'),
+        const SizedBox(height: 6),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 2, label: Text('2일분')),
+            ButtonSegment(value: 3, label: Text('3일분')),
+            ButtonSegment(value: 4, label: Text('4일분')),
+          ],
+          selected: {_batchDays},
+          onSelectionChanged: (s) => setState(() => _batchDays = s.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '조리한 음식은 냉장 3~4일 안에 먹는 게 좋아서 4일분까지예요. '
+          '일주일이면 ${(7 / _batchDays).ceil()}번 만들어요.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ];
+  }
+
   Widget _form() {
     final start = _start;
     return ListView(
@@ -199,6 +280,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           '${start.year}년 ${mdKo(start)} (${weekdayKo(start)}) 시작',
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        const SizedBox(height: 12),
+        ..._prepSection(),
         const SizedBox(height: 20),
         if (_aiPlan) ...[
           Text('요청 메모 (선택)', style: Theme.of(context).textTheme.titleMedium),

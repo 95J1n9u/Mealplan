@@ -33,7 +33,7 @@ from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
 from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for
 from app.planner.shopping import ShoppingLine, build_shopping_list, needs_for
 from app.planner.templates import day_template
-from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.types import Dish, Macros, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
 from app.planner.week import WeekPlan, plan_days
 from app.services import usage
 
@@ -86,9 +86,13 @@ class Prefs:
     premium: bool
     # 날짜(ISO) → 다음 날로 넘긴 단백질 g
     carry: dict[str, float]
+    # 밀프렙: 반복할 끼니와 며칠분씩 만들지. 없으면 매일 다른 메뉴
+    prep: MealPrep | None = None
 
 
-def make_snapshot(profile: Profile, ai_allowed: bool, premium: bool) -> dict:
+def make_snapshot(
+    profile: Profile, ai_allowed: bool, premium: bool, prep: MealPrep | None = None
+) -> dict:
     return {
         "kcal": profile.kcal,
         "protein_g": profile.protein_g,
@@ -102,6 +106,7 @@ def make_snapshot(profile: Profile, ai_allowed: bool, premium: bool) -> dict:
         "ai_allowed": ai_allowed,
         "premium": premium,
         "carry": {},
+        "meal_prep": ({"slots": list(prep.slots), "batch_days": prep.batch_days} if prep else None),
     }
 
 
@@ -117,7 +122,14 @@ def prefs_of(plan: Plan) -> Prefs:
         ai_allowed=bool(s.get("ai_allowed")),
         premium=bool(s.get("premium")),
         carry=dict(s.get("carry", {})),
+        prep=_prep_of(s.get("meal_prep")),
     )
+
+
+def _prep_of(raw: dict | None) -> MealPrep | None:
+    if not raw:
+        return None
+    return MealPrep(slots=tuple(raw["slots"]), batch_days=int(raw["batch_days"]))
 
 
 def day_targets(prefs: Prefs, d: date) -> Targets:
@@ -189,6 +201,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         recent_ids=tuple(recent_ids),
                         leftover_foods=tuple(leftovers) if w == 0 else (),
                         request_note=plan.request_note or "",
+                        prep=prefs.prep,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -200,6 +213,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         start,
                         seed,
                         recent_ids=tuple(recent_ids),
+                        prep=prefs.prep,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]

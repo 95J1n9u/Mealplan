@@ -15,7 +15,7 @@ from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import RulePicker
 from app.planner.templates import day_template
-from app.planner.types import Dish, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.types import Dish, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
 
 DAY_ATTEMPTS = 3
 
@@ -45,9 +45,13 @@ def plan_days(
     recent_ids: tuple[int, ...] = (),
     attempts: int = DAY_ATTEMPTS,
     fixed: SlotItems | None = None,
+    prep: MealPrep | None = None,
 ) -> WeekPlan:
-    """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요."""
-    fixed = fixed or {}
+    """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
+
+    prep(밀프렙)이 있으면 묶음 첫날의 반복 끼니를 묶음의 다른 날에 고정 끼니로 넣어요.
+    """
+    fixed = dict(fixed or {})
     specs = day_template(meals_per_day)
     picker = RulePicker(by_role(candidates), random.Random(seed), recent_ids)
     out: list[PlanDay] = []
@@ -65,8 +69,34 @@ def plan_days(
                 break
         assert best is not None
         picker.commit_day(best[1].meals)
+        carry_prep(fixed, prep, d, days, best[1])
         out.append(best[1])
     return WeekPlan(start_date=start_date, days=out)
+
+
+def carry_prep(
+    fixed: SlotItems, prep: MealPrep | None, day_index: int, days: int, day: PlanDay
+) -> None:
+    """밀프렙 묶음의 첫날이면, 반복 끼니의 메뉴와 양을 묶음의 다른 날에 고정으로 넣어요.
+
+    반복 끼니는 메뉴를 바꾸지 않는 끼니라 첫날부터 locked로 둬요. 먹은 걸로 고칠 때는
+    다른 고정 끼니처럼 양만 바뀔 수 있어요.
+    """
+    if prep is None:
+        return
+    followers = prep.followers(day_index, days)
+    if not followers:
+        return
+    for si in prep.slots:
+        if si >= len(day.meals) or not day.meals[si].items:
+            continue
+        meal = day.meals[si]
+        meal.state = "locked"
+        for d2 in followers:
+            if (d2, si) not in fixed:  # 사용자가 이미 고정한 끼니는 그대로 둬요
+                fixed[(d2, si)] = [
+                    PlanItem(dish=i.dish, portion=i.portion, fixed=True) for i in meal.items
+                ]
 
 
 def solve_day_with_boost(

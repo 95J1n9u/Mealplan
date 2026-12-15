@@ -219,8 +219,12 @@ class FakeRepository implements Repository {
     required String period,
     required DateTime startDate,
     String? note,
+    MealPrep? mealPrep,
   }) async {
-    calls.add('createPlan:$period');
+    calls.add(
+      'createPlan:$period'
+      '${mealPrep == null ? '' : ':prep=${mealPrep.slots.join(',')}x${mealPrep.batchDays}'}',
+    );
     hasPlan = true;
     return 'p1';
   }

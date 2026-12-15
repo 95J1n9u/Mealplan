@@ -1,6 +1,8 @@
 """M2 완료 기준 확인: AI 없이 목표 50개로 일주일 식단을 만들어 허용 오차 안인 날 비율을 봐요.
 
-    uv run python -m scripts.eval_engine [--days 7] [--verbose]
+    uv run python -m scripts.eval_engine [--days 7] [--verbose] [--meal-prep 3]
+
+--meal-prep N: 점심을 N일분씩 같은 메뉴로 반복하는 밀프렙 식단으로 같은 기준을 봐요.
 
 기준: 전체 날의 95% 이상이 허용 오차 안이고, 단백질이 목표 아래인 날이 하나도 없어요.
 """
@@ -12,7 +14,8 @@ from datetime import date
 from app.planner.candidates import filter_candidates
 from app.planner.catalog import load_catalog
 from app.planner.rule_picker import seed_for
-from app.planner.types import Targets
+from app.planner.templates import day_template
+from app.planner.types import MealPrep, Targets
 from app.planner.week import plan_days
 from scripts._common import run_db
 
@@ -47,6 +50,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--meal-prep", type=int, choices=(2, 3, 4), help="점심을 N일분씩 반복")
     args = parser.parse_args()
 
     catalog = run_db(load_catalog)
@@ -55,7 +59,13 @@ def main() -> None:
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
         cands = filter_candidates(catalog, allergens=allergens)
-        week = plan_days(cands, targets, meals, start, seed_for(idx, start), days=args.days)
+        prep = None
+        if args.meal_prep:
+            lunch = [i for i, s in enumerate(day_template(meals)) if s.label == "점심"]
+            prep = MealPrep(slots=tuple(lunch), batch_days=args.meal_prep)
+        week = plan_days(
+            cands, targets, meals, start, seed_for(idx, start), days=args.days, prep=prep
+        )
         ok = sum(d.within_tolerance for d in week.days)
         short = sum(d.macros.protein < targets.protein - 1e-6 for d in week.days)
         total_days += len(week.days)

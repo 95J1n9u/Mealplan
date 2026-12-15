@@ -536,6 +536,35 @@ async def test_free_user_gets_ai_only_for_first_plan(api, catalog, db_session):
     assert calls == 0
 
 
+async def test_meal_prep_plan_repeats_lunch(api, catalog, db_session):
+    await api.login("prep-user")
+    await api.setup_profile()  # 하루 2끼: 0 점심, 1 저녁
+    start = today_kst().isoformat()
+    r = await api.c.post(
+        "/v1/plans",
+        json={"period": "week", "start_date": start, "meal_prep": {"slots": [9], "batch_days": 3}},
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
+    r = await api.c.post(
+        "/v1/plans",
+        json={"period": "week", "start_date": start, "meal_prep": {"slots": [0], "batch_days": 5}},
+    )
+    assert r.status_code == 422  # 냉장 보관 때문에 4일분까지
+
+    r = await api.c.post(
+        "/v1/plans",
+        json={"period": "week", "start_date": start, "meal_prep": {"slots": [0], "batch_days": 3}},
+    )
+    assert r.status_code == 202, r.text
+    await api.run_pending()
+    plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert plan["meal_prep"] == {"slots": [0], "batch_days": 3}
+    lunches = [[(i["dish_id"], i["portion"]) for i in d["meals"][0]["items"]] for d in plan["days"]]
+    assert lunches[0] and lunches[0] == lunches[1] == lunches[2]
+    assert lunches[3] == lunches[4] == lunches[5]
+    assert all(d["meals"][0]["state"] == "locked" for d in plan["days"][:6])
+
+
 async def test_webhook_turns_on_premium_and_month_plan(api):
     body = await api.login()
     user_id = body["user"]["id"]

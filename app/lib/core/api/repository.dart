@@ -95,11 +95,13 @@ class Repository {
     required String period,
     required DateTime startDate,
     String? note,
+    MealPrep? mealPrep,
   }) async {
     final data = await _api.post('/plans', {
       'period': period,
       'start_date': _ymd(startDate),
       if (note != null && note.trim().isNotEmpty) 'request_note': note,
+      if (mealPrep != null) 'meal_prep': mealPrep.toJson(),
     }) as Map<String, dynamic>;
     return data['plan_id'] as String;
   }
