@@ -56,16 +56,19 @@ def plan_days(
     fixed: SlotItems | None = None,
     prep: MealPrep | None = None,
     lunchbox: bool = False,
+    prefer_easy: bool = False,
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
 
     prep(밀프렙)이 있으면 묶음 첫날의 반복 끼니를 냉동 추천 메뉴로 채우고,
     묶음의 다른 날에 고정 끼니로 넣어요. 아침에는 아침에 맞는 메뉴만, lunchbox면 점심에는
-    도시락으로 싸기 좋은 메뉴만 넣어요.
+    도시락으로 싸기 좋은 메뉴만 넣어요. prefer_easy면 쉬운 메뉴를 훨씬 자주 골라요.
     """
     fixed = dict(fixed or {})
     specs = day_template(meals_per_day)
-    picker = RulePicker(by_role(candidates), random.Random(seed), recent_ids)
+    picker = RulePicker(
+        by_role(candidates), random.Random(seed), recent_ids, prefer_easy=prefer_easy
+    )
     out: list[PlanDay] = []
     for d in range(days):
         day_fixed = {s: items for (di, s), items in fixed.items() if di == d}

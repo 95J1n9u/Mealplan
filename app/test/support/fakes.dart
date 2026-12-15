@@ -233,11 +233,13 @@ class FakeRepository implements Repository {
     String? note,
     MealPrep? mealPrep,
     bool lunchbox = false,
+    bool easyCooking = true,
   }) async {
     calls.add(
       'createPlan:$period'
       '${mealPrep == null ? '' : ':prep=${mealPrep.slots.join(',')}x${mealPrep.batchDays}'}'
-      '${lunchbox ? ':lunchbox' : ''}',
+      '${lunchbox ? ':lunchbox' : ''}'
+      '${easyCooking ? '' : ':notEasy'}',
     );
     hasPlan = true;
     return 'p1';

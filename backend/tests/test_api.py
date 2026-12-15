@@ -612,6 +612,25 @@ async def test_lunchbox_plan_skips_soup_at_lunch(api, catalog):
     assert lunch and not any(n.endswith(("국", "찌개", "죽")) for n in lunch)
 
 
+async def test_plan_is_easy_cooking_by_default(api, catalog, db_session):
+    # 돼지수육을 어려운 요리로 표시해요. 쉬운 요리 식단(기본)에는 안 나와요.
+    # (달걀 알레르기로 계란말이가 빠져도 어렵지 않은 고기 반찬이 4개 남아요)
+    hard = {catalog["by_name"]["테스트 돼지수육"]}
+    for dish_id in hard:
+        (await db_session.get(DishRow, dish_id)).tags = ["어려운요리"]
+    await db_session.flush()
+    await api.login("easy-user")
+    await api.setup_profile()
+    start = today_kst().isoformat()
+    r = await api.c.post("/v1/plans", json={"period": "week", "start_date": start})
+    assert r.status_code == 202, r.text
+    await api.run_pending()
+    plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert plan["easy_cooking"] is True
+    used = {i["dish_id"] for d in plan["days"] for m in d["meals"] for i in m["items"]}
+    assert used and not (used & hard)
+
+
 async def test_webhook_turns_on_premium_and_month_plan(api):
     body = await api.login()
     user_id = body["user"]["id"]

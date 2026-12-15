@@ -97,6 +97,7 @@ class Repository {
     String? note,
     MealPrep? mealPrep,
     bool lunchbox = false,
+    bool easyCooking = true,
   }) async {
     final data = await _api.post('/plans', {
       'period': period,
@@ -104,6 +105,7 @@ class Repository {
       if (note != null && note.trim().isNotEmpty) 'request_note': note,
       if (mealPrep != null) 'meal_prep': mealPrep.toJson(),
       if (lunchbox) 'lunchbox': true,
+      'easy_cooking': easyCooking,
     }) as Map<String, dynamic>;
     return data['plan_id'] as String;
   }

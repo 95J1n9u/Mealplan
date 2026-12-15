@@ -42,6 +42,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   int _batchDays = 3;
   // 점심은 도시락: 국물·면 없이 싸 가기 좋은 메뉴만 넣어요.
   bool _lunchbox = false;
+  // 쉬운 요리 위주: 튀김·베이킹·김치 담그기처럼 손 많이 가는 메뉴는 빼요. 기본으로 켜요.
+  bool _easy = true;
   Timer? _timer;
   int _ticks = 0;
 
@@ -80,6 +82,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
               )
             : null,
         lunchbox: _lunchbox,
+        easyCooking: _easy,
       );
       _poll(id);
     } on ApiException catch (e) {
@@ -294,6 +297,16 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '만들기 쉬운 요리 위주로',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          subtitle: const Text('튀김·베이킹·김치 담그기처럼 손이 많이 가는 메뉴는 빼고 짜요.'),
+          value: _easy,
+          onChanged: (v) => setState(() => _easy = v),
+        ),
         if (_hasLunch)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

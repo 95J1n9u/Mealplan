@@ -7,11 +7,20 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cook_effort import cook_effort
 from app.display import buy_label
 from app.eaten_weight import eaten_grams, is_liquid_dish
 from app.freezer import is_freezable
 from app.meal_fit import breakfast_ok, lunchbox_ok
-from app.models import Aisle, DishIngredient, Food, FoodAllergen, FoodUnit, PurchaseUnit
+from app.models import (
+    Aisle,
+    DishIngredient,
+    Food,
+    FoodAllergen,
+    FoodUnit,
+    PurchaseUnit,
+    RecipeStep,
+)
 from app.models import Dish as DishRow
 from app.planner.shopping import SKIP_FOOD_NAMES, BuyUnit, FoodInfo
 from app.planner.types import Dish, Macros
@@ -85,6 +94,13 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         short = name.split("_")[0]
         if short != "물" and short not in main_foods[dish_id] and len(main_foods[dish_id]) < 3:
             main_foods[dish_id].append(short)
+    steps: dict[int, list[str]] = defaultdict(list)
+    for dish_id, step_text in await session.execute(
+        select(RecipeStep.dish_id, RecipeStep.text)
+        .where(RecipeStep.dish_id.in_(ids))
+        .order_by(RecipeStep.dish_id, RecipeStep.step_no)
+    ):
+        steps[dish_id].append(step_text)
     return [
         Dish(
             id=r.id,
@@ -104,6 +120,13 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             freezable=is_freezable(r.name_ko, ingredients[r.id], r.tags or []),
             breakfast_ok=breakfast_ok(r.name_ko, r.kcal, r.fat_g, r.tags or []),
             lunchbox_ok=lunchbox_ok(r.name_ko, r.slot_role or "", r.tags or []),
+            effort=cook_effort(
+                r.name_ko,
+                buy_count=len(buy_keys[r.id]),
+                steps=steps[r.id],
+                prep_minutes=r.prep_minutes,
+                tags=r.tags or [],
+            ),
         )
         for r in rows
         if r.slot_role and r.kcal

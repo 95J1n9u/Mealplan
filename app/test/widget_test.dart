@@ -157,6 +157,40 @@ void main() {
     expect(find.text('아직 식단이 없어요'), findsOneWidget);
   });
 
+  testWidgets('식단표에서 바로 지우면 빈 화면으로 돌아가요', (tester) async {
+    final (repo, store) = await pumpApp(tester);
+    await tester.tap(find.byTooltip('이 식단 지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('식단을 지울까요?'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, isNot(contains('deletePlan:p1')));
+    await tester.tap(find.byTooltip('이 식단 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('지우기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('deletePlan:p1'));
+    expect(store.getString(Keys.currentPlanId), isNull);
+    expect(find.text('아직 식단이 없어요'), findsOneWidget);
+  });
+
+  testWidgets('쉬운 요리 위주는 기본으로 켜져 있고 끌 수 있어요', (tester) async {
+    final repo = FakeRepository()..hasPlan = false;
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('첫 식단 만들기'));
+    await tester.pumpAndSettle();
+    final easy = find.widgetWithText(SwitchListTile, '만들기 쉬운 요리 위주로');
+    expect(tester.widget<SwitchListTile>(easy).value, isTrue);
+    await tester.tap(easy);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '식단 만들기'));
+    await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
+    await tester.pump();
+    expect(repo.calls, contains('createPlan:week:notEasy'));
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('장보기 목록: 진열대 묶음, 살 단위, 집에 있는지 확인, 체크', (tester) async {
     final (repo, _) = await pumpApp(tester);
     await tester.tap(find.text('장보기'));

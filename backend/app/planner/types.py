@@ -62,6 +62,8 @@ class Dish:
     # 아침에 넣어도 되는 메뉴, 점심 도시락으로 싸기 좋은 메뉴 (app/meal_fit.py)
     breakfast_ok: bool = True
     lunchbox_ok: bool = True
+    # 만들기 난이도: 1 쉬움, 2 보통, 3 어려움 (app/cook_effort.py)
+    effort: int = 2
 
 
 # 끼니 자리에 붙는 조건: 이 조건을 모두 만족하는 메뉴만 그 끼니에 넣어요.

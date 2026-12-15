@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from app.cook_effort import EASY, HARD, NORMAL, cook_effort
 from app.meal_fit import breakfast_ok, lunchbox_ok
 from app.planner.candidates import by_role, filter_candidates
 from app.planner.optimizer import Choice, solve_day, within_tolerance
@@ -362,3 +363,66 @@ def test_meal_fit_rules():
     assert lunchbox_ok("미니 그라탕", "side")
     assert lunchbox_ok("김치볶음밥", "one_dish")
     assert lunchbox_ok("해물국수", "one_dish", tags=["도시락추천"])
+
+
+def test_cook_effort_rules():
+    # 손 많이 가는 조리법은 이름이나 조리 순서로 어려움이에요.
+    assert cook_effort("돼지안심 탕수육", buy_count=4) == HARD
+    assert cook_effort("호박만두", buy_count=3) == HARD
+    assert cook_effort("배깍두기", buy_count=3) == HARD
+    assert cook_effort("파인애플떡갈비", buy_count=5) == HARD
+    assert cook_effort("양배추버섯말이", buy_count=4) == HARD
+    assert cook_effort("단호박구이", buy_count=2, steps=["단호박을 기름에 튀겨 낸다."]) == HARD
+    assert cook_effort("고구마빵", buy_count=3, steps=["반죽을 1시간 둔다."]) == HARD
+    assert cook_effort("채소비빔밥", buy_count=13) == HARD
+    assert cook_effort("사골우거지탕", buy_count=4) == HARD
+    assert cook_effort("버섯찌개", buy_count=5, prep_minutes=60) == HARD
+    # 재료 적고 짧으면 쉬움
+    assert cook_effort("두부조림", buy_count=2, prep_minutes=20) == EASY
+    assert cook_effort("두부김치", buy_count=3) == EASY
+    assert cook_effort("일본식 달걀말이", buy_count=2) == EASY
+    # 오븐·재워 두기는 쉬움이 아니고, 재료가 7~11가지면 보통
+    assert cook_effort("고등어구이", buy_count=1, steps=["오븐에 15분 굽는다."]) == NORMAL
+    assert cook_effort("불고기", buy_count=3, steps=["양념에 30분 재워 둔다."]) == NORMAL
+    assert cook_effort("김치찌개", buy_count=8, prep_minutes=30) == NORMAL
+    # 태그가 자동 판정보다 먼저예요.
+    assert cook_effort("호박만두", buy_count=3, tags=["쉬운요리"]) == EASY
+    assert cook_effort("두부조림", buy_count=2, tags=["어려운요리"]) == HARD
+
+
+def _with_effort(efforts: dict[int, int]) -> list[Dish]:
+    return [Dish(**{**d.__dict__, "effort": efforts.get(d.id, EASY)}) for d in CATALOG]
+
+
+def test_filter_candidates_easy_only_drops_hard_but_keeps_thin_roles():
+    # 반찬(side)은 어렵지 않은 게 4개 남아서 어려운 23을 빼요. 국(soup)은 2개뿐이라 그대로 둬요.
+    extra = [dish(23, "side", 90, 5, 8, 4, effort=HARD), dish(24, "side", 70, 3, 8, 3)]
+    catalog = _with_effort({30: HARD, 12: NORMAL}) + extra
+    ids = {d.id for d in filter_candidates(catalog, easy_only=True)}
+    assert 23 not in ids
+    assert {30, 31} <= ids  # 남는 국이 너무 적어서 그대로
+    assert 12 in ids  # 보통은 남아요
+    assert 23 in {d.id for d in filter_candidates(catalog)}  # 옵션을 끄면 그대로
+
+
+def test_picker_prefers_easy_dishes():
+    easy = dish(60, "main", 250, 25, 5, 12, effort=EASY)
+    normal = dish(61, "main", 250, 25, 5, 12, effort=NORMAL)
+    plain = RulePicker({}, random.Random(1))
+    assert plain.weight(easy) == plain.weight(normal)  # 옵션을 끄면 난이도와 상관없어요
+    picker = RulePicker({}, random.Random(1), prefer_easy=True)
+    assert picker.weight(easy) > picker.weight(normal) * 3
+
+
+def test_easy_plan_mostly_uses_easy_dishes():
+    # 고기 반찬 10, 반찬 20, 한 그릇 40은 보통 난이도
+    catalog = _with_effort({10: NORMAL, 20: NORMAL, 40: NORMAL})
+    target = Targets(1800, 90, 220, 55)
+    counts = {EASY: 0, NORMAL: 0}
+    for seed in range(5):
+        week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=seed, days=7, prefer_easy=True)
+        for day in week.days:
+            for meal in day.meals:
+                for item in meal.items:
+                    counts[item.dish.effort] += 1
+    assert counts[EASY] > counts[NORMAL] * 2

@@ -141,6 +141,8 @@ class PlanCreate(BaseModel):
     meal_prep: MealPrepIn | None = None
     # 점심은 도시락으로 싸 가기 좋은 메뉴(국물·면 없이)만 넣어요.
     lunchbox: bool = False
+    # 만들기 쉬운 요리 위주로 짜요 (튀김·베이킹·김치 담그기 같은 손 많이 가는 메뉴는 빼요).
+    easy_cooking: bool = True
 
 
 class PlanCreated(BaseModel):
@@ -195,6 +197,7 @@ class PlanOut(BaseModel):
     request_note: str | None
     meal_prep: MealPrepIn | None = None
     lunchbox: bool = False
+    easy_cooking: bool = False
     days: list[DayOut]
 
 

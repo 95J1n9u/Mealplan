@@ -101,6 +101,8 @@ class Prefs:
     prep: MealPrep | None = None
     # 점심은 도시락으로 싸 가기 좋은 메뉴만
     lunchbox: bool = False
+    # 만들기 쉬운 요리 위주 (어려운 메뉴는 빼고, 쉬운 메뉴를 훨씬 자주 골라요)
+    easy: bool = False
 
 
 def make_snapshot(
@@ -109,6 +111,7 @@ def make_snapshot(
     premium: bool,
     prep: MealPrep | None = None,
     lunchbox: bool = False,
+    easy: bool = False,
 ) -> dict:
     return {
         "kcal": profile.kcal,
@@ -125,6 +128,7 @@ def make_snapshot(
         "carry": {},
         "meal_prep": ({"slots": list(prep.slots), "batch_days": prep.batch_days} if prep else None),
         "lunchbox": lunchbox,
+        "easy_cooking": easy,
     }
 
 
@@ -142,6 +146,8 @@ def prefs_of(plan: Plan) -> Prefs:
         carry=dict(s.get("carry", {})),
         prep=_prep_of(s.get("meal_prep")),
         lunchbox=bool(s.get("lunchbox")),
+        # 이 옵션이 생기기 전에 만든 식단은 없음으로 봐요.
+        easy=bool(s.get("easy_cooking")),
     )
 
 
@@ -156,12 +162,18 @@ def day_targets(prefs: Prefs, d: date) -> Targets:
     return Targets(t.kcal, t.protein + prefs.carry.get(d.isoformat(), 0.0), t.carb, t.fat)
 
 
-def allowed_dishes(catalog: list[Dish], prefs: Prefs) -> list[Dish]:
+def allowed_dishes(catalog: list[Dish], prefs: Prefs, *, picking: bool = True) -> list[Dish]:
+    """이 식단에 쓸 수 있는 메뉴. picking이면(엔진이 고를 때) 쉬운 요리 옵션도 적용해요.
+
+    사용자가 직접 고른 메뉴를 확인할 때는 picking=False: 알레르기·싫어하는 재료는 그대로 막지만
+    어려운 메뉴라도 사용자가 원하면 넣을 수 있어요.
+    """
     return filter_candidates(
         catalog,
         allergens=prefs.allergens,
         dislike_food_ids=prefs.dislike_food_ids,
         cuisines=prefs.cuisines,
+        easy_only=prefs.easy and picking,
     )
 
 
@@ -222,6 +234,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         request_note=plan.request_note or "",
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,
+                        prefer_easy=prefs.easy,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -235,6 +248,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         recent_ids=tuple(recent_ids),
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,
+                        prefer_easy=prefs.easy,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
@@ -578,6 +592,7 @@ async def alternatives(
         random.Random(seed_for(plan.user_id, meal_row.date) + item_row.id),
         recent_ids=(),
         week_foods=week_foods,
+        prefer_easy=prefs.easy,
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
     need = _slot_need(prefs, meal_row)
@@ -629,7 +644,8 @@ async def check_swap_dish(
     """바꿀 메뉴가 이 식단 조건(알레르기 등)에서 쓸 수 있는지, 같은 날·한 주 제한을 지키는지."""
     prefs = prefs_of(plan)
     catalog = await env.catalog_loader(session)
-    dish = next((d for d in allowed_dishes(catalog, prefs) if d.id == dish_id), None)
+    allowed = allowed_dishes(catalog, prefs, picking=False)
+    dish = next((d for d in allowed if d.id == dish_id), None)
     if dish is None:
         return None
     if not fits(dish, _slot_need(prefs, meal_row)):

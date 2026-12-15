@@ -10,6 +10,7 @@
 import argparse
 import statistics
 import time
+from collections import Counter
 from datetime import date
 
 from app.planner.candidates import filter_candidates
@@ -51,6 +52,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--easy", action="store_true", help="쉬운 요리 위주로 짜기")
     parser.add_argument("--meal-prep", type=int, choices=range(2, 8), help="점심을 N일분씩 반복")
     args = parser.parse_args()
 
@@ -59,15 +61,23 @@ def main() -> None:
     total_days = within = protein_short = 0
     meal_grams: list[float] = []
     double_liquid = 0
+    efforts: Counter[int] = Counter()
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
-        cands = filter_candidates(catalog, allergens=allergens)
+        cands = filter_candidates(catalog, allergens=allergens, easy_only=args.easy)
         prep = None
         if args.meal_prep:
             lunch = [i for i, s in enumerate(day_template(meals)) if s.label == "점심"]
             prep = MealPrep(slots=tuple(lunch), batch_days=args.meal_prep)
         week = plan_days(
-            cands, targets, meals, start, seed_for(idx, start), days=args.days, prep=prep
+            cands,
+            targets,
+            meals,
+            start,
+            seed_for(idx, start),
+            days=args.days,
+            prep=prep,
+            prefer_easy=args.easy,
         )
         ok = sum(d.within_tolerance for d in week.days)
         short = sum(d.macros.protein < targets.protein - 1e-6 for d in week.days)
@@ -77,6 +87,8 @@ def main() -> None:
                 if meal.label in ("아침", "점심", "저녁"):
                     meal_grams.append(meal.grams)
                 double_liquid += sum(i.dish.liquid for i in meal.items) > 1
+                for item in meal.items:
+                    efforts[item.dish.effort] += 1
         within += ok
         protein_short += short
         if args.verbose or ok < len(week.days):
@@ -101,6 +113,14 @@ def main() -> None:
         f"한 끼 무게: 평균 {statistics.mean(meal_grams):.0f}g, 상위10% {p90:.0f}g, "
         f"최대 {meal_grams[-1]:.0f}g, 900g 넘는 끼니 {over}/{len(meal_grams)}, "
         f"국물 요리 두 개인 끼니 {double_liquid}"
+    )
+    n_items = sum(efforts.values())
+    print(
+        "만들기 난이도 (식사·간식 전체 메뉴): "
+        + ", ".join(
+            f"{name} {efforts[k] / n_items * 100:.0f}%"
+            for k, name in ((1, "쉬움"), (2, "보통"), (3, "어려움"))
+        )
     )
     passed = rate >= 95 and protein_short == 0
     print("M2 완료 기준:", "통과" if passed else "미달")

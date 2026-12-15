@@ -11,6 +11,46 @@ final plansListProvider = FutureProvider.autoDispose<List<PlanSummary>>(
   (ref) => ref.read(repositoryProvider).plans(),
 );
 
+/// 식단을 지울지 묻고, 지우면 목록을 새로 읽어요. 저장한 식단 화면과 식단표 화면에서 같이 써요.
+/// 보던 식단을 지우면 남은 식단 중 가장 최근 것을 보여줘요 (없으면 빈 화면).
+Future<bool> confirmDeletePlan(
+  BuildContext context,
+  WidgetRef ref, {
+  required String planId,
+  required DateTime startDate,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('식단을 지울까요?'),
+      content: Text(
+        '${mdKo(startDate)}부터의 식단과 장보기 목록이 사라져요. '
+        '지워도 이번 주에 만들 수 있는 식단 횟수는 돌아오지 않아요.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('지우기'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  try {
+    await ref.read(currentPlanProvider.notifier).delete(planId);
+    ref.invalidate(plansListProvider);
+    if (context.mounted) showSnack(context, '식단을 지웠어요.');
+    return true;
+  } on Object catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
+}
+
 /// 10. 저장한 식단: 지난 식단 목록과 다시 보기
 class SavedPlansScreen extends ConsumerWidget {
   const SavedPlansScreen({super.key});
@@ -55,7 +95,12 @@ class SavedPlansScreen extends ConsumerWidget {
                         IconButton(
                           tooltip: '식단 지우기',
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _delete(context, ref, p),
+                          onPressed: () => confirmDeletePlan(
+                            context,
+                            ref,
+                            planId: p.id,
+                            startDate: p.startDate,
+                          ),
                         ),
                     ],
                   ),
@@ -79,41 +124,6 @@ class SavedPlansScreen extends ConsumerWidget {
         _ => const Center(child: CircularProgressIndicator()),
       },
     );
-  }
-
-  Future<void> _delete(
-    BuildContext context,
-    WidgetRef ref,
-    PlanSummary p,
-  ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('식단을 지울까요?'),
-        content: Text(
-          '${mdKo(p.startDate)}부터의 식단과 장보기 목록이 사라져요. '
-          '지워도 이번 주에 만들 수 있는 식단 횟수는 돌아오지 않아요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('지우기'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await ref.read(currentPlanProvider.notifier).delete(p.id);
-      ref.invalidate(plansListProvider);
-      if (context.mounted) showSnack(context, '식단을 지웠어요.');
-    } on Object catch (e) {
-      if (context.mounted) showError(context, e);
-    }
   }
 
   String _status(String s) => switch (s) {

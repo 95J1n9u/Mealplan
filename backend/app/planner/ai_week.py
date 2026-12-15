@@ -70,6 +70,7 @@ async def plan_week_ai(
     fixed: SlotItems | None = None,
     prep: MealPrep | None = None,
     lunchbox: bool = False,
+    prefer_easy: bool = False,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
@@ -89,6 +90,7 @@ async def plan_week_ai(
         request_note=request_note,
         cuisines=list(cuisines),
         lunchbox=lunchbox,
+        easy_cooking=prefer_easy,
     )
 
     def rules(reason: str, call, validation=None) -> AiWeekResult:
@@ -103,6 +105,7 @@ async def plan_week_ai(
             fixed=fixed,
             prep=prep,
             lunchbox=lunchbox,
+            prefer_easy=prefer_easy,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)
@@ -126,7 +129,17 @@ async def plan_week_ai(
         return rules("too_many_invalid", call, validation)
 
     plan = _assemble(
-        validation, allowed, targets, slots, dates, seed, recent_ids, fixed, prep, lunchbox
+        validation,
+        allowed,
+        targets,
+        slots,
+        dates,
+        seed,
+        recent_ids,
+        fixed,
+        prep,
+        lunchbox,
+        prefer_easy,
     )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
@@ -202,6 +215,7 @@ def _assemble(
     fixed: SlotItems,
     prep: MealPrep | None = None,
     lunchbox: bool = False,
+    prefer_easy: bool = False,
 ) -> WeekPlan:
     """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
 
@@ -210,7 +224,7 @@ def _assemble(
     조건에 맞는 메뉴로 다시 채워요.
     """
     fixed = dict(fixed)
-    picker = RulePicker(by_role(allowed), random.Random(seed), recent_ids)
+    picker = RulePicker(by_role(allowed), random.Random(seed), recent_ids, prefer_easy=prefer_easy)
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
     picker.commit_dishes(d for dishes in validation.accepted.values() for d in dishes)
     picker.commit_dishes(i.dish for items in fixed.values() for i in items)

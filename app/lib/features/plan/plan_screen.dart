@@ -6,6 +6,7 @@ import '../../core/models/models.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
+import '../plans/saved_plans_screen.dart';
 import 'plan_state.dart';
 
 /// 5. 일주일 식단표: 날짜 탭, 끼니 카드, 하루 합계와 목표 비교
@@ -87,6 +88,18 @@ class _PlanTabs extends ConsumerWidget {
               onPressed: view.offline ? null : () => context.push('/create'),
               icon: const Icon(Icons.add_circle_outline),
             ),
+            IconButton(
+              tooltip: '이 식단 지우기',
+              onPressed: view.offline
+                  ? null
+                  : () => confirmDeletePlan(
+                      context,
+                      ref,
+                      planId: plan.id,
+                      startDate: plan.startDate,
+                    ),
+              icon: const Icon(Icons.delete_outline),
+            ),
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(76),
@@ -99,7 +112,8 @@ class _PlanTabs extends ConsumerWidget {
                     '${mdKo(first)} ~ ${mdKo(last)} · '
                     '${plan.generator == 'llm' ? 'AI 추천' : '기본 추천'}'
                     '${plan.mealPrep == null ? '' : ' · 밀프렙 ${plan.mealPrep!.batchDays}일분'}'
-                    '${plan.lunchbox ? ' · 점심 도시락' : ''}',
+                    '${plan.lunchbox ? ' · 점심 도시락' : ''}'
+                    '${plan.easyCooking ? ' · 쉬운 요리' : ''}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

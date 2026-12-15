@@ -102,7 +102,9 @@ async def create_plan(
         start_date=body.start_date,
         days=svc.WEEK_DAYS * (svc.MONTH_WEEKS if body.period == "month" else 1),
         status="generating",
-        targets_snapshot=svc.make_snapshot(profile, ai_allowed, premium, prep, body.lunchbox),
+        targets_snapshot=svc.make_snapshot(
+            profile, ai_allowed, premium, prep, body.lunchbox, body.easy_cooking
+        ),
         household_size=profile.household_size,
         request_note=(trim_note(body.request_note) or None) if ai_plan else None,
     )
@@ -175,6 +177,7 @@ async def get_plan(plan_id: uuid.UUID, user: UserDep, session: SessionDep) -> Pl
             else None
         ),
         lunchbox=prefs.lunchbox,
+        easy_cooking=prefs.easy,
         days=days,
     )
 

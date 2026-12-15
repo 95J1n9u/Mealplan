@@ -7,6 +7,8 @@
   새로 사야 하는 재료가 많을수록 가중치를 낮춰요 (재료는 장보기 이름으로 세요).
 - 끼니 조건(need)이 있으면 그 조건에 맞는 메뉴만 뽑아요: 밀프렙 반복 끼니는 냉동 추천,
   아침은 아침에 맞는 메뉴, 도시락 점심은 싸기 좋은 메뉴.
+- 쉬운 요리 위주(prefer_easy)면 보통 메뉴는 가중치를 낮춰 쉬운 메뉴가 훨씬 자주 나와요.
+  어려운 메뉴는 후보 거르기(candidates.filter_candidates)에서 이미 빠져요.
 - 난수 시드는 (user_id, start_date)로 정해 같은 입력이면 같은 결과가 나와요.
 """
 
@@ -17,6 +19,7 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import date
 
+from app.cook_effort import EASY, NORMAL
 from app.planner.optimizer import Choice
 from app.planner.templates import PROTEIN_BOOST_TAG, Pattern, SlotSpec, patterns_for
 from app.planner.types import Dish, PlanMeal, SlotNeeds, fits, shop_keys
@@ -26,6 +29,9 @@ RECENT_WEIGHT = 0.3
 OVERLAP_BONUS = 1.0
 # 새로 사야 하는 재료 1개마다 가중치에 곱하는 값의 지수 (exp(-1.0) ≈ 0.37)
 NEW_FOOD_PENALTY = 1.0
+# 쉬운 요리 위주일 때 난이도별 가중치 (쉬움 1, 보통 0.25, 어려움 0.05)
+EFFORT_WEIGHT = {EASY: 1.0, NORMAL: 0.25}
+HARD_WEIGHT = 0.05
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
 
@@ -42,6 +48,7 @@ class RulePicker:
         rng: random.Random,
         recent_ids: Iterable[int] = (),
         week_foods: Iterable = (),
+        prefer_easy: bool = False,
     ) -> None:
         self.by_role = candidates_by_role
         self.rng = rng
@@ -49,6 +56,7 @@ class RulePicker:
         self.week_counts: Counter[int] = Counter()
         # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
         self.week_foods: set = set(week_foods)
+        self.prefer_easy = prefer_easy
 
     # ── 하루 제안 ────────────────────────────────────────────────────
 
@@ -161,6 +169,8 @@ class RulePicker:
         w = 1.0
         if dish.id in self.recent:
             w *= RECENT_WEIGHT
+        if self.prefer_easy:
+            w *= EFFORT_WEIGHT.get(dish.effort, HARD_WEIGHT)
         keys = shop_keys(dish)
         if keys and self.week_foods:
             overlap = len(keys & self.week_foods) / len(keys)
