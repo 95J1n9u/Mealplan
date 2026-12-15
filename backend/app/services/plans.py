@@ -31,9 +31,18 @@ from app.planner.llm_log import save_llm_call
 from app.planner.optimizer import within_tolerance
 from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
 from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for
-from app.planner.shopping import ShoppingLine, build_shopping_list, needs_for
+from app.planner.shopping import ShoppingLine, build_shopping_list, merge_needs, needs_for
 from app.planner.templates import day_template
-from app.planner.types import Dish, Macros, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.types import (
+    Dish,
+    Macros,
+    MealPrep,
+    PlanDay,
+    PlanItem,
+    PlanMeal,
+    Targets,
+    shop_keys,
+)
 from app.planner.week import WeekPlan, plan_days
 from app.services import usage
 
@@ -538,10 +547,15 @@ async def alternatives(
     allowed = allowed_dishes(catalog, prefs)
     used_today = {i.dish.id for m in loaded.day.meals for i in m.items}
     week_counts = await _week_counts(session, plan, meal_row.date)
+    # 이번 주의 다른 메뉴에 든 재료를 쓰는 후보가 먼저 나오게 해요 (장보기 목록이 덜 늘어나요).
+    others = week_counts - Counter({current.id: 1})
+    by_id = {d.id: d for d in catalog}
+    week_foods = {k for i in others if i in by_id for k in shop_keys(by_id[i])}
     picker = RulePicker(
         by_role(allowed),
         random.Random(seed_for(plan.user_id, meal_row.date) + item_row.id),
         recent_ids=(),
+        week_foods=week_foods,
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
     freezer = _is_prep_slot(prefs, meal_row)
@@ -679,7 +693,10 @@ async def sync_shopping(session: AsyncSession, plan: Plan, weeks: set[int] | Non
 
     changed = False
     for w in sorted(weeks):
-        needs = needs_for(items_by_week.get(w, []), refs.ingredients, prefs.household_size)
+        needs = merge_needs(
+            needs_for(items_by_week.get(w, []), refs.ingredients, prefs.household_size),
+            refs.canonical,
+        )
         existing = list(
             (
                 await session.execute(

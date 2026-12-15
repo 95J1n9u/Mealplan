@@ -51,8 +51,16 @@ class Dish:
     main_foods: tuple[str, ...] = ()
     # 1인분 무게(g). 화면에 양(g)을 보여 줄 때 써요.
     serving_g: float | None = None
+    # 장보기 이름(app.display.buy_label) 중 살 것: 양념·물을 뺀 재료.
+    # 한 주 재료를 겹치게 짤 때 써요.
+    buy_keys: frozenset[str] = frozenset()
     # 냉동해 두고 먹기 좋은 메뉴 (app/freezer.py). 밀프렙 반복 끼니에는 이것만 넣어요.
     freezable: bool = True
+
+
+def shop_keys(dish: Dish) -> frozenset:
+    """장보기 재료 열쇠. 카탈로그에서 읽은 메뉴는 장보기 이름, 아니면(시험용) 재료 id예요."""
+    return dish.buy_keys or dish.food_ids
 
 
 @dataclass(frozen=True)

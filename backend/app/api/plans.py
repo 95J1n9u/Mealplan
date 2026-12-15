@@ -17,13 +17,14 @@ from app.api.errors import (
     validation_error,
 )
 from app.api.me import has_consent
-from app.display import food_label
+from app.display import buy_label
 from app.models import Dish as DishRow
 from app.models import Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
+from app.planner.shopping import MINOR_NEED_G
 from app.planner.templates import day_template
 from app.planner.types import Dish, Macros, MealPrep, PlanItem
 from app.schemas.api import (
@@ -386,13 +387,14 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
         out = ShoppingItemOut(
             id=row.id,
             food_id=row.food_id,
-            name=food_label(name),
+            name=buy_label(name),
             need_g=row.need_g,
             buy_label=row.buy_label,
             buy_qty=row.buy_qty,
             leftover_g=row.leftover_g,
             checked=row.checked,
             status=row.status,
+            minor=not pantry and row.need_g < MINOR_NEED_G,
         )
         w = weeks[row.week_index]
         if pantry:

@@ -372,6 +372,8 @@ async def test_full_plan_flow(api, catalog, db_session):
     week = r.json()["weeks"][0]
     assert [p["name"] for p in week["pantry"]] == ["테스트간장"]
     rice = next(i for a in week["aisles"] for i in a["items"] if i["name"] == "테스트쌀 (백미)")
+    assert rice["minor"] is False  # 한 주 내내 먹는 밥은 조금 쓰는 재료가 아니에요
+    assert all(i["minor"] == (i["need_g"] < 30) for a in week["aisles"] for i in a["items"])
     r = await api.c.patch(
         f"/v1/plans/{plan['id']}/shopping-list/items/{rice['id']}", json={"checked": True}
     )

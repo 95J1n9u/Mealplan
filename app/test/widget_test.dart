@@ -150,6 +150,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.checked, {1: true});
     expect(find.text('1 / 2 담음'), findsOneWidget);
+    // 조금만 쓰는 재료는 접힌 칸에 따로, 담은 개수에서 빠져요.
+    expect(find.text('조금만 쓰는 재료 1가지'), findsOneWidget);
+    expect(find.text('쪽파'), findsNothing);
+    await tester.tap(find.text('조금만 쓰는 재료 1가지'));
+    await tester.pumpAndSettle();
+    expect(find.text('쪽파'), findsOneWidget);
   });
 
   test('계산 도우미: 열량 하한과 단백질 계산', () {

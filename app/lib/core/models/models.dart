@@ -572,6 +572,7 @@ class ShoppingItem {
     required this.leftoverG,
     required this.checked,
     required this.status,
+    this.minor = false,
   });
 
   factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -583,6 +584,7 @@ class ShoppingItem {
     leftoverG: _dn(j['leftover_g']),
     checked: j['checked'] as bool? ?? false,
     status: j['status'] as String? ?? 'needed',
+    minor: j['minor'] as bool? ?? false,
   );
 
   final int id;
@@ -593,6 +595,9 @@ class ShoppingItem {
   final double? leftoverG;
   final bool checked;
   final String status;
+
+  /// 한 주에 조금만 쓰는 재료 (장식·향 내기용이 많아요). 목록에서 따로 접어 보여줘요.
+  final bool minor;
 
   bool get notNeeded => status == 'not_needed';
 
@@ -617,6 +622,7 @@ class ShoppingItem {
     leftoverG: leftoverG,
     checked: checked ?? this.checked,
     status: status,
+    minor: minor,
   );
 }
 

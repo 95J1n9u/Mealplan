@@ -3,6 +3,7 @@
 - 사용자 몫은 항목의 양(portion) × 메뉴 재료의 1인분 g, 가족 몫은 (가족 수 − 1) × 1인분 g이에요.
 - 영양 계산에서 뺀 재료(국물 내고 건지는 멸치 등, in_nutrition=false)도 장보기에는 들어가요.
 - 물은 목록에 넣지 않아요.
+- 품종·산지·조리 상태만 다른 재료는 장보기 이름(app.display.buy_label)으로 한 줄에 합쳐요.
 """
 
 import math
@@ -11,6 +12,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 SKIP_FOOD_NAMES = frozenset({"물"})
+# 한 주에 이만큼(g)도 안 쓰는 재료는 "조금만 쓰는 재료"로 따로 보여줘요 (장식·향 내기용이 많아요).
+MINOR_NEED_G = 30.0
 GRAM_STEP = 50.0
 
 
@@ -52,6 +55,14 @@ def needs_for(
     for dish_id, portion in items:
         for food_id, grams in ingredients.get(dish_id, []):
             out[food_id] += grams * (portion + family)
+    return dict(out)
+
+
+def merge_needs(needs: dict[int, float], canonical: dict[int, int]) -> dict[int, float]:
+    """장보기 이름이 같은 재료(품종·조리 상태만 다른 재료)를 대표 재료 한 줄로 합쳐요."""
+    out: dict[int, float] = defaultdict(float)
+    for food_id, grams in needs.items():
+        out[canonical.get(food_id, food_id)] += grams
     return dict(out)
 
 

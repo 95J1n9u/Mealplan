@@ -131,11 +131,16 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       return const Center(child: Text('장보기 목록이 비어 있어요.'));
     }
     final w = weeks[_week.clamp(0, weeks.length - 1)];
-    // 이제 필요 없는 줄은 개수에서 빼요.
+    // 이제 필요 없는 줄과 조금만 쓰는 재료는 개수에서 빼요.
     final all = [
       for (final a in w.aisles)
         for (final i in a.items)
-          if (!i.notNeeded) i,
+          if (!i.notNeeded && !i.minor) i,
+    ];
+    final minor = [
+      for (final a in w.aisles)
+        for (final i in a.items)
+          if (i.minor) i,
     ];
     final done = all.where((i) => i.checked).length;
     return Column(
@@ -192,12 +197,30 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                for (final a in w.aisles) ...[
-                  _section(a.name),
+                for (final a in w.aisles)
+                  if (a.items.any((i) => !i.minor)) ...[
+                    _section(a.name),
+                    Card(
+                      child: Column(
+                        children: [
+                          for (final i in a.items)
+                            if (!i.minor)
+                              _ItemTile(item: i, readOnly: v.offline),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                if (minor.isNotEmpty) ...[
                   Card(
-                    child: Column(
+                    clipBehavior: Clip.antiAlias,
+                    child: ExpansionTile(
+                      title: Text('조금만 쓰는 재료 ${minor.length}가지'),
+                      subtitle: const Text(
+                        '한 주에 30g도 안 써요. 집에 있거나 작은 포장이면 충분해요.',
+                      ),
                       children: [
-                        for (final i in a.items)
+                        for (final i in minor)
                           _ItemTile(item: i, readOnly: v.offline),
                       ],
                     ),

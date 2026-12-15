@@ -3,12 +3,15 @@
 - 끼니 자리마다 후보를 몇 개 뽑고, 그중 무엇을 얼마나 쓸지는 최적화가 정해요.
 - 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 같은 메뉴는 2번까지예요.
 - 최근(지난 식단)에 나온 메뉴는 가중치를 낮춰요.
-- 이번 주에 이미 고른 메뉴와 재료가 겹치면 가중치를 높여요 (장보기 재료가 줄어요).
+- 장보기가 편하게: 이번 주에 이미 고른 메뉴와 재료가 겹치면 가중치를 높이고,
+  새로 사야 하는 재료가 많을수록 가중치를 낮춰요 (재료는 장보기 이름으로 세요).
+  theme_keys(한 주의 중심 재료)를 주면 첫날부터 그 재료를 쓴 메뉴를 먼저 골라요.
 - 밀프렙 반복 끼니(freezer)에는 냉동 추천 메뉴만 뽑아요.
 - 난수 시드는 (user_id, start_date)로 정해 같은 입력이면 같은 결과가 나와요.
 """
 
 import hashlib
+import math
 import random
 from collections import Counter
 from collections.abc import Iterable
@@ -16,11 +19,13 @@ from datetime import date
 
 from app.planner.optimizer import Choice
 from app.planner.templates import PROTEIN_BOOST_TAG, Pattern, SlotSpec, patterns_for
-from app.planner.types import Dish, PlanMeal
+from app.planner.types import Dish, PlanMeal, shop_keys
 
 MAX_PER_WEEK = 2
 RECENT_WEIGHT = 0.3
-OVERLAP_BONUS = 0.5
+OVERLAP_BONUS = 1.0
+# 새로 사야 하는 재료 1개마다 가중치에 곱하는 값의 지수 (exp(-1.0) ≈ 0.37)
+NEW_FOOD_PENALTY = 1.0
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
 
@@ -36,12 +41,14 @@ class RulePicker:
         candidates_by_role: dict[str, list[Dish]],
         rng: random.Random,
         recent_ids: Iterable[int] = (),
+        week_foods: Iterable = (),
     ) -> None:
         self.by_role = candidates_by_role
         self.rng = rng
         self.recent = set(recent_ids)
         self.week_counts: Counter[int] = Counter()
-        self.week_foods: set[int] = set()
+        # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
+        self.week_foods: set = set(week_foods)
 
     # ── 하루 제안 ────────────────────────────────────────────────────
 
@@ -143,7 +150,7 @@ class RulePicker:
     def commit_dishes(self, dishes: Iterable[Dish]) -> None:
         for dish in dishes:
             self.week_counts[dish.id] += 1
-            self.week_foods |= dish.food_ids
+            self.week_foods |= shop_keys(dish)
 
     # ── 메뉴 하나 ────────────────────────────────────────────────────
 
@@ -151,7 +158,9 @@ class RulePicker:
         w = 1.0
         if dish.id in self.recent:
             w *= RECENT_WEIGHT
-        if dish.food_ids and self.week_foods:
-            overlap = len(dish.food_ids & self.week_foods) / len(dish.food_ids)
+        keys = shop_keys(dish)
+        if keys and self.week_foods:
+            overlap = len(keys & self.week_foods) / len(keys)
             w *= 1 + OVERLAP_BONUS * overlap
+            w *= math.exp(-NEW_FOOD_PENALTY * len(keys - self.week_foods))
         return w

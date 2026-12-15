@@ -258,6 +258,8 @@ class ShoppingItemOut(BaseModel):
     leftover_g: float | None
     checked: bool
     status: str
+    # 한 주에 조금만(MINOR_NEED_G 미만) 쓰는 재료: 앱에서 따로 접어 보여줘요.
+    minor: bool = False
 
 
 class AisleGroup(BaseModel):

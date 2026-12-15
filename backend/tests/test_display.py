@@ -1,6 +1,6 @@
 import pytest
 
-from app.display import food_label
+from app.display import buy_label, food_label
 
 
 @pytest.mark.parametrize(
@@ -20,3 +20,25 @@ from app.display import food_label
 )
 def test_food_label(raw, label):
     assert food_label(raw) == label
+
+
+@pytest.mark.parametrize(
+    ("raw", "label"),
+    [
+        ("감자_수미_생것", "감자"),
+        ("감자_대지_삶은것", "감자"),
+        ("멥쌀_오대_백미_생것", "멥쌀 (백미)"),
+        ("멥쌀_추청_발아현미_생것", "멥쌀 (현미)"),
+        ("돼지고기_앞다리_삶은것", "돼지고기 (앞다리)"),
+        ("고추_빨간색_말린것", "고추 (말린것)"),
+        ("파_대파_생것", "대파"),
+        ("파_쪽파_생것", "쪽파"),
+        ("고추_청양고추_생것", "청양고추"),
+        ("호박_애호박_생것", "애호박"),
+        ("토마토_방울토마토_생것", "방울토마토"),
+        ("밀_중력밀가루_분말화한것", "밀가루"),
+        ("대구류_대구_육_생것_포항_6월", "대구"),
+    ],
+)
+def test_buy_label_merges_only_same_purchase(raw, label):
+    assert buy_label(raw) == label

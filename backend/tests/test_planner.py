@@ -14,6 +14,7 @@ from app.planner.shopping import (
     FoodInfo,
     build_shopping_list,
     choose_purchase,
+    merge_needs,
     needs_for,
 )
 from app.planner.templates import MAX_ITEMS_PER_MEAL, day_template
@@ -270,3 +271,24 @@ def test_build_shopping_list_groups_and_skips_water():
     by = {line.name: line for line in lines}
     assert by["양파"].buy_qty == 2 and by["돼지고기"].buy_qty == 350
     assert by["달걀"].leftover_g == 200 and by["간장"].pantry
+
+
+def test_merge_needs_sums_same_buy_name():
+    # 101(감자_수미), 102(감자_대지)는 대표 재료 101 한 줄로 합쳐요.
+    assert merge_needs({101: 30.0, 102: 20.0, 200: 5.0}, {102: 101}) == {101: 50.0, 200: 5.0}
+
+
+def test_picker_prefers_dishes_with_known_ingredients():
+    picker = RulePicker({}, random.Random(1))
+    shared = dish(60, "main", 250, 25, 5, 12, buy_keys=frozenset({"닭고기", "양파"}))
+    new = dish(61, "main", 250, 25, 5, 12, buy_keys=frozenset({"연어", "아스파라거스"}))
+    assert picker.weight(shared) == picker.weight(new)  # 아직 산 재료가 없으면 같아요
+    picker.commit_dishes([dish(62, "side", 80, 3, 8, 4, buy_keys=frozenset({"닭고기", "양파"}))])
+    assert picker.weight(shared) > picker.weight(new) * 2
+
+
+def test_picker_starts_from_given_week_foods():
+    picker = RulePicker({}, random.Random(1), week_foods={"돼지고기 (앞다리)"})
+    pork = dish(63, "main", 250, 25, 5, 12, buy_keys=frozenset({"돼지고기 (앞다리)"}))
+    beef = dish(64, "main", 250, 25, 5, 12, buy_keys=frozenset({"소고기 (양지)"}))
+    assert picker.weight(pork) > picker.weight(beef)
