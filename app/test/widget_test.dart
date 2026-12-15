@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/core/api/api_client.dart';
+import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -136,6 +137,24 @@ void main() {
     expect(repo.calls, contains('updateMeal:101:eaten:3'));
     expect(find.textContaining('내일 저녁에 조금 더 넣었어요'), findsOneWidget);
     expect(find.textContaining('장보기 목록도 바뀌었어요'), findsOneWidget);
+  });
+
+  testWidgets('저장한 식단: 지우면 목록과 식단표에서 사라져요', (tester) async {
+    final (repo, store) = await pumpApp(tester);
+    expect(store.getString(Keys.currentPlanId), 'p1');
+    await tester.tap(find.text('저장한 식단'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('식단 지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('식단을 지울까요?'), findsOneWidget);
+    await tester.tap(find.text('지우기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('deletePlan:p1'));
+    expect(store.getString(Keys.currentPlanId), isNull);
+    expect(find.text('아직 만든 식단이 없어요.'), findsOneWidget);
+    await tester.tap(find.text('식단표'));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 식단이 없어요'), findsOneWidget);
   });
 
   testWidgets('장보기 목록: 진열대 묶음, 살 단위, 집에 있는지 확인, 체크', (tester) async {

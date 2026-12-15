@@ -1,12 +1,12 @@
-"""식단: 만들기(백그라운드), 목록·보기, 먹은 걸로 고치기, 바꾸기, 장보기 목록."""
+"""식단: 만들기(백그라운드), 목록·보기·지우기, 먹은 걸로 고치기, 바꾸기, 장보기 목록."""
 
 import uuid
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import (
@@ -115,14 +115,17 @@ async def create_plan(
 @router.get("", response_model=list[PlanSummary])
 async def list_plans(user: UserDep, session: SessionDep) -> list[PlanSummary]:
     rows = await session.execute(
-        select(Plan).where(Plan.user_id == user.id).order_by(Plan.created_at.desc()).limit(100)
+        select(Plan)
+        .where(Plan.user_id == user.id, Plan.deleted_at.is_(None))
+        .order_by(Plan.created_at.desc())
+        .limit(100)
     )
     return [PlanSummary.model_validate(p, from_attributes=True) for p in rows.scalars()]
 
 
 async def _own_plan(session, user, plan_id: uuid.UUID) -> Plan:
     plan = await session.get(Plan, plan_id)
-    if plan is None or plan.user_id != user.id:
+    if plan is None or plan.user_id != user.id or plan.deleted_at is not None:
         raise not_found("식단을 찾을 수 없어요")
     return plan
 
@@ -132,6 +135,24 @@ async def _ready_plan(session, user, plan_id: uuid.UUID) -> Plan:
     if plan.status != "ready":
         raise ApiError(409, "plan_not_ready", "식단을 아직 만드는 중이에요")
     return plan
+
+
+@router.delete("/{plan_id}", status_code=204)
+async def delete_plan(plan_id: uuid.UUID, user: UserDep, session: SessionDep) -> Response:
+    """식단을 지워요. 끼니·장보기는 지우고, 식단 줄은 지운 표시만 남겨요.
+
+    무료 AI 첫 식단 체험을 이미 썼는지 알아야 해서 줄을 남겨요. 사용량(usage_counters)도
+    그대로라서 지웠다가 다시 만들어도 횟수가 돌아오지 않아요.
+    """
+    plan = await _own_plan(session, user, plan_id)
+    if plan.status == "generating":
+        raise ApiError(409, "plan_not_ready", "식단을 만드는 중이에요. 다 만든 뒤에 지워 주세요")
+    await session.execute(delete(ShoppingItem).where(ShoppingItem.plan_id == plan.id))
+    await session.execute(delete(MealRow).where(MealRow.plan_id == plan.id))
+    plan.deleted_at = datetime.now(UTC)
+    plan.request_note = None
+    await session.commit()
+    return Response(status_code=204)
 
 
 @router.get("/{plan_id}", response_model=PlanOut)

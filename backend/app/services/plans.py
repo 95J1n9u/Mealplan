@@ -279,7 +279,12 @@ async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]
     prev = (
         await session.execute(
             select(Plan.id)
-            .where(Plan.user_id == plan.user_id, Plan.id != plan.id, Plan.status == "ready")
+            .where(
+                Plan.user_id == plan.user_id,
+                Plan.id != plan.id,
+                Plan.status == "ready",
+                Plan.deleted_at.is_(None),
+            )
             .order_by(Plan.created_at.desc())
             .limit(1)
         )
@@ -299,7 +304,12 @@ async def _leftover_names(session: AsyncSession, plan: Plan) -> list[str]:
     prev = (
         await session.execute(
             select(Plan.id)
-            .where(Plan.user_id == plan.user_id, Plan.id != plan.id, Plan.status == "ready")
+            .where(
+                Plan.user_id == plan.user_id,
+                Plan.id != plan.id,
+                Plan.status == "ready",
+                Plan.deleted_at.is_(None),
+            )
             .order_by(Plan.created_at.desc())
             .limit(1)
         )

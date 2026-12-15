@@ -113,6 +113,8 @@ class Repository {
       PlanSummary.fromJson(p as Map<String, dynamic>),
   ];
 
+  Future<void> deletePlan(String id) => _api.delete('/plans/$id');
+
   /// 원본 JSON도 같이 돌려줘요 (오프라인 사본 저장용).
   Future<(Plan, Map<String, dynamic>)> plan(String id) async {
     final data = await _api.get('/plans/$id') as Map<String, dynamic>;

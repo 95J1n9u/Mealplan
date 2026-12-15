@@ -67,6 +67,18 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
     await future;
   }
 
+  /// 식단을 지워요. 보던 식단이면 남은 식단 중 가장 최근 것을 보여줘요.
+  Future<void> delete(String planId) async {
+    await _repo.deletePlan(planId);
+    await _store.setJson(Keys.planCache(planId), null);
+    await _store.setJson(Keys.shoppingCache(planId), null);
+    if (_store.getString(Keys.currentPlanId) == planId) {
+      await _store.setString(Keys.currentPlanId, null);
+      ref.invalidateSelf();
+      await future;
+    }
+  }
+
   /// PUT meal, swap 응답으로 하루만 바꿔요.
   void replaceDay(PlanDay day) {
     final v = state.value;

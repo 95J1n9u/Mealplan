@@ -258,6 +258,12 @@ class FakeRepository implements Repository {
       : [];
 
   @override
+  Future<void> deletePlan(String id) async {
+    calls.add('deletePlan:$id');
+    hasPlan = false;
+  }
+
+  @override
   Future<(Plan, Map<String, dynamic>)> plan(String id) async {
     planPolls++;
     return (Plan.fromJson(planData), planData);

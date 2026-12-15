@@ -8,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
     Float,
     ForeignKey,
     Integer,
@@ -54,6 +55,9 @@ class Plan(Base):
     request_note: Mapped[str | None] = mapped_column(String(100))
     llm_model: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = created_at_column()
+    # 사용자가 지운 식단. 끼니·장보기는 지우고 이 줄만 남겨요
+    # (무료 AI 첫 식단 체험을 이미 썼는지 알아야 해서).
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PlanMeal(Base):

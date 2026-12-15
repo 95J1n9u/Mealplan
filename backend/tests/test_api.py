@@ -16,6 +16,7 @@ from app.db import get_session
 from app.main import create_app
 from app.models import Dish as DishRow
 from app.models import DishIngredient, Food, FoodAllergen, LlmCall, Plan, UsageCounter
+from app.models import PlanMeal as MealRow
 from app.planner import llm as llm_mod
 from app.planner.catalog import load_dishes
 from app.planner.llm import LLMResult
@@ -484,6 +485,35 @@ async def test_plans_are_private(api):
     assert r.status_code == 404
 
 
+async def test_delete_plan_hides_it_but_keeps_ai_trial_used(api, catalog, db_session):
+    dishes = list((await load_dishes(db_session, catalog["dish_ids"])).values())
+    api.env.llm_factory = lambda: RolePickLLM(dishes)
+    await api.login("deleter")
+    await api.c.post(
+        "/v1/me/consents", json={"type": "ai_transfer", "version": "1", "agreed": True}
+    )
+    await api.setup_profile()
+    plan = await api.make_plan()
+    assert plan["generator"] == "llm"
+    assert (await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")).status_code == 200
+
+    # 다른 사람은 못 지워요
+    await api.login("stranger")
+    assert (await api.c.delete(f"/v1/plans/{plan['id']}")).status_code == 404
+
+    await api.login("deleter")
+    assert (await api.c.delete(f"/v1/plans/{plan['id']}")).status_code == 204
+    assert (await api.c.get("/v1/plans")).json() == []
+    assert (await api.c.get(f"/v1/plans/{plan['id']}")).status_code == 404
+    assert (await api.c.delete(f"/v1/plans/{plan['id']}")).status_code == 404
+    meals = await db_session.scalar(
+        select(func.count()).select_from(MealRow).where(MealRow.plan_id == plan["id"])
+    )
+    assert meals == 0
+    # 지워도 무료 AI 첫 식단 체험은 다시 생기지 않아요
+    assert (await api.c.get("/v1/me/entitlements")).json()["ai_plan_available"] is False
+
+
 async def test_ai_plan_needs_ai_consent_and_logs_calls(api, catalog, db_session):
     dishes = list((await load_dishes(db_session, catalog["dish_ids"])).values())
     api.env.llm_factory = lambda: RolePickLLM(dishes)
@@ -712,3 +742,8 @@ async def test_dev_login_issues_tokens(db_session, monkeypatch):
         assert again["user"]["id"] == first["user"]["id"]
         bad = await c.post("/v1/auth/dev", json={"name": "Bad Name!"})
         assert bad.status_code == 422
+        # 개발용 계정은 모든 기능을 점검할 수 있게 유료예요
+        c.headers["Authorization"] = f"Bearer {again['access_token']}"
+        ent = (await c.get("/v1/me/entitlements")).json()
+        assert ent["premium"] is True
+        assert ent["ai_plan_available"] is True
