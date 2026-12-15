@@ -64,6 +64,8 @@ class Dish:
     lunchbox_ok: bool = True
     # 만들기 난이도: 1 쉬움, 2 보통, 3 어려움 (app/cook_effort.py)
     effort: int = 2
+    # 요리 대회 레시피처럼 집에서 잘 안 해 먹는 메뉴 (app/familiar.py). 아주 가끔만 골라요.
+    unusual: bool = False
 
 
 # 끼니 자리에 붙는 조건: 이 조건을 모두 만족하는 메뉴만 그 끼니에 넣어요.

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.cook_effort import cook_effort
 from app.display import buy_label
 from app.eaten_weight import eaten_grams, is_liquid_dish
+from app.familiar import is_unusual
 from app.freezer import is_freezable
 from app.meal_fit import breakfast_ok, lunchbox_ok
 from app.models import (
@@ -127,6 +128,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
                 prep_minutes=r.prep_minutes,
                 tags=r.tags or [],
             ),
+            unusual=is_unusual(r.name_ko, r.slot_role or "", r.source, r.tags or []),
         )
         for r in rows
         if r.slot_role and r.kcal

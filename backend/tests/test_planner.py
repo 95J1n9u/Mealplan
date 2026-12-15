@@ -6,11 +6,12 @@ from datetime import date
 import pytest
 
 from app.cook_effort import EASY, HARD, NORMAL, cook_effort
+from app.familiar import is_unusual
 from app.meal_fit import breakfast_ok, lunchbox_ok
 from app.planner.candidates import by_role, filter_candidates
 from app.planner.optimizer import Choice, solve_day, within_tolerance
 from app.planner.rebalance import next_day_targets, rebalance_day
-from app.planner.rule_picker import RulePicker, seed_for
+from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for, under_week_limit
 from app.planner.shopping import (
     BuyUnit,
     FoodInfo,
@@ -19,7 +20,13 @@ from app.planner.shopping import (
     merge_needs,
     needs_for,
 )
-from app.planner.templates import MAX_ITEMS_PER_MEAL, day_template, label_needs
+from app.planner.templates import (
+    MAX_ITEMS_PER_MEAL,
+    PLAIN_RICE_TAG,
+    day_template,
+    fits_template,
+    label_needs,
+)
 from app.planner.types import Dish, Macros, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
 from app.planner.week import plan_days
 
@@ -426,3 +433,88 @@ def test_easy_plan_mostly_uses_easy_dishes():
                 for item in meal.items:
                     counts[item.dish.effort] += 1
     assert counts[EASY] > counts[NORMAL] * 2
+
+
+def test_unusual_dish_rules():
+    # 창작 요리 말, 낯선 재료, 반찬에 과일, 식약처 레시피의 긴 이름은 낯설어요.
+    assert is_unusual("발사믹소스를 곁들인 오리스테이크", "main", "mfds")
+    assert is_unusual("딸기소스닭가슴살채소무침", "main", "mfds")
+    assert is_unusual("사과 새우 북엇국", "soup", "mfds")
+    assert is_unusual("시금치비트무침", "side", "mfds")
+    assert is_unusual("돼지고기토마토두부볶음", "side", "mfds")
+    # 흔한 집밥은 익숙해요. 굴소스는 흔한 소스, 과일은 간식이면 괜찮아요.
+    assert not is_unusual("시금치나물", "side", "mfds")
+    assert not is_unusual("청경채 버섯 굴소스볶음", "side", "own")
+    assert not is_unusual("과일 샐러드 또띠아", "snack", "mfds")
+    assert not is_unusual("버섯청국장찌개열두글자요리", "soup", "mafra")  # 농식품부는 길이 안 봐요
+    # 태그가 먼저예요.
+    assert not is_unusual("사과 새우 북엇국", "soup", "mfds", tags=["익숙한메뉴"])
+    assert is_unusual("시금치나물", "side", "mfds", tags=["낯선메뉴"])
+
+
+def test_filter_candidates_familiar_only_keeps_thin_roles():
+    # 반찬은 익숙한 게 4개 남아서 낯선 23을 빼요. 국은 2개뿐이라 낯설어도 남겨요.
+    extra = [dish(23, "side", 90, 5, 8, 4, unusual=True), dish(24, "side", 70, 3, 8, 3)]
+    catalog = [Dish(**{**d.__dict__, "unusual": d.id == 30}) for d in CATALOG] + extra
+    ids = {d.id for d in filter_candidates(catalog, familiar_only=True)}
+    assert 23 not in ids and {30, 31} <= ids
+    assert 23 in {d.id for d in filter_candidates(catalog)}
+
+
+def test_breakfast_template_is_light():
+    rice, soup, side, main = (
+        ("staple", frozenset()),
+        ("soup", frozenset()),
+        ("side", frozenset()),
+        ("main", frozenset()),
+    )
+    assert fits_template([rice, soup, side], "breakfast")
+    assert fits_template([rice, main], "breakfast")
+    assert fits_template([("one_dish", frozenset())], "breakfast")
+    assert not fits_template([rice, main, side, soup], "breakfast")  # 아침에 4가지는 무거워요
+    assert fits_template([rice, main, side, soup], "meal")
+    assert [s.kind for s in day_template(3)] == ["breakfast", "meal", "meal"]
+    # 면 요리는 아침에 안 맞아요.
+    assert not breakfast_ok("녹차콩국수", 500, 10)
+    assert not breakfast_ok("냉메밀소바", 450, 5)
+
+
+def test_plain_rice_has_no_week_limit_and_is_preferred():
+    rice = dish(70, "staple", 310, 6, 68, 1, tags=frozenset({PLAIN_RICE_TAG}))
+    fried = dish(71, "staple", 450, 12, 60, 15)
+    assert under_week_limit(rice, 10)
+    assert under_week_limit(fried, MAX_PER_WEEK - 1)
+    assert not under_week_limit(fried, MAX_PER_WEEK)
+    picker = RulePicker({}, random.Random(1))
+    assert picker.weight(rice) > picker.weight(fried) * 3
+    # 이번 주에 이미 나온 메뉴는 가중치가 낮아지지만, 기본 밥은 그대로예요.
+    before = picker.weight(fried)
+    picker.commit_dishes([fried, rice])
+    assert picker.weight(fried) < before * 0.5
+    assert picker.weight(rice) > picker.weight(fried) * 3
+
+
+def test_picker_avoids_unusual_dishes():
+    plain = dish(80, "main", 250, 25, 5, 12)
+    unusual = dish(81, "main", 250, 25, 5, 12, unusual=True)
+    picker = RulePicker({}, random.Random(1))
+    assert picker.weight(plain) > picker.weight(unusual) * 5
+
+
+def test_week_mostly_uses_plain_rice_for_staple():
+    catalog = [
+        Dish(**{**d.__dict__, "tags": d.tags | {PLAIN_RICE_TAG}}) if d.id == 1 else d
+        for d in CATALOG
+    ]
+    target = Targets(1800, 90, 220, 55)
+    staples = []
+    for seed in range(5):
+        week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=seed, days=7)
+        staples += [
+            i.dish.id
+            for d in week.days
+            for m in d.meals
+            for i in m.items
+            if i.dish.slot_role == "staple"
+        ]
+    assert staples.count(1) > len(staples) * 0.6

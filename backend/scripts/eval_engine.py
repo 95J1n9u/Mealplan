@@ -64,7 +64,9 @@ def main() -> None:
     efforts: Counter[int] = Counter()
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
-        cands = filter_candidates(catalog, allergens=allergens, easy_only=args.easy)
+        cands = filter_candidates(
+            catalog, allergens=allergens, easy_only=args.easy, familiar_only=True
+        )
         prep = None
         if args.meal_prep:
             lunch = [i for i, s in enumerate(day_template(meals)) if s.label == "점심"]

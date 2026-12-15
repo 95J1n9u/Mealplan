@@ -68,12 +68,10 @@ def good_week(days=7, meals=3) -> WeekPick:
         day_meals = []
         for s in range(meals):
             n = d * meals + s
-            day_meals.append(
-                MealPick(
-                    slot_index=s,
-                    dish_ids=[101 + n % 11, 201 + n % 11, 301 + n % 11, 401 + n % 11],
-                )
-            )
+            ids = [101 + n % 11, 201 + n % 11, 301 + n % 11, 401 + n % 11]
+            if s == 0 and meals >= 3:  # 아침은 가볍게: 밥 + 국 + 반찬
+                ids = [101 + n % 11, 401 + n % 11, 301 + n % 11]
+            day_meals.append(MealPick(slot_index=s, dish_ids=ids))
         out.append(DayPick(date=(START + timedelta(days=d)).isoformat(), meals=day_meals))
     return WeekPick(days=out)
 
@@ -152,7 +150,7 @@ async def test_wrong_ids_are_refilled_by_rules():
     refilled = ai_ids(result.plan, 0, 0)
     assert 999 not in refilled and refilled
     roles = [(BY_ID[i].slot_role, BY_ID[i].tags) for i in refilled]
-    assert fits_template(roles, "meal")
+    assert fits_template(roles, "breakfast")  # 0번 끼니는 아침
 
 
 async def test_too_many_invalid_meals_falls_back_to_rules():

@@ -12,25 +12,25 @@ from app.planner.types import NEED_BREAKFAST, NEED_LUNCHBOX
 @dataclass(frozen=True)
 class SlotSpec:
     label: str
-    kind: str  # meal / snack
+    kind: str  # breakfast / meal / snack
     kcal_share: float
 
 
 DAY_TEMPLATES: dict[int, tuple[SlotSpec, ...]] = {
     2: (SlotSpec("점심", "meal", 0.50), SlotSpec("저녁", "meal", 0.50)),
     3: (
-        SlotSpec("아침", "meal", 0.25),
+        SlotSpec("아침", "breakfast", 0.25),
         SlotSpec("점심", "meal", 0.40),
         SlotSpec("저녁", "meal", 0.35),
     ),
     4: (
-        SlotSpec("아침", "meal", 0.22),
+        SlotSpec("아침", "breakfast", 0.22),
         SlotSpec("점심", "meal", 0.35),
         SlotSpec("저녁", "meal", 0.30),
         SlotSpec("운동 후 간식", "snack", 0.13),
     ),
     5: (
-        SlotSpec("아침", "meal", 0.20),
+        SlotSpec("아침", "breakfast", 0.20),
         SlotSpec("간식", "snack", 0.10),
         SlotSpec("점심", "meal", 0.30),
         SlotSpec("운동 후 간식", "snack", 0.12),
@@ -48,9 +48,18 @@ MEAL_PATTERNS: tuple[Pattern, ...] = (
     (("staple", 1, 1), ("main", 1, 1), ("side", 1, 2), ("soup", 0, 1)),
     (("one_dish", 1, 1), ("side", 0, 1)),
 )
+# 아침은 가볍게 3가지까지: 밥 + 국 (+ 반찬), 밥 + 단백질 반찬 (+ 반찬), 한 그릇 요리 하나
+BREAKFAST_PATTERNS: tuple[Pattern, ...] = (
+    (("staple", 1, 1), ("soup", 1, 1), ("side", 0, 1)),
+    (("staple", 1, 1), ("main", 1, 1), ("side", 0, 1)),
+    (("one_dish", 1, 1),),
+)
 SNACK_PATTERNS: tuple[Pattern, ...] = ((("snack", 1, 2),),)
 
 MAX_ITEMS_PER_MEAL = 4
+
+# 기본 밥(흰쌀밥·현미밥·보리밥) 태그. 식사의 주식은 이 밥 위주로 고르고, 한 주 횟수 제한이 없어요.
+PLAIN_RICE_TAG = "기본밥"
 
 # 단백질 보충 메뉴 태그. 목표를 못 맞추면 간식(없으면 저녁)에 하나 넣고 다시 풀어요.
 PROTEIN_BOOST_TAG = "protein_boost"
@@ -76,7 +85,9 @@ def day_template(meals_per_day: int) -> tuple[SlotSpec, ...]:
 
 
 def patterns_for(kind: str) -> tuple[Pattern, ...]:
-    return MEAL_PATTERNS if kind == "meal" else SNACK_PATTERNS
+    if kind == "breakfast":
+        return BREAKFAST_PATTERNS
+    return SNACK_PATTERNS if kind == "snack" else MEAL_PATTERNS
 
 
 def fits_pattern(roles: list[str], kind: str) -> bool:

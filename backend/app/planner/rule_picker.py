@@ -1,7 +1,11 @@
 """규칙 선택기: 역할별 후보에서 가중치를 둔 무작위 선택.
 
 - 끼니 자리마다 후보를 몇 개 뽑고, 그중 무엇을 얼마나 쓸지는 최적화가 정해요.
-- 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 같은 메뉴는 2번까지예요.
+- 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 같은 메뉴는 2번까지이고, 이미 나온 메뉴는
+  가중치를 크게 낮춰 되도록 한 번만 나와요. 기본 밥(흰쌀밥·현미밥·보리밥)은 횟수 제한이 없어요.
+- 주식(staple)은 기본 밥을 훨씬 자주 골라요 (볶음밥·주먹밥보다 "밥 + 반찬"이 집밥다워요).
+- 낯선 메뉴(요리 대회 레시피 같은 것, app/familiar.py)는 후보 거르기에서 빠지고, 남은 경우에도
+  가중치를 크게 낮춰요.
 - 최근(지난 식단)에 나온 메뉴는 가중치를 낮춰요.
 - 장보기가 편하게: 이번 주에 이미 고른 메뉴와 재료가 겹치면 가중치를 높이고,
   새로 사야 하는 재료가 많을수록 가중치를 낮춰요 (재료는 장보기 이름으로 세요).
@@ -21,10 +25,26 @@ from datetime import date
 
 from app.cook_effort import EASY, NORMAL
 from app.planner.optimizer import Choice
-from app.planner.templates import PROTEIN_BOOST_TAG, Pattern, SlotSpec, patterns_for
+from app.planner.templates import (
+    PLAIN_RICE_TAG,
+    PROTEIN_BOOST_TAG,
+    Pattern,
+    SlotSpec,
+    patterns_for,
+)
 from app.planner.types import Dish, PlanMeal, SlotNeeds, fits, shop_keys
 
 MAX_PER_WEEK = 2
+# 이번 주에 이미 나온 메뉴 (기본 밥 빼고)
+REPEAT_WEIGHT = 0.15
+# 낯선 메뉴
+UNUSUAL_WEIGHT = 0.1
+# 주식 후보 중 기본 밥
+PLAIN_RICE_WEIGHT = 6.0
+# 식사 끼니의 주식 자리를 기본 밥만으로 채울 확률 (나머지는 볶음밥·주먹밥·죽도 후보로)
+PLAIN_RICE_ONLY = 0.8
+# 한 그릇 요리 틀(덮밥·면 등)을 고르는 가중치. "밥 + 반찬" 틀은 1이에요.
+ONE_DISH_PATTERN_WEIGHT = 0.4
 RECENT_WEIGHT = 0.3
 OVERLAP_BONUS = 1.0
 # 새로 사야 하는 재료 1개마다 가중치에 곱하는 값의 지수 (exp(-1.0) ≈ 0.37)
@@ -34,6 +54,11 @@ EFFORT_WEIGHT = {EASY: 1.0, NORMAL: 0.25}
 HARD_WEIGHT = 0.05
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
+
+
+def under_week_limit(dish: Dish, count: int) -> bool:
+    """이번 주에 한 번 더 넣어도 되는지. 기본 밥은 매일 먹으니 제한이 없어요."""
+    return count < MAX_PER_WEEK or PLAIN_RICE_TAG in dish.tags
 
 
 def seed_for(user_id: object, start_date: date) -> int:
@@ -70,7 +95,7 @@ class RulePicker:
 
     def _available(self, role: str, need: frozenset[str] = frozenset()) -> bool:
         return any(
-            self.week_counts[d.id] < MAX_PER_WEEK and fits(d, need)
+            under_week_limit(d, self.week_counts[d.id]) and fits(d, need)
             for d in self.by_role.get(role, [])
         )
 
@@ -95,9 +120,14 @@ class RulePicker:
         if not patterns:
             return []
         choices: list[Choice] = []
-        for role, lo, hi in self.rng.choice(patterns):
+        weights = [ONE_DISH_PATTERN_WEIGHT if _is_one_dish(p) else 1.0 for p in patterns]
+        pattern = self.rng.choices(patterns, weights=weights, k=1)[0]
+        for role, lo, hi in pattern:
             for n in range(hi):
                 cands = self.sample(role, need=need)
+                if role == "staple" and self.rng.random() < PLAIN_RICE_ONLY:
+                    rice = [d for d in cands if PLAIN_RICE_TAG in d.tags]
+                    cands = rice or cands
                 if cands:
                     choices.append(Choice(meal_index=meal_index, candidates=cands, required=n < lo))
         return choices
@@ -131,7 +161,7 @@ class RulePicker:
         pool = [
             d
             for d in self.by_role.get(role, [])
-            if self.week_counts[d.id] < MAX_PER_WEEK and fits(d, need)
+            if under_week_limit(d, self.week_counts[d.id]) and fits(d, need)
         ]
         return self._weighted_sample(pool, k)
 
@@ -140,7 +170,7 @@ class RulePicker:
             d
             for ds in self.by_role.values()
             for d in ds
-            if tag in d.tags and self.week_counts[d.id] < MAX_PER_WEEK
+            if tag in d.tags and under_week_limit(d, self.week_counts[d.id])
         ]
         return self._weighted_sample(pool, k)
 
@@ -169,6 +199,13 @@ class RulePicker:
         w = 1.0
         if dish.id in self.recent:
             w *= RECENT_WEIGHT
+        plain_rice = PLAIN_RICE_TAG in dish.tags
+        if plain_rice:
+            w *= PLAIN_RICE_WEIGHT
+        elif self.week_counts[dish.id]:
+            w *= REPEAT_WEIGHT
+        if dish.unusual:
+            w *= UNUSUAL_WEIGHT
         if self.prefer_easy:
             w *= EFFORT_WEIGHT.get(dish.effort, HARD_WEIGHT)
         keys = shop_keys(dish)
@@ -177,3 +214,7 @@ class RulePicker:
             w *= 1 + OVERLAP_BONUS * overlap
             w *= math.exp(-NEW_FOOD_PENALTY * len(keys - self.week_foods))
         return w
+
+
+def _is_one_dish(pattern: Pattern) -> bool:
+    return any(role == "one_dish" for role, _, _ in pattern)

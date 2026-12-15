@@ -1,0 +1,5 @@
+﻿dish_id,dish_name,food_id,food_name,grams_per_serving,optional,in_nutrition,raw_text
+9666,흰쌀밥,,쌀밥,210,,1,쌀밥 210g
+9667,현미밥,,현미밥,210,,1,현미밥 210g
+9668,보리밥,,쌀밥,140,,1,쌀밥 140g
+9668,보리밥,,보리밥_겉보리,70,,1,보리밥_겉보리 70g

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.planner.llm_prompt import WeekPick
-from app.planner.rule_picker import MAX_PER_WEEK
+from app.planner.rule_picker import under_week_limit
 from app.planner.templates import SlotSpec, fits_template
 from app.planner.types import Dish
 
@@ -127,7 +127,7 @@ def _check_meal(
             return "allergen"
     if len(set(ids)) != len(ids) or day_used & set(ids):
         return "same_day_repeat"
-    if any(week_counts[i] + 1 > MAX_PER_WEEK for i in ids):
+    if not all(under_week_limit(allowed[i], week_counts[i]) for i in ids):
         return "weekly_repeat"
     if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind):
         return "template"

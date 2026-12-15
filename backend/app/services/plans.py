@@ -30,7 +30,7 @@ from app.planner.llm import LLMClient
 from app.planner.llm_log import save_llm_call
 from app.planner.optimizer import within_tolerance
 from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
-from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for
+from app.planner.rule_picker import RulePicker, seed_for, under_week_limit
 from app.planner.shopping import ShoppingLine, build_shopping_list, merge_needs, needs_for
 from app.planner.templates import day_template, label_needs
 from app.planner.types import (
@@ -163,10 +163,11 @@ def day_targets(prefs: Prefs, d: date) -> Targets:
 
 
 def allowed_dishes(catalog: list[Dish], prefs: Prefs, *, picking: bool = True) -> list[Dish]:
-    """이 식단에 쓸 수 있는 메뉴. picking이면(엔진이 고를 때) 쉬운 요리 옵션도 적용해요.
+    """이 식단에 쓸 수 있는 메뉴. picking이면(엔진이 고를 때) 낯선 메뉴를 빼고
+    쉬운 요리 옵션도 적용해요.
 
     사용자가 직접 고른 메뉴를 확인할 때는 picking=False: 알레르기·싫어하는 재료는 그대로 막지만
-    어려운 메뉴라도 사용자가 원하면 넣을 수 있어요.
+    어렵거나 낯선 메뉴라도 사용자가 원하면 넣을 수 있어요.
     """
     return filter_candidates(
         catalog,
@@ -174,6 +175,7 @@ def allowed_dishes(catalog: list[Dish], prefs: Prefs, *, picking: bool = True) -
         dislike_food_ids=prefs.dislike_food_ids,
         cuisines=prefs.cuisines,
         easy_only=prefs.easy and picking,
+        familiar_only=picking,
     )
 
 
@@ -651,7 +653,7 @@ async def check_swap_dish(
     if not fits(dish, _slot_need(prefs, meal_row)):
         return None
     week_counts = await _week_counts(session, plan, meal_row.date)
-    if week_counts[dish_id] >= MAX_PER_WEEK:
+    if not under_week_limit(dish, week_counts[dish_id]):
         return None
     loaded = await load_day(session, plan, meal_row.date)
     if any(i.dish.id == dish_id for m in loaded.day.meals for i in m.items):

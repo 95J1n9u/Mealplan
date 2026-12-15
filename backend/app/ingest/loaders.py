@@ -647,7 +647,11 @@ class ApplyReport:
 async def apply_review(
     session: AsyncSession, dish_csv: Path, ingredient_csv: Path | None
 ) -> ApplyReport:
-    """고친 검수 시트를 반영해요. reviewed는 검수 기준을 모두 넘을 때만 돼요."""
+    """고친 검수 시트를 반영해요. reviewed는 검수 기준을 모두 넘을 때만 돼요.
+
+    메뉴는 dish_id로 찾아요. 다만 시트의 source_ref가 그 메뉴와 다르면(다른 DB에서 만든 시트)
+    source_ref로 찾아요. 직접 작성 메뉴처럼 DB마다 id가 다른 메뉴도 같은 시트로 반영할 수 있어요.
+    """
     report = ApplyReport()
     names, per100, _ = await _food_maps(session)
     id_by_name = {}
@@ -666,10 +670,19 @@ async def apply_review(
         except (KeyError, ValueError):
             report.errors.append(f"dish_id가 잘못된 줄: {row}")
             continue
+        sheet_id = dish_id
         dish = await session.get(Dish, dish_id)
+        ref = (row.get("source_ref") or "").strip()
+        if ref and (dish is None or dish.source_ref != ref):
+            dish = (
+                (await session.execute(select(Dish).where(Dish.source_ref == ref)))
+                .scalars()
+                .first()
+            )
         if dish is None:
             report.errors.append(f"dish_id {dish_id}: 없는 메뉴")
             continue
+        dish_id = dish.id
         try:
             dish.slot_role = row.get("slot_role") or None
             dish.cuisine = row.get("cuisine") or "korean"
@@ -683,10 +696,10 @@ async def apply_review(
             report.errors.append(f"dish_id {dish_id}: 숫자 칸 오류 ({e})")
             continue
 
-        if dish_id in ing_rows:
+        if sheet_id in ing_rows:
             await session.execute(delete(DishIngredient).where(DishIngredient.dish_id == dish_id))
             unmatched: list[str] = []
-            for ir in ing_rows[dish_id]:
+            for ir in ing_rows[sheet_id]:
                 fid = _resolve_food(ir, names, id_by_name)
                 grams = _num(ir.get("grams_per_serving"))
                 if fid is None or grams is None or grams <= 0:

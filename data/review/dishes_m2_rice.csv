@@ -1,0 +1,4 @@
+﻿dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,kcal_calc,kcal_ref,kcal_diff_pct,protein_g,carb_g,fat_g,allergens,ingredient_count,unmatched_count,source_ref,problems
+9666,흰쌀밥,reviewed,staple,korean,210,0.5,2.0,1,"밥,기본밥","초안(Claude): 기본 밥 한 공기 210g; 검수(Claude): 쌀밥·현미밥은 시판 즉석밥 100g당 중앙값, 보리밥은 식약처 보리밥(겉보리). 양 범위 0.5~2공기",319.2,,,6.3,68,0.9,,1,0,own-rc-01,portion_min·portion_max 없음
+9667,현미밥,reviewed,staple,korean,210,0.5,2.0,1,"밥,기본밥","초안(Claude): 기본 밥 한 공기 210g; 검수(Claude): 쌀밥·현미밥은 시판 즉석밥 100g당 중앙값, 보리밥은 식약처 보리밥(겉보리). 양 범위 0.5~2공기",331.8,,,9.3,63,2.8,,1,0,own-rc-02,portion_min·portion_max 없음
+9668,보리밥,reviewed,staple,korean,210,0.5,2.0,1,"밥,기본밥","초안(Claude): 기본 밥 한 공기 210g; 검수(Claude): 쌀밥·현미밥은 시판 즉석밥 100g당 중앙값, 보리밥은 식약처 보리밥(겉보리). 양 범위 0.5~2공기",313.6,,,6.7,67.6,1.1,,2,0,own-rc-03,portion_min·portion_max 없음

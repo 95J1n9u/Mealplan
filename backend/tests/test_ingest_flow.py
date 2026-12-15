@@ -181,6 +181,37 @@ async def test_import_own_dishes(db_session):
     assert (again.created, again.updated, again.skipped_not_draft) == (0, 1, 1)
 
 
+async def test_apply_review_finds_dish_by_source_ref(db_session, tmp_path):
+    """다른 DB에서 만든 검수 시트(dish_id가 다름)도 source_ref로 같은 메뉴를 찾아 반영해요."""
+    s = db_session
+    await upsert_foods(s, [food("T-REF-RICE", "테스트밥2", "곡류", 150, 2.5, 33.0, 0.3)], "test")
+    dishes = [{"key": "t-rice", "name_ko": "테스트 흰밥2", "slot_role": "staple"}]
+    ings = [{"key": "t-rice", "food_name": "테스트밥2", "grams": "200"}]
+    await import_own_dishes(s, dishes, ings)
+    rice = await s.scalar(select(Dish).where(Dish.source_ref == "t-rice"))
+    other_id = rice.id + 100000  # 시트를 만든 DB의 id
+    head = ["dish_id", "name_ko", "status", "slot_role", "cuisine", "serving_g", "portion_min",
+            "portion_max", "prep_minutes", "tags", "review_note", "source_ref"]  # fmt: skip
+    write_csv(
+        tmp_path / "d.csv",
+        head,
+        [[str(other_id), "테스트 흰밥2", "reviewed", "staple", "korean", "210",
+          "0.5", "2.0", "1", "밥,기본밥", "검수", "t-rice"]],
+    )  # fmt: skip
+    ing_head = ["dish_id", "dish_name", "food_id", "food_name", "grams_per_serving", "optional",
+                "in_nutrition", "raw_text"]  # fmt: skip
+    write_csv(
+        tmp_path / "i.csv",
+        ing_head,
+        [[str(other_id), "테스트 흰밥2", "", "테스트밥2", "210", "", "1", "밥 210g"]],
+    )
+    result = await apply_review(s, tmp_path / "d.csv", tmp_path / "i.csv")
+    assert result.errors == [] and result.reviewed == 1, result.kept_draft
+    await s.refresh(rice)
+    assert rice.status == "reviewed" and rice.tags == ["밥", "기본밥"]
+    assert rice.kcal == round(150 * 2.1, 1)
+
+
 async def test_parse_mafra_recipes(db_session):
     s = db_session
     await upsert_foods(

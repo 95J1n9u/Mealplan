@@ -39,3 +39,6 @@ own-pb-06,참치 샐러드,korean,side,10,참치|샐러드|고단백|protein_boo
 own-pb-07,두부 구이,korean,side,15,두부|고단백|protein_boost,초안(Claude): 단백질 보충 메뉴
 own-pb-08,달걀흰자 스크램블,western,snack,10,달걀|고단백|protein_boost,초안(Claude): 단백질 보충 메뉴. 흰자 150g + 달걀 1개
 own-pb-09,닭가슴살 고구마 도시락,korean,one_dish,20,닭가슴살|고구마|도시락|고단백|protein_boost,초안(Claude): 단백질 보충 메뉴. 1인분 g은 흔한 운동식 기준 추정
+own-rc-01,흰쌀밥,korean,staple,1,밥|기본밥,초안(Claude): 기본 밥 한 공기 210g
+own-rc-02,현미밥,korean,staple,1,밥|기본밥,초안(Claude): 기본 밥 한 공기 210g
+own-rc-03,보리밥,korean,staple,1,밥|기본밥,초안(Claude): 쌀밥 140g + 보리밥 70g (쌀 2 : 보리 1)

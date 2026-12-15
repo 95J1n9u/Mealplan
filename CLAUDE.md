@@ -42,6 +42,7 @@ backend/
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
     eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
     cook_effort.py   # 만들기 난이도(쉬움·보통·어려움) 판정. 쉬운 요리 위주 식단(기본 켜짐)에 씀, 태그 쉬운요리·어려운요리로 바로잡음
+    familiar.py      # 낯선 메뉴(요리 대회 레시피 같은 창작 요리) 판정. 엔진이 고를 때 빼요, 태그 익숙한메뉴·낯선메뉴로 바로잡음
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
     planner/    # 식단 엔진 (DB 없는 순수 함수): templates(끼니 틀), candidates(후보 거르기), rule_picker(규칙 선택기),

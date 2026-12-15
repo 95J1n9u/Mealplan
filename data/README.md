@@ -98,3 +98,15 @@
 (닭가슴살 구이·샐러드·고구마 도시락, 삶은 달걀, 그릭요거트와 아몬드, 프로틴 음료, 참치 샐러드, 두부 구이, 달걀흰자 스크램블).
 양은 흔한 운동식 1인분으로 Claude가 잡았고(참고 열량 없음), 양 범위는 0.5~2배예요. 검수: `review/dishes_m2_protein.csv`.
 프로틴 음료에는 시판 제품 대부분에 들어 있는 우유·대두 알레르기를 `food_allergens.csv`로 붙였어요.
+
+### 기본 밥 (M2)
+
+식단의 주식을 "밥 + 반찬" 집밥으로 짜려고 넣은 메뉴예요. `own_dishes.csv`의 `own-rc-01`~`own-rc-03`
+(흰쌀밥, 현미밥, 보리밥, 한 공기 210g)이고 태그 `기본밥`이 붙어 있어요. 규칙 선택기는 식사 끼니의 주식을 대부분
+이 밥으로 고르고, 한 주 2번 제한 없이 매일 쓸 수 있어요. 양 범위는 0.5~2공기예요.
+검수: `review/dishes_m2_rice.csv`, `review/dish_ingredients_m2_rice.csv`. 이 시트는 `source_ref`로 메뉴를 찾고
+재료는 이름으로 찾아서, id가 다른 DB(운영 DB 등)에도 그대로 반영할 수 있어요:
+
+    uv run python -m scripts.import_own_dishes --apply
+    uv run python -m scripts.apply_review ../data/review/dishes_m2_rice.csv --ingredients ../data/review/dish_ingredients_m2_rice.csv --apply
+
