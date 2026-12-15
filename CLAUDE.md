@@ -40,6 +40,7 @@ backend/
     models/     # SQLAlchemy 모델 19개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
     allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
+    eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
     planner/    # 식단 엔진 (DB 없는 순수 함수): templates(끼니 틀), candidates(후보 거르기), rule_picker(규칙 선택기),
@@ -54,7 +55,9 @@ backend/
 app/            # Flutter
   lib/core/     # api client, router (이후 auth, theme)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
-data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/
+data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/,
+                # seed/catalog.jsonl.gz (메뉴·재료 표만, 개인 데이터 없음. 공개 저장소라 비밀값·사용자 데이터 금지)
+scripts/cloud_setup.sh  # 클라우드 세션 준비: PostgreSQL 설치, 마이그레이션, 카탈로그 넣기
                 # 파일별 설명은 data/README.md
 ```
 
@@ -93,6 +96,8 @@ uv run python -m scripts.export_review         # 검수 시트 내보내기
 uv run python -m scripts.apply_review ../data/review/dishes_X.csv --ingredients ../data/review/dish_ingredients_X.csv          # 미리보기
 uv run python -m scripts.apply_review ... --apply                                   # 저장
 uv run python -m scripts.m1_status             # 완료 기준 확인
+uv run python -m scripts.catalog_seed dump     # 메뉴·재료 표 → data/seed/catalog.jsonl.gz (검수 반영 뒤 다시 내보내기)
+uv run python -m scripts.catalog_seed load     # 빈 DB에 메뉴·재료 넣기 (클라우드 세션, 새 DB)
 uv run python -m scripts.eval_engine           # M2 완료 기준: 목표 50개 × 7일 식단이 허용 오차 안인 비율 (몇 분 걸려요)
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```
