@@ -25,7 +25,7 @@ from app.planner.llm_prompt import (
 )
 from app.planner.rule_picker import RulePicker
 from app.planner.templates import day_template
-from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, Targets
+from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, Targets, fits
 from app.planner.validator import Issue, ValidatedWeek, validate_week
 from app.planner.week import (
     DAY_ATTEMPTS,
@@ -33,6 +33,7 @@ from app.planner.week import (
     WeekPlan,
     carry_prep,
     plan_days,
+    slot_needs,
     solve_day_with_boost,
 )
 
@@ -68,6 +69,7 @@ async def plan_week_ai(
     request_note: str = "",
     fixed: SlotItems | None = None,
     prep: MealPrep | None = None,
+    lunchbox: bool = False,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
@@ -86,6 +88,7 @@ async def plan_week_ai(
         leftover_foods=list(leftover_foods),
         request_note=request_note,
         cuisines=list(cuisines),
+        lunchbox=lunchbox,
     )
 
     def rules(reason: str, call, validation=None) -> AiWeekResult:
@@ -99,6 +102,7 @@ async def plan_week_ai(
             recent_ids,
             fixed=fixed,
             prep=prep,
+            lunchbox=lunchbox,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)
@@ -121,7 +125,9 @@ async def plan_week_ai(
     if validation.too_many_failed:
         return rules("too_many_invalid", call, validation)
 
-    plan = _assemble(validation, allowed, targets, slots, dates, seed, recent_ids, fixed, prep)
+    plan = _assemble(
+        validation, allowed, targets, slots, dates, seed, recent_ids, fixed, prep, lunchbox
+    )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
 
@@ -195,11 +201,13 @@ def _assemble(
     recent_ids: tuple[int, ...],
     fixed: SlotItems,
     prep: MealPrep | None = None,
+    lunchbox: bool = False,
 ) -> WeekPlan:
     """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
 
     밀프렙이면 묶음 첫날의 반복 끼니를 다른 날에 그대로 넣어요 (그 자리의 AI 메뉴는 버려요).
-    묶음 첫날의 반복 끼니에 냉동 비추천 메뉴가 있으면 그 끼니는 냉동 추천 메뉴로 다시 채워요.
+    끼니 조건(아침, 도시락 점심, 밀프렙 반복 끼니의 냉동 추천)에 안 맞는 메뉴가 있으면 그 끼니는
+    조건에 맞는 메뉴로 다시 채워요.
     """
     fixed = dict(fixed)
     picker = RulePicker(by_role(allowed), random.Random(seed), recent_ids)
@@ -215,7 +223,7 @@ def _assemble(
             for si, s in enumerate(slots)
         ]
         items: dict[int, list[PlanItem]] = {}
-        freezer = prep.freezer_slots(di, len(dates)) if prep else frozenset()
+        needs = slot_needs(slots, di, len(dates), prep, lunchbox)
         fixed_ids = {i.dish.id for (d, _), its in fixed.items() if d == di for i in its}
         refill = [si for si in range(len(slots)) if (di, si) in failed and (di, si) not in fixed]
         for si in range(len(slots)):
@@ -224,7 +232,7 @@ def _assemble(
             elif (di, si) in validation.accepted:
                 # 밀프렙 반복 메뉴와 같은 날 겹치는 AI 메뉴는 빼요. 끼니가 비면 다시 채워요.
                 kept = [d for d in validation.accepted[(di, si)] if d.id not in fixed_ids]
-                if si in freezer and not all(d.freezable for d in kept):
+                if not all(fits(d, needs[si]) for d in kept):
                     kept = []
                 if kept:
                     items[si] = [PlanItem(dish=d) for d in kept]
@@ -233,12 +241,8 @@ def _assemble(
 
         best = None
         for _attempt in range(DAY_ATTEMPTS if refill else 1):
-            choices = [
-                c for si in refill for c in picker.propose_meal(slots[si], si, si in freezer)
-            ]
-            day, objective = solve_day_with_boost(
-                picker, template, items, choices, targets, freezer
-            )
+            choices = [c for si in refill for c in picker.propose_meal(slots[si], si, needs[si])]
+            day, objective = solve_day_with_boost(picker, template, items, choices, targets, needs)
             score = (0 if day.within_tolerance else 1, objective)
             if best is None or score < best[0]:
                 best = (score, day)

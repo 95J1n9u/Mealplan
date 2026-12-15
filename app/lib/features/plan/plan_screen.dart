@@ -98,7 +98,8 @@ class _PlanTabs extends ConsumerWidget {
                   child: Text(
                     '${mdKo(first)} ~ ${mdKo(last)} · '
                     '${plan.generator == 'llm' ? 'AI 추천' : '기본 추천'}'
-                    '${plan.mealPrep == null ? '' : ' · 밀프렙 ${plan.mealPrep!.batchDays}일분'}',
+                    '${plan.mealPrep == null ? '' : ' · 밀프렙 ${plan.mealPrep!.batchDays}일분'}'
+                    '${plan.lunchbox ? ' · 점심 도시락' : ''}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

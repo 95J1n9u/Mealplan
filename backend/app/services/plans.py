@@ -32,8 +32,9 @@ from app.planner.optimizer import within_tolerance
 from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
 from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for
 from app.planner.shopping import ShoppingLine, build_shopping_list, merge_needs, needs_for
-from app.planner.templates import day_template
+from app.planner.templates import day_template, label_needs
 from app.planner.types import (
+    NEED_FREEZER,
     Dish,
     Macros,
     MealPrep,
@@ -41,6 +42,7 @@ from app.planner.types import (
     PlanItem,
     PlanMeal,
     Targets,
+    fits,
     shop_keys,
 )
 from app.planner.week import WeekPlan, plan_days
@@ -97,10 +99,16 @@ class Prefs:
     carry: dict[str, float]
     # 밀프렙: 반복할 끼니와 며칠분씩 만들지. 없으면 매일 다른 메뉴
     prep: MealPrep | None = None
+    # 점심은 도시락으로 싸 가기 좋은 메뉴만
+    lunchbox: bool = False
 
 
 def make_snapshot(
-    profile: Profile, ai_allowed: bool, premium: bool, prep: MealPrep | None = None
+    profile: Profile,
+    ai_allowed: bool,
+    premium: bool,
+    prep: MealPrep | None = None,
+    lunchbox: bool = False,
 ) -> dict:
     return {
         "kcal": profile.kcal,
@@ -116,6 +124,7 @@ def make_snapshot(
         "premium": premium,
         "carry": {},
         "meal_prep": ({"slots": list(prep.slots), "batch_days": prep.batch_days} if prep else None),
+        "lunchbox": lunchbox,
     }
 
 
@@ -132,6 +141,7 @@ def prefs_of(plan: Plan) -> Prefs:
         premium=bool(s.get("premium")),
         carry=dict(s.get("carry", {})),
         prep=_prep_of(s.get("meal_prep")),
+        lunchbox=bool(s.get("lunchbox")),
     )
 
 
@@ -211,6 +221,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         leftover_foods=tuple(leftovers) if w == 0 else (),
                         request_note=plan.request_note or "",
                         prep=prefs.prep,
+                        lunchbox=prefs.lunchbox,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -223,6 +234,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         seed,
                         recent_ids=tuple(recent_ids),
                         prep=prefs.prep,
+                        lunchbox=prefs.lunchbox,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
@@ -558,8 +570,8 @@ async def alternatives(
         week_foods=week_foods,
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
-    freezer = _is_prep_slot(prefs, meal_row)
-    pool = [d for d in picker.sample(role, ALT_POOL, freezer=freezer) if d.id not in used_today]
+    need = _slot_need(prefs, meal_row)
+    pool = [d for d in picker.sample(role, ALT_POOL, need=need) if d.id not in used_today]
 
     if note and note.strip() and env.llm_factory is not None and prefs.ai_allowed:
         llm = env.llm_factory()
@@ -610,7 +622,7 @@ async def check_swap_dish(
     dish = next((d for d in allowed_dishes(catalog, prefs) if d.id == dish_id), None)
     if dish is None:
         return None
-    if _is_prep_slot(prefs, meal_row) and not dish.freezable:
+    if not fits(dish, _slot_need(prefs, meal_row)):
         return None
     week_counts = await _week_counts(session, plan, meal_row.date)
     if week_counts[dish_id] >= MAX_PER_WEEK:
@@ -621,9 +633,14 @@ async def check_swap_dish(
     return dish
 
 
-def _is_prep_slot(prefs: Prefs, meal_row: MealRow) -> bool:
-    """밀프렙 반복 끼니면 바꿀 때도 냉동 추천 메뉴만 써요."""
-    return prefs.prep is not None and meal_row.slot_index in prefs.prep.slots
+def _slot_need(prefs: Prefs, meal_row: MealRow) -> frozenset[str]:
+    """바꿀 때도 끼니 조건을 지켜요: 아침, 도시락 점심, 밀프렙 반복 끼니(냉동 추천)."""
+    specs = day_template(prefs.meals_per_day)
+    label = specs[meal_row.slot_index].label if meal_row.slot_index < len(specs) else ""
+    need = label_needs(label, prefs.lunchbox)
+    if prefs.prep is not None and meal_row.slot_index in prefs.prep.slots:
+        need |= {NEED_FREEZER}
+    return need
 
 
 def _copy_day(day: PlanDay) -> PlanDay:

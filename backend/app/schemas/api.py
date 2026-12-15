@@ -139,6 +139,8 @@ class PlanCreate(BaseModel):
     start_date: date
     request_note: str | None = Field(None, max_length=500)
     meal_prep: MealPrepIn | None = None
+    # 점심은 도시락으로 싸 가기 좋은 메뉴(국물·면 없이)만 넣어요.
+    lunchbox: bool = False
 
 
 class PlanCreated(BaseModel):
@@ -192,6 +194,7 @@ class PlanOut(BaseModel):
     household_size: int
     request_note: str | None
     meal_prep: MealPrepIn | None = None
+    lunchbox: bool = False
     days: list[DayOut]
 
 

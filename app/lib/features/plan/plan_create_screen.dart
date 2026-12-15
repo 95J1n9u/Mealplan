@@ -40,6 +40,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   bool _prep = false;
   Set<int>? _prepSlots;
   int _batchDays = 3;
+  // 점심은 도시락: 국물·면 없이 싸 가기 좋은 메뉴만 넣어요.
+  bool _lunchbox = false;
   Timer? _timer;
   int _ticks = 0;
 
@@ -77,6 +79,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
                 batchDays: _batchDays,
               )
             : null,
+        lunchbox: _lunchbox,
       );
       _poll(id);
     } on ApiException catch (e) {
@@ -131,6 +134,12 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   /// build 안에서만 불러요 (watch).
   bool get _aiPlan =>
       ref.watch(entitlementsProvider).value?.aiPlanAvailable ?? true;
+
+  /// 하루 끼니에 점심이 있는지 (끼니 수를 읽기 전에는 있다고 봐요). build 안에서만 불러요.
+  bool get _hasLunch {
+    final n = ref.watch(_mealsPerDayProvider).value ?? 3;
+    return (mealSlotLabels[n] ?? mealSlotLabels[3]!).contains('점심');
+  }
 
   String get _progressText {
     final s = _ticks * pollInterval.inMilliseconds ~/ 1000;
@@ -285,6 +294,17 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
+        if (_hasLunch)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              '점심은 도시락으로',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: const Text('국물·면 없이 싸 가기 좋은 메뉴로 점심을 짜요.'),
+            value: _lunchbox,
+            onChanged: (v) => setState(() => _lunchbox = v),
+          ),
         ..._prepSection(),
         const SizedBox(height: 20),
         if (_aiPlan) ...[
@@ -295,7 +315,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             maxLength: 100,
             maxLines: 2,
             decoration: const InputDecoration(
-              hintText: '예: 점심은 도시락으로 싸기 쉬운 메뉴, 국물 요리는 적게',
+              hintText: '예: 매운 건 빼고, 생선 요리는 자주',
             ),
           ),
           const Text(

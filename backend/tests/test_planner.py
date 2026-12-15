@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from app.meal_fit import breakfast_ok, lunchbox_ok
 from app.planner.candidates import by_role, filter_candidates
 from app.planner.optimizer import Choice, solve_day, within_tolerance
 from app.planner.rebalance import next_day_targets, rebalance_day
@@ -17,7 +18,7 @@ from app.planner.shopping import (
     merge_needs,
     needs_for,
 )
-from app.planner.templates import MAX_ITEMS_PER_MEAL, day_template
+from app.planner.templates import MAX_ITEMS_PER_MEAL, day_template, label_needs
 from app.planner.types import Dish, Macros, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
 from app.planner.week import plan_days
 
@@ -292,3 +293,47 @@ def test_picker_starts_from_given_week_foods():
     pork = dish(63, "main", 250, 25, 5, 12, buy_keys=frozenset({"돼지고기 (앞다리)"}))
     beef = dish(64, "main", 250, 25, 5, 12, buy_keys=frozenset({"소고기 (양지)"}))
     assert picker.weight(pork) > picker.weight(beef)
+
+
+def test_breakfast_and_lunchbox_slots_use_fitting_dishes():
+    # 고기 반찬 12, 한 그릇 40은 아침 비추천, 국 30·31과 한 그릇 41은 도시락 비추천이에요.
+    no_breakfast = {12, 40}
+    no_lunchbox = {30, 31, 41}
+    catalog = [
+        Dish(
+            **{
+                **d.__dict__,
+                "breakfast_ok": d.id not in no_breakfast,
+                "lunchbox_ok": d.id not in no_lunchbox,
+            }
+        )
+        for d in CATALOG
+    ]
+    target = Targets(1800, 90, 220, 55)
+    for seed in range(5):
+        week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=seed, days=7, lunchbox=True)
+        for day in week.days:
+            assert all(i.dish.breakfast_ok for i in day.meals[0].items)  # 아침
+            assert all(i.dish.lunchbox_ok for i in day.meals[1].items)  # 점심 도시락
+    # 도시락을 고르지 않으면 점심 조건은 없어요.
+    assert label_needs("점심") == frozenset()
+    assert label_needs("점심", lunchbox=True) == {"lunchbox"}
+    assert label_needs("아침") == {"breakfast"}
+
+
+def test_meal_fit_rules():
+    assert not breakfast_ok("삼겹살라면", 623, 25)
+    assert not breakfast_ok("돼지안심 탕수육", 342, 10)
+    assert not breakfast_ok("새우와스테이크", 605, 32)
+    assert not breakfast_ok("두부오믈렛", 130, 7, tags=["아침비추천"])
+    assert breakfast_ok("시금치된장국", 149, 4)
+    assert breakfast_ok("두부오믈렛", 130, 7)
+    assert breakfast_ok("삼겹살구이", 400, 30, tags=["아침추천"])
+    assert not lunchbox_ok("된장국", "soup")
+    assert not lunchbox_ok("해물국수", "one_dish")
+    assert not lunchbox_ok("버섯매운탕", "one_dish")
+    assert not lunchbox_ok("가지나물냉국", "side")
+    assert lunchbox_ok("돼지안심 탕수육", "main")
+    assert lunchbox_ok("미니 그라탕", "side")
+    assert lunchbox_ok("김치볶음밥", "one_dish")
+    assert lunchbox_ok("해물국수", "one_dish", tags=["도시락추천"])

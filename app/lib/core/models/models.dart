@@ -407,6 +407,7 @@ class Plan {
     required this.requestNote,
     required this.days,
     this.mealPrep,
+    this.lunchbox = false,
   });
 
   factory Plan.fromJson(Map<String, dynamic> j) => Plan(
@@ -421,6 +422,7 @@ class Plan {
     mealPrep: j['meal_prep'] == null
         ? null
         : MealPrep.fromJson(j['meal_prep'] as Map<String, dynamic>),
+    lunchbox: j['lunchbox'] as bool? ?? false,
     days: [
       for (final d in j['days'] as List? ?? [])
         PlanDay.fromJson(d as Map<String, dynamic>),
@@ -438,6 +440,9 @@ class Plan {
   final List<PlanDay> days;
   final MealPrep? mealPrep;
 
+  /// 점심은 도시락으로 짠 식단
+  final bool lunchbox;
+
   bool get isReady => status == 'ready';
   bool get isFailed => status == 'failed';
 
@@ -452,6 +457,7 @@ class Plan {
     householdSize: householdSize,
     requestNote: requestNote,
     mealPrep: mealPrep,
+    lunchbox: lunchbox,
     days: [
       for (final d in days)
         if (_sameDate(d.date, day.date)) day else d,

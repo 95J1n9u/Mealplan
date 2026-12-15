@@ -567,6 +567,21 @@ async def test_meal_prep_plan_repeats_lunch(api, catalog, db_session):
     assert all(d["meals"][0]["state"] == "locked" for d in plan["days"][:6])
 
 
+async def test_lunchbox_plan_skips_soup_at_lunch(api, catalog):
+    await api.login("lunchbox-user")
+    await api.setup_profile()  # 하루 2끼: 0 점심, 1 저녁
+    start = today_kst().isoformat()
+    r = await api.c.post(
+        "/v1/plans", json={"period": "week", "start_date": start, "lunchbox": True}
+    )
+    assert r.status_code == 202, r.text
+    await api.run_pending()
+    plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert plan["lunchbox"] is True
+    lunch = [i["name"] for d in plan["days"] for i in d["meals"][0]["items"]]
+    assert lunch and not any(n.endswith(("국", "찌개", "죽")) for n in lunch)
+
+
 async def test_webhook_turns_on_premium_and_month_plan(api):
     body = await api.login()
     user_id = body["user"]["id"]

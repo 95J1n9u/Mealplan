@@ -5,8 +5,8 @@
 - 최근(지난 식단)에 나온 메뉴는 가중치를 낮춰요.
 - 장보기가 편하게: 이번 주에 이미 고른 메뉴와 재료가 겹치면 가중치를 높이고,
   새로 사야 하는 재료가 많을수록 가중치를 낮춰요 (재료는 장보기 이름으로 세요).
-  theme_keys(한 주의 중심 재료)를 주면 첫날부터 그 재료를 쓴 메뉴를 먼저 골라요.
-- 밀프렙 반복 끼니(freezer)에는 냉동 추천 메뉴만 뽑아요.
+- 끼니 조건(need)이 있으면 그 조건에 맞는 메뉴만 뽑아요: 밀프렙 반복 끼니는 냉동 추천,
+  아침은 아침에 맞는 메뉴, 도시락 점심은 싸기 좋은 메뉴.
 - 난수 시드는 (user_id, start_date)로 정해 같은 입력이면 같은 결과가 나와요.
 """
 
@@ -19,7 +19,7 @@ from datetime import date
 
 from app.planner.optimizer import Choice
 from app.planner.templates import PROTEIN_BOOST_TAG, Pattern, SlotSpec, patterns_for
-from app.planner.types import Dish, PlanMeal, shop_keys
+from app.planner.types import Dish, PlanMeal, SlotNeeds, fits, shop_keys
 
 MAX_PER_WEEK = 2
 RECENT_WEIGHT = 0.3
@@ -52,22 +52,22 @@ class RulePicker:
 
     # ── 하루 제안 ────────────────────────────────────────────────────
 
-    def usable_patterns(self, kind: str, freezer: bool = False) -> list[Pattern]:
+    def usable_patterns(self, kind: str, need: frozenset[str] = frozenset()) -> list[Pattern]:
         """꼭 들어가야 하는 역할마다 이번 주에 아직 쓸 수 있는 메뉴가 있는 끼니 틀만 골라요."""
         return [
             p
             for p in patterns_for(kind)
-            if all(lo == 0 or self._available(role, freezer) for role, lo, _ in p)
+            if all(lo == 0 or self._available(role, need) for role, lo, _ in p)
         ]
 
-    def _available(self, role: str, freezer: bool = False) -> bool:
+    def _available(self, role: str, need: frozenset[str] = frozenset()) -> bool:
         return any(
-            self.week_counts[d.id] < MAX_PER_WEEK and (d.freezable or not freezer)
+            self.week_counts[d.id] < MAX_PER_WEEK and fits(d, need)
             for d in self.by_role.get(role, [])
         )
 
     def propose_day(
-        self, specs: tuple[SlotSpec, ...], freezer_slots: frozenset[int] = frozenset()
+        self, specs: tuple[SlotSpec, ...], needs: SlotNeeds | None = None
     ) -> tuple[list[PlanMeal], list[Choice]]:
         """빈 끼니들과, 끼니 자리마다 후보 메뉴 몇 개를 만들어요. 최적화가 그중에서 골라요."""
         meals = [
@@ -76,18 +76,20 @@ class RulePicker:
         ]
         choices: list[Choice] = []
         for i, spec in enumerate(specs):
-            choices += self.propose_meal(spec, i, freezer=i in freezer_slots)
+            choices += self.propose_meal(spec, i, (needs or {}).get(i, frozenset()))
         return meals, choices
 
-    def propose_meal(self, spec: SlotSpec, meal_index: int, freezer: bool = False) -> list[Choice]:
+    def propose_meal(
+        self, spec: SlotSpec, meal_index: int, need: frozenset[str] = frozenset()
+    ) -> list[Choice]:
         """끼니 하나의 자리별 후보. AI가 고른 끼니가 검사에 걸렸을 때도 이걸로 다시 채워요."""
-        patterns = self.usable_patterns(spec.kind, freezer)
+        patterns = self.usable_patterns(spec.kind, need)
         if not patterns:
             return []
         choices: list[Choice] = []
         for role, lo, hi in self.rng.choice(patterns):
             for n in range(hi):
-                cands = self.sample(role, freezer=freezer)
+                cands = self.sample(role, need=need)
                 if cands:
                     choices.append(Choice(meal_index=meal_index, candidates=cands, required=n < lo))
         return choices
@@ -96,11 +98,11 @@ class RulePicker:
         self,
         meals: list[PlanMeal],
         skip: Iterable[int] = (),
-        freezer_slots: frozenset[int] = frozenset(),
+        needs: SlotNeeds | None = None,
     ) -> list[Choice]:
         """단백질 보충 자리: 간식 끼니(없으면 저녁)에 단백질 보충 메뉴 후보를 하나 더 둬요.
 
-        skip(고정한 끼니)에는 더하지 않고, 밀프렙 반복 끼니에는 냉동 추천 메뉴만 더해요.
+        skip(고정한 끼니)에는 더하지 않고, 끼니 조건(needs)이 있으면 맞는 메뉴만 더해요.
         """
         cands = self.sample_tagged(PROTEIN_BOOST_TAG)
         skipped = set(skip)
@@ -109,18 +111,19 @@ class RulePicker:
         dinners = [m for m in open_meals if m.label == "저녁"]
         out = []
         for m in snacks or dinners or open_meals[-1:]:
-            pool = [d for d in cands if d.freezable or m.slot_index not in freezer_slots]
+            need = (needs or {}).get(m.slot_index, frozenset())
+            pool = [d for d in cands if fits(d, need)]
             if pool:
                 out.append(Choice(meal_index=m.slot_index, candidates=pool, required=False))
         return out
 
     def sample(
-        self, role: str, k: int = CANDIDATES_PER_CHOICE, freezer: bool = False
+        self, role: str, k: int = CANDIDATES_PER_CHOICE, need: frozenset[str] = frozenset()
     ) -> list[Dish]:
         pool = [
             d
             for d in self.by_role.get(role, [])
-            if self.week_counts[d.id] < MAX_PER_WEEK and (d.freezable or not freezer)
+            if self.week_counts[d.id] < MAX_PER_WEEK and fits(d, need)
         ]
         return self._weighted_sample(pool, k)
 

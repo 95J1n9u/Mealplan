@@ -72,13 +72,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('반복할 끼니'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilterChip, '저녁'));
+    await tester.tap(find.text('점심은 도시락으로'));
     await tester.ensureVisible(find.text('7일분'));
     await tester.tap(find.text('7일분'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.pump();
-    expect(repo.calls, contains('createPlan:week:prep=1,2x7'));
+    expect(repo.calls, contains('createPlan:week:prep=1,2x7:lunchbox'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
   });

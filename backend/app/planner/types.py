@@ -56,6 +56,26 @@ class Dish:
     buy_keys: frozenset[str] = frozenset()
     # 냉동해 두고 먹기 좋은 메뉴 (app/freezer.py). 밀프렙 반복 끼니에는 이것만 넣어요.
     freezable: bool = True
+    # 아침에 넣어도 되는 메뉴, 점심 도시락으로 싸기 좋은 메뉴 (app/meal_fit.py)
+    breakfast_ok: bool = True
+    lunchbox_ok: bool = True
+
+
+# 끼니 자리에 붙는 조건: 이 조건을 모두 만족하는 메뉴만 그 끼니에 넣어요.
+NEED_FREEZER = "freezer"  # 밀프렙 반복 끼니 (냉동 추천)
+NEED_BREAKFAST = "breakfast"  # 아침
+NEED_LUNCHBOX = "lunchbox"  # 점심 도시락
+# 끼니 번호 → 조건
+SlotNeeds = dict[int, frozenset[str]]
+
+
+def fits(dish: Dish, need: frozenset[str]) -> bool:
+    """메뉴가 끼니 조건을 모두 만족하는지."""
+    return (
+        (NEED_FREEZER not in need or dish.freezable)
+        and (NEED_BREAKFAST not in need or dish.breakfast_ok)
+        and (NEED_LUNCHBOX not in need or dish.lunchbox_ok)
+    )
 
 
 def shop_keys(dish: Dish) -> frozenset:

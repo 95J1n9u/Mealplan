@@ -6,6 +6,8 @@
 from collections import Counter
 from dataclasses import dataclass
 
+from app.planner.types import NEED_BREAKFAST, NEED_LUNCHBOX
+
 
 @dataclass(frozen=True)
 class SlotSpec:
@@ -52,6 +54,19 @@ MAX_ITEMS_PER_MEAL = 4
 
 # 단백질 보충 메뉴 태그. 목표를 못 맞추면 간식(없으면 저녁)에 하나 넣고 다시 풀어요.
 PROTEIN_BOOST_TAG = "protein_boost"
+
+
+BREAKFAST_LABEL = "아침"
+LUNCH_LABEL = "점심"
+
+
+def label_needs(label: str, lunchbox: bool = False) -> frozenset[str]:
+    """끼니 이름에서 오는 조건: 아침은 아침에 맞는 메뉴, 도시락이면 점심은 싸기 좋은 메뉴."""
+    if label == BREAKFAST_LABEL:
+        return frozenset({NEED_BREAKFAST})
+    if lunchbox and label == LUNCH_LABEL:
+        return frozenset({NEED_LUNCHBOX})
+    return frozenset()
 
 
 def day_template(meals_per_day: int) -> tuple[SlotSpec, ...]:
