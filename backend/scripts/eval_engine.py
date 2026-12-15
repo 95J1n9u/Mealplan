@@ -8,6 +8,7 @@
 """
 
 import argparse
+import statistics
 import time
 from datetime import date
 
@@ -56,6 +57,8 @@ def main() -> None:
     catalog = run_db(load_catalog)
     start = date(2027, 1, 4)
     total_days = within = protein_short = 0
+    meal_grams: list[float] = []
+    double_liquid = 0
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
         cands = filter_candidates(catalog, allergens=allergens)
@@ -69,6 +72,11 @@ def main() -> None:
         ok = sum(d.within_tolerance for d in week.days)
         short = sum(d.macros.protein < targets.protein - 1e-6 for d in week.days)
         total_days += len(week.days)
+        for day in week.days:
+            for meal in day.meals:
+                if meal.label in ("아침", "점심", "저녁"):
+                    meal_grams.append(meal.grams)
+                double_liquid += sum(i.dish.liquid for i in meal.items) > 1
         within += ok
         protein_short += short
         if args.verbose or ok < len(week.days):
@@ -85,6 +93,14 @@ def main() -> None:
     print(
         f"메뉴 {len(catalog)}개, 목표 50개 × {args.days}일 = {total_days}일: "
         f"허용 오차 안 {within}일 ({rate:.1f}%), 단백질 부족 {protein_short}일, {elapsed:.1f}초"
+    )
+    meal_grams.sort()
+    p90 = meal_grams[int(len(meal_grams) * 0.9)]
+    over = sum(g > 900 for g in meal_grams)
+    print(
+        f"한 끼 무게: 평균 {statistics.mean(meal_grams):.0f}g, 상위10% {p90:.0f}g, "
+        f"최대 {meal_grams[-1]:.0f}g, 900g 넘는 끼니 {over}/{len(meal_grams)}, "
+        f"국물 요리 두 개인 끼니 {double_liquid}"
     )
     passed = rate >= 95 and protein_short == 0
     print("M2 완료 기준:", "통과" if passed else "미달")

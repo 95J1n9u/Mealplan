@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.display import buy_label
+from app.eaten_weight import eaten_grams, is_liquid_dish
 from app.freezer import is_freezable
 from app.meal_fit import breakfast_ok, lunchbox_ok
 from app.models import Aisle, DishIngredient, Food, FoodAllergen, FoodUnit, PurchaseUnit
@@ -97,7 +98,8 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             allergens=frozenset(allergens[r.id]),
             tags=frozenset(r.tags or []),
             main_foods=tuple(main_foods[r.id]),
-            serving_g=r.serving_g,
+            serving_g=eaten_grams(r.name_ko, r.slot_role or "", r.serving_g, ingredients[r.id]),
+            liquid=is_liquid_dish(r.name_ko, r.slot_role or ""),
             buy_keys=frozenset(buy_keys[r.id]),
             freezable=is_freezable(r.name_ko, ingredients[r.id], r.tags or []),
             breakfast_ok=breakfast_ok(r.name_ko, r.kcal, r.fat_g, r.tags or []),

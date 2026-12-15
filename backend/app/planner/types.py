@@ -49,8 +49,11 @@ class Dish:
     tags: frozenset[str] = frozenset()
     # AI 카탈로그에 보여 줄 주재료 이름 (많이 들어가는 순, 양념 제외)
     main_foods: tuple[str, ...] = ()
-    # 1인분 무게(g). 화면에 양(g)을 보여 줄 때 써요.
+    # 1인분을 먹을 때의 무게(g). 끓여서 날아가는 물은 빼요 (app/eaten_weight.py).
+    # 화면에 양(g)을 보여 주고 한 끼 무게를 제한할 때 써요.
     serving_g: float | None = None
+    # 국물 요리 (국·탕·찌개·죽·국수 등). 한 끼에 하나만 넣어요.
+    liquid: bool = False
     # 장보기 이름(app.display.buy_label) 중 살 것: 양념·물을 뺀 재료.
     # 한 주 재료를 겹치게 짤 때 써요.
     buy_keys: frozenset[str] = frozenset()
@@ -133,6 +136,11 @@ class PlanMeal:
         for item in self.items:
             total = total + item.macros
         return total
+
+    @property
+    def grams(self) -> float:
+        """먹는 무게 합계 (무게를 모르는 메뉴는 0으로 쳐요)."""
+        return sum((item.dish.serving_g or 0.0) * item.portion for item in self.items)
 
 
 @dataclass

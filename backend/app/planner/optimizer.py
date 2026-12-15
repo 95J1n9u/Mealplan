@@ -4,6 +4,9 @@
 강한 조건은 단백질 합계 ≥ 목표이고, 칼로리·탄수화물·지방은 목표와의 차이를,
 1인분에서 멀어진 정도와 끼니 비율 벗어남을 벌점으로 더해 최소화해요 (명세서 "5. 양 맞추기").
 
+한 번에 먹을 수 있는 양이 되게, 한 끼에 국물 요리(국·탕·죽·국수 등)는 하나만 넣고(강한 조건),
+한 끼 무게가 MEAL_MAX_G를 넘으면 넘은 만큼 벌점을 줘요.
+
 규칙 선택기로 만들 때는 끼니의 자리마다 후보 메뉴 몇 개(`Choice`)를 받아,
 그중 어느 메뉴를 쓸지도 같이 골라요. AI가 메뉴를 정한 식단은 양만 맞춰요.
 """
@@ -26,6 +29,10 @@ MIP_GAP = 0.02
 PROTEIN_SHORT_PENALTY = 100.0
 # 끼니 비율 벗어남 벌점은 허용 오차 항보다 약하게 둬요
 SHARE_PENALTY = 0.5
+# 한 끼 무게 상한(먹는 무게, app/eaten_weight.py)과 100g 넘을 때마다의 벌점.
+# 벌점 1은 칼로리 허용 오차(±5%)를 다 쓰는 것과 같아요.
+MEAL_MAX_G = 900.0
+OVERWEIGHT_PENALTY_PER_100G = 1.0
 
 
 @dataclass
@@ -105,6 +112,10 @@ def _solve(
     meal_const = [0.0] * n_meals
     meal_terms: list[list] = [[] for _ in range(n_meals)]
     meal_counts: list[list] = [[] for _ in range(n_meals)]
+    meal_grams_const = [0.0] * n_meals
+    meal_grams: list[list] = [[] for _ in range(n_meals)]
+    meal_liquid_const = [0] * n_meals
+    meal_liquid: list[list] = [[] for _ in range(n_meals)]
     const = Macros()
     p_terms, c_terms, f_terms, dev_terms = [], [], [], []
     existing_free: list[pywraplp.Variable] = []
@@ -116,14 +127,18 @@ def _solve(
         for item in meal.items:
             n = item.dish.per_serving
             fixed_dish_ids.add(item.dish.id)
+            meal_liquid_const[m_idx] += item.dish.liquid
             if item.fixed:
                 const = const + n.scaled(item.portion)
                 meal_const[m_idx] += n.kcal * item.portion
+                meal_grams_const[m_idx] += (item.dish.serving_g or 0.0) * item.portion
                 meal_counts[m_idx].append(1)
                 continue
             lo, hi = _bounds(item.dish)
             k = solver.IntVar(lo, hi, "")
             existing_free.append(k)
+            if item.dish.serving_g:
+                meal_grams[m_idx].append(k * (item.dish.serving_g / 10))
             _add_nutrition(solver, k, n, meal_terms[m_idx], p_terms, c_terms, f_terms)
             meal_counts[m_idx].append(1)
             d = solver.NumVar(0, inf, "")
@@ -158,6 +173,10 @@ def _solve(
             dev_terms.append(d)
             ys.append(y)
             meal_counts[choice.meal_index].append(y)
+            if dish.serving_g:
+                meal_grams[choice.meal_index].append(k * (dish.serving_g / 10))
+            if dish.liquid:
+                meal_liquid[choice.meal_index].append(y)
             used_by_dish.setdefault(dish.id, []).append(y)
             picks.append((choice.meal_index, dish, y, k))
         if ys:
@@ -172,6 +191,10 @@ def _solve(
     for counts in meal_counts:
         if any(not isinstance(c, int) for c in counts):
             solver.Add(solver.Sum(counts) <= MAX_ITEMS_PER_MEAL)
+    # 국물 요리는 한 끼에 하나만 (이미 넣은 것 포함)
+    for m_idx, liquid in enumerate(meal_liquid):
+        if liquid:
+            solver.Add(solver.Sum(liquid) <= max(0, 1 - meal_liquid_const[m_idx]))
 
     k_tot = const.kcal + solver.Sum([x for terms in meal_terms for x in terms])
     p_tot = const.protein + solver.Sum(p_terms)
@@ -209,6 +232,13 @@ def _solve(
         solver.Add(meal_kcal <= (meal.kcal_share + SHARE_BAND) * t.kcal + e)
         solver.Add(meal_kcal >= (meal.kcal_share - SHARE_BAND) * t.kcal - e)
         objective.append(e * (SHARE_PENALTY / kcal_tol))
+    # 한 끼 무게가 상한을 넘은 만큼 벌점
+    for m_idx in range(n_meals):
+        if not meal_grams[m_idx]:
+            continue
+        over = solver.NumVar(0, inf, "")
+        solver.Add(over >= meal_grams_const[m_idx] + solver.Sum(meal_grams[m_idx]) - MEAL_MAX_G)
+        objective.append(over * (OVERWEIGHT_PENALTY_PER_100G / 100))
 
     solver.Minimize(solver.Sum(objective))
     params = pywraplp.MPSolverParameters()

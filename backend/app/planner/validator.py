@@ -131,4 +131,6 @@ def _check_meal(
         return "weekly_repeat"
     if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind):
         return "template"
+    if sum(allowed[i].liquid for i in ids) > 1:
+        return "two_liquids"  # 국물 요리는 한 끼에 하나만
     return None

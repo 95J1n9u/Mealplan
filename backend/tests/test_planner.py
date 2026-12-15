@@ -102,6 +102,31 @@ def test_choices_pick_one_per_required_slot_and_no_duplicates():
         assert len(m.items) <= MAX_ITEMS_PER_MEAL
 
 
+def test_only_one_liquid_dish_per_meal():
+    # 죽(밥 자리 국물 요리)을 고르면 국은 같이 넣지 않아요.
+    porridge = dish(3, "staple", 320, 12, 60, 4, liquid=True, serving_g=500)
+    soup = dish(32, "soup", 150, 12, 6, 8, liquid=True, serving_g=350)
+    meals = [PlanMeal(0, "점심", 1.0)]
+    choices = [
+        Choice(0, [porridge]),
+        Choice(0, [CATALOG[2]]),
+        Choice(0, [soup], required=False),
+    ]
+    day = PlanDay(meals=meals, targets=Targets(720, 52, 71, 25))
+    assert solve_day(day, choices).solved
+    assert sum(i.dish.liquid for i in day.meals[0].items) == 1
+
+
+def test_heavy_meal_gets_lighter_portions():
+    # 무게 상한을 넘지 않는 쪽(가벼운 반찬)을 골라요. 영양은 같아요.
+    heavy = dish(60, "side", 100, 5, 10, 4, serving_g=900)
+    light = dish(61, "side", 100, 5, 10, 4, serving_g=100)
+    meals = [PlanMeal(0, "점심", 1.0, [PlanItem(CATALOG[0]), PlanItem(CATALOG[2])])]
+    day = PlanDay(meals=meals, targets=Targets(650, 35, 81, 18))
+    solve_day(day, [Choice(0, [heavy, light])])
+    assert [i.dish.id for i in day.meals[0].items][-1] == 61
+
+
 def test_protein_soft_when_impossible():
     # 단백질 목표를 절대 못 맞추는 메뉴만 있으면 그래도 가장 가까운 식단을 내요.
     meals = [PlanMeal(0, "점심", 1.0, [PlanItem(CATALOG[5])])]
