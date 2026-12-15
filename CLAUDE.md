@@ -103,6 +103,7 @@ uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: �
 flutter pub get
 flutter run                                         # 기본 주소: iOS 시뮬레이터 localhost:8000, Android 에뮬레이터 10.0.2.2:8000
 flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000   # 실제 폰
+# Windows에서 내 폰 점검: 저장소 맨 위 phone_test.bat (서버를 0.0.0.0으로 켜고, PC 주소를 넣은 디버그 APK를 만들어 USB 폰에 설치)
 flutter analyze && flutter test
 dart format lib test
 ```
