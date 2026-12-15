@@ -207,7 +207,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                     if (r.custom == null)
                       Row(
                         children: [
-                          Text('${r.portion.toStringAsFixed(1)}인분'),
+                          Text('양 ${(r.portion * 100).round()}%'),
                           Expanded(
                             child: Slider(
                               value: r.portion.clamp(0.3, 3.0),

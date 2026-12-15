@@ -247,13 +247,11 @@ class _ItemCard extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      item.isCustom
-                          ? '직접 입력'
-                          : '${item.grams != null ? '${fmt(item.grams!)}g · ' : ''}'
-                                '${item.portion}인분',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    if (item.isCustom || item.grams != null)
+                      Text(
+                        item.isCustom ? '직접 입력' : '${fmt(item.grams!)}g',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     const SizedBox(height: 4),
                     MacroLine(item.nutrition),
                   ],
@@ -304,8 +302,7 @@ class DishSheet extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 '${slotRoleNames[d.dish.slotRole] ?? ''} · '
-                '${cuisineNames[d.dish.cuisine] ?? ''}'
-                '${d.dish.servingG != null ? ' · 1인분 ${fmt(d.dish.servingG!)}g' : ''}',
+                '${cuisineNames[d.dish.cuisine] ?? ''}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -325,7 +322,10 @@ class DishSheet extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 12),
-              Text('재료 (1인분)', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                '재료 (기본 레시피 기준)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: 4),
               Text(
                 [

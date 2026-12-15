@@ -153,10 +153,11 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                   ),
                                 ),
                               ),
-                              Text(
-                                '${a.portion}인분',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                              if (a.dish.servingG != null)
+                                Text(
+                                  '${fmt(a.dish.servingG! * a.portion)}g',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                             ],
                           ),
                           const SizedBox(height: 4),

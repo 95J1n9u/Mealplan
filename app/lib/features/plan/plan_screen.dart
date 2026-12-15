@@ -291,14 +291,11 @@ class MealCard extends StatelessWidget {
                     child: Row(
                       children: [
                         Expanded(child: Text(i.name)),
-                        Text(
-                          i.grams != null
-                              ? '${fmt(i.grams!)}g'
-                              : i.isCustom
-                              ? '직접 입력'
-                              : '${i.portion}인분',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+                        if (i.grams != null || i.isCustom)
+                          Text(
+                            i.grams != null ? '${fmt(i.grams!)}g' : '직접 입력',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                       ],
                     ),
                   ),
