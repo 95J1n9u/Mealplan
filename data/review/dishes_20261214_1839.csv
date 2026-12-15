@@ -1,0 +1,1157 @@
+﻿dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,kcal_calc,kcal_ref,kcal_diff_pct,protein_g,carb_g,fat_g,allergens,ingredient_count,unmatched_count,source_ref,problems
+1,새우 두부 계란찜,draft,side,korean,158,,,,연두부,,206.3,220,-6.2,11.9,7.8,13.8,"egg,milk,shrimp,soybean",7,0,28,portion_min·portion_max 없음
+2,부추 콩가루 찜,draft,side,korean,64,,,,날콩가루,,40.9,215,-81,1.5,4.4,2.3,"soybean,wheat",6,4,29,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -81% 차이: 사유 메모(review_note) 필요
+3,방울토마토 소박이,draft,side,korean,185.5,,,,방울토마토,,69,45,53.3,2.8,15.4,0.6,tomato,9,3,31,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+4,순두부 사과 소스 오이무침,draft,side,korean,170,,,,순두부,,114.1,75,52.1,5.4,11.9,6.1,"peanut,soybean",4,0,32,portion_min·portion_max 없음; 식약처 열량과 +52% 차이: 사유 메모(review_note) 필요
+5,사과 새우 북엇국,draft,soup,korean,425,,,,,,132.2,65,103.4,21.8,9.7,1.2,shrimp,6,1,33,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +103% 차이: 사유 메모(review_note) 필요
+6,저염 된장으로 맛을 낸 황태해장국,draft,soup,korean,377,,,,저염된장,,40.7,100,-59.3,3.1,5.2,0.9,soybean,6,2,36,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -59% 차이: 사유 메모(review_note) 필요
+7,된장국,draft,soup,korean,375,,,,,,42.7,20,113.5,3.7,5,1.2,soybean,7,0,37,portion_min·portion_max 없음; 식약처 열량과 +114% 차이: 사유 메모(review_note) 필요
+8,표고버섯 청경채국,draft,soup,korean,362,,,,,,22.6,45,-49.8,2.8,4.6,0.1,"soybean,wheat",7,2,38,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -50% 차이: 사유 메모(review_note) 필요
+9,치커리샐러드와 올리브 마늘 소스,draft,side,korean,85,,,,,,133.3,170,-21.6,1.2,9.7,10.1,,8,0,95,portion_min·portion_max 없음
+10,스트로베리 샐러드,draft,side,korean,270,,,,,,146,195,-25.1,7.7,17,5.5,"egg,milk",5,3,87,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -25% 차이: 사유 메모(review_note) 필요
+11,시금치 우유 소스와 그린매쉬드포테이토,draft,side,korean,107,,,,,,86.6,155,-44.1,2.7,16.6,1.5,milk,6,2,89,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -44% 차이: 사유 메모(review_note) 필요
+12,버섯구이와 두부타르타르 소스,draft,side,korean,142,,,,연두부,,153,150,2,2.9,9.6,12.9,soybean,9,5,91,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+13,구운채소와 간장레몬 소스,draft,side,korean,144,,,,,,76.3,175,-56.4,1.8,19.1,0.1,"soybean,wheat",11,5,93,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -56% 차이: 사유 메모(review_note) 필요
+14,브로콜리 컬리플라워 샐러드와 두유 요거트 소스,draft,side,korean,130,,,,,,67.7,210,-67.8,3.9,9.9,1.7,"milk,soybean",6,7,94,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -68% 차이: 사유 메모(review_note) 필요
+15,오렌지와 당근 만남주스,draft,snack,korean,250,,,,,,78,60,30,1.9,18.8,0.3,,2,0,108,portion_min·portion_max 없음; 식약처 열량과 +30% 차이: 사유 메모(review_note) 필요
+16,칠곡석류국수,draft,one_dish,korean,412,,,,저염소금,,748.7,73.4,920,19,148.1,13.5,"pine_nut,walnut,wheat",10,1,111,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +920% 차이: 사유 메모(review_note) 필요
+17,블랙빈 곤약국수,draft,one_dish,korean,566,,,,실곤약,,149.3,54.3,175,8.6,17.3,8.4,"egg,tomato,walnut",5,3,113,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +175% 차이: 사유 메모(review_note) 필요
+18,닭가슴살 브로콜리 만두,draft,one_dish,korean,126.6,,,,닭가슴살,,61.2,123.2,-50.3,4.3,9.5,2.3,"soybean,wheat",6,3,114,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -50% 차이: 사유 메모(review_note) 필요
+19,함초 냉이 국수,draft,one_dish,korean,919,,,,,,498,35.8,1291.1,33.2,77.8,8.6,"egg,shellfish,soybean,wheat",12,3,131,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +1291% 차이: 사유 메모(review_note) 필요
+20,된장 두부찌개,draft,soup,korean,470,,,,,,594,77.3,668.4,49.1,18.4,34.1,"pork,soybean",7,2,137,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +668% 차이: 사유 메모(review_note) 필요
+21,부대된장찌개,draft,soup,korean,82,,,,,,89.3,72.6,23,5.7,7.3,3.9,"pork,soybean",11,5,138,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+22,양배추감자전,draft,side,korean,467,,,,,,596.9,148.9,300.9,23.6,65.5,27,"egg,pork,soybean,wheat",12,1,181,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +301% 차이: 사유 메모(review_note) 필요
+23,돌나물 샐러드,draft,side,korean,190,,,,,,104.8,235,-55.4,2.8,11.2,7.3,egg,6,4,74,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -55% 차이: 사유 메모(review_note) 필요
+24,석류 보쌈김치,draft,side,korean,125,,,,,,33.2,24.5,35.5,1.7,7.6,0.1,,8,2,159,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+25,유자 대구조림,draft,main,korean,265,,,,,,215.5,84,156.5,24.7,26.4,1.4,wheat,10,8,161,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +156% 차이: 사유 메모(review_note) 필요
+26,파프리카 물김치,draft,side,korean,620,,,,,,361.9,44.9,706,6.1,87.8,1.2,,11,2,162,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +706% 차이: 사유 메모(review_note) 필요
+27,고추장 라따뚜이,draft,side,korean,985,,,,,,298,62.6,376,12.9,67.6,2.4,"soybean,tomato,wheat",10,1,193,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +376% 차이: 사유 메모(review_note) 필요
+28,민들레 샐러드,draft,side,korean,181,,,,,,97.6,53.9,81.1,3.7,21.8,0.6,"soybean,wheat",7,1,201,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +81% 차이: 사유 메모(review_note) 필요
+29,토마토 가지 카프레제,draft,snack,korean,392,,,,,,96.2,90.5,6.3,4.5,20.4,0.9,tomato,6,3,202,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+30,우렁된장소스 배추롤,draft,one_dish,korean,380,,,,,,639.2,326.3,95.9,31.8,95.3,11.9,"pork,soybean",7,4,636,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +96% 차이: 사유 메모(review_note) 필요
+31,인삼떡갈비,draft,side,korean,390.2,,,,,,733,253.3,189.4,41.4,33.5,45.9,"beef,pork,soybean,wheat",10,7,637,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +189% 차이: 사유 메모(review_note) 필요
+32,초계탕과 사색곤약,draft,side,korean,350.3,,,,가시오가피,,219.1,100.1,118.9,13.4,39.1,2.8,shrimp,13,5,638,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +119% 차이: 사유 메모(review_note) 필요
+33,호박잎 삼계탕,draft,one_dish,korean,240.2,,,,,,503.6,314.1,60.3,37,76.5,4.5,chicken,5,3,639,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +60% 차이: 사유 메모(review_note) 필요
+34,황태미역 곤약스프,draft,soup,korean,205,,,,,,157.4,124.9,26,11.7,15.3,8.1,soybean,7,3,640,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+35,훈제오리가슴살 샐러드,draft,main,korean,205,,,,훈제오리가슴살,,194.8,261.8,-25.6,32,4.6,4.7,,4,2,641,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+36,훈제오리가슴살크러스트,draft,main,korean,227,,,,훈제오리가슴살,,474.6,250,89.8,46.1,13.5,28.1,"peanut,soybean",5,5,642,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +90% 차이: 사유 메모(review_note) 필요
+37,간장소스를 곁들인 새우전복찜,draft,side,korean,80.1,,,,해초,,111.7,119.1,-6.2,3.3,25.7,0.1,"soybean,wheat",5,6,643,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+38,검은콩국수,draft,one_dish,korean,185,,,,메밀면,,646.5,343.6,88.2,25.4,88.6,22.1,"buckwheat,peanut,pine_nut,soybean,wheat",5,3,644,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +88% 차이: 사유 메모(review_note) 필요
+39,겨자소스로 구운 산마샐러드,draft,side,korean,280,,,,돌나물,,153.7,112,37.2,5.2,35.7,0.5,"soybean,tomato,wheat",7,4,645,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +37% 차이: 사유 메모(review_note) 필요
+40,닭고기김치찌개,draft,soup,korean,576,,,,가슴살,,358.6,277.1,29.4,16.1,11.2,27.4,"egg,soybean",15,3,271,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +29% 차이: 사유 메모(review_note) 필요
+41,완자김치찌개,draft,soup,korean,165,,,,등심,,229.3,161.1,42.3,18.7,6.6,13.6,"pork,shrimp,soybean",7,3,272,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +42% 차이: 사유 메모(review_note) 필요
+42,백김치콩비지찌개,draft,soup,korean,30.2,,,,,,91.4,195.3,-53.2,1.1,3.6,8,"soybean,wheat",5,2,273,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+43,오징어김치찌개,draft,soup,korean,639,,,,,,331.3,159.1,108.2,28.4,19,14.6,"soybean,squid",13,2,274,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +108% 차이: 사유 메모(review_note) 필요
+44,해물김치찌개,draft,soup,korean,200,,,,,,78.3,53.9,45.3,7.9,3,3.8,soybean,11,2,275,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +45% 차이: 사유 메모(review_note) 필요
+45,맑은부대찌개,draft,soup,korean,293.2,,,,,,247.8,395.9,-37.4,16.3,20.1,11.5,"pork,soybean",16,4,276,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+46,나가사키부대찌개,draft,soup,korean,492,,,,,,391.2,342.7,14.2,23.9,35.8,18.4,"egg,milk,pork,soybean,wheat",22,4,277,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+47,삼계부대찌개,draft,soup,korean,230,,,,가슴살,,206,299.9,-31.3,6.4,48,2.3,,13,9,278,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+48,쑥갓부대찌개,draft,soup,korean,200,,,,,,111,126.3,-12.1,8.8,9.2,4.8,"pork,soybean,wheat",12,1,279,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+49,들깨순두부찌개,draft,soup,korean,240,,,,,,98.8,171.7,-42.5,10.7,8.6,3.5,"shellfish,soybean,wheat",13,1,280,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+50,백태순두부찌개,draft,soup,korean,526,,,,,,279.7,165.4,69.1,29,19.8,9.5,"shellfish,shrimp,soybean",15,1,281,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +69% 차이: 사유 메모(review_note) 필요
+51,버섯순두부찌개,draft,soup,korean,250,,,,,,74,85.7,-13.7,5.7,7,3,"soybean,wheat",15,4,282,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+52,토란순두부찌개,draft,soup,korean,363,,,,,,222.9,312.7,-28.7,25.6,18.1,5.7,"shellfish,soybean",6,1,283,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+53,토마토스프파스타,draft,one_dish,korean,481,,,,먹물파스타,,281.5,282.6,-0.4,14.4,43.8,7.6,"milk,tomato,wheat",11,6,385,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+54,다이어트국수,draft,one_dish,korean,378,,,,물김치,,142.9,36.9,287.3,10.2,14.4,6.5,"egg,soybean,wheat",8,5,386,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +287% 차이: 사유 메모(review_note) 필요
+55,오징어구이,draft,main,korean,561,,,,,,725.5,278.1,160.9,63.9,59.7,22.4,"soybean,squid,tomato,wheat",13,4,387,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +161% 차이: 사유 메모(review_note) 필요
+56,배숙구이,draft,snack,korean,860,,,,방울토마토,,373.5,196.3,90.3,3.3,100.3,0.5,tomato,3,3,388,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +90% 차이: 사유 메모(review_note) 필요
+57,웰빙스테이크,draft,one_dish,korean,537,,,,등심,,598,273,119,60.9,33.1,24.2,"milk,pork",9,4,389,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +119% 차이: 사유 메모(review_note) 필요
+58,오징어콩순대,draft,one_dish,korean,466,,,,,,654.2,213.5,206.4,51,55.9,21.9,"soybean,squid,wheat",14,4,390,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +206% 차이: 사유 메모(review_note) 필요
+59,토마토소고기장조림,draft,main,korean,586,,,,우둔살,,635.5,282.6,124.9,65.3,41.6,22.1,"beef,egg,soybean,tomato,wheat",10,3,391,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +125% 차이: 사유 메모(review_note) 필요
+60,토마토소고기찜,draft,side,korean,227,,,,우둔살,,204.5,302.9,-32.5,2.3,12.7,16.9,"milk,tomato",7,7,392,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+61,맛간장삼치구이,draft,main,korean,417,,,,,,402,220.9,82,45.3,14.9,14.8,"milk,soybean,wheat",8,2,393,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +82% 차이: 사유 메모(review_note) 필요
+62,삼겹살꼬치구이,draft,side,korean,387,,,,삼겹살,,819.1,289.5,182.9,31.4,16.1,67.4,"pork,tomato",11,3,394,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +183% 차이: 사유 메모(review_note) 필요
+63,새우아욱죽,draft,staple,korean,210,,,,저염된장,,389.3,201.3,93.4,27.5,46.1,10,"shrimp,soybean",5,1,395,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +93% 차이: 사유 메모(review_note) 필요
+64,까르보나라뇨끼,draft,one_dish,korean,568,,,,,,656.8,351.9,86.6,17.4,65.2,36.9,"milk,pork",10,6,396,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +87% 차이: 사유 메모(review_note) 필요
+65,호박죽,draft,one_dish,korean,338,,,,,,240.4,150.1,60.2,6.5,53.9,2.1,,6,4,397,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +60% 차이: 사유 메모(review_note) 필요
+66,라이스버거떡갈비,draft,side,korean,587,,,,다짐육,,748.1,206.2,262.8,36.1,81.9,28.9,"beef,egg,pork,soybean,tomato,wheat",16,10,398,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 +263% 차이: 사유 메모(review_note) 필요
+67,고추김치,draft,side,korean,40,,,,,,33.4,16.1,107.5,1.5,6.1,0.8,"soybean,wheat",8,4,399,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +108% 차이: 사유 메모(review_note) 필요
+68,누룽닭,draft,main,korean,555.3,,,,닭가슴살,,441.2,415.5,6.2,41.5,61.1,1.8,"chicken,shrimp,soybean,wheat",16,5,500,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+69,광어스테이크,draft,side,korean,190.3,,,,,,477.6,487.2,-2,17.9,36.7,30,"egg,milk,walnut,wheat",9,3,501,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+70,치즈감자크로켓,draft,snack,korean,400.5,,,,,,664.1,588.5,12.8,29.9,80.9,24.1,"egg,milk,wheat",10,1,502,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+71,코코넛밀크카레,draft,side,korean,470.3,,,,,,311.5,330.2,-5.7,18.4,9,21.7,"milk,pork,soybean",8,3,503,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+72,소고기리조또롤,draft,staple,korean,500.1,,,,,,843.2,382.5,120.4,29.7,47.8,56.3,"beef,milk,soybean",11,3,504,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +120% 차이: 사유 메모(review_note) 필요
+73,둥지튀김,draft,side,korean,415.5,,,,백년초국수,,744.7,1028.5,-27.6,39.9,94.8,20.5,"chicken,egg,wheat",15,6,505,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -28% 차이: 사유 메모(review_note) 필요
+74,새우와스테이크,draft,one_dish,korean,364.3,,,,,,662.2,508.4,30.3,34.9,34.2,41.1,"beef,milk,shrimp,tomato",14,4,506,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +30% 차이: 사유 메모(review_note) 필요
+75,함초삼겹,draft,side,korean,325.7,,,,함초,,807.7,618.4,30.6,24.5,31,63,"milk,pork,soybean,wheat",12,3,507,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +31% 차이: 사유 메모(review_note) 필요
+76,햄버거스테이크,draft,side,korean,252.2,,,,다짐육,,528.6,420.4,25.7,24.4,42.4,27.8,"beef,milk,pork,wheat",14,1,508,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+77,유자삼치구이,draft,main,korean,240.3,,,,,,307.4,498.2,-38.3,30.8,8,14.5,,6,2,509,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -38% 차이: 사유 메모(review_note) 필요
+78,냉토마토파스타,draft,one_dish,korean,570.4,,,,,,89.5,202.3,-55.8,2.2,21.5,0.3,tomato,10,6,510,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -56% 차이: 사유 메모(review_note) 필요
+79,닭고기또띠아,draft,main,korean,260,,,,,,285.6,516.4,-44.7,23.1,11.5,16.7,"chicken,milk",10,4,511,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -45% 차이: 사유 메모(review_note) 필요
+80,닭고기스테이크,draft,main,korean,345.6,,,,,,363.9,222.4,63.6,33,9.2,20.4,"chicken,milk,soybean,tomato",9,3,512,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +64% 차이: 사유 메모(review_note) 필요
+81,오징어순대,draft,main,korean,255.5,,,,,,220.9,325.2,-32.1,24.9,18,4,"soybean,squid",11,3,513,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+82,연어차우더스프,draft,one_dish,korean,515,,,,,,455.5,217.6,109.3,30.1,24.6,26.6,"milk,shellfish,wheat",11,4,514,foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +109% 차이: 사유 메모(review_note) 필요
+83,시금치브로컬리 파스타,draft,one_dish,korean,240.2,,,,스파게티면,,573.9,400.5,43.3,15.6,83.3,20.6,"milk,wheat",6,2,663,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +43% 차이: 사유 메모(review_note) 필요
+84,야채찜을 곁들인 광어스테이크,draft,one_dish,korean,140,,,,저염간장,,58.6,259,-77.4,3.4,11.8,0.3,"soybean,wheat",4,7,664,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -77% 차이: 사유 메모(review_note) 필요
+85,연근부각,draft,side,korean,270.1,,,,,,1847.4,162.2,1039,1,10.9,200,,4,1,665,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +1039% 차이: 사유 메모(review_note) 필요
+86,오이냉국을 곁들인 오색쌈밥,draft,staple,korean,485.3,,,,안심,,1127,379.4,197,35.9,180.2,25.8,"pork,soybean,wheat",11,5,666,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +197% 차이: 사유 메모(review_note) 필요
+87,카레탄두리치킨과 닭가슴살냉채,draft,one_dish,korean,150,,,,,,34.4,304.9,-88.7,1.5,8,0.2,,4,7,667,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -89% 차이: 사유 메모(review_note) 필요
+88,컬리플라워소스 광어스테이크,draft,one_dish,korean,300.2,,,,,,175.9,99.8,76.3,7.9,18.9,7.9,milk,7,4,668,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +76% 차이: 사유 메모(review_note) 필요
+89,콜라비오미자 물김치,draft,main,korean,180.3,,,,콜라비,,89.6,71.6,25.1,6.3,13.2,2,shrimp,9,2,669,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +25% 차이: 사유 메모(review_note) 필요
+90,크림소스치킨롤,draft,one_dish,korean,205.2,,,,닭가슴살,,327.3,401,-18.4,40.9,6.2,14.4,"chicken,milk,pork",7,4,670,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+91,표고버섯 감자찜,draft,side,korean,270,,,,,,161.3,176.8,-8.8,4.9,36.8,0.2,,4,3,671,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+92,해물애호박 전병말이,draft,side,korean,210.2,,,,저염간장,,471.6,408.4,15.5,21.1,89.6,2.1,"soybean,squid,wheat",7,5,672,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+93,찬밥이용닭죽,draft,staple,korean,769.1,,,,닭다리,,47.8,234.5,-79.6,2,10.4,0.1,,8,3,673,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -80% 차이: 사유 메모(review_note) 필요
+94,감자느타리버섯국,draft,soup,korean,372.5,,,,,,43.8,53.3,-17.8,3.1,7.5,0.6,soybean,10,2,674,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+95,민어매운탕,draft,soup,korean,488.1,,,,양지,,101.9,147.7,-31,10.5,12.6,1.9,"soybean,wheat",20,3,677,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+96,아몬드치킨볼,draft,main,korean,175,,,,닭뼈,,255.1,210.7,21.1,17.3,17.1,13.4,"chicken,milk,wheat",11,3,297,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+97,양배추롤,draft,side,korean,182,,,,부채살,,434,227.8,90.5,9.4,82.2,7.4,"soybean,wheat",8,2,298,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +90% 차이: 사유 메모(review_note) 필요
+98,생선베이컨말이,draft,side,korean,140,,,,,,302.1,105.6,186.1,15.3,3.2,24.3,"milk,pork",7,4,299,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +186% 차이: 사유 메모(review_note) 필요
+99,콩고기샐러드,draft,side,korean,108.5,,,,콩고기,,210.9,333.2,-36.7,1.1,14.6,16.7,"soybean,tomato,wheat",14,5,300,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+100,퀴노아닭가슴살샐러드,draft,main,korean,316,,,,가슴살,,214.6,173.5,23.7,22.2,27.8,2.4,"chicken,tomato",12,6,301,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+101,바나나크림파스타,draft,one_dish,korean,698,,,,,,795.2,684,16.3,26.6,100.8,34.5,"milk,pork,tomato,wheat",9,4,302,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+102,산채쌀파스타,draft,one_dish,korean,119,,,,,,119.9,176.7,-32.1,7.5,11.2,5.6,soybean,15,2,303,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+103,황태포당면국수,draft,one_dish,korean,244.1,,,,,,355.5,338.5,5,7.1,77,2.8,"egg,soybean,wheat",14,1,304,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+104,닭갈비볶음면,draft,one_dish,korean,334,,,,가슴살,,610.8,543.4,12.4,19.7,90.8,19.2,"chicken,soybean,tomato,wheat",11,3,305,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+105,오색볶음면,draft,one_dish,korean,201,,,,두반장,,370.6,466.8,-20.6,11.8,48.8,14.2,"pork,wheat",8,3,306,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+106,로제소스라면,draft,one_dish,korean,533,,,,,,832.7,913.4,-8.8,23.5,60.4,55.8,"milk,shellfish,shrimp,tomato,wheat",11,6,307,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+107,라면월남쌈튀김,draft,side,korean,193,,,,우등심,,263.3,422.1,-37.6,10.3,40.6,6.5,"egg,soybean,wheat",12,6,308,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -38% 차이: 사유 메모(review_note) 필요
+108,삼겹살라면,draft,one_dish,korean,197,,,,삼겹살,,587.5,525.2,11.9,19.5,68.9,25.1,"pork,soybean,wheat",8,3,309,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+109,유자샐러드라면,draft,one_dish,korean,148,,,,,,262.4,307.9,-14.8,5.3,39.8,9.3,wheat,9,4,310,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+110,주꾸미머리순대,draft,main,korean,403,,,,,,289.3,60,382.2,33.2,20.7,7.8,"egg,soybean,wheat",12,4,414,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +382% 차이: 사유 메모(review_note) 필요
+111,매실동치미,draft,side,korean,188,,,,함초,,78.7,76.8,2.5,1.6,18.4,0.7,,9,4,415,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+112,조기까스,draft,main,korean,317,,,,레드와인,,385.4,135.8,183.8,45.5,23.3,10.7,"milk,soybean,wheat",8,8,416,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +184% 차이: 사유 메모(review_note) 필요
+113,돼지머리수육맑은전골,draft,one_dish,korean,245,,,,돼지머리,,266.7,233.4,14.3,11.3,49.3,3,"soybean,wheat",9,6,417,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+114,파인애플볶음밥,draft,staple,korean,517,,,,,,545.9,285.3,91.3,29.7,79.8,11.3,"egg,shrimp,soybean,wheat",13,7,418,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +91% 차이: 사유 메모(review_note) 필요
+115,연근초무침,draft,side,korean,407,,,,,,310.5,119.1,160.7,6.8,68.3,2,pine_nut,8,2,419,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +161% 차이: 사유 메모(review_note) 필요
+116,코다리맑은찜,draft,main,korean,170,,,,함초,,129.4,96.7,33.8,8.3,14,5.3,"soybean,wheat",12,10,420,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 +34% 차이: 사유 메모(review_note) 필요
+117,뿌리채소두부선,draft,side,korean,620,,,,,,1086.9,184.5,489.1,48.1,83.4,61.9,"egg,peanut,soybean",16,8,421,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +489% 차이: 사유 메모(review_note) 필요
+118,사과장아찌,draft,side,korean,435,,,,,,255,291.2,-12.4,5.2,57.7,2.8,"soybean,wheat",9,6,422,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+119,해물들깨탕,draft,soup,korean,921,,,,,,483.4,148.7,225.1,46.5,50.8,10.7,"egg,shellfish,shrimp,soybean,wheat",10,4,423,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +225% 차이: 사유 메모(review_note) 필요
+120,참외깍두기,draft,side,korean,374,,,,저염간장,,219.3,64.1,242.1,8.5,41.5,5,"soybean,wheat",11,2,424,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +242% 차이: 사유 메모(review_note) 필요
+121,새콤한연어샐러드,draft,main,korean,260.5,,,,,,162.7,118.3,37.5,15.4,12.8,6.4,tomato,8,5,425,foods와 연결 안 된 재료 5개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +38% 차이: 사유 메모(review_note) 필요
+122,논우렁순무섞박지,draft,side,korean,390,,,,콜라비,,192.6,103,87,9.5,38.9,2.8,"soybean,wheat",10,4,426,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +87% 차이: 사유 메모(review_note) 필요
+123,코다리맑은탕,draft,soup,korean,261,,,,,,248.5,162.3,53.1,5.6,24.2,15.4,"soybean,wheat",10,3,427,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+124,세가지샐러드,draft,side,korean,306,,,,연두부,,367.2,202.4,81.4,17.2,26,22.5,"chicken,milk,pine_nut,soybean,tomato",13,5,530,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +81% 차이: 사유 메모(review_note) 필요
+125,애호박들깨볶음,draft,side,korean,235.5,,,,,,304.6,184.6,65,11.5,13.6,22.8,shrimp,8,2,531,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +65% 차이: 사유 메모(review_note) 필요
+126,고구마바나나샐러드,draft,side,korean,225,,,,연유,,261.1,348.8,-25.1,3.6,56.7,3.7,pine_nut,4,2,532,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -25% 차이: 사유 메모(review_note) 필요
+127,누룽지새우튀김,draft,side,korean,340.3,,,,,,779.3,558,39.7,40.1,133.9,6.6,"egg,shrimp,wheat",9,2,533,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +40% 차이: 사유 메모(review_note) 필요
+128,백김치주꾸미샐러드,draft,main,korean,230,,,,백김치,,173.9,125.5,38.6,14.1,28.7,0.9,"soybean,wheat",12,2,534,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +39% 차이: 사유 메모(review_note) 필요
+129,닭고기월남쌈,draft,side,korean,335.5,,,,,,632,353.7,78.7,22.3,64.9,32.3,chicken,15,3,535,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +79% 차이: 사유 메모(review_note) 필요
+130,양배추롤,draft,side,korean,325.8,,,,,,375.4,164.8,127.8,21.2,26.8,20.9,chicken,13,8,536,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +128% 차이: 사유 메모(review_note) 필요
+131,단호박소고기롤,draft,side,korean,436,,,,,,648.5,444.9,45.8,21.2,98.4,20.2,"beef,soybean,wheat",19,1,537,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +46% 차이: 사유 메모(review_note) 필요
+132,생선카레튀김,draft,side,korean,160,,,,생선살,,350.6,555,-36.8,8,37.5,18.3,"egg,wheat",9,7,538,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+133,삼겹가지볶음,draft,side,korean,330.1,,,,삼겹살,,733.2,542.4,35.2,25,39,54,"pine_nut,pork,soybean,wheat",16,3,539,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +35% 차이: 사유 메모(review_note) 필요
+134,주꾸미샐러드,draft,main,korean,340.5,,,,,,249.7,129.8,92.4,16.9,44.6,1.2,wheat,13,2,540,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +92% 차이: 사유 메모(review_note) 필요
+135,닭가슴살현미스테이크,draft,main,korean,260,,,,닭가슴살,,422.7,400,5.7,39.2,41.5,10.2,"chicken,milk",5,5,541,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+136,삼겹선,draft,side,korean,381.1,,,,삼겹살,,794.7,623.9,27.4,23.4,94.2,35.9,pork,18,5,542,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +27% 차이: 사유 메모(review_note) 필요
+137,미니버섯탕수,draft,side,korean,210.3,,,,저염간장,,297.8,269,10.7,6.5,68.3,0.1,"egg,soybean,wheat",9,7,543,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+138,연어오븐구이,draft,one_dish,korean,470.3,,,,,,577.9,285.9,102.1,37.7,20.5,39.6,"milk,tomato",11,3,571,foods와 연결 안 된 재료 3개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +102% 차이: 사유 메모(review_note) 필요
+139,옥음밥,draft,staple,korean,440,,,,저염간장,,1007.5,381.2,164.3,22.5,193.8,14.9,"soybean,wheat",8,4,572,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +164% 차이: 사유 메모(review_note) 필요
+140,와사비 연어초밥,draft,staple,korean,305.2,,,,,,815,417.6,95.2,32.6,140.2,11.7,,7,3,573,foods와 연결 안 된 재료 3개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +95% 차이: 사유 메모(review_note) 필요
+141,원소병,draft,snack,korean,100,,,,,,183.2,320.6,-42.9,0.7,48.3,0.4,,4,7,574,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -43% 차이: 사유 메모(review_note) 필요
+142,음메꼬꼬돌돌,draft,main,korean,320.3,,,,닭가슴살,,592.2,296.7,99.6,45.1,24,33.1,"beef,chicken,soybean,wheat",8,4,575,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +100% 차이: 사유 메모(review_note) 필요
+143,전복리조또,draft,staple,korean,360.2,,,,,,589.4,282.9,108.3,13.6,91.9,17.1,milk,7,3,576,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +108% 차이: 사유 메모(review_note) 필요
+144,참깨흑임 자연두부샐러드,draft,side,korean,290,,,,연두부,,492.9,309.2,59.4,15.7,33.2,34.1,"egg,milk,soybean",9,2,577,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +59% 차이: 사유 메모(review_note) 필요
+145,초계탕,draft,soup,korean,250.3,,,,닭다리,,163.8,103,59,4.6,38.8,0.3,,9,2,578,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +59% 차이: 사유 메모(review_note) 필요
+146,콩나물부추볶음,draft,side,korean,330.3,,,,,,307.8,133.8,130,9.4,19.4,22,soybean,8,0,579,portion_min·portion_max 없음; 식약처 열량과 +130% 차이: 사유 메모(review_note) 필요
+147,콩비지포카치아 샌드위치,draft,one_dish,korean,70,,,,포카치아빵,,14.7,271.2,-94.6,1.1,3,0.2,tomato,2,5,580,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -95% 차이: 사유 메모(review_note) 필요
+148,파프리카더덕소고기깻잎롤,draft,side,korean,400.2,,,,살치살,,541.6,230.7,134.8,22.2,40.6,32.6,beef,9,4,581,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +135% 차이: 사유 메모(review_note) 필요
+149,해물아란치니,draft,main,korean,330.2,,,,샐러리,,376.3,283.8,32.6,26.6,56.8,2.7,"squid,tomato,wheat",8,4,582,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +33% 차이: 사유 메모(review_note) 필요
+150,호박잎삼계,draft,main,korean,200.2,,,,,,324.4,314.1,3.3,33.2,39,3.1,chicken,5,2,583,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+151,노른자크림 육회샐러드,draft,side,korean,295.3,,,,,,651.5,177.4,267.2,29,31.2,44.7,beef,6,5,584,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +267% 차이: 사유 메모(review_note) 필요
+152,닭고기 완자삼계죽,draft,one_dish,korean,150,,,,,,241.4,150.4,60.5,7.7,50,1.5,"soybean,wheat",5,4,585,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +60% 차이: 사유 메모(review_note) 필요
+153,대하마늘볶음밥,draft,staple,korean,210,,,,대하,,410.3,286.6,43.2,7.9,78.4,6.1,"soybean,wheat",8,5,586,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +43% 차이: 사유 메모(review_note) 필요
+154,두부 카프리제,draft,side,korean,540.2,,,,발사믹소스,,819.8,140.2,484.7,42.2,55.3,45.5,"beef,pork,soybean,wheat",10,3,587,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +485% 차이: 사유 메모(review_note) 필요
+155,미역볶음밥,draft,staple,korean,250,,,,,,463.8,515.2,-10,26.2,82,2.2,chicken,7,3,217,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+156,청국장볶음밥,draft,staple,korean,323,,,,,,790.2,467.9,68.9,10.9,137.2,21.3,soybean,17,3,218,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +69% 차이: 사유 메모(review_note) 필요
+157,해물볶음밥,draft,staple,korean,245,,,,,,531.6,493.2,7.8,19.7,94.5,6.7,"egg,shrimp",10,2,219,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+158,토마토카레 채소볶음밥,draft,staple,korean,298,,,,가슴살,,355.3,612.1,-42,11.8,71.6,1.2,"chicken,tomato",9,5,220,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+159,구운주먹밥,draft,staple,korean,190,,,,,,449.4,335.1,34.1,15,80.5,7.4,egg,7,1,221,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +34% 차이: 사유 메모(review_note) 필요
+160,깐풍주먹밥,draft,staple,korean,311,,,,,,604.3,536.3,12.7,17.1,103.8,11.7,"shrimp,wheat",12,4,222,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+161,닭봉주먹밥,draft,staple,korean,324,,,,,,669.7,553.4,21,15.3,69.6,37.1,"egg,milk,soybean,wheat",15,7,223,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+162,봄주먹밥,draft,staple,korean,449,,,,,,501.4,252.4,98.7,15.1,46,27.7,soybean,20,2,224,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +99% 차이: 사유 메모(review_note) 필요
+163,깻잎장아찌롤,draft,staple,korean,321,,,,깻잎장아찌,,1006.7,375.2,168.3,9.8,186.9,21.8,egg,9,4,225,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +168% 차이: 사유 메모(review_note) 필요
+164,참치비빔밥롤,draft,staple,korean,323,,,,,,483.8,468.1,3.4,23.1,66.2,14,"egg,shellfish,tomato",16,4,226,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+165,새싹참치김밥,draft,staple,korean,232,,,,,,313.5,319.8,-2,10.7,53.3,5.1,"egg,shellfish,soybean,wheat",9,3,227,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+166,연어주먹밥튀김,draft,staple,korean,530,,,,,,1100.2,660.2,66.6,40,98.8,56.6,"egg,soybean,wheat",16,3,228,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +67% 차이: 사유 메모(review_note) 필요
+167,오징어불고기김밥,draft,staple,korean,395,,,,우둔살,,550,452.2,21.6,14.2,75.1,20.3,"egg,soybean,wheat",10,5,229,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+168,닭가슴살청포묵비빔밥,draft,staple,korean,108.2,,,,가슴살,,320.6,421.5,-23.9,6.9,65.5,2.2,"chicken,soybean,wheat",9,5,230,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+169,족발수육,draft,side,korean,518,,,,,,827.7,282.2,193.3,50.4,60.5,41.8,pork,5,3,325,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +193% 차이: 사유 메모(review_note) 필요
+170,함초떡갈비,draft,side,korean,457,,,,,,1092.6,254.1,330,53.4,26.4,82.5,"beef,pork",13,6,326,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +330% 차이: 사유 메모(review_note) 필요
+171,삼색소면,draft,one_dish,korean,666,,,,,,217.8,168.1,29.6,22.9,32.4,4.7,shellfish,7,5,327,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +30% 차이: 사유 메모(review_note) 필요
+172,돼지수육맑은전골,draft,soup,korean,487,,,,삼겹살,,101.2,120.3,-15.9,6.3,14.1,3.1,"soybean,wheat",15,6,328,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+173,채소비빔밥,draft,staple,korean,766,,,,,,887.2,303.9,191.9,30.4,138,20.2,"shellfish,soybean",13,6,329,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +192% 차이: 사유 메모(review_note) 필요
+174,열무김치파스타,draft,one_dish,korean,217,,,,열무김치,,505.2,270.4,86.8,7.9,46.9,31.7,wheat,8,4,330,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +87% 차이: 사유 메모(review_note) 필요
+175,해초갈비찜,draft,main,korean,394,,,,갈비,,637.5,288.6,120.9,44,19.2,40.9,"egg,pork,soybean,wheat",16,7,331,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +121% 차이: 사유 메모(review_note) 필요
+176,버섯곤드레밥,draft,staple,korean,231,,,,,,740.3,250.2,195.9,14.5,86.7,35.3,soybean,11,4,332,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +196% 차이: 사유 메모(review_note) 필요
+177,바다향이 풍부한 전복죽,draft,staple,korean,192,,,,,,416.5,220.4,89,15.3,43.3,19.5,shellfish,6,4,333,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +89% 차이: 사유 메모(review_note) 필요
+178,주꾸미연포탕,draft,soup,korean,401,,,,,,191.2,90.3,111.7,25.3,19.2,2.2,,10,3,334,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +112% 차이: 사유 메모(review_note) 필요
+179,함초소고기말이,draft,side,korean,164,,,,,,78.2,360.9,-78.3,4.2,15.5,0.6,"soybean,wheat",9,9,335,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -78% 차이: 사유 메모(review_note) 필요
+180,묵계밥,draft,staple,korean,358,,,,가슴살,,521.7,227.9,128.9,36.7,62.2,13.8,"chicken,egg,soybean,wheat",10,6,336,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +129% 차이: 사유 메모(review_note) 필요
+181,근채류주먹밥,draft,staple,korean,283,,,,,,493.6,117.3,320.8,10.7,94.7,6.8,"soybean,wheat",12,4,337,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +321% 차이: 사유 메모(review_note) 필요
+182,단호박약식,draft,staple,korean,433,,,,,,686.2,152.2,350.9,13.5,129.3,14.7,"soybean,wheat",6,3,338,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +351% 차이: 사유 메모(review_note) 필요
+183,달콤스테이크,draft,side,korean,242.5,,,,채끝,,196.3,175.1,12.1,3.5,37.9,4.7,milk,11,5,339,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+184,삼색샌드위치,draft,one_dish,korean,300.3,,,,,,407,356.4,14.2,17.3,56.7,12.1,"egg,tomato,wheat",9,3,441,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+185,황태탕수육,draft,side,korean,290,,,,저염간장,,347.5,274.4,26.6,12.3,64.6,4.7,"egg,soybean,wheat",11,5,442,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +27% 차이: 사유 메모(review_note) 필요
+186,밥핫도그,draft,staple,korean,350.3,,,,,,660.2,828.9,-20.4,30.6,77.6,22.8,"egg,pork,wheat",9,2,443,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+187,스테이크카나페,draft,main,korean,250.8,,,,소등심,,242.4,458.7,-47.2,25.9,23.8,4.9,"pork,tomato",12,2,444,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -47% 차이: 사유 메모(review_note) 필요
+188,꽃밥,draft,staple,korean,270.5,,,,,,383.6,480.7,-20.2,19.8,31.8,19.5,"egg,pork,soybean,tomato,wheat",16,3,445,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+189,버섯만두찜,draft,side,korean,514,,,,,,672.3,301.8,122.8,26.2,97.9,21.1,"milk,shrimp,soybean,wheat",14,4,446,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +123% 차이: 사유 메모(review_note) 필요
+190,떡갈비주먹밥,draft,staple,korean,320,,,,다짐육,,678.7,557.1,21.8,26,26,51.2,"beef,milk,pork,soybean,wheat",15,6,447,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+191,홍합죽,draft,staple,korean,255,,,,,,567.4,160.9,252.6,26.6,89.1,10.3,"shellfish,shrimp",9,3,448,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +253% 차이: 사유 메모(review_note) 필요
+192,샐러드돈가스,draft,main,korean,370.3,,,,돼지등심,,614.8,422.5,45.5,46.7,35.3,29.9,"egg,milk,pork,tomato,wheat",11,7,449,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +46% 차이: 사유 메모(review_note) 필요
+193,조개크림파스타,draft,one_dish,korean,580.3,,,,스파게티면,,838.8,224.2,274.1,33.2,104.9,30.6,"milk,shellfish,shrimp,wheat",12,4,450,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +274% 차이: 사유 메모(review_note) 필요
+194,닭날개튀김,draft,side,korean,130,,,,닭봉,,278.3,596.6,-53.4,6.9,12.8,23.4,"egg,peanut,soybean",7,6,451,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+195,해산물리조또,draft,staple,korean,420.2,,,,,,684.5,306.8,123.1,41.1,51,34.9,"milk,shrimp,squid",14,3,452,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +123% 차이: 사유 메모(review_note) 필요
+196,떡완자조림,draft,side,korean,278,,,,다짐육,,609.5,484.1,25.9,14.9,64.5,32.8,"pork,soybean,wheat",13,5,453,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+197,닭고기채소스파게티,draft,one_dish,korean,343,,,,스파게티면,,538.6,277.8,93.9,28.7,56.9,22.1,"chicken,milk,tomato,wheat",12,6,454,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +94% 차이: 사유 메모(review_note) 필요
+198,계만두,draft,main,korean,492,,,,가슴살,,429.9,338.1,27.2,43.9,38.8,12.2,"chicken,egg,milk,soybean,wheat",17,2,245,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +27% 차이: 사유 메모(review_note) 필요
+199,삼계선,draft,side,korean,130,,,,가슴살,,199,281.5,-29.3,4.5,42.6,2.1,soybean,5,3,246,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+200,쇠고기표고찜,draft,main,korean,86,,,,,,97.8,96.8,1,6.6,9.3,4.5,"egg,pine_nut,soybean,wheat",12,4,247,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+201,떡갈비찜,draft,side,korean,169,,,,,,307.6,316.2,-2.7,12.6,35.7,12.1,"pork,soybean,wheat",12,2,248,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+202,해산물두부샌드,draft,main,korean,195,,,,,,183.6,93.7,95.9,15,19.1,5,"shellfish,shrimp,soybean",6,3,249,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +96% 차이: 사유 메모(review_note) 필요
+203,단호박제육볶음,draft,main,korean,375,,,,,,344.8,268.6,28.4,22.2,19.5,19.8,"pork,soybean,wheat",14,1,250,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +28% 차이: 사유 메모(review_note) 필요
+204,버섯콩불고기,draft,side,korean,168.5,,,,콩고기,,103.3,323.8,-68.1,3.4,13,5.9,"soybean,wheat",19,6,251,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -68% 차이: 사유 메모(review_note) 필요
+205,차돌박이볶음,draft,side,korean,101.6,,,,차돌박이,,111.6,581.7,-80.8,1.6,15.2,5.1,"shellfish,soybean,wheat",17,7,252,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -81% 차이: 사유 메모(review_note) 필요
+206,토마토오리볶음,draft,main,korean,195,,,,,,192.9,275.5,-30,21.4,13.5,6.2,"soybean,tomato,wheat",17,2,253,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -30% 차이: 사유 메모(review_note) 필요
+207,토마토두루치기,draft,side,korean,268.3,,,,,,345.4,344.4,0.3,21,15.3,22.4,"pork,soybean,tomato,wheat",19,0,254,portion_min·portion_max 없음
+208,검은콩피시볼조림,draft,main,korean,179,,,,,,104.7,166.7,-37.2,7.1,17.7,0.3,"egg,soybean,wheat",13,4,255,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+209,대하조림,draft,side,korean,456,,,,닭다리,,90.5,112,-19.2,3.1,11.7,4.9,tomato,7,6,256,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+210,묵은지가지말이,draft,side,korean,575,,,,,,318.6,312.2,2,17.2,18.8,19.3,pork,16,6,257,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+211,함초타락죽,draft,staple,korean,240,,,,크랜베리,,228.8,354.3,-35.4,8.3,29.6,8.4,milk,3,4,355,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+212,황태두부무국,draft,soup,korean,210,,,,,,113.6,53.5,112.3,7.2,14.6,3.7,"soybean,wheat",8,6,356,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +112% 차이: 사유 메모(review_note) 필요
+213,삼합잡채,draft,main,korean,246,,,,가슴살,,246.8,160.4,53.9,20.4,12.9,12.3,"beef,chicken,shellfish,soybean,wheat",13,4,357,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +54% 차이: 사유 메모(review_note) 필요
+214,고등어카레탕수,draft,side,korean,860,,,,,,2851.8,171.3,1564.8,68.3,38.1,266.3,"mackerel,milk,tomato",9,3,358,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +1565% 차이: 사유 메모(review_note) 필요
+215,효도강정,draft,snack,korean,110,,,,,,465.9,370,25.9,8.6,80,12.1,soybean,5,7,359,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+216,비트양파김치,draft,side,korean,421,,,,,,65.9,28,135.4,1.9,14.8,0.3,,8,3,360,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +135% 차이: 사유 메모(review_note) 필요
+217,관자브로콜리스프,draft,one_dish,korean,423,,,,,,441.9,277.4,59.3,21.6,19.6,30.9,"milk,shellfish",10,3,361,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +59% 차이: 사유 메모(review_note) 필요
+218,곤약잡채,draft,side,korean,45,,,,,,173.2,49.3,251.3,6.6,15.1,10.5,"egg,soybean,wheat",18,7,362,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +251% 차이: 사유 메모(review_note) 필요
+219,미역 닭가슴살전,draft,main,korean,311,,,,가슴살,,277.3,234.1,18.5,38.4,8.9,8.9,"chicken,egg,soybean,wheat",12,1,363,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+220,두가지묵샐러드,draft,side,korean,161,,,,올방개묵,,59.6,53.6,11.2,3,12.3,0.6,"soybean,wheat",9,7,364,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+221,블루베리양갱,draft,snack,korean,160,,,,흰앙금,,130.5,142.4,-8.4,0.2,33.8,0,,3,2,365,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+222,장어찜,draft,main,korean,510,,,,,,591.6,328.3,80.2,54.1,23.2,30.1,"milk,soybean,wheat",11,4,366,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +80% 차이: 사유 메모(review_note) 필요
+223,두부까나페,draft,side,korean,312.5,,,,,,386.4,236,63.7,16,15.5,28.7,"egg,soybean,wheat",11,4,367,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +64% 차이: 사유 메모(review_note) 필요
+224,두부청국장죽,draft,staple,korean,311,,,,,,462.7,255.1,81.4,12.5,59.1,18.8,"soybean,wheat",11,7,368,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +81% 차이: 사유 메모(review_note) 필요
+225,망고샐러드,draft,side,korean,403,,,,,,181.8,105.7,72,4.6,39.4,2.8,tomato,13,7,369,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +72% 차이: 사유 메모(review_note) 필요
+226,토마토젤리,draft,snack,korean,170,,,,,,113.4,200.5,-43.4,1.4,28.5,0.2,tomato,4,2,470,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -43% 차이: 사유 메모(review_note) 필요
+227,샌드스테이크,draft,main,korean,295.1,,,,닭가슴살,,383.7,341.4,12.4,34.5,8.6,23.1,"chicken,milk,pork,shellfish",12,3,471,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+228,맥적구이,draft,side,korean,368.2,,,,저염간장,,792.7,467.7,69.5,34.6,43.7,54.5,"egg,milk,peanut,pork,soybean,wheat",19,3,472,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +70% 차이: 사유 메모(review_note) 필요
+229,채소어묵,draft,side,korean,100.2,,,,생선살,,133.7,382.5,-65,4.2,28.3,0.7,wheat,7,5,473,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -65% 차이: 사유 메모(review_note) 필요
+230,주꾸미보리죽,draft,staple,korean,770,,,,저염치즈,,559,327.4,70.7,23.6,92.3,11.2,"milk,soybean,wheat",10,1,474,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +71% 차이: 사유 메모(review_note) 필요
+231,오렌지삼겹찜,draft,side,korean,230,,,,삼겹살,,545.1,638.1,-14.6,15.5,33.3,38,"milk,pork",8,6,475,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+232,소고기볼게살타르,draft,side,korean,250.3,,,,다짐육,,673.9,418,61.2,18.9,25.2,54.1,"beef,egg,milk,wheat",14,4,476,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +61% 차이: 사유 메모(review_note) 필요
+233,수삼떡갈비,draft,side,korean,347.1,,,,저염간장,,445.7,388.6,14.7,21.4,26.8,27.7,"beef,soybean,wheat",13,5,477,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+234,삼색딤섬,draft,side,korean,425.1,,,,다짐육,,1116.9,350.4,218.8,40.8,160.5,32.9,"beef,soybean,squid,wheat",12,4,478,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +219% 차이: 사유 메모(review_note) 필요
+235,밥크로켓,draft,staple,korean,370.5,,,,,,662.8,731.8,-9.4,27.8,78.3,24.6,"egg,wheat",12,2,479,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+236,가지토마토구이,draft,main,korean,210.5,,,,,,122.3,164.8,-25.8,9.4,8.8,6.6,"milk,tomato",7,2,480,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+237,함박스테이크,draft,side,korean,200,,,,다짐육,,648.6,303.3,113.8,38.9,18.8,43.8,"beef,egg,pork,soybean,tomato,wheat",16,5,481,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +114% 차이: 사유 메모(review_note) 필요
+238,냉파스타,draft,one_dish,korean,650,,,,스파게티면,,637.9,289.1,120.7,22.2,104,14.5,"beef,soybean,wheat",11,2,482,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +121% 차이: 사유 메모(review_note) 필요
+239,과일겉절이,draft,side,korean,310,,,,,,343.3,227.6,50.8,5.7,70.2,7.5,"soybean,wheat",13,0,483,portion_min·portion_max 없음; 식약처 열량과 +51% 차이: 사유 메모(review_note) 필요
+240,버섯탕수,draft,side,korean,420.5,,,,저염간장,,369.5,450.1,-17.9,14.1,79,4.7,"egg,soybean,wheat",14,3,484,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+241,아보카도 연어샐러드,draft,main,korean,140,,,,,,219,239,-8.4,27.1,0.6,12.2,,2,5,604,foods와 연결 안 된 재료 5개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+242,오렌지마리네이드 돼지고기,draft,one_dish,korean,420.2,,,,,,613.2,301.4,103.5,35,22.9,41,"milk,pork",8,6,605,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +104% 차이: 사유 메모(review_note) 필요
+243,인삼갈비탕,draft,soup,korean,490,,,,소갈비,,1222.1,361.2,238.3,51.4,67.3,79.1,"beef,soybean,wheat",7,4,606,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +238% 차이: 사유 메모(review_note) 필요
+244,체리젤리를 곁들인 고구마무스,draft,snack,korean,352,,,,,,681.3,94.8,618.7,16.2,84.3,34.4,walnut,9,6,607,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +619% 차이: 사유 메모(review_note) 필요
+245,카레닭 룰라이드,draft,one_dish,korean,290.1,,,,,,303.1,317.1,-4.4,31.3,13.9,13.2,"chicken,milk,tomato",8,3,608,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+246,세 가지곡물콩라미수,draft,snack,korean,290,,,,미숫가루,,557.1,215.4,158.6,15.2,63.8,27.4,milk,5,6,609,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +159% 차이: 사유 메모(review_note) 필요
+247,크림치즈 망고무스,draft,snack,korean,120,,,,라즈베리,,468.2,333.2,40.5,10.7,34.6,34.3,milk,5,7,610,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +40% 차이: 사유 메모(review_note) 필요
+248,토마토주스를곁들인컵토마토,draft,side,korean,210,,,,줄기토마토,,150.3,53.7,179.9,1.9,37.6,0.2,tomato,4,2,611,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +180% 차이: 사유 메모(review_note) 필요
+249,해산물 훈제연어롤,draft,main,korean,410.3,,,,샐러리,,481.9,271.8,77.3,50.6,39.2,13.5,"shellfish,soybean,wheat",11,3,612,foods와 연결 안 된 재료 3개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +77% 차이: 사유 메모(review_note) 필요
+250,인절미 무스와 수정과 아이스크림,draft,snack,korean,40,,,,,,114.6,126.1,-9.1,2,11.2,7,walnut,3,5,613,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+251,감닭떡갈비,draft,main,korean,405.8,,,,,,489.3,348.3,40.5,34,38.9,22,chicken,8,3,614,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +40% 차이: 사유 메모(review_note) 필요
+252,겨자아욱쌈밥,draft,staple,korean,515,,,,,,1054.9,359.5,193.4,40.6,168.5,23.6,"milk,soybean",8,4,615,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +193% 차이: 사유 메모(review_note) 필요
+253,다마고도후,draft,main,korean,47,,,,저염간장,,26.3,107.6,-75.6,5.2,1.4,0.2,"soybean,wheat",5,3,616,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -76% 차이: 사유 메모(review_note) 필요
+254,단호박생채,draft,main,korean,160,,,,,,179,167,7.2,15.4,21.7,4.5,shrimp,8,5,617,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+255,닭가슴살 스테이크,draft,one_dish,korean,272.2,,,,닭가슴살,,222.4,242.4,-8.3,38.7,11.1,2.4,"chicken,tomato",6,3,618,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+256,마늘드레싱을 곁들인 키위샐러드,draft,side,korean,350,,,,,,259.3,350,-25.9,7.6,39.1,10.3,"peanut,soybean,tomato",9,3,77,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+257,깻잎향을 입힌 관자 샐러드,draft,side,korean,200,,,,석류원액,,556.4,155,259,0.1,0.9,60,,3,5,78,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +259% 차이: 사유 메모(review_note) 필요
+258,건강그린 샐러드와 고소한 두유드레싱,draft,side,korean,186,,,,,,149.3,150,-0.5,2.3,9.9,11.4,"egg,soybean,tomato",10,3,82,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+259,케일 오미자 샐러드,draft,side,korean,147,,,,,,93.2,60,55.3,3.5,15,3.4,,5,4,85,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +55% 차이: 사유 메모(review_note) 필요
+260,꼬막 달래 된장 무침,draft,main,korean,1565,,,,,,1540.4,70.1,2097.4,139.4,124.7,52.9,"shellfish,soybean,wheat",9,2,163,foods와 연결 안 된 재료 2개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 +2097% 차이: 사유 메모(review_note) 필요
+261,베이컨 가지 말이,draft,side,korean,435,,,,,,310.2,141.5,119.2,17.1,24.1,16.6,"pork,soybean,wheat",12,6,165,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +119% 차이: 사유 메모(review_note) 필요
+262,청국장소스 연어 스테이크,draft,one_dish,korean,295,,,,,,598.5,209.3,186,46.7,11.6,41.4,egg,6,1,172,foods와 연결 안 된 재료 1개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +186% 차이: 사유 메모(review_note) 필요
+263,두부곤약조림,draft,main,korean,441,,,,,,143.1,183.4,-22,9.9,16.3,5,"soybean,wheat",10,3,258,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+264,아귀나가사키조림,draft,main,korean,322,,,,,,256.7,167.9,52.9,40.6,11.9,3.3,"crab,shellfish,shrimp",18,5,259,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+265,카레가자미조림,draft,side,korean,225,,,,,,424.6,168,152.7,19.2,28.5,25.6,"egg,milk,wheat",14,4,260,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +153% 차이: 사유 메모(review_note) 필요
+266,타콤소스닭조림,draft,main,korean,738.7,,,,가슴살,,304.6,302.9,0.6,42.3,28.4,4,"chicken,tomato",19,4,261,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+267,토마토콩조림,draft,main,korean,386,,,,,,526.1,452.5,16.3,44.6,51.5,18.1,"soybean,tomato",6,1,262,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+268,관자해장국,draft,soup,korean,1028,,,,,,378.9,440.3,-13.9,31.1,44.3,10.9,"chicken,shellfish,soybean,tomato",16,0,263,portion_min·portion_max 없음
+269,견과류들깨해장탕,draft,soup,korean,220,,,,,,277.7,363.2,-23.5,8.6,20.9,19.3,"soybean,walnut",9,2,264,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+270,뿌리채소들깨수제비,draft,soup,korean,94.1,,,,,,97.1,276.1,-64.8,2.2,11.1,5,"soybean,wheat",9,2,265,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -65% 차이: 사유 메모(review_note) 필요
+271,대구지리탕,draft,soup,korean,781,,,,,,274.9,267.7,2.7,41.2,20.9,2.2,"soybean,wheat",13,1,266,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+272,양지해장국,draft,soup,korean,182,,,,양지,,59.1,103.8,-43.1,4.3,10.4,0.8,"soybean,tomato,wheat",9,2,267,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -43% 차이: 사유 메모(review_note) 필요
+273,토마토돼지고기해장국,draft,soup,korean,883.6,,,,사태,,246.9,171.1,44.3,15.2,24.4,11,"pork,tomato",13,1,268,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +44% 차이: 사유 메모(review_note) 필요
+274,효종갱,draft,soup,korean,530,,,,양지,,130.7,186.1,-29.8,14.3,13.6,3.2,"shellfish,soybean,wheat",9,2,269,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -30% 차이: 사유 메모(review_note) 필요
+275,해물토마토김치찌개,draft,soup,korean,223,,,,,,206.4,88.2,134,20.6,19.8,4.6,"egg,shellfish,shrimp,squid,tomato",17,2,270,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +134% 차이: 사유 메모(review_note) 필요
+276,버섯 두유 소스 볶음,draft,side,korean,145,,,,,,161.5,285,-43.3,2.9,9.9,14.3,"milk,soybean",5,3,18,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -43% 차이: 사유 메모(review_note) 필요
+277,백일송이버섯 볶음,draft,side,korean,78,,,,백일송이,,43.2,80,-46,1.4,5.9,3.1,,4,1,19,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -46% 차이: 사유 메모(review_note) 필요
+278,땅콩소스 버섯가지나물,draft,side,korean,55,,,,,,31.5,64.2,-50.9,1.2,3.9,2.1,"soybean,wheat",6,2,21,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -51% 차이: 사유 메모(review_note) 필요
+279,유자향의 곤약 냉채,draft,side,korean,163,,,,,,66.2,70,-5.4,1,10.4,3.2,,8,4,96,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+280,새우단배추된장국,draft,soup,korean,428.3,,,,,,92.6,129.2,-28.3,9.4,7.3,3,"shrimp,soybean",13,3,284,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -28% 차이: 사유 메모(review_note) 필요
+281,검은콩보리된장찌개,draft,soup,korean,160,,,,,,170.1,84.1,102.3,11.1,24.8,3,"shellfish,soybean",12,3,285,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +102% 차이: 사유 메모(review_note) 필요
+282,단호박배추된장국,draft,soup,korean,250,,,,,,49.6,28.7,72.8,2.6,11.2,0.4,soybean,8,1,286,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +73% 차이: 사유 메모(review_note) 필요
+283,된장냉국,draft,soup,korean,576,,,,,,50.4,30.4,65.8,0.8,5.1,3.1,soybean,13,4,287,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +66% 차이: 사유 메모(review_note) 필요
+284,들깨된장육개장,draft,soup,korean,481,,,,사태,,113.7,123.4,-7.9,8.3,9.8,5,"pork,shrimp,soybean",13,3,288,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+285,삼색묵냉국,draft,soup,korean,538,,,,메밀묵,,161.9,120.6,34.2,9.9,19.5,5.4,"buckwheat,egg,soybean,wheat",23,8,289,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +34% 차이: 사유 메모(review_note) 필요
+286,샤브된장국,draft,soup,korean,96,,,,가슴살,,45.8,218.9,-79.1,3.4,9.5,0.5,soybean,9,4,290,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -79% 차이: 사유 메모(review_note) 필요
+287,완자된장국,draft,soup,korean,144,,,,,,174.2,174.4,-0.1,10.5,16.7,7.3,"pork,soybean",15,2,291,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+288,산나물된장찌개,draft,soup,korean,381.5,,,,곤드레나물,,104.9,156.2,-32.8,7,14.6,2.7,soybean,15,5,292,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -33% 차이: 사유 메모(review_note) 필요
+289,토마토요구르트된장국,draft,soup,korean,538.7,,,,,,54.1,131.8,-59,4.4,11.8,0.9,"soybean,tomato",13,6,293,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -59% 차이: 사유 메모(review_note) 필요
+290,굴림만두된장국,draft,soup,korean,839,,,,가슴살,,492.5,134.5,266.2,33.6,41.8,20.5,"chicken,pork,soybean,wheat",20,2,294,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +266% 차이: 사유 메모(review_note) 필요
+291,해물순두부된장찌개,draft,soup,korean,170,,,,,,94.2,163.6,-42.4,12.3,5.3,2.9,"shellfish,soybean",8,1,295,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+292,곤약함박스테이크,draft,one_dish,korean,357,,,,,,302.5,381,-20.6,12.9,28.7,15.8,"egg,soybean,tomato,wheat",20,6,296,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+293,청국장 두부 검은깨 냉스프,draft,one_dish,korean,190,,,,,,164.4,270,-39.1,12.7,9.6,8,"milk,soybean",2,2,39,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -39% 차이: 사유 메모(review_note) 필요
+294,호박 고구마 스프,draft,one_dish,korean,252,,,,단호박,,194.7,165,18,4.2,35.8,4.2,milk,5,0,40,portion_min·portion_max 없음
+295,시금치 리조또,draft,staple,korean,400,,,,,,435.7,121.3,259.2,11.6,71.1,10.4,"milk,soybean",7,0,121,portion_min·portion_max 없음; 식약처 열량과 +259% 차이: 사유 메모(review_note) 필요
+296,북어비빔밥,draft,staple,korean,385,,,,,,523.1,157.4,232.3,31.6,73.3,9.7,egg,7,4,124,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +232% 차이: 사유 메모(review_note) 필요
+297,무 현미밥,draft,staple,korean,370,,,,,,1167.2,180.1,548.1,23.2,217.1,22.1,"soybean,wheat",7,2,125,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +548% 차이: 사유 메모(review_note) 필요
+298,컵밥,draft,staple,korean,816,,,,,,1223.9,218.2,460.9,53.7,159.2,37.6,"egg,pork",10,0,127,portion_min·portion_max 없음; 식약처 열량과 +461% 차이: 사유 메모(review_note) 필요
+299,두릅 샐러드,draft,,korean,132,,,,,,97.5,123.9,-21.3,8.3,10.4,3.1,,8,4,210,slot_role 없음; foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+300,구운 바나나,draft,snack,korean,120,,,,,,203.3,158,28.7,3.3,26.8,10.5,walnut,3,0,212,portion_min·portion_max 없음; 식약처 열량과 +29% 차이: 사유 메모(review_note) 필요
+301,과일무스 테린,draft,snack,korean,265,,,,,,142.3,67.5,110.8,3.3,29.9,2.5,milk,4,2,214,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +111% 차이: 사유 메모(review_note) 필요
+302,가지볶음밥,draft,staple,korean,521.3,,,,,,478.9,644.9,-25.7,14.5,85.7,8.6,soybean,11,2,215,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+303,닭고기볶음밥,draft,staple,korean,250,,,,,,463.8,622.5,-25.5,26.2,82,2.2,chicken,7,3,216,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+304,토마토라면,draft,one_dish,korean,725,,,,,,502,190.4,163.7,12.6,80.9,15.5,"tomato,wheat",10,1,311,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +164% 차이: 사유 메모(review_note) 필요
+305,토마토샐러드라면,draft,one_dish,korean,279,,,,가슴살,,336.7,360.6,-6.6,17.7,43.4,10.4,"chicken,soybean,tomato,wheat",13,3,312,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+306,검은깨라면크로켓,draft,snack,korean,285,,,,,,847.1,396.9,113.4,20.8,142.1,21,"egg,peanut,soybean,tomato,wheat",11,5,313,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +113% 차이: 사유 메모(review_note) 필요
+307,김말이두부스테이크,draft,side,korean,397.3,,,,레드와인,,499,279.4,78.6,13.1,46.2,29.8,"milk,soybean,tomato,wheat",18,7,314,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +79% 차이: 사유 메모(review_note) 필요
+308,연어롤샐러드,draft,main,korean,295,,,,방울토마토,,237.7,208.5,14,19,20.7,10.8,pine_nut,9,4,315,foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+309,비타민이유식,draft,one_dish,korean,395,,,,,,133.9,115.9,15.5,3.6,31.8,0.4,,4,1,316,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+310,한입꼬치구이,draft,side,korean,275,,,,삼겹살,,259.9,289.9,-10.3,5.2,58.3,2.9,"soybean,wheat",11,10,317,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음
+311,간장곤약볶음국수,draft,one_dish,korean,383,,,,,,777.8,133,484.8,18.3,145.5,11.3,"milk,soybean,wheat",10,8,318,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +485% 차이: 사유 메모(review_note) 필요
+312,닭가슴살리조또,draft,staple,korean,487,,,,가슴살,,664,388.5,70.9,38.6,94.9,16.3,"chicken,milk,tomato",13,5,319,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +71% 차이: 사유 메모(review_note) 필요
+313,녹차귀리라떼,draft,snack,korean,613.5,,,,,,528.3,150.8,250.3,16.9,38.8,34.1,"chicken,milk",10,5,320,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +250% 차이: 사유 메모(review_note) 필요
+314,계란숙샐러드,draft,main,korean,521,,,,,,225.2,96.2,134.1,18.4,14.1,10.6,"egg,tomato",10,9,321,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 +134% 차이: 사유 메모(review_note) 필요
+315,한식풍닭가슴살스테이크,draft,one_dish,korean,880,,,,가슴살,,723.7,191.5,277.9,76.6,66.8,15.7,"chicken,soybean,wheat",14,4,322,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +278% 차이: 사유 메모(review_note) 필요
+316,강황고구마밥,draft,staple,korean,520,,,,,,517.1,251.1,105.9,13.6,103.7,4.1,"chicken,soybean,wheat",8,7,323,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +106% 차이: 사유 메모(review_note) 필요
+317,된장시금치옹심이,draft,soup,korean,516,,,,,,385.6,167.3,130.5,26.9,61.7,4,"shellfish,soybean,wheat",11,3,324,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +130% 차이: 사유 메모(review_note) 필요
+318,불고기 소스를 곁들인 두부구이,draft,side,korean,121,,,,,,150.8,200,-24.6,6.3,11.6,8.5,"soybean,wheat",6,4,62,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+319,매생이순두부탕,draft,soup,korean,420,,,,,,238.7,10.4,2195.2,33.7,18.2,4.8,"shellfish,soybean",7,2,140,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +2195% 차이: 사유 메모(review_note) 필요
+320,겨자 오이고추소박이,draft,side,korean,55,,,,,,49.7,36.9,34.7,0.4,12.5,0.1,,7,1,144,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +35% 차이: 사유 메모(review_note) 필요
+321,실치오이 초절임,draft,side,korean,110,,,,,,19.3,36.9,-47.7,1.1,4.1,0.1,,3,2,145,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -48% 차이: 사유 메모(review_note) 필요
+322,비트무절임,draft,side,korean,252,,,,,,90.2,38.4,134.9,2,21.4,0.4,,6,0,146,portion_min·portion_max 없음; 식약처 열량과 +135% 차이: 사유 메모(review_note) 필요
+323,감귤 김치,draft,side,korean,145,,,,,,80.5,21.2,279.7,2.8,18.2,0.7,,8,1,150,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +280% 차이: 사유 메모(review_note) 필요
+324,두부달걀덮밥,draft,staple,korean,532,,,,,,398,669.4,-40.5,14.1,74.1,4.7,"egg,soybean,wheat",13,5,231,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+325,봄나물밥,draft,staple,korean,215,,,,,,370.7,254.3,45.8,10.3,76,3.2,"soybean,wheat",8,0,232,portion_min·portion_max 없음; 식약처 열량과 +46% 차이: 사유 메모(review_note) 필요
+326,가지연어구이,draft,main,korean,330,,,,,,453.4,318.2,42.5,45.9,11.6,25.4,tomato,8,3,233,foods와 연결 안 된 재료 3개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +42% 차이: 사유 메모(review_note) 필요
+327,갈릭칩동태구이,draft,main,korean,20,,,,,,30.2,141.8,-78.7,2,4.5,0.5,soybean,2,4,234,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -79% 차이: 사유 메모(review_note) 필요
+328,고구마두부스테이크,draft,side,korean,555,,,,,,470.5,741.4,-36.5,24.5,69.8,11,soybean,10,3,235,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -36% 차이: 사유 메모(review_note) 필요
+329,닭가슴살카나페,draft,main,korean,430.3,,,,가슴살,,355.5,281.4,26.3,28.7,46.4,5.6,"chicken,milk",6,3,236,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+330,삼색꼬치구이,draft,side,korean,300,,,,목살,,374.9,255.4,46.8,22.7,23.3,20.9,"pork,tomato",8,1,237,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +47% 차이: 사유 메모(review_note) 필요
+331,꽁치채소말이,draft,side,korean,423.6,,,,,,263.5,523,-49.6,6.9,61.3,1,wheat,9,4,238,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -50% 차이: 사유 메모(review_note) 필요
+332,차돌박이구이,draft,side,korean,115,,,,차돌박이,,68.5,210.2,-67.4,1.3,16.7,0.1,,5,4,239,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -67% 차이: 사유 메모(review_note) 필요
+333,간장아귀찜,draft,main,korean,348,,,,,,211.9,100.5,110.8,29.6,13.3,4.7,"shrimp,soybean,wheat",14,2,240,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +111% 차이: 사유 메모(review_note) 필요
+334,견과류통삼겹살찜,draft,side,korean,451,,,,삼겹살,,956.9,745.4,28.4,50.8,37.3,66.5,"chicken,peanut,pork,shrimp,soybean,walnut,wheat",21,3,241,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +28% 차이: 사유 메모(review_note) 필요
+335,닭가슴살말이,draft,side,korean,147,,,,가슴살,,245.3,233.1,5.2,5,38.7,9.4,"peanut,pine_nut,soybean,wheat",13,3,242,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+336,두부말이찜,draft,main,korean,387.5,,,,가슴살,,373,250.6,48.8,41.3,21.6,15.9,"chicken,soybean,wheat",12,2,243,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +49% 차이: 사유 메모(review_note) 필요
+337,미나리명태찜,draft,main,korean,295.1,,,,,,187.4,119.4,57,26.3,18.5,1,"soybean,wheat",7,0,244,portion_min·portion_max 없음; 식약처 열량과 +57% 차이: 사유 메모(review_note) 필요
+338,불고기덮밥,draft,staple,korean,599,,,,,,1017.2,332.5,205.9,43.2,84,53.8,"beef,egg,soybean,wheat",15,7,340,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +206% 차이: 사유 메모(review_note) 필요
+339,바비큐리조또,draft,staple,korean,388,,,,삼겹살,,373.2,301,24,10.8,78.8,1.5,"soybean,wheat",10,10,341,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음
+340,간편콩국수,draft,one_dish,korean,473,,,,,,514.3,229.9,123.7,24.2,78.5,11.1,"buckwheat,soybean,wheat",9,5,342,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +124% 차이: 사유 메모(review_note) 필요
+341,모듬해물찜,draft,main,korean,683,,,,,,643.1,156.3,311.5,62.5,28.7,29.4,"shellfish,shrimp,soybean,wheat",14,9,343,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 +312% 차이: 사유 메모(review_note) 필요
+342,크렌베리귀리밥,draft,staple,korean,170,,,,,,623.2,494.2,26.1,12.9,132.1,2.3,,2,1,344,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+343,블루베리냉스프,draft,one_dish,korean,255,,,,,,248.1,115.7,114.4,6,50.9,3.5,"milk,soybean",9,5,345,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +114% 차이: 사유 메모(review_note) 필요
+344,토마토제철나물 샐러드,draft,side,korean,477,,,,,,567.5,80,609.4,14.3,39.7,40.6,"soybean,tomato,wheat",15,5,346,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +609% 차이: 사유 메모(review_note) 필요
+345,브로콜리스프,draft,one_dish,korean,381,,,,방울토마토,,400.3,134.5,197.6,6.4,22.1,32.9,"chicken,milk,tomato",8,4,347,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +198% 차이: 사유 메모(review_note) 필요
+346,초계샐러드,draft,main,korean,526,,,,가습살,,671,116.8,474.5,75.6,32.1,27.6,"chicken,egg,pine_nut",13,2,348,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +474% 차이: 사유 메모(review_note) 필요
+347,토마토맑은장국,draft,soup,korean,170,,,,,,112,25.4,340.9,8.8,13.4,3.1,"chicken,soybean,tomato",6,3,349,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +341% 차이: 사유 메모(review_note) 필요
+348,매생이찰범벅,draft,staple,korean,366,,,,,,199.1,122.3,62.8,6.3,34.1,4.8,milk,7,1,350,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +63% 차이: 사유 메모(review_note) 필요
+349,통삼겹맥적구이,draft,side,korean,645,,,,삼겹살,,582.2,397.2,46.6,14.4,47.2,38.2,"chicken,soybean,wheat",14,7,351,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +47% 차이: 사유 메모(review_note) 필요
+350,닭가슴살샌드스테이크,draft,main,korean,712,,,,가슴살,,528.3,187.9,181.2,43.7,47.2,20.1,"chicken,milk,tomato",13,8,352,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +181% 차이: 사유 메모(review_note) 필요
+351,치즈리조또,draft,staple,korean,131,,,,,,294.5,370.8,-20.6,5.9,54.3,6.7,,5,3,353,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+352,가지말이샐러드,draft,side,korean,390,,,,,,140.5,89,57.9,5.6,32.4,0.2,,6,7,354,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +58% 차이: 사유 메모(review_note) 필요
+353,유자등갈비구이,draft,side,korean,325.2,,,,,,600.7,433.3,38.6,29,28.6,40.1,"milk,pork",15,4,485,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +39% 차이: 사유 메모(review_note) 필요
+354,실곤약팟타야,draft,one_dish,korean,250,,,,,,224.1,147.2,52.2,10.9,15.5,13.5,"beef,shellfish",8,3,486,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +52% 차이: 사유 메모(review_note) 필요
+355,닭고기라이스롤,draft,main,korean,435.5,,,,,,489.5,272.9,79.4,33,65.1,9.6,"chicken,milk,tomato",14,1,487,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +79% 차이: 사유 메모(review_note) 필요
+356,깐풍파스타,draft,one_dish,korean,555.5,,,,뽕잎분말,,1234.4,686.1,79.9,74.9,206.8,9.8,"chicken,egg,wheat",10,9,488,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 +80% 차이: 사유 메모(review_note) 필요
+357,닭강정,draft,main,korean,350,,,,,,382.4,573.1,-33.3,51.2,36.7,2.9,"chicken,soybean,wheat",11,5,489,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -33% 차이: 사유 메모(review_note) 필요
+358,소고기꼬치구이,draft,side,korean,370.5,,,,,,544.5,412.3,32.1,26,37.1,32.7,"beef,pork,soybean,tomato,wheat",15,3,490,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +32% 차이: 사유 메모(review_note) 필요
+359,황태볶음면,draft,one_dish,korean,250,,,,,,470.5,601.6,-21.8,19.3,65.1,14.7,"egg,shrimp,soybean,squid,wheat",14,4,491,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+360,토마토덮밥,draft,staple,korean,290,,,,,,451.5,379.3,19,13.5,93.4,1.5,"shrimp,tomato",8,3,492,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+361,표고크림파스타,draft,one_dish,korean,420.5,,,,스파게티면,,713,332.5,114.4,23.1,105.8,25.2,"milk,wheat",8,2,493,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +114% 차이: 사유 메모(review_note) 필요
+362,떡갈비통치미국수,draft,one_dish,korean,332.4,,,,건국수,,614.5,242.1,153.8,16.1,97.1,17,"beef,soybean,wheat",22,4,494,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +154% 차이: 사유 메모(review_note) 필요
+363,백김치닭살샐러드,draft,main,korean,242.1,,,,백김치,,203.8,113.1,80.2,20.5,27.3,1.4,"chicken,tomato",9,8,495,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +80% 차이: 사유 메모(review_note) 필요
+364,단호박크림파스타,draft,one_dish,korean,460.2,,,,,,629.6,236.6,166.1,17.4,89.2,23.8,"milk,pork,wheat",10,1,496,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +166% 차이: 사유 메모(review_note) 필요
+365,견과편수,draft,side,korean,620,,,,닭가슴살,,1082,416.3,159.9,52.9,176.2,18.3,"chicken,milk,pine_nut,wheat",12,3,497,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +160% 차이: 사유 메모(review_note) 필요
+366,바지락실곤약파스타,draft,one_dish,korean,242.1,,,,,,109.5,53.5,104.7,13.5,11,1,shellfish,7,4,498,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +105% 차이: 사유 메모(review_note) 필요
+367,황태리조또,draft,staple,korean,295.2,,,,,,327.6,292.3,12.1,16.8,7.4,25.2,"egg,milk,shellfish,soybean",9,2,499,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+368,깻잎애호박찜,draft,main,korean,180,,,,저염간장,,68.5,38.5,77.9,5,12.3,0.3,"soybean,wheat",5,3,646,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +78% 차이: 사유 메모(review_note) 필요
+369,녹차와 대추밀전병,draft,side,korean,460,,,,등심,,1138.3,220.9,415.3,42.2,159.9,34.5,"beef,soybean,wheat",6,6,647,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +415% 차이: 사유 메모(review_note) 필요
+370,단호박 된장매쉬와 해물굴림만두,draft,one_dish,korean,130.1,,,,우둔살,,282.2,96.7,191.8,12.1,23.5,14.5,"beef,soybean",4,5,648,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +192% 차이: 사유 메모(review_note) 필요
+371,닭순대,draft,main,korean,325.2,,,,닭가슴살,,501.8,298.3,68.2,50.4,54.1,8,"chicken,soybean,wheat",9,1,649,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +68% 차이: 사유 메모(review_note) 필요
+372,도라지 유자청생채,draft,side,korean,200.2,,,,,,86.9,133.3,-34.8,3.5,19.6,1.1,,5,5,650,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+373,돼지고기 숙주덮밥,draft,staple,korean,200,,,,,,589.6,182.1,223.8,25.4,76.3,18.3,"pork,soybean,wheat",11,4,651,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +224% 차이: 사유 메모(review_note) 필요
+374,두부스테이크,draft,one_dish,korean,440.2,,,,,,291.9,308.8,-5.5,26.1,23.3,10.3,"shrimp,soybean,tomato",8,5,652,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+375,들깨곤약수제비,draft,one_dish,korean,155.3,,,,,,15.5,137.7,-88.7,0.6,5.9,0,,3,4,653,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -89% 차이: 사유 메모(review_note) 필요
+376,먹물소스를 곁들인 토마토피클,draft,side,korean,380.2,,,,,,295.7,140.9,109.9,4.2,72.5,0.5,tomato,6,5,654,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +110% 차이: 사유 메모(review_note) 필요
+377,묵은지고등어와 새우말이꼬치,draft,side,korean,240,,,,,,239.8,403,-40.5,11.2,20,15.1,"peanut,soybean",10,6,655,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+378,버섯배추말이,draft,side,korean,180.2,,,,,,119.1,95.4,24.8,3.6,30,0.2,"soybean,wheat",8,3,656,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+379,봄날의 연못,draft,main,korean,240,,,,,,108.1,191.1,-43.4,16.9,8.2,1,tomato,5,5,657,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -43% 차이: 사유 메모(review_note) 필요
+380,산나물 유부초밥,draft,staple,korean,410.2,,,,,,996.1,304,227.7,20.9,205.3,8.3,"soybean,tomato",8,1,658,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +228% 차이: 사유 메모(review_note) 필요
+381,삼삼한 롤,draft,main,korean,230.2,,,,,,267.8,323.6,-17.2,28.1,12.1,12.2,,5,4,659,foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+382,삼색채소 냉파스타,draft,one_dish,korean,370.2,,,,스파게티면,,602.9,323.2,86.5,40.4,105.8,3.1,"chicken,wheat",8,4,660,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +86% 차이: 사유 메모(review_note) 필요
+383,새우보리죽 고등어스테이크,draft,one_dish,korean,200.2,,,,,,437.9,541.5,-19.1,9.3,99.4,1.8,,6,4,661,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+384,소금없는 초밥,draft,staple,korean,530.1,,,,,,510.5,521.6,-2.1,22.1,98.1,2.4,shellfish,9,6,662,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+385,잣소스새송이볶음,draft,side,korean,94.9,,,,,,86,151.4,-43.2,1.8,5,7.5,"milk,pine_nut",10,2,725,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -43% 차이: 사유 메모(review_note) 필요
+386,더덕얼갈이겉절이,draft,main,korean,93.6,,,,얼갈이배추,,33.4,35.5,-5.9,2.2,5.2,0.9,"soybean,wheat",11,1,727,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+387,과일겨자채,draft,side,korean,133.2,,,,,,157.6,123.6,27.5,3.1,25.6,6,"peanut,soybean,walnut",11,5,728,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +28% 차이: 사유 메모(review_note) 필요
+388,콜라비물김치,draft,side,korean,103.5,,,,콜라비,,13.9,24.1,-42.3,0.4,3.2,0.1,,10,4,729,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+389,고구마라떼,draft,snack,korean,230,,,,,,293.2,291.7,0.5,6.5,40.6,11.8,"milk,walnut",4,2,730,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+390,홍시곶감화채,draft,snack,korean,130,,,,,,199.6,173.2,15.2,2,35.8,6.9,walnut,4,1,731,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+391,오징어채소말이와 치킨양념소스,draft,main,korean,142.5,,,,,,111.2,106.4,4.5,16,7,1.2,"soybean,squid,tomato,wheat",8,1,732,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+392,옥수수감자샐러드,draft,side,korean,157.1,,,,,,227.2,248.6,-8.6,9.7,15.9,13.5,egg,6,4,733,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+393,홍합 쌀옹심이국,draft,soup,korean,340.8,,,,,,105.2,317.2,-66.8,5.1,9.2,5.3,"egg,soybean,wheat",14,5,737,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -67% 차이: 사유 메모(review_note) 필요
+394,찬밥김치달걀찜,draft,main,korean,195,,,,,,118,134.2,-12.1,7.5,11.1,4.3,egg,6,2,738,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+395,꼬막떡꼬치구이,draft,main,korean,92,,,,떡볶이떡,,111.1,220.8,-49.7,9,11.9,2.9,"shellfish,soybean,wheat",10,2,739,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -50% 차이: 사유 메모(review_note) 필요
+396,물파래콩전,draft,main,korean,50.7,,,,,,169,181.5,-6.9,11.8,20.5,4.7,"soybean,wheat",9,3,740,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+397,카스텔라케이크와 해독주스,draft,snack,korean,300,,,,방울토마토,,192.6,270.2,-28.7,2.8,49.1,0.7,tomato,8,3,400,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+398,토마토김치,draft,side,korean,432,,,,방울토마토,,278,80.2,246.6,9.1,48.5,8.6,"soybean,tomato,wheat",13,5,401,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +247% 차이: 사유 메모(review_note) 필요
+399,닭가슴살스튜,draft,main,korean,570,,,,닭가슴살,,553.3,148.7,272.1,54.6,34.4,21.4,"chicken,milk,tomato,wheat",11,2,402,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +272% 차이: 사유 메모(review_note) 필요
+400,가지겉절이,draft,side,korean,452,,,,,,228.8,109.1,109.7,10.5,40,5.5,"soybean,wheat",13,4,403,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +110% 차이: 사유 메모(review_note) 필요
+401,저염 동치미,draft,side,korean,312,,,,함초,,142.7,57.2,149.5,3.5,31.4,2.2,,9,5,404,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +150% 차이: 사유 메모(review_note) 필요
+402,장어수육구이,draft,main,korean,390,,,,,,497.6,129,285.7,47.7,11.9,27.4,,7,5,405,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +286% 차이: 사유 메모(review_note) 필요
+403,울금해초밥,draft,staple,korean,160,,,,일본된장,,409.8,212,93.3,10.4,47.2,18.8,soybean,8,5,406,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +93% 차이: 사유 메모(review_note) 필요
+404,미역줄기두부무침,draft,main,korean,125,,,,,,112,178.3,-37.2,8.9,8.3,5.1,"soybean,wheat",9,5,407,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+405,맑은육개장,draft,soup,korean,551,,,,양지,,278,87.4,218.1,19.8,17.7,14.4,"beef,soybean,wheat",15,3,408,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +218% 차이: 사유 메모(review_note) 필요
+406,주꾸미보양샐러드,draft,side,korean,297,,,,,,154.9,132.7,16.7,9.1,27.7,2.4,,13,7,409,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+407,전복내장밥,draft,staple,korean,288,,,,,,501.1,279.8,79.1,24.5,52.6,20.1,"shellfish,shrimp",10,4,410,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +79% 차이: 사유 메모(review_note) 필요
+408,카레감자전,draft,side,korean,330,,,,루콜라,,379.9,186.9,103.3,9.7,84.4,0.9,"soybean,wheat",6,4,411,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +103% 차이: 사유 메모(review_note) 필요
+409,두부채소샐러드,draft,side,korean,239,,,,방울토마토,,182.4,154.2,18.3,10.6,25.6,5.5,"soybean,tomato",9,2,412,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+410,더덕비트물김치,draft,side,korean,220,,,,,,89.2,43.8,103.7,3.5,18.1,1.5,,9,3,413,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +104% 차이: 사유 메모(review_note) 필요
+411,연어허브스테이크,draft,main,korean,508,,,,,,428.7,455.5,-5.9,37.9,21.7,22,"milk,tomato,wheat",12,2,515,foods와 연결 안 된 재료 2개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+412,해물칼국수,draft,one_dish,korean,505.3,,,,,,1043.9,184.6,465.5,40.6,207.4,5.3,"shellfish,shrimp,soybean,wheat",18,3,516,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +466% 차이: 사유 메모(review_note) 필요
+413,버섯리조또,draft,staple,korean,630.1,,,,,,191.6,213.7,-10.3,11.6,9.1,13.2,"milk,shrimp",11,4,517,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+414,삼색소고기만두,draft,side,korean,566,,,,,,1192.6,203.8,485.2,49,182.6,28.2,"beef,egg,shrimp,soybean,wheat",19,4,518,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +485% 차이: 사유 메모(review_note) 필요
+415,콩가루비빔밥,draft,staple,korean,366,,,,,,650.9,449.4,44.8,19.5,66.1,33.2,"beef,egg,soybean,wheat",17,2,519,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +45% 차이: 사유 메모(review_note) 필요
+416,인삼닭살찜,draft,main,korean,350.5,,,,,,326.6,145.4,124.6,50.9,28.3,2.6,chicken,8,3,520,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +125% 차이: 사유 메모(review_note) 필요
+417,양배추버섯말이,draft,side,korean,441,,,,,,579,110.1,425.9,22.8,42.6,36.8,"beef,soybean,wheat",15,1,521,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +426% 차이: 사유 메모(review_note) 필요
+418,단호박떡갈비,draft,side,korean,445.2,,,,다짐육,,584.7,274.1,113.3,21.1,38.7,39.1,"beef,pine_nut,soybean,wheat",12,3,522,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +113% 차이: 사유 메모(review_note) 필요
+419,배추만두탕,draft,soup,korean,283.1,,,,,,280.6,51.1,449.1,11.7,17.2,19.6,"beef,soybean,wheat",14,2,523,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +449% 차이: 사유 메모(review_note) 필요
+420,해산물누들볶음,draft,one_dish,korean,310.5,,,,스파게티면,,559.7,488.6,14.6,35.8,92.1,5.2,"shellfish,shrimp,squid,wheat",11,6,524,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+421,허브닭스테이크,draft,main,korean,445,,,,닭가슴살,,531.5,200,165.8,41,27.2,30.3,"chicken,milk,tomato",12,4,525,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +166% 차이: 사유 메모(review_note) 필요
+422,새우완자찜,draft,main,korean,211,,,,다짐육,,268.5,121,121.9,30.9,5.6,11.3,"beef,egg,shrimp",9,3,526,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +122% 차이: 사유 메모(review_note) 필요
+423,두부된장무침,draft,side,korean,140,,,,쌈채,,200.2,217.7,-8,11.5,7.4,13.4,"milk,soybean",3,1,527,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+424,귀리죽,draft,staple,korean,245,,,,,,667.4,317.9,109.9,25.5,96.2,18.5,"beef,egg",7,1,528,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +110% 차이: 사유 메모(review_note) 필요
+425,탕평채,draft,side,korean,177,,,,저염간장,,351.8,174.3,101.8,12.3,25.9,21.8,"beef,egg,soybean,wheat",14,4,529,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +102% 차이: 사유 메모(review_note) 필요
+426,겨자소스를 곁들인 새우롤과 전복샐러드,draft,main,korean,181,,,,,,292.4,379.2,-22.9,24.6,24.5,10.8,"soybean,wheat",6,4,554,foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+427,속채운대저토마토백김치,draft,side,korean,247,,,,,,59.6,76,-21.6,3.1,13.1,0.3,tomato,7,1,555,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+428,둥지튀김,draft,side,korean,365.2,,,,,,573.8,415.3,38.2,32.7,104.7,2.4,"chicken,wheat",9,4,556,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +38% 차이: 사유 메모(review_note) 필요
+429,들깨죽,draft,one_dish,korean,120,,,,,,204.9,338.7,-39.5,5,43,1.5,,5,3,557,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+430,레몬크림콩다식,draft,snack,korean,80,,,,,,279.9,527.1,-46.9,0.7,46.3,11.4,milk,3,3,558,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -47% 차이: 사유 메모(review_note) 필요
+431,룰룰랄라,draft,side,korean,830.3,,,,,,1318.3,242.5,443.6,65.2,173.4,36,"beef,chicken,tomato",9,3,559,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +444% 차이: 사유 메모(review_note) 필요
+432,매실소스를 곁들인 돼지고기만두,draft,side,korean,450.2,,,,안심,,552,183.4,201,26.2,64.8,21.5,"pork,tomato",10,2,560,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +201% 차이: 사유 메모(review_note) 필요
+433,머스터드튤립치킨,draft,side,korean,595.1,,,,닭날개,,4005.8,342.4,1069.9,11.1,88.3,401.6,wheat,8,3,561,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +1070% 차이: 사유 메모(review_note) 필요
+434,머위향 통밀푸실리,draft,one_dish,korean,130.2,,,,,,380.6,275.9,37.9,2.9,6.9,38,milk,4,4,562,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +38% 차이: 사유 메모(review_note) 필요
+435,미니함박스테이크,draft,side,korean,380.3,,,,,,692.1,210.3,229.1,37.5,32.9,43.6,"beef,pork,soybean,wheat",10,5,563,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +229% 차이: 사유 메모(review_note) 필요
+436,바다완자탕,draft,soup,korean,110,,,,,,88.5,146.9,-39.8,6.8,12.9,0.6,shellfish,5,5,564,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+437,봄옷을 입은 닭,draft,main,korean,330.3,,,,닭가슴살,,306.6,656.4,-53.3,28,44.3,1.7,chicken,10,3,565,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+438,삼계치킨,draft,one_dish,korean,240.5,,,,닭가슴살,,358.2,359.7,-0.4,33.5,24.6,13.5,"chicken,milk,wheat",8,6,566,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+439,삼계치킨롤,draft,side,korean,215,,,,,,415,281.2,47.6,10.4,87.1,2.9,,6,5,567,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +48% 차이: 사유 메모(review_note) 필요
+440,새우완자탕,draft,soup,korean,50.2,,,,,,114.5,13.4,754.5,0.3,27.1,0.2,,4,4,568,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +754% 차이: 사유 메모(review_note) 필요
+441,아삭,draft,side,korean,600.5,,,,,,874,96.5,805.7,2,222.1,0.3,,5,3,569,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +806% 차이: 사유 메모(review_note) 필요
+442,연어비트 절임샐러드,draft,main,korean,320.3,,,,,,345.1,327.9,5.2,36.5,16.7,15.7,,6,4,570,foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+443,가지나물냉국,draft,main,korean,160.1,,,,,,68.1,28.7,137.3,7,8.4,0.5,"soybean,wheat",9,3,678,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +137% 차이: 사유 메모(review_note) 필요
+444,수삼매운닭찜,draft,side,korean,274.7,,,,,,115.1,320.6,-64.1,3.1,27.1,0.4,soybean,13,6,679,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -64% 차이: 사유 메모(review_note) 필요
+445,수박즙돼지목심구이,draft,side,korean,97.2,,,,목살,,255.8,229,11.7,14.7,14.2,14.7,"pork,soybean,wheat",8,0,680,portion_min·portion_max 없음
+446,별미병어조림,draft,main,korean,259.7,,,,,,119.3,174,-31.4,12.6,10.6,3,"soybean,wheat",16,3,681,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+447,비름나물겉절이,draft,side,korean,30.2,,,,,,17.2,29.4,-41.5,0.9,2.3,0.7,"soybean,wheat",8,3,682,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+448,깻잎단호박튀김,draft,side,korean,57,,,,,,99,124.7,-20.6,1.1,7.2,7.6,"soybean,walnut",5,2,683,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+449,냉머위들깨나물,draft,side,korean,90,,,,,,35,73.1,-52.1,2,2.8,2.1,"soybean,wheat",8,1,684,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -52% 차이: 사유 메모(review_note) 필요
+450,수박껍질풋고추볶음,draft,side,korean,75,,,,수박속껍질,,63.4,41.2,53.9,0.7,6.4,4.2,,5,0,685,portion_min·portion_max 없음; 식약처 열량과 +54% 차이: 사유 메모(review_note) 필요
+451,우무오미자냉화채,draft,snack,korean,210,,,,,,8.1,71.3,-88.6,0.2,1.3,0.3,,2,2,686,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -89% 차이: 사유 메모(review_note) 필요
+452,포도호두스무디,draft,snack,korean,20,,,,,,47.8,159.8,-70.1,1,2.5,3.9,walnut,2,4,688,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -70% 차이: 사유 메모(review_note) 필요
+453,전복영양밥과 부추양념장,draft,staple,korean,196.5,,,,,,390.9,387.2,1,12.5,77.2,3,"shellfish,soybean,wheat",12,3,689,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+454,근대쌈밥과 멸치견과류쌈장,draft,staple,korean,570,,,,,,403.8,407.3,-0.9,10.4,75.9,6,"peanut,pine_nut,soybean,walnut,wheat",17,6,690,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+455,장어조림,draft,main,korean,335,,,,깻잎장아찌,,521.1,190.1,174.1,33.6,20.7,33.3,"soybean,wheat",11,8,428,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +174% 차이: 사유 메모(review_note) 필요
+456,통삼겹스테이크,draft,one_dish,korean,429,,,,등삼겹,,565.9,472.2,19.8,9.7,74.2,26.4,"milk,soybean",17,7,429,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+457,저염된장 삼치구이,draft,main,korean,130,,,,일본된장,,229.7,196.3,17,30.7,10.3,5.3,soybean,7,5,430,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+458,미역전복죽,draft,staple,korean,218,,,,,,510.5,247.9,105.9,17.5,58.9,22,shellfish,6,2,431,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +106% 차이: 사유 메모(review_note) 필요
+459,불고기미니볼,draft,side,korean,509,,,,다짐육,,2302.2,346,565.4,22,50,223,"beef,egg,soybean,wheat",17,6,432,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +565% 차이: 사유 메모(review_note) 필요
+460,치자연근물김치,draft,side,korean,362,,,,,,252.7,80.9,212.4,6.2,57,1.2,,10,5,433,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +212% 차이: 사유 메모(review_note) 필요
+461,훈제연어롤,draft,main,korean,240,,,,,,328.7,322.1,2,25.3,34.9,10.6,,10,4,434,foods와 연결 안 된 재료 4개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+462,크림닭,draft,main,korean,410.5,,,,닭가슴살,,590.4,435.5,35.6,47,31.2,30.1,"chicken,egg,milk,wheat",13,4,435,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+463,등심채소롤,draft,main,korean,330.4,,,,돼지등심,,560.7,531.8,5.4,43.4,55.3,17.9,"egg,milk,pork,wheat",11,4,436,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+464,유부완자탕,draft,soup,korean,500.6,,,,,,252.2,297.5,-15.2,23.3,23.7,8.1,"shrimp,soybean,wheat",13,1,437,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+465,미니밥버거,draft,staple,korean,360.2,,,,다짐육,,1115,530.9,110,30.7,128.1,52.3,"beef,egg,milk,soybean,tomato,wheat",14,4,438,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +110% 차이: 사유 메모(review_note) 필요
+466,파프리카볶음밥,draft,staple,korean,340,,,,,,375.3,309,21.5,19.6,33.6,18.6,"chicken,egg,milk,soybean,tomato,wheat",16,4,439,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+467,리코타치즈돈가스,draft,one_dish,korean,350.3,,,,,,450.8,476.4,-5.4,43,34.2,14.6,"egg,milk,pork,tomato,wheat",13,6,440,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+468,삼겹살부추찜,draft,side,korean,443,,,,삼겹살,,775.4,656.6,18.1,28.4,45,52,"pork,soybean,wheat",14,7,544,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+469,전복죽,draft,staple,korean,155,,,,,,453.7,225.9,100.8,19.7,44.3,21,"pine_nut,shellfish,shrimp,soybean,wheat",7,2,545,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +101% 차이: 사유 메모(review_note) 필요
+470,오징어토마토초무침,draft,main,korean,335.3,,,,,,236.3,155.7,51.8,23.9,22.7,5,"soybean,squid,tomato,wheat",14,3,546,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +52% 차이: 사유 메모(review_note) 필요
+471,들깨칼국수,draft,one_dish,korean,320.2,,,,,,646,255.6,152.7,27.1,94.6,17.3,"egg,shrimp,wheat",13,2,547,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +153% 차이: 사유 메모(review_note) 필요
+472,소고기채소불고기,draft,side,korean,180,,,,,,469.6,381.7,23,20.7,10.4,37.4,"beef,soybean,wheat",13,4,548,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+473,숙주라면,draft,one_dish,korean,310,,,,,,639.6,342.8,86.6,28.9,82.2,21.8,"egg,shellfish,shrimp,wheat",14,4,549,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +87% 차이: 사유 메모(review_note) 필요
+474,곤약냉면,draft,one_dish,korean,255.2,,,,,,151.2,91.7,64.9,4.8,29.8,2.6,egg,12,5,550,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +65% 차이: 사유 메모(review_note) 필요
+475,과일갈비찜,draft,side,korean,377,,,,,,572.4,669.2,-14.5,32,37.4,32,"pork,soybean,wheat",18,3,551,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+476,토마토소스닭갈비,draft,side,korean,190,,,,,,165.6,338.6,-51.1,5.5,35,1.6,"soybean,tomato,wheat",10,6,552,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -51% 차이: 사유 메모(review_note) 필요
+477,골뱅이과일무침,draft,side,korean,282,,,,골뱅이,,348.5,225.3,54.7,6.9,66.5,8.7,"peach,soybean,wheat",20,6,553,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +55% 차이: 사유 메모(review_note) 필요
+478,두유 마 떡갈비,draft,side,korean,715.2,,,,,,1350.9,429,214.9,56.1,140.8,60.2,"beef,pork,soybean,tomato,wheat",17,2,588,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +215% 차이: 사유 메모(review_note) 필요
+479,떡갈비와 미니잡곡밥,draft,staple,korean,715.2,,,,떡볶이떡,,1350.9,357.4,278,56.1,140.8,60.2,"beef,pork,soybean,tomato,wheat",17,2,589,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +278% 차이: 사유 메모(review_note) 필요
+480,리코타소스 연어샐러드,draft,main,korean,490.3,,,,,,365.3,280.7,30.1,30.4,22.1,18.1,"milk,tomato",7,3,590,foods와 연결 안 된 재료 3개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +30% 차이: 사유 메모(review_note) 필요
+481,망고무스케이크와 마카롱,draft,snack,korean,190.2,,,,,,667.2,487.3,36.9,9.8,67.7,41.4,milk,7,4,591,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +37% 차이: 사유 메모(review_note) 필요
+482,망고자몽드레싱 해산물전체,draft,side,korean,225.1,,,,방울토마토,,281.1,163.5,71.9,3.9,25.1,19.1,milk,8,7,592,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +72% 차이: 사유 메모(review_note) 필요
+483,머쉬룸 닭스테이크,draft,one_dish,korean,70.3,,,,,,89.5,196.8,-54.5,1,3.7,8.3,milk,6,7,593,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -54% 차이: 사유 메모(review_note) 필요
+484,미역소스와 타르타르,draft,one_dish,korean,460,,,,,,401.8,202.3,98.6,12.7,24.1,28.7,"milk,soybean,tomato",7,6,594,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +99% 차이: 사유 메모(review_note) 필요
+485,발사믹소스를 곁들인 오리스테이크,draft,one_dish,korean,310.2,,,,오리가슴살,,206.4,307.5,-32.9,27.6,15,3.9,tomato,7,5,595,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -33% 차이: 사유 메모(review_note) 필요
+486,방울토마토를 곁들인 너비아니구이와 쌈밥,draft,staple,korean,362,,,,방울토마토,,872.5,407.1,114.3,30.8,103,35.9,"beef,soybean,wheat",9,6,596,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +114% 차이: 사유 메모(review_note) 필요
+487,배차와 주악,draft,snack,korean,280,,,,,,909.3,246.8,268.4,10.8,220.9,1.6,wheat,5,5,597,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +268% 차이: 사유 메모(review_note) 필요
+488,배추관자카나페,draft,side,korean,60,,,,,,126.5,104.7,20.8,1.3,29.7,0.5,"soybean,wheat",5,5,598,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+489,버섯과 두부 비프웰링턴,draft,one_dish,korean,410.3,,,,안심,,1006.1,451.6,122.8,36.1,94.3,52,"beef,milk,soybean,wheat",9,5,599,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +123% 차이: 사유 메모(review_note) 필요
+490,복분자소스를 곁들인 닭테린,draft,main,korean,520.2,,,,닭가슴살,,532.5,274.2,94.2,53.9,70.1,3.9,"chicken,tomato",10,3,600,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +94% 차이: 사유 메모(review_note) 필요
+491,관자버터구이,draft,side,korean,130,,,,,,290.2,202.3,43.5,2.2,21.8,22.5,"egg,milk",6,3,601,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +44% 차이: 사유 메모(review_note) 필요
+492,세 가지 미니 에피타이저,draft,main,korean,120,,,,,,214.8,230.2,-6.7,26.5,0,12.1,,1,7,602,foods와 연결 안 된 재료 7개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+493,식혜양갱과 수박증편,draft,snack,korean,340,,,,미숫가루,,1239.2,59.8,1972.2,27.1,242.7,20.7,"milk,pine_nut,wheat",7,5,603,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +1972% 차이: 사유 메모(review_note) 필요
+494,호박잎다슬기된장국,draft,soup,korean,,,,,,,,86.7,,,,,,0,0,691,재료 없음; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+495,양배추두부찜과 양파케첩소스,draft,side,korean,,,,,,,,165,,,,,,0,0,692,재료 없음; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+496,수박비빔국수와 수박고추장소스,draft,one_dish,korean,395.5,,,,수박속껍질,,75.3,468.7,-83.9,7.4,7,2,"egg,soybean",10,4,693,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+497,미숫가루 부추전,draft,side,korean,169.5,,,,미숫가루,,200.9,212.8,-5.6,9.1,37.4,1.5,"squid,wheat",10,1,694,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+498,애호박장떡말이밥,draft,staple,korean,257.7,,,,,,389.2,400,-2.7,9.4,80.3,2.5,"soybean,wheat",10,3,695,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+499,봄나물주먹밥,draft,staple,korean,125.2,,,,,,305.1,295.8,3.1,6.2,59.2,4.1,,9,2,696,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+500,달래두부김치무침,draft,side,korean,80.2,,,,,,72.2,59,22.4,4.5,6.1,3.4,soybean,11,1,698,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+501,딸기소스닭가슴살채소무침,draft,main,korean,143.5,,,,가슴살,,92.1,140.6,-34.5,12.8,6.1,2,"chicken,tomato,walnut",9,3,699,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -34% 차이: 사유 메모(review_note) 필요
+502,쑥호두달걀말이,draft,main,korean,59.3,,,,,,87.9,105.2,-16.4,7,1.8,5.5,"egg,walnut",6,1,700,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+503,시래기리조또,draft,staple,korean,234.7,,,,,,439.6,445.2,-1.3,8.5,63.4,15.5,"milk,soybean",6,4,701,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+504,생과일과가자미까나페,draft,snack,korean,139,,,,,,234.2,305.1,-23.2,8.6,27.1,10,"egg,wheat",6,3,703,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+505,꽃게살국,draft,soup,korean,326.5,,,,,,84.5,114,-25.9,12.8,4.8,0.8,"crab,soybean,tomato",8,1,704,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+506,우엉들깨무침,draft,side,korean,20,,,,,,31.5,22.3,41.3,1.1,4.7,1,"soybean,wheat",6,1,705,foods와 연결 안 된 재료 1개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 +41% 차이: 사유 메모(review_note) 필요
+507,새우두부만두,draft,main,korean,148.9,,,,,,241.2,397.5,-39.3,29.3,6.4,9.9,"shrimp,soybean,wheat",9,3,706,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -39% 차이: 사유 메모(review_note) 필요
+508,마마무스프,draft,one_dish,korean,290.2,,,,,,230.2,72.9,215.8,4.6,13.5,18.1,milk,10,1,455,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +216% 차이: 사유 메모(review_note) 필요
+509,단호박리조또,draft,staple,korean,350,,,,,,823.9,272.4,202.5,15.8,108.2,38.5,milk,10,3,456,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +202% 차이: 사유 메모(review_note) 필요
+510,토마토떡볶이,draft,side,korean,480,,,,떡볶이떡,,458.9,351,30.7,11.6,82,10.9,"milk,soybean,tomato,wheat",13,2,457,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +31% 차이: 사유 메모(review_note) 필요
+511,소고기채소볶음,draft,main,korean,260.6,,,,소등심,,329.7,503,-34.5,36,6.1,17.1,"pork,tomato",8,6,458,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -34% 차이: 사유 메모(review_note) 필요
+512,양송이크림볶음밥,draft,staple,korean,350.2,,,,,,479.2,346.1,38.5,17.9,48.9,22.6,"chicken,milk",11,2,459,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +38% 차이: 사유 메모(review_note) 필요
+513,해물우동볶음,draft,one_dish,korean,270,,,,,,318.5,369.1,-13.7,12.9,41.9,10.1,"milk,shellfish,shrimp,squid,wheat",10,4,460,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+514,단호박닭꼬치,draft,side,korean,200.4,,,,떡볶이떡,,198.6,441.5,-55,6,40.8,2,"milk,soybean,wheat",10,5,461,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -55% 차이: 사유 메모(review_note) 필요
+515,떡갈비콩나물밥,draft,staple,korean,347,,,,다짐육,,742.1,357.2,107.8,23.4,110.8,21.6,"beef,soybean,wheat",13,3,462,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +108% 차이: 사유 메모(review_note) 필요
+516,크림치즈떡볶이,draft,side,korean,340,,,,떡볶이떡,,544.9,333.2,63.5,15.1,63.9,25.3,"milk,wheat",8,2,463,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +64% 차이: 사유 메모(review_note) 필요
+517,목살스테이크,draft,one_dish,korean,67.4,,,,돼지목살,,108.4,545.1,-80.1,1.4,7.3,8.6,milk,8,7,464,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -80% 차이: 사유 메모(review_note) 필요
+518,치킨완자스프,draft,one_dish,korean,455.4,,,,,,638.3,236.7,169.7,26.8,34.5,43.9,"chicken,milk,wheat",14,2,465,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +170% 차이: 사유 메모(review_note) 필요
+519,돼지고기말이튀김,draft,side,korean,370.3,,,,돼지등심,,741,391.5,89.3,44.9,46.7,40.6,"egg,milk,pork,soybean,wheat",15,6,466,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +89% 차이: 사유 메모(review_note) 필요
+520,단호박피자,draft,one_dish,korean,310.2,,,,다짐육,,389,349.2,11.4,18.1,26.2,24.1,"beef,milk,pork",13,6,467,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+521,L..A갈비구이,draft,main,korean,338,,,,저염간장,,662.4,310.8,113.1,41.7,30.2,40.4,"pork,soybean,wheat",12,6,468,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +113% 차이: 사유 메모(review_note) 필요
+522,닭고기파스타,draft,one_dish,korean,435.2,,,,스파게티면,,577,374.4,54.1,21.4,85,17.7,"milk,shellfish,tomato,wheat",13,4,469,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +54% 차이: 사유 메모(review_note) 필요
+523,동글동글도넛,draft,side,korean,320.2,,,,순두부,,585.1,290.9,101.1,35.2,6.6,44.1,"beef,pork,soybean,tomato",8,3,619,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +101% 차이: 사유 메모(review_note) 필요
+524,된장크림소스 잡곡 오므라이스,draft,staple,korean,290.2,,,,,,635.7,363.4,74.9,15.4,93,22.5,"milk,soybean",13,7,620,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +75% 차이: 사유 메모(review_note) 필요
+525,두릅부추 소고기말이,draft,side,korean,280,,,,홍두깨살,,393.9,321.7,22.4,22.5,14.8,26.6,"beef,soybean,wheat",8,0,621,portion_min·portion_max 없음
+526,두부 비빔호박쌈,draft,one_dish,korean,340.3,,,,,,577.1,345.9,66.8,22.5,97.7,8.8,"soybean,wheat",8,5,622,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +67% 차이: 사유 메모(review_note) 필요
+527,두부곤약파스타,draft,one_dish,korean,410,,,,,,240.4,258.8,-7.1,16.5,28.4,7.6,"soybean,tomato,wheat",10,1,623,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+528,두유 라이크 파스타,draft,one_dish,korean,400,,,,,,548.8,530,3.5,22.5,93.7,9,"pork,soybean,wheat",5,5,624,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+529,라따뚜이,draft,side,korean,235,,,,,,47.7,75.5,-36.8,2.5,10.6,0.4,tomato,4,4,625,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+530,라이스페이퍼 야채롤,draft,side,korean,140,,,,,,197.8,229.2,-13.7,9.8,12.1,13.4,"peanut,pork,soybean",5,4,626,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+531,브로컬리 단호박스프와 완두콩퓨레,draft,one_dish,korean,390,,,,,,518.3,81.6,535.2,13.6,36.2,36.1,"milk,wheat",6,5,627,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +535% 차이: 사유 메모(review_note) 필요
+532,삼색샐러드와두부구이,draft,side,korean,310.1,,,,저염간장,,297,243.7,21.9,16.5,40.7,7.8,"soybean,wheat",9,6,628,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+533,새송이등갈비,draft,main,korean,330,,,,저염간장,,539.4,382.3,41.1,40.2,12.7,34.3,"pork,soybean,wheat",7,2,629,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +41% 차이: 사유 메모(review_note) 필요
+534,설렁탕쑥떡볶이,draft,soup,korean,290.2,,,,뼈갈비,,520.6,350,48.7,37.4,10.8,34.2,pork,5,4,630,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +49% 차이: 사유 메모(review_note) 필요
+535,소안심 야채 호박잎쌈,draft,side,korean,340.2,,,,안심,,556.8,173.5,220.9,25.9,31.7,34.8,"beef,soybean,wheat",10,2,631,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +221% 차이: 사유 메모(review_note) 필요
+536,양배추 고기말이,draft,main,korean,260.2,,,,등심,,220.8,162.9,35.5,16.6,14,11.2,"pork,soybean",7,1,632,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+537,양배추 쌈말이,draft,main,korean,330,,,,,,316.8,125.8,151.8,22.4,17.7,17.3,"pork,soybean,wheat",8,3,633,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +152% 차이: 사유 메모(review_note) 필요
+538,연어샐러드,draft,main,korean,180,,,,발사믹소스,,274.8,274.8,0,34,0.9,15.3,,3,3,634,foods와 연결 안 된 재료 3개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+539,오렌지 드레싱 타다키 부추샐러드,draft,side,korean,210.2,,,,,,399.3,280.7,42.3,19.9,5.3,31.7,beef,6,3,635,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +42% 차이: 사유 메모(review_note) 필요
+540,마감자전,draft,side,korean,92.5,,,,,,53.2,165.4,-67.8,1.8,11.2,0.4,"soybean,wheat",7,1,708,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -68% 차이: 사유 메모(review_note) 필요
+541,배추토란국,draft,soup,korean,252.9,,,,양지,,67.6,77.7,-13,2.5,11,1.6,soybean,7,1,709,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+542,갈치고추장구이,draft,main,korean,70.9,,,,,,97.6,132.8,-26.5,10.1,4.5,4.1,"soybean,wheat",11,1,711,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+543,단호박푸딩,draft,snack,korean,172.5,,,,,,166.5,143.4,16.1,6.4,16.7,8.6,"egg,milk",4,0,712,portion_min·portion_max 없음
+544,고등어된장구이,draft,side,korean,66.3,,,,,,168.6,193.8,-13,10.2,0.8,13.1,"egg,mackerel,soybean",8,3,713,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+545,낙지브로콜리볶음,draft,main,korean,195.5,,,,방울토마토,,136.7,92,48.6,13.8,11.5,3.6,"tomato,wheat",8,0,715,portion_min·portion_max 없음; 식약처 열량과 +49% 차이: 사유 메모(review_note) 필요
+546,주꾸미돌나물무침,draft,main,korean,114.5,,,,돌나물,,51.7,69.6,-25.7,6.6,4.8,0.9,,12,3,717,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+547,사과소스폭찹,draft,main,korean,242.2,,,,등심,,167.2,184.2,-9.2,14.9,11.2,7.1,"milk,pork,tomato",11,1,718,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+548,건도토리묵버섯들깨국,draft,soup,korean,352,,,,,,24.4,89.1,-72.6,1.4,5.3,0.1,"soybean,wheat",10,4,719,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -73% 차이: 사유 메모(review_note) 필요
+549,무대하무침,draft,main,korean,83.2,,,,,,76.9,71.2,8,7.4,5.3,2.6,"shrimp,soybean,wheat",9,0,720,portion_min·portion_max 없음
+550,간편조기찜,draft,main,korean,212.8,,,,,,94.4,124.8,-24.4,13.3,3.3,3,"soybean,wheat",11,2,721,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+551,표고버섯쇠고기찜,draft,main,korean,63.2,,,,등심,,62.1,78.7,-21.1,6.4,7.1,2,"pork,soybean,wheat",9,0,722,portion_min·portion_max 없음
+552,참나물돼지고기샐러드,draft,main,korean,131.5,,,,사태,,145.1,213.3,-32,13.5,8.8,6,"pork,soybean,wheat",14,2,723,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+553,연근배추홍시샐러드,draft,side,korean,121.8,,,,,,94.8,171.5,-44.7,2.3,14.2,3.7,"peanut,soybean,walnut",10,2,724,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -45% 차이: 사유 메모(review_note) 필요
+554,열무곤약국수,draft,one_dish,korean,338,,,,,,141.4,62.2,127.3,9.9,13.6,6.5,egg,7,2,370,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +127% 차이: 사유 메모(review_note) 필요
+555,장어구이,draft,main,korean,550,,,,,,593.1,186.1,218.7,52.2,27,29.2,"milk,soybean,wheat",8,7,371,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +219% 차이: 사유 메모(review_note) 필요
+556,안심스테이크,draft,side,korean,572,,,,안심,,792.9,238.6,232.3,46.6,52.8,45.5,"milk,pork,walnut",12,5,372,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +232% 차이: 사유 메모(review_note) 필요
+557,로제파스타,draft,one_dish,korean,287,,,,,,78,282.6,-72.4,3.9,17.3,0.4,tomato,9,7,373,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -72% 차이: 사유 메모(review_note) 필요
+558,가지라따뚜이,draft,side,korean,681,,,,,,155.5,68.6,126.7,7,36.5,0.6,,6,3,374,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +127% 차이: 사유 메모(review_note) 필요
+559,쪽갈비구이,draft,side,korean,573,,,,등갈비,,1215.5,306.8,296.2,73.2,18.2,89.7,"egg,pork,tomato",11,7,375,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +296% 차이: 사유 메모(review_note) 필요
+560,베이컨밀푀유,draft,soup,korean,440,,,,,,293.4,155.6,88.6,18.6,18.1,16.3,"pork,soybean,wheat",7,13,376,foods와 연결 안 된 재료 13개; portion_min·portion_max 없음; 식약처 열량과 +89% 차이: 사유 메모(review_note) 필요
+561,실곤약냉파스타,draft,one_dish,korean,395,,,,,,257.6,117.8,118.7,27.3,14.9,11,"pine_nut,shrimp,tomato",7,4,377,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +119% 차이: 사유 메모(review_note) 필요
+562,명란프리타타,draft,side,korean,425,,,,,,576.4,187.1,208.1,34.1,10.9,42.7,"egg,milk,tomato",5,2,378,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +208% 차이: 사유 메모(review_note) 필요
+563,양송이구이,draft,main,korean,118,,,,,,131.9,162.2,-18.7,9.4,11.1,5.6,"egg,wheat",8,4,379,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+564,함초김치,draft,side,korean,275,,,,,,126.2,49.1,157,3.3,29.7,0.3,"soybean,wheat",7,6,380,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +157% 차이: 사유 메모(review_note) 필요
+565,연어스테이크,draft,one_dish,korean,431,,,,,,740.8,487.8,51.9,42.9,35,47.5,"chicken,milk,soybean,walnut",11,7,381,foods와 연결 안 된 재료 7개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +52% 차이: 사유 메모(review_note) 필요
+566,웰빙꼬치,draft,main,korean,960,,,,닭가슴살,,1130,125.5,800.4,105.2,85.8,40.2,"chicken,milk,shellfish,shrimp,tomato",14,5,382,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +800% 차이: 사유 메모(review_note) 필요
+567,매운닭날개구이,draft,side,korean,402,,,,닭날개,,454.1,285,59.3,24.7,36.9,23.8,"chicken,milk,tomato",11,3,383,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +59% 차이: 사유 메모(review_note) 필요
+568,웰빙카레죽,draft,main,korean,740,,,,닭가슴살,,957.4,210.4,355,64.4,120.4,25.2,"chicken,milk,shrimp,tomato",9,1,384,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +355% 차이: 사유 메모(review_note) 필요
+569,닭가슴살 두부선,draft,main,korean,90,,,,닭가슴살,,205.8,94.34,118.1,23.6,7.3,8.6,"chicken,milk,soybean",10,2,2963,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +118% 차이: 사유 메모(review_note) 필요
+570,단호박 마전,draft,side,korean,65,,,,단호박,,67.9,122.34,-44.5,1.7,15.5,0.6,wheat,5,2,2964,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -44% 차이: 사유 메모(review_note) 필요
+571,완두콩과 당근을 넣은 감자요거트 샐러드,draft,,korean,55,,,,,,64.6,44.3,45.8,2.5,12.4,0.7,milk,4,1,3010,slot_role 없음; foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +46% 차이: 사유 메모(review_note) 필요
+572,무오색쌈,draft,main,korean,30,,,,,,10.1,19.1,-47.1,0.7,1.5,0.3,"egg,soybean,wheat",13,3,3098,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -47% 차이: 사유 메모(review_note) 필요
+573,흑마늘견과류조림,draft,side,korean,41,,,,,,110.8,179.2,-38.2,4.1,7.1,7.9,"peanut,soybean,walnut,wheat",8,5,3099,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -38% 차이: 사유 메모(review_note) 필요
+574,고구마 찰 빵,draft,,korean,100,,,,,,665.3,241,176.1,1,84.4,34.5,"milk,soybean",8,5,3198,slot_role 없음; foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +176% 차이: 사유 메모(review_note) 필요
+575,브로콜리견과류복음,draft,side,korean,55,,,,브로콜리,,96.9,131.3,-26.2,2.2,4.5,8.4,milk,3,2,2965,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+576,유린기,draft,side,korean,105,,,,닭다리살,,67.2,173.3,-61.2,1.1,8.8,3.3,"soybean,wheat",15,6,3014,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -61% 차이: 사유 메모(review_note) 필요
+577,단호박 호밀빵,draft,,korean,100,,,,,,911.1,271,236.2,30.4,188.2,9.3,wheat,6,4,3189,slot_role 없음; foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +236% 차이: 사유 메모(review_note) 필요
+578,미숫가루 스콘,draft,,korean,100,,,,,,850.4,376,126.2,21.8,62.3,57.1,"egg,milk,walnut",6,4,3193,slot_role 없음; foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +126% 차이: 사유 메모(review_note) 필요
+579,고구마 공갈빵,draft,,korean,100,,,,,,87.9,277,-68.3,0.7,1,9,milk,4,3,3199,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -68% 차이: 사유 메모(review_note) 필요
+580,검은콩 크림빵,draft,,korean,100,,,,,,786.1,233,237.4,25,56.8,51,"egg,milk,walnut,wheat",8,5,3200,slot_role 없음; foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +237% 차이: 사유 메모(review_note) 필요
+581,오이 소르베,draft,snack,korean,167.6,,,,,,17.1,65.4,-73.9,1.3,3.9,0.1,,3,4,3229,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -74% 차이: 사유 메모(review_note) 필요
+582,리코타치즈 카프레제,draft,snack,korean,150,,,,,,375,222.7,68.4,12.6,26.5,24.4,"milk,tomato",6,3,3237,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +68% 차이: 사유 메모(review_note) 필요
+583,연두부 카프레제,draft,snack,korean,310,,,,,,720.6,309.3,133,24,13,63.1,"milk,soybean,tomato,wheat",9,1,3238,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +133% 차이: 사유 메모(review_note) 필요
+584,연두부 토마토,draft,one_dish,korean,155,,,,,,156.5,110.1,42.1,4.7,28.6,3.9,"milk,soybean,tomato",5,4,3239,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +42% 차이: 사유 메모(review_note) 필요
+585,들깨삼겹살과 참외쌈장,draft,side,korean,211.7,,,,,,754.5,491.8,53.4,28.6,2.2,66.7,pork,2,17,3261,foods와 연결 안 된 재료 17개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+586,돼지고기 포두부 파스타,draft,,korean,230.8,,,,,,1130,459.4,146,88.4,6,78,"pork,soybean",2,12,3264,slot_role 없음; foods와 연결 안 된 재료 12개; portion_min·portion_max 없음; 식약처 열량과 +146% 차이: 사유 메모(review_note) 필요
+587,단호박 양파잼 샌드위치,draft,,korean,181.6,,,,,,,287,,,,,,0,13,3296,slot_role 없음; 재료 없음; foods와 연결 안 된 재료 13개; portion_min·portion_max 없음; 계산 열량 없음
+588,시금치크림치즈 빵,draft,,korean,100,,,,,,831.5,303,174.4,30.9,60,55.8,"egg,wheat",10,8,3201,slot_role 없음; foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +174% 차이: 사유 메모(review_note) 필요
+589,무말랭이김치,draft,side,korean,35,,,,무말랭이,,137.2,10.86,1163.4,1.5,34.1,0.1,,7,1,2966,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +1163% 차이: 사유 메모(review_note) 필요
+590,코울슬로샐러드,draft,side,korean,50,,,,양배추,,49.9,44.1,13.2,0.6,4.3,3.6,egg,7,2,3015,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+591,마들깨미역국,draft,soup,korean,318,,,,,,48.7,161.9,-69.9,1.7,5.7,2.6,,6,2,3062,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -70% 차이: 사유 메모(review_note) 필요
+592,바지락맑은국,draft,soup,korean,150,,,,,,62.7,9.9,533.3,8.3,5.3,0.8,shellfish,9,0,3064,portion_min·portion_max 없음; 식약처 열량과 +533% 차이: 사유 메모(review_note) 필요
+593,통배추 겉절이,draft,side,korean,35,,,,,,18.9,22,-14.1,0.8,2,1.1,,8,3,3158,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+594,포니언 스프,draft,one_dish,korean,200,,,,,,140.1,187.8,-25.4,3.3,20.4,5.4,milk,6,2,3240,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -25% 차이: 사유 메모(review_note) 필요
+595,가지 탕수육,draft,one_dish,korean,164.5,,,,,,1382.3,297.2,365.1,24.2,59.4,116,"pork,soybean,wheat",11,2,3246,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +365% 차이: 사유 메모(review_note) 필요
+596,토마토소스 애호박냉파스타,draft,,korean,243.3,,,,,,,121.7,,,,,,0,15,3293,slot_role 없음; 재료 없음; foods와 연결 안 된 재료 15개; portion_min·portion_max 없음; 계산 열량 없음
+597,새우채소 김치롤,draft,side,korean,229.2,,,,,,,121.1,,,,,,0,9,3299,재료 없음; foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 계산 열량 없음
+598,떡순이 두부쌈,draft,one_dish,korean,323,,,,"삼삼한,밥상,밥상12권,나트륨당류저감요리책자,마이나슈",,993.1,517,92.1,40.4,84.8,53.2,"beef,soybean",9,4,3459,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +92% 차이: 사유 메모(review_note) 필요
+599,두부샐러드 메밀김밥,draft,one_dish,korean,336,,,,,,1294.1,423.9,205.3,76.1,136.6,47.6,"buckwheat,pork,soybean,wheat",11,6,3467,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +205% 차이: 사유 메모(review_note) 필요
+600,토마토채소스프와 연어소바찜,draft,one_dish,korean,329,,,,,,518.3,260,99.3,36,66.6,13.3,"buckwheat,tomato,wheat",9,2,3243,foods와 연결 안 된 재료 2개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +99% 차이: 사유 메모(review_note) 필요
+601,참나물무말이 물김치,draft,side,korean,103.3,,,,,,57.3,34.4,66.6,0.7,14,0.1,,6,6,3241,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +67% 차이: 사유 메모(review_note) 필요
+602,소고기 무국,draft,soup,korean,287,,,,소고기,,55,46.5,18.3,3.2,1.9,3.7,"beef,soybean,wheat",6,1,2967,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+603,매운락교무침,draft,side,korean,70,,,,락교,,4.2,46.9,-91,0.1,0.6,0.2,,6,1,3016,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -91% 차이: 사유 메모(review_note) 필요
+604,채소초밥,draft,one_dish,korean,280,,,,,,314.3,393.26,-20.1,6.9,68.9,1.3,,14,8,3017,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+605,꽃게바지락찌개,draft,soup,korean,301,,,,,,25.1,23.2,8.2,3,2.5,0.3,"crab,shellfish,soybean,wheat",14,5,3058,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+606,새뱅이찌개,draft,soup,korean,200,,,,,,110.1,74.9,47,3.7,23.2,0.7,"soybean,wheat",14,1,3066,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +47% 차이: 사유 메모(review_note) 필요
+607,황태미역국,draft,soup,korean,240,,,,,,14.4,46,-68.7,0.7,1.2,1,"soybean,wheat",8,3,3071,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -69% 차이: 사유 메모(review_note) 필요
+608,매실입은가지닭볶음탕,draft,main,korean,153,,,,,,137.9,211.4,-34.8,24.9,2.8,2.5,"chicken,soybean,wheat",8,4,3081,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+609,홍시잼 식빵,draft,,korean,100,,,,,,696.6,239,191.5,14.2,12.8,63.7,"egg,milk",5,4,3184,slot_role 없음; foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +192% 차이: 사유 메모(review_note) 필요
+610,콩가루 소보로,draft,,korean,100,,,,,,2025.9,279,626.1,29.4,291.9,83.3,"milk,wheat",9,8,3203,slot_role 없음; foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +626% 차이: 사유 메모(review_note) 필요
+611,곤약 가스,draft,one_dish,korean,310,,,,,,1442.4,449.8,220.7,61.8,94,103.7,"peanut,soybean,tomato,wheat",13,3,3215,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +221% 차이: 사유 메모(review_note) 필요
+612,두부크림 관자뇨키,draft,one_dish,korean,234,,,,,,333.2,267.6,24.5,42.2,11.5,12,"shellfish,soybean",3,9,3260,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음
+613,토마토 해물누룽지탕,draft,soup,korean,400,,,,,,737.4,238.9,208.7,50.5,81.4,22.8,"pork,shellfish,shrimp,soybean,squid,tomato,wheat",21,8,3462,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +209% 차이: 사유 메모(review_note) 필요
+614,"삼색나물, 토마토양념장",draft,side,korean,42,,,,,,176.3,35.96,390.3,3.8,29.4,5.8,"soybean,tomato,wheat",11,0,2968,portion_min·portion_max 없음; 식약처 열량과 +390% 차이: 사유 메모(review_note) 필요
+615,삼색 브레드 스틱,draft,,korean,100,,,,,,370.2,315,17.5,2,11,35.8,milk,7,3,3204,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+616,양배추말이 김치,draft,main,korean,104,,,,,,19.8,33.2,-40.4,1.6,4.1,0.1,,3,5,3242,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+617,단호박 양고기볶음,draft,main,korean,271.9,,,,,,512.5,244.3,109.8,47,0.2,38.2,,1,10,3262,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 +110% 차이: 사유 메모(review_note) 필요
+618,채소 프리타타,draft,side,korean,293,,,,,,1324.9,467.2,183.6,56.5,17.7,111.6,"beef,egg,milk",13,6,3463,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +184% 차이: 사유 메모(review_note) 필요
+619,고등어 라따뚜이 파스타,draft,one_dish,korean,403,,,,,,1071.7,420.7,154.7,66.5,39.9,73.3,"mackerel,soybean,tomato",14,5,3468,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +155% 차이: 사유 메모(review_note) 필요
+620,과카몰리 갈치구이,draft,side,korean,66,,,,,,194.7,73.8,163.8,1.9,9.4,17.3,tomato,9,3,3574,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +164% 차이: 사유 메모(review_note) 필요
+621,초코치즈크림케이크,draft,snack,korean,80,,,,,,1005.1,219.8,357.3,48.9,86.4,52.1,"egg,milk,peanut,soybean",8,7,3691,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +357% 차이: 사유 메모(review_note) 필요
+622,애호박전 멘보샤와 콩국뇨끼,draft,one_dish,korean,428,,,,,,2724.5,368.3,639.8,46.6,215.4,185.5,"shrimp,soybean,tomato,wheat",13,3,3763,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +640% 차이: 사유 메모(review_note) 필요
+623,배추겉절이,draft,side,korean,33,,,,,,154.2,2,7610,8.2,26.3,3.6,shrimp,12,6,3579,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +7610% 차이: 사유 메모(review_note) 필요
+624,홍시에이드,draft,snack,korean,101,,,,,,9,42.14,-78.6,0.1,2.4,0,,1,3,2971,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -79% 차이: 사유 메모(review_note) 필요
+625,낙지묵은지콩나물국,draft,soup,korean,300,,,,,,96.2,71.7,34.2,12.3,8.3,1.3,"soybean,wheat",9,4,3060,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +34% 차이: 사유 메모(review_note) 필요
+626,자색고구마 버터크림 빵,draft,,korean,100,,,,,,2706.7,929,191.4,26.7,357.9,133.6,"egg,milk",13,9,3202,slot_role 없음; foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 +191% 차이: 사유 메모(review_note) 필요
+627,치아바타 피자빵,draft,,korean,100,,,,,,290.1,237,22.4,5.7,49.4,11.5,tomato,10,2,3205,slot_role 없음; foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+628,코코넛워터 토마토카레,draft,one_dish,korean,457,,,,,,793.4,583.9,35.9,41.9,82,31.4,"chicken,milk,tomato",13,6,3209,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+629,치즈 단호박,draft,one_dish,korean,340,,,,,,543.8,379.3,43.4,16.7,109.6,11.5,milk,2,8,3244,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +43% 차이: 사유 메모(review_note) 필요
+630,강황 투움바 파스타,draft,,korean,297.3,,,,,,31.5,392.5,-92,1.2,7.1,0.2,,2,18,3263,slot_role 없음; foods와 연결 안 된 재료 18개; portion_min·portion_max 없음; 식약처 열량과 -92% 차이: 사유 메모(review_note) 필요
+631,깻잎 쌈두부 라자냐,draft,side,korean,300,,,,,,1429,601.9,137.4,77.2,37.5,106.4,"beef,milk,soybean",16,7,3464,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +137% 차이: 사유 메모(review_note) 필요
+632,참깨가지말이밥,draft,staple,korean,350,,,,,,45.7,575.9,-92.1,2.1,9.4,0.5,"soybean,tomato,wheat",9,5,3568,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -92% 차이: 사유 메모(review_note) 필요
+633,쿠스쿠스 삼계롤,draft,one_dish,korean,390,,,,,,70,633.5,-89,2.4,15,0.6,,12,4,3764,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -89% 차이: 사유 메모(review_note) 필요
+634,청국장 또옥국수,draft,one_dish,korean,332,,,,,,1569,485,223.5,13,86.4,132.3,"soybean,wheat",11,6,3765,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +224% 차이: 사유 메모(review_note) 필요
+635,떠먹는 송편,draft,one_dish,korean,420,,,,,,1049.4,1082.2,-3,13.7,24.6,100.8,"milk,walnut",15,7,3768,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+636,고등어 묵말랭이 냉소바,draft,one_dish,korean,360,,,,,,189,176.1,7.3,10.8,6.6,12.8,"mackerel,soybean,wheat",11,6,3769,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+637,코다리 뿌리채소 들깨탕,draft,soup,korean,347,,,,코다리,,55,93.33,-41.1,2.6,12.9,0.2,,16,4,2972,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -41% 차이: 사유 메모(review_note) 필요
+638,찹쌀 흰살 생선찜,draft,one_dish,korean,155.5,,,,,,236.4,206.1,14.7,19.9,27.2,3.9,shrimp,10,6,3206,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+639,깻잎퓌레를 곁들인 삼치새우,draft,one_dish,korean,393,,,,,,2926.6,575.2,408.8,23.6,49.8,291.5,milk,13,7,3210,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +409% 차이: 사유 메모(review_note) 필요
+640,참나물페스토 파스타,draft,one_dish,korean,210,,,,,,409.2,462.2,-11.5,12.5,67,10.1,"pine_nut,wheat",7,1,3245,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+641,카레삼겹살 파니니,draft,,korean,308.7,,,,,,381,655.5,-41.9,14.7,1.8,33.4,pork,2,15,3265,slot_role 없음; foods와 연결 안 된 재료 15개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+642,어린잎채소 건두부말이,draft,,korean,89.9,,,,,,,233.8,,,,,,0,8,3282,slot_role 없음; 재료 없음; foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 계산 열량 없음
+643,해산물 완자볼을 곁들인 양장피 콩국수,draft,one_dish,korean,391,,,,,,6850.8,265.6,2479.4,26,15.9,740.6,"egg,shrimp,squid",11,8,3465,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +2479% 차이: 사유 메모(review_note) 필요
+644,토마토를 곁들인 마늘밥,draft,staple,korean,280,,,,,,587.4,427.8,37.3,8.7,77.8,25.8,,5,3,3569,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +37% 차이: 사유 메모(review_note) 필요
+645,고추장 가스파초 물쫄면,draft,one_dish,korean,530,,,,,,1020,652.6,56.3,26.5,117.7,48.1,"chicken,soybean,tomato,wheat",18,1,3770,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +56% 차이: 사유 메모(review_note) 필요
+646,낙전새 카레볶음밥,draft,staple,korean,300,,,,,,735.5,568.5,29.4,24.7,73.6,36.4,"shellfish,shrimp,soybean",13,2,3570,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +29% 차이: 사유 메모(review_note) 필요
+647,토마토 채소 계란찜,draft,side,korean,135,,,,계란,,191.4,181.76,5.3,11.3,3.5,14.3,"egg,milk,tomato",7,2,2973,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+648,배 깍두기,draft,side,korean,56,,,,배,,220.7,31.66,597.1,4.1,55.2,0.9,,5,0,3011,portion_min·portion_max 없음; 식약처 열량과 +597% 차이: 사유 메모(review_note) 필요
+649,바지락가자미완탕국,draft,soup,korean,372,,,,,,147.5,126.6,16.5,18.4,7.5,3.2,"shellfish,soybean",12,3,3063,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+650,저염보쌈김치,draft,side,korean,30,,,,,,11.4,9.97,14.3,0.6,2.2,0.2,pine_nut,16,10,3163,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음
+651,새우게살 파프리카롤,draft,one_dish,korean,103.3,,,,,,93.1,108.3,-14,9.3,3.5,4.6,shrimp,5,8,3207,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+652,콩국물소스를 곁들인 게살 냉채,draft,one_dish,korean,316,,,,,,267,231.6,15.3,13.3,22.5,14.1,"milk,soybean",9,2,3247,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+653,방아잎 닭고기말이,draft,side,korean,289.3,,,,,,,501.9,,,,,,0,22,3266,재료 없음; foods와 연결 안 된 재료 22개; portion_min·portion_max 없음; 계산 열량 없음
+654,새우 카레 빠에야,draft,staple,korean,233.2,,,,,,,366.9,,,,,,0,10,3278,재료 없음; foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 계산 열량 없음
+655,오징어 가라아게&칠리소스,draft,side,korean,200,,,,,,440.2,595.1,-26,24.4,56.9,12.1,"egg,squid,tomato,wheat",11,0,3367,portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+656,토마토 채소 가지롤,draft,side,korean,327,,,,,,735,414.6,77.3,18.9,48.6,57.1,"soybean,tomato",14,3,3466,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +77% 차이: 사유 메모(review_note) 필요
+657,곤드레야 순두부 아란치니,draft,one_dish,korean,410,,,,,,4101.9,733.9,458.9,53.9,259.6,310.7,"egg,pork,soybean,wheat",18,4,3771,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +459% 차이: 사유 메모(review_note) 필요
+658,토마토시금치 닭볶음탕,draft,side,korean,100,,,,,,45.7,90.1,-49.3,2.1,9.4,0.5,"soybean,tomato,wheat",9,6,3571,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -49% 차이: 사유 메모(review_note) 필요
+659,콜라비 깍두기,draft,side,korean,30,,,,콜라비,,34.2,14,144.3,1.7,7.2,0.4,,10,1,2976,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +144% 차이: 사유 메모(review_note) 필요
+660,비타 오이 물김치,draft,side,korean,55,,,,,,108.1,13.46,703.1,3,24.1,1.3,,10,0,2981,portion_min·portion_max 없음; 식약처 열량과 +703% 차이: 사유 메모(review_note) 필요
+661,감자미역국,draft,soup,korean,300,,,,,,41.1,35.4,16.1,1.3,7.2,1,"soybean,wheat",6,0,3065,portion_min·portion_max 없음
+662,청경채 김치,draft,side,korean,95,,,,,,32.5,53.7,-39.5,1.9,6.3,0.5,"soybean,wheat",8,3,3164,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+663,두부 새우볼,draft,one_dish,korean,170,,,,,,998,187.1,433.4,62.9,45.1,63.3,"milk,shrimp,soybean,wheat",12,4,3208,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +433% 차이: 사유 메모(review_note) 필요
+664,소고기육전과 전복내장소스,draft,one_dish,korean,106.6,,,,,,287.2,341.6,-15.9,11.9,19,17.7,"egg,shrimp,soybean,wheat",12,5,3248,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+665,라이스페이퍼 수제소시지,draft,main,korean,241.5,,,,,,1416,542.8,160.9,106.6,0,102.4,pork,1,12,3267,foods와 연결 안 된 재료 12개; portion_min·portion_max 없음; 식약처 열량과 +161% 차이: 사유 메모(review_note) 필요
+666,치즈토마토 가지구이,draft,one_dish,korean,147.8,,,,,,472,263.6,79.1,35.5,0,34.1,pork,1,10,3277,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 +79% 차이: 사유 메모(review_note) 필요
+667,묵은지 밀푀유나베,draft,soup,korean,178.6,,,,,,512,115.5,343.3,31.7,0.7,40,"beef,soybean",3,4,3288,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +343% 차이: 사유 메모(review_note) 필요
+668,생선까스&타르타르소스,draft,side,korean,130,,,,생선,,199,277.3,-28.2,8.8,19.7,9.5,"egg,wheat",12,5,3363,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -28% 차이: 사유 메모(review_note) 필요
+669,미옹 카레,draft,side,korean,250,,,,,,383.7,298.6,28.5,9.4,68.1,10.4,,5,5,3469,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +28% 차이: 사유 메모(review_note) 필요
+670,녹담밥,draft,one_dish,korean,490,,,,,,864.9,498.3,73.6,50.7,83.5,34.4,"egg,soybean,wheat",18,5,3772,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +74% 차이: 사유 메모(review_note) 필요
+671,곤약 감자조림,draft,side,korean,61,,,,,,126.2,37.8,233.9,2.6,24.3,3.2,"soybean,wheat",10,1,2978,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +234% 차이: 사유 메모(review_note) 필요
+672,배추된장국,draft,soup,korean,300,,,,,,48.5,44.9,8,4.6,4,1.7,soybean,10,3,3067,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+673,한우굴라쉬,draft,soup,korean,300,,,,,,98.6,86.7,13.7,5.1,6.1,6,"milk,pork,tomato,wheat",13,3,3070,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+674,요거트강화순무김치,draft,side,korean,45,,,,,,20,15.87,26,1,3.9,0.3,milk,7,0,3165,portion_min·portion_max 없음; 식약처 열량과 +26% 차이: 사유 메모(review_note) 필요
+675,크림카레소스를 곁들인 함초두부스테이크,draft,,korean,210,,,,,,642.4,289.9,121.6,40.4,33.1,38,"chicken,egg,milk,soybean,wheat",14,3,3211,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +122% 차이: 사유 메모(review_note) 필요
+676,레몬등갈비구이,draft,main,korean,100,,,,,,430.5,281.4,53,27.7,6.8,30.8,pork,8,5,3268,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+677,밀푀유 채소 웰링턴,draft,side,korean,225,,,,,,1563.5,216.4,622.5,56.8,53.9,123.6,"beef,milk,soybean,tomato,wheat",18,8,3470,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +622% 차이: 사유 메모(review_note) 필요
+678,참나물 매콤함박스테이크,draft,side,korean,67,,,,,,210.9,99.6,111.7,12,8.2,14.1,"chicken,soybean,wheat",10,5,3572,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +112% 차이: 사유 메모(review_note) 필요
+679,고추장카르네와 K-쌈밥,draft,one_dish,korean,417,,,,,,686,624.8,9.8,23.3,67.4,35,"beef,soybean,tomato",21,7,3773,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+680,오소부코,draft,one_dish,korean,522,,,,,,1473.7,1033.4,42.6,37,76.1,109.6,beef,12,6,3781,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +43% 차이: 사유 메모(review_note) 필요
+681,과일 먹은 닭탕수,draft,main,korean,64,,,,닭다리살,,783.8,104.12,652.8,72.8,107.5,5.1,chicken,10,2,2979,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +653% 차이: 사유 메모(review_note) 필요
+682,콜리플라워미역국,draft,soup,korean,322,,,,,,23.7,20.9,13.4,2.3,3.5,0.4,"shrimp,soybean,wheat",8,4,3068,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+683,구기자모듬장조림,draft,main,korean,45,,,,,,83.7,59.2,41.4,6.8,8.8,2.9,"egg,soybean,wheat",10,1,3080,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +41% 차이: 사유 메모(review_note) 필요
+684,오미자저염나박김치,draft,side,korean,76,,,,,,32.7,43.05,-24,0.3,8,0,,9,3,3166,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+685,메밀면 샐러드,draft,one_dish,korean,164,,,,,,565.3,201.5,180.5,28.2,68.5,18.7,"buckwheat,chicken,soybean,tomato,wheat",10,5,3212,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +180% 차이: 사유 메모(review_note) 필요
+686,치즈 두부 튀김,draft,one_dish,korean,180,,,,,,1456.5,355.4,309.8,25.1,61.3,122.8,"milk,soybean,walnut,wheat",7,1,3214,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +310% 차이: 사유 메모(review_note) 필요
+687,단호박 라타투이,draft,side,korean,267.1,,,,,,,235.4,,,,,,0,12,3269,재료 없음; foods와 연결 안 된 재료 12개; portion_min·portion_max 없음; 계산 열량 없음
+688,느타리버섯볶음,draft,side,korean,60,,,,버섯,,48.1,51.5,-6.6,1.1,4.4,3.5,"soybean,wheat",7,2,3364,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+689,오리들깨 겨자소스 초무침,draft,main,korean,100,,,,,,115.5,179.7,-35.7,19.1,2.3,2.8,,6,5,3573,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -36% 차이: 사유 메모(review_note) 필요
+690,닭고기 바비큐,draft,main,korean,163.2,,,,가슴살,,105.2,174.7,-39.8,15,10,0.9,"chicken,tomato",11,5,849,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+691,닭고기 편육,draft,side,korean,20.8,,,,,,43.1,262,-83.5,0.4,6.6,1.8,"soybean,wheat",6,4,851,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+692,돼지고기 찹쌀부침,draft,main,korean,103.9,,,,등심,,93.2,343.7,-72.9,12.1,5.3,2.3,"pork,soybean,wheat",11,4,852,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -73% 차이: 사유 메모(review_note) 필요
+693,등심 배구이,draft,main,korean,65.4,,,,등심,,89.2,97.2,-8.2,9.1,3.2,4.2,"pork,soybean,wheat",7,5,853,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+694,버섯소스를 곁들인 돼지 등심 스테이크,draft,one_dish,korean,231.1,,,,등심,,226.2,387.7,-41.7,26.3,7.3,10.9,"milk,pork,wheat",9,3,855,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+695,쇠고기 감자찜,draft,side,korean,135,,,,,,74.8,183.6,-59.3,1.8,14.5,1.3,"soybean,wheat",8,6,857,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -59% 차이: 사유 메모(review_note) 필요
+696,양송이버섯과 포도주스를 가미한 등심구이,draft,one_dish,korean,177.4,,,,등심,,122.1,182.5,-33.1,13.8,11.2,3.2,"pork,tomato",12,6,859,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -33% 차이: 사유 메모(review_note) 필요
+697,비타 오이 물김치,draft,side,korean,55,,,,,,108.1,13.46,703.1,3,24.1,1.3,,10,0,2980,portion_min·portion_max 없음; 식약처 열량과 +703% 차이: 사유 메모(review_note) 필요
+698,새우살토마토스튜,draft,soup,korean,300,,,,,,134.6,67.1,100.6,13.9,5.3,6.1,"milk,shrimp,tomato",10,4,3069,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +101% 차이: 사유 메모(review_note) 필요
+699,견과류문어떡갈비,draft,side,korean,161,,,,,,125.3,329,-61.9,2.5,4.8,11.1,"pine_nut,walnut,wheat",11,5,3072,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -62% 차이: 사유 메모(review_note) 필요
+700,배물김치,draft,side,korean,141,,,,,,31.2,27.93,11.7,0.3,8,0,,8,1,3167,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+701,성주참외동치미,draft,side,korean,201,,,,,,32.1,37.47,-14.3,0.6,7.7,0.1,,11,1,3168,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+702,애호박 순대,draft,one_dish,korean,165,,,,,,378.6,165.4,128.9,28.9,45.3,7.9,"beef,egg,shrimp,soybean,wheat",11,4,3213,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +129% 차이: 사유 메모(review_note) 필요
+703,버터치킨카레,draft,side,korean,327,,,,,,954,493.1,93.5,52,6.2,78.8,"chicken,milk",2,16,3270,foods와 연결 안 된 재료 16개; portion_min·portion_max 없음; 식약처 열량과 +94% 차이: 사유 메모(review_note) 필요
+704,소고기찜과 검은콩수제비,draft,one_dish,korean,342.4,,,,,,626,264.2,136.9,31.2,0,52.6,beef,1,25,3273,foods와 연결 안 된 재료 25개; portion_min·portion_max 없음; 식약처 열량과 +137% 차이: 사유 메모(review_note) 필요
+705,소고기 김말이,draft,side,korean,100,,,,,,972.2,255.8,280.1,25.7,33.5,82,"beef,soybean,wheat",11,2,3575,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +280% 차이: 사유 메모(review_note) 필요
+706,땅콩 밀푀유 샌드,draft,snack,korean,40,,,,,,1711.2,181.9,840.7,34.6,114.9,127.2,"milk,peanut,soybean,wheat",10,4,3683,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +841% 차이: 사유 메모(review_note) 필요
+707,케이준 스타일 닭고기 요리,draft,main,korean,112.5,,,,가슴살,,188.2,303,-37.9,23.1,2.2,9.1,chicken,6,8,861,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 -38% 차이: 사유 메모(review_note) 필요
+708,헝가리안 폭찹,draft,main,korean,163,,,,등심,,145.8,314.1,-53.6,23.5,0.8,4.6,pork,3,7,863,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -54% 차이: 사유 메모(review_note) 필요
+709,구운 닭고기 샐러드와 저나트륨 과일 드레싱,draft,main,korean,136.8,,,,가슴살,,103.5,246.5,-58,14.3,9.8,0.8,"chicken,tomato",9,4,865,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -58% 차이: 사유 메모(review_note) 필요
+710,돼지고기 수육 부추부침,draft,side,korean,113.6,,,,삼겹살,,233,202.4,15.1,6.8,20.1,13.5,"pork,soybean,wheat",16,4,867,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+711,쇠고기 채소볶음,draft,side,korean,63,,,,,,43.4,191,-77.3,2,3.8,3.3,"egg,soybean,wheat",12,6,868,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -77% 차이: 사유 메모(review_note) 필요
+712,낙지볶음면,draft,one_dish,korean,112.2,,,,,,50.8,154.6,-67.1,5.4,7.9,0.6,shellfish,12,4,869,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -67% 차이: 사유 메모(review_note) 필요
+713,지중해 소스를 곁들인 도미스테이크,draft,one_dish,korean,114.1,,,,,,222.5,290,-23.3,0.8,4.8,22.2,"tomato,wheat",8,7,871,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+714,해산물 샤브샤브,draft,soup,korean,92.4,,,,,,100.5,125,-19.6,8.8,2.8,5.7,"milk,shellfish,shrimp,soybean,squid,wheat",14,9,872,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음
+715,고등어구이,draft,main,korean,81,,,,,,205.2,279.9,-26.7,14.2,4.5,13.6,"mackerel,wheat",4,2,873,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -27% 차이: 사유 메모(review_note) 필요
+716,골뱅이무침,draft,side,korean,80.1,,,,골뱅이,,79.8,104,-23.3,1.3,14.9,2.1,"soybean,wheat",12,6,874,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+717,굴 두부 국,draft,soup,korean,143,,,,,,54.5,49.5,10.1,5.1,5.2,2.6,"shellfish,shrimp,soybean",8,3,875,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+718,과일퓨레수제함박스테이크,draft,side,korean,112,,,,,,117.5,166,-29.2,6.2,9.6,5.9,"egg,milk,pork,tomato,wheat",20,4,3073,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+719,달콤과일깍두기,draft,side,korean,40,,,,,,22.1,19.9,11.1,0.8,4.2,0.4,shrimp,8,2,3169,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+720,비트 단호박 파스타,draft,one_dish,korean,160,,,,,,1010,340.5,196.6,14.3,82.3,69.7,"milk,wheat",8,3,3216,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +197% 차이: 사유 메모(review_note) 필요
+721,해조비빔국수,draft,,korean,335.6,,,,,,641.3,106.2,503.9,13.9,136.2,1.8,wheat,2,11,3271,slot_role 없음; foods와 연결 안 된 재료 11개; portion_min·portion_max 없음; 식약처 열량과 +504% 차이: 사유 메모(review_note) 필요
+722,닭봉 로제스튜,draft,one_dish,korean,239.1,,,,,,156.2,379,-58.8,8.5,35,1.5,tomato,1,21,3276,foods와 연결 안 된 재료 21개; portion_min·portion_max 없음; 식약처 열량과 -59% 차이: 사유 메모(review_note) 필요
+723,수제새우소시지,draft,side,korean,151.5,,,,,,,266.5,,,,,,0,12,3280,재료 없음; foods와 연결 안 된 재료 12개; portion_min·portion_max 없음; 계산 열량 없음
+724,감태샐러드말이와 버섯말이깐풍,draft,side,korean,100,,,,,,390.2,125.2,211.7,2.2,9.1,39,"egg,shellfish,soybean,wheat",14,11,3576,foods와 연결 안 된 재료 11개; portion_min·portion_max 없음; 식약처 열량과 +212% 차이: 사유 메모(review_note) 필요
+725,금태찜,draft,side,korean,165.9,,,,금태,,43.3,73.8,-41.3,2.5,8.8,0.4,"soybean,wheat",12,5,876,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -41% 차이: 사유 메모(review_note) 필요
+726,김자반,draft,side,korean,30,,,,,,27.6,45.2,-38.9,1.3,6.1,0.1,"soybean,wheat",8,1,877,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -39% 차이: 사유 메모(review_note) 필요
+727,꽁치 양념구이,draft,side,korean,176.5,,,,,,249.6,234.4,6.5,15.1,26.8,8.5,"soybean,wheat",11,4,878,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+728,꽃게강정,draft,main,korean,145.4,,,,,,154.8,261,-40.7,20,10.4,2.3,"crab,soybean,tomato,wheat",11,4,879,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -41% 차이: 사유 메모(review_note) 필요
+729,낙지강회,draft,main,korean,56.5,,,,,,52.3,51.9,0.8,8.3,2.8,0.3,,6,4,880,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+730,낙지 잣소스 냉채,draft,main,korean,130.3,,,,,,82.2,226.7,-63.7,9.2,9.8,0.4,,6,3,881,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -64% 차이: 사유 메모(review_note) 필요
+731,두부 해산물 꼬치구이,draft,main,korean,131.2,,,,,,176,182.6,-3.6,11.9,4,12,"shellfish,soybean,tomato",5,3,882,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+732,마 두부 오징어전,draft,side,korean,133.6,,,,,,135.7,173.3,-21.7,7.4,8.3,8,"soybean,squid,wheat",9,4,883,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+733,멸치 찹쌀양념 튀김,draft,side,korean,24.3,,,,,,75.8,212.9,-64.4,0.8,6.7,5.2,"peanut,soybean,wheat",10,8,884,foods와 연결 안 된 재료 8개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -64% 차이: 사유 메모(review_note) 필요
+734,미역 물오징어 연두부 초회,draft,main,korean,57.2,,,,연두부,,36.9,48.3,-23.6,5.4,2.4,0.6,"soybean,squid,wheat",10,7,885,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+735,부추조개살 콩비지조림,draft,side,korean,8,,,,,,5.7,36,-84.2,0.1,1.4,0,,4,6,886,foods와 연결 안 된 재료 6개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+736,연어냉채,draft,main,korean,61.4,,,,,,92.8,129,-28.1,8.9,5.4,4.1,,9,6,888,foods와 연결 안 된 재료 6개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -28% 차이: 사유 메모(review_note) 필요
+737,오징어말이 케첩조림,draft,main,korean,197.6,,,,,,137.2,152.2,-9.9,18.4,3.6,4.2,"egg,squid,tomato,wheat",9,2,889,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+738,오징어보쌈과 저나트륨 된장소스,draft,main,korean,78.5,,,,,,43.2,46.2,-6.5,7.8,1.3,0.6,squid,10,1,890,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+739,칠리새우,draft,main,korean,86.2,,,,두반장,,261.1,192.6,35.6,20.1,17.3,11.7,"egg,shrimp,wheat",12,5,891,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+740,"연근샐러드, 흑임자소스",draft,side,korean,20,,,,연근,,178.3,28.76,520,2.1,17.8,11,"egg,milk",5,1,2984,foods와 연결 안 된 재료 1개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 +520% 차이: 사유 메모(review_note) 필요
+741,단호박함박스테이크,draft,side,korean,164,,,,,,249.3,323.8,-23,13.6,10.4,16.3,"beef,egg,milk,pork,soybean,wheat",12,1,3074,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+742,배깍두기,draft,side,korean,92,,,,,,67.5,65.06,3.8,1.3,15.5,0.9,,6,1,3170,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+743,닭고기 찰깨빵,draft,one_dish,korean,203,,,,,,165.5,500.6,-66.9,9.7,19.1,6.7,"milk,tomato",8,6,3217,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -67% 차이: 사유 메모(review_note) 필요
+744,레몬연어 파피요트,draft,one_dish,korean,310.2,,,,,,483.3,431.7,12,59.7,0,27.3,,1,14,3272,foods와 연결 안 된 재료 14개; 영양값이 비어 있는 재료 1개; portion_min·portion_max 없음
+745,떡꼬치구이,draft,,korean,70,,,,떡,,139.2,160.9,-13.5,2.3,22,4.7,"soybean,wheat",8,3,3365,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+746,부추 배무침,draft,side,korean,90,,,,,,76.8,32.1,139.3,4.2,11.1,2.6,"soybean,wheat",8,4,3577,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +139% 차이: 사유 메모(review_note) 필요
+747,아보카도 두부 샐러드,draft,main,korean,92.2,,,,,,53.9,246.2,-78.1,3.5,7.1,1.8,"soybean,wheat",6,4,895,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -78% 차이: 사유 메모(review_note) 필요
+748,과일 젤리,draft,snack,korean,30,,,,,,68.1,143.4,-52.5,0.2,17.5,0,,2,4,897,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -52% 차이: 사유 메모(review_note) 필요
+749,복숭아샤벳,draft,snack,korean,150.1,,,,,,73.8,92.8,-20.5,0.6,19.6,0.1,peach,2,2,900,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+750,과일 주스 조림,draft,snack,korean,180,,,,,,163.9,182,-9.9,1.3,41.8,0.4,peach,8,2,903,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+751,감자를 곁들인 야채스튜,draft,side,korean,129,,,,,,70.6,87,-18.9,2.2,11.1,2.4,"chicken,milk",8,9,907,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음
+752,김치 고구마밥,draft,staple,korean,101.5,,,,,,193.4,247.9,-22,3.5,38,2.5,"soybean,wheat",10,4,909,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+753,돈불고기 파인애플볶음,draft,side,korean,74,,,,,,365.2,113.18,222.7,22.5,13.3,23.5,"pork,soybean,wheat",11,0,2986,portion_min·portion_max 없음; 식약처 열량과 +223% 차이: 사유 메모(review_note) 필요
+754,비름나물 된장무침,draft,side,korean,105,,,,비름나물,,72.2,60.3,19.7,1.1,3.5,6.1,"egg,soybean,wheat",11,1,2994,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+755,소고기 들깨 알토란탕,draft,soup,korean,297,,,,양지,,80.2,146.42,-45.2,4.1,13.9,1.9,"beef,soybean,wheat",10,3,3001,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -45% 차이: 사유 메모(review_note) 필요
+756,과일삼겹살조림&파채무침,draft,main,korean,92,,,,,,174.5,205.5,-15.1,12.9,1.6,12.1,"pork,soybean,wheat",14,5,3078,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+757,곤약백김치말이,draft,side,korean,138,,,,,,6.6,46.99,-86,0.2,2.5,0,,4,4,3171,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -86% 차이: 사유 메모(review_note) 필요
+758,꽈리고추 닭강정,draft,side,korean,277.2,,,,,,33,566.2,-94.2,1.8,7.8,0.1,,1,15,3274,foods와 연결 안 된 재료 15개; portion_min·portion_max 없음; 식약처 열량과 -94% 차이: 사유 메모(review_note) 필요
+759,참치두부 주먹밥,draft,staple,korean,262.1,,,,,,529.6,299.7,76.7,32.8,60.4,16.1,soybean,2,7,3291,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +77% 차이: 사유 메모(review_note) 필요
+760,열무톳김치,draft,main,korean,50,,,,,,30.6,13.7,123.4,2.1,4.1,1.2,"soybean,wheat",6,3,3578,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +123% 차이: 사유 메모(review_note) 필요
+761,콩가루 쑥 다쿠아즈,draft,snack,korean,40,,,,,,864.4,152.8,465.7,4.5,84.7,57.1,"milk,wheat",4,7,3679,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +466% 차이: 사유 메모(review_note) 필요
+762,대구 크림스튜,draft,main,korean,70,,,,,,102.9,186,-44.7,10.8,0.7,5.8,"milk,peanut,shrimp,soybean",5,10,912,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 -45% 차이: 사유 메모(review_note) 필요
+763,대추죽,draft,one_dish,korean,80,,,,,,10.5,132,-92,0.1,2.8,0,,2,4,913,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -92% 차이: 사유 메모(review_note) 필요
+764,돼지고기 토마토 두부볶음,draft,side,korean,140,,,,목살,,194.3,157,23.8,9,12.4,11.8,"chicken,peanut,pork,soybean,tomato,wheat",7,6,914,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+765,멜론스프,draft,one_dish,korean,150,,,,,,51.4,86,-40.2,0.9,12.6,0.2,,5,6,915,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+766,미니버거,draft,one_dish,korean,23,,,,,,35.6,123,-71.1,1.4,4.3,1.4,"egg,tomato,wheat",6,10,916,foods와 연결 안 된 재료 10개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -71% 차이: 사유 메모(review_note) 필요
+767,바질 고구마 옥수수빵(플렌타),draft,snack,korean,53,,,,,,77.2,161,-52,3.1,11.5,2.2,milk,4,2,917,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -52% 차이: 사유 메모(review_note) 필요
+768,밥스틱,draft,staple,korean,15,,,,춘권피,,31.2,219.2,-85.8,1.5,3.3,1.3,milk,2,10,918,foods와 연결 안 된 재료 10개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -86% 차이: 사유 메모(review_note) 필요
+769,버섯 리조또,draft,staple,korean,266,,,,,,287.5,325,-11.5,7.6,55.7,2.9,"chicken,milk",4,8,919,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+770,버섯 참치 무른밥,draft,staple,korean,140,,,,참치살,,138.2,145,-4.7,2.6,25.1,2.8,,7,2,920,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+771,송이 미역국,draft,soup,korean,150,,,,송이버섯,,134.4,136,-1.2,2.6,25.1,2.4,,7,1,922,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+772,시금치 배 미음,draft,staple,korean,140,,,,,,32.7,137,-76.1,0.8,8.3,0.1,,4,1,923,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -76% 차이: 사유 메모(review_note) 필요
+773,어린이 스시,draft,staple,korean,164,,,,,,279.3,135,106.9,9.1,42.4,7,"egg,milk,shrimp",8,5,925,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +107% 차이: 사유 메모(review_note) 필요
+774,에멘탈 치즈 퐁듀,draft,snack,korean,84,,,,,,34.4,109,-68.4,1,7.3,0.4,"chicken,tomato",5,7,926,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -68% 차이: 사유 메모(review_note) 필요
+775,"두부구이, 버섯소스",draft,main,korean,65,,,,두부,,144,91.12,58,9.3,3.9,9.9,"soybean,wheat",5,2,2987,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +58% 차이: 사유 메모(review_note) 필요
+776,고구마 김치,draft,side,korean,62,,,,고구마,,59.5,95.86,-37.9,0.8,13.5,0.4,,6,2,2990,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -38% 차이: 사유 메모(review_note) 필요
+777,담양식떡갈비&야채쌈,draft,side,korean,144,,,,,,75.2,200.4,-62.5,3.8,9.4,2.7,"soybean,wheat",8,3,3076,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -62% 차이: 사유 메모(review_note) 필요
+778,단감피클,draft,side,korean,120,,,,,,134.6,148.51,-9.4,0.2,34.9,0.1,,4,0,3172,portion_min·portion_max 없음
+779,들깨 삼계면,draft,one_dish,korean,477,,,,,,705.2,448.5,57.2,29.1,93.7,22.6,"buckwheat,milk,wheat",4,11,3219,foods와 연결 안 된 재료 11개; portion_min·portion_max 없음; 식약처 열량과 +57% 차이: 사유 메모(review_note) 필요
+780,골뱅이무침과 삼겹살수육,draft,side,korean,227.6,,,,,,3348,504.8,563.2,125.1,0,299.8,pork,1,10,3275,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 +563% 차이: 사유 메모(review_note) 필요
+781,살레마이슈,draft,snack,korean,40,,,,,,189.8,73.8,157.2,10.6,27.8,5.1,"egg,soybean,tomato",10,4,3680,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +157% 차이: 사유 메모(review_note) 필요
+782,완두콩 스프,draft,one_dish,korean,215,,,,,,133,169,-21.3,8.5,15.9,3.7,"milk,pork",4,5,927,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+783,유부 만두찜,draft,main,korean,79,,,,가슴살,,101.2,114,-11.2,7.4,5.3,5.8,"chicken,soybean,wheat",11,5,928,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+784,펜네 파스타 샐러드,draft,side,korean,82,,,,펜네,,173.5,213,-18.5,5.8,33.8,1.9,"pine_nut,wheat",8,9,929,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음
+785,해산물 옥수수 오븐구이,draft,main,korean,106,,,,,,121.5,112,8.5,9.1,9.2,5.4,"egg,milk,pork,shellfish,shrimp,tomato",10,6,930,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+786,향향 볶음밥,draft,staple,korean,109,,,,,,106,104,1.9,5.7,19,0.5,chicken,7,2,931,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+787,흑임자 두부국,draft,soup,korean,155,,,,,,142.3,164,-13.2,5.1,24.7,2,soybean,3,2,932,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+788,과일 요구르트 샐러드,draft,side,korean,110,,,,,,52.9,77,-31.3,0.7,13.3,0.3,,4,3,934,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+789,단호박 스프,draft,one_dish,korean,195,,,,,,107.1,102,5,2.7,13.9,5,"chicken,milk",10,5,935,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+790,새우 완자탕,draft,soup,korean,138,,,,,,152.9,87,75.7,18.7,7.5,4.9,"egg,shrimp,soybean,wheat",8,4,937,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +76% 차이: 사유 메모(review_note) 필요
+791,생강향의 고구마 크로켓,draft,snack,korean,80,,,,,,149.8,205,-26.9,2,27.8,3.4,"egg,milk,wheat",8,4,938,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -27% 차이: 사유 메모(review_note) 필요
+792,알파벳 스프,draft,one_dish,korean,192,,,,알파벳면,,106.2,109,-2.6,4.5,16.7,2.3,"chicken,wheat",5,7,939,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+793,야채 과일 돌구이,draft,side,korean,90,,,,,,75.3,71,6.1,1,18.3,0.3,,3,1,940,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+794,야채볶음,draft,side,korean,80,,,,,,74.8,91,-17.8,1.3,11.3,3.1,,9,4,941,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+795,야채빵,draft,snack,korean,99,,,,,,198.9,194,2.5,6.3,35.1,3.7,"egg,milk,wheat",9,4,942,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+796,영양 달걀찜,draft,main,korean,100,,,,,,116.6,76,53.4,15.8,5.8,3,"egg,pine_nut,shrimp",10,2,943,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+797,유부 달걀찜,draft,main,korean,100,,,,,,118.6,87,36.3,15.8,4.3,3.8,"egg,soybean,wheat",6,1,944,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+798,찰 어묵찜,draft,main,korean,74,,,,,,166.9,103,62,14.1,13.7,5.4,shrimp,5,5,945,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +62% 차이: 사유 메모(review_note) 필요
+799,유부 우엉 잡채,draft,side,korean,19,,,,,,95.7,40.71,135.1,1.8,6.4,7,"soybean,wheat",9,1,2989,foods와 연결 안 된 재료 1개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 +135% 차이: 사유 메모(review_note) 필요
+800,치즈두부샐러드,draft,side,korean,65,,,,,,55.5,104.06,-46.7,2.4,1.8,4.2,"soybean,wheat",6,5,2998,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -47% 차이: 사유 메모(review_note) 필요
+801,된장숙성저수분수육,draft,side,korean,165,,,,,,35.2,342.6,-89.7,1.8,6.7,0.4,soybean,6,5,3077,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -90% 차이: 사유 메모(review_note) 필요
+802,스마일오이피클,draft,side,korean,214,,,,,,60.3,52.15,15.6,1.2,15.4,0.1,,8,4,3173,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+803,참나물 소보로덮밥,draft,one_dish,korean,194,,,,,,417.6,293.9,42.1,10.9,69.8,10.4,"pork,soybean,wheat",10,4,3220,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +42% 차이: 사유 메모(review_note) 필요
+804,버섯초계탕,draft,one_dish,korean,307.3,,,,,,,277.3,,,,,,0,13,3279,재료 없음; foods와 연결 안 된 재료 13개; portion_min·portion_max 없음; 계산 열량 없음
+805,사과채소타코,draft,,korean,195.6,,,,,,,277.9,,,,,,0,19,3287,slot_role 없음; 재료 없음; foods와 연결 안 된 재료 19개; portion_min·portion_max 없음; 계산 열량 없음
+806,코코넛 수플레 치즈케이크,draft,snack,korean,75,,,,,,430,187.3,129.6,13.1,19.5,32,"egg,milk,wheat",6,6,3681,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +130% 차이: 사유 메모(review_note) 필요
+807,세 가지 맛 공기과자,draft,snack,korean,35,,,,,,308.3,41.2,648.3,21.9,41.6,6.1,"egg,wheat",6,2,3690,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +648% 차이: 사유 메모(review_note) 필요
+808,케첩 완자,draft,side,korean,25,,,,목살,,20.8,142,-85.4,0.3,4.8,0.1,,2,5,946,foods와 연결 안 된 재료 5개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -85% 차이: 사유 메모(review_note) 필요
+809,홍시 생밤 무침,draft,snack,korean,50,,,,,,71.7,118,-39.2,1.2,10,3.5,walnut,3,2,947,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -39% 차이: 사유 메모(review_note) 필요
+810,고구마 경단,draft,snack,korean,100,,,,,,124.9,209,-40.2,0.9,26.8,2,milk,6,3,948,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+811,두부 깻잎 과자,draft,snack,korean,60,,,,박력분,,93.8,150,-37.5,5.2,11.1,3.1,"egg,soybean",3,5,949,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -38% 차이: 사유 메모(review_note) 필요
+812,두부양갱,draft,snack,korean,82,,,,,,67.9,67,1.3,2.6,11.2,1.5,soybean,4,3,950,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+813,멸치 누룽지과자,draft,snack,korean,100,,,,,,173.2,191,-9.3,7.7,28.8,2.7,,4,1,951,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+814,복숭아 화채,draft,snack,korean,100,,,,,,62,73,-15.1,0.3,15.8,0.2,peach,5,2,952,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+815,사과 포도주스 조림,draft,snack,korean,60,,,,,,34.2,135,-74.7,0.1,8.5,0.4,,1,3,953,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -75% 차이: 사유 메모(review_note) 필요
+816,홍시 쉐이크,draft,snack,korean,50,,,,,,24.1,70,-65.6,0.3,5.8,0.2,,5,2,954,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -66% 차이: 사유 메모(review_note) 필요
+817,김치떡,draft,snack,korean,67,,,,,,163.8,302,-45.8,5.2,30.6,2.1,"squid,wheat",6,5,956,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -46% 차이: 사유 메모(review_note) 필요
+818,누룽지 피자,draft,snack,korean,53,,,,,,49,280,-82.5,1.8,9.6,0.7,"pork,soybean,tomato,wheat",8,9,958,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -82% 차이: 사유 메모(review_note) 필요
+819,단호박 새우찜,draft,side,korean,44,,,,,,69.9,202,-65.4,3.5,9.1,2.6,"soybean,wheat",7,7,959,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -65% 차이: 사유 메모(review_note) 필요
+820,두부 샌드위치,draft,side,korean,195,,,,,,203.9,190,7.3,7.8,24.1,9.3,"soybean,tomato",8,1,960,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+821,라이스페이퍼 새우롤,draft,main,korean,50,,,,라이스페이퍼,,34.1,141.6,-75.9,4.7,2.8,0.3,shrimp,11,8,961,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 -76% 차이: 사유 메모(review_note) 필요
+822,"레몬, 파슬리 빵가루를 입힌 도미",draft,side,korean,11,,,,,,44.7,88,-49.2,1.1,7.3,1.1,"milk,wheat",2,7,962,foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -49% 차이: 사유 메모(review_note) 필요
+823,롤피자,draft,snack,korean,50,,,,,,58.6,374,-84.3,4.1,2.8,3.6,"milk,pork",8,9,964,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+824,닭곰탕,draft,soup,korean,250,,,,닭가슴살,,56.4,46.5,21.3,2,11.2,1,,11,2,2991,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+825,미나리버섯고기말이&산채소스,draft,main,korean,153,,,,,,139.2,287.6,-51.6,20.3,4.2,4.7,"peanut,pork,soybean",8,5,3079,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -52% 차이: 사유 메모(review_note) 필요
+826,오이파프리카새콤무침,draft,side,korean,24,,,,,,10.8,11.45,-5.7,0.2,2.7,0,,4,0,3174,1인분 g이 30~1500 밖; portion_min·portion_max 없음
+827,양상추샐러드 & 과일드레싱,draft,side,korean,200,,,,,,33.1,57.4,-42.3,0.9,7.9,0.2,,7,2,3177,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -42% 차이: 사유 메모(review_note) 필요
+828,시금치들깨무침,draft,side,korean,100,,,,,,102,159.24,-35.9,4.1,6.2,7.5,,6,1,3181,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -36% 차이: 사유 메모(review_note) 필요
+829,채소롤초밥,draft,staple,korean,287.4,,,,,,608,384.1,58.3,12,129.5,1.8,,1,7,3281,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +58% 차이: 사유 메모(review_note) 필요
+830,초코바나나 두부크림빵,draft,snack,korean,80,,,,,,790.4,246.5,220.6,25.2,130.9,22.8,"egg,milk,soybean,wheat",8,8,3682,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +221% 차이: 사유 메모(review_note) 필요
+831,미니 떡갈비,draft,side,korean,69,,,,,,64,145,-55.9,2.3,12.4,1.7,"soybean,wheat",10,4,965,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -56% 차이: 사유 메모(review_note) 필요
+832,배추 달걀볶음,draft,side,korean,138,,,,,,164.7,1311,-87.4,8.5,11.7,9.1,"chicken,egg,pork,soybean,wheat",9,4,966,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -87% 차이: 사유 메모(review_note) 필요
+833,사과와 양파를 곁들인 돼지등심 요리,draft,main,korean,135,,,,등심,,157.8,294,-46.3,23.5,3.8,4.7,pork,3,6,967,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -46% 차이: 사유 메모(review_note) 필요
+834,새우 속을 채운 리치와 감자튀김,draft,main,korean,148.5,,,,,,136.8,258,-47,14.9,16.4,0.6,"egg,shrimp",11,11,969,foods와 연결 안 된 재료 11개; portion_min·portion_max 없음; 식약처 열량과 -47% 차이: 사유 메모(review_note) 필요
+835,생선살 완자 찹쌀 찜,draft,side,korean,60,,,,,,130,213,-39,2.9,27.5,0.9,,6,5,970,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -39% 차이: 사유 메모(review_note) 필요
+836,서양식 씨리얼(뮤즐리),draft,one_dish,korean,105,,,,,,159.8,159,0.5,4.5,24.4,5.3,"milk,wheat",9,2,972,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+837,수퍼 브리또,draft,side,korean,86,,,,,,99.8,253,-60.6,4.4,16.5,2.1,"pork,soybean",10,10,973,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 -61% 차이: 사유 메모(review_note) 필요
+838,아보카도 달걀 샌드위치,draft,one_dish,korean,62,,,,,,142.4,153,-6.9,5.5,17,5.7,"egg,wheat",4,5,974,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+839,알록달록 시금치 당근 수제비,draft,side,korean,315,,,,,,201.4,236,-14.7,6.1,42.6,0.8,"soybean,wheat",10,1,975,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+840,인도식만두구이(사모사),draft,one_dish,korean,6,,,,춘권피,,14.2,156,-90.9,0.7,0,1.2,"egg,milk",2,12,977,foods와 연결 안 된 재료 12개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -91% 차이: 사유 메모(review_note) 필요
+841,중국식 바비큐 폭립,draft,side,korean,12,,,,,,33.9,311,-89.1,0,6.7,1,tomato,5,9,979,foods와 연결 안 된 재료 9개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -89% 차이: 사유 메모(review_note) 필요
+842,"제주도 빙떡, 귤간장소스",draft,side,korean,80,,,,,,238.3,94.02,153.5,6.8,44.2,3.9,"soybean,wheat",10,1,2953,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +154% 차이: 사유 메모(review_note) 필요
+843,퓨전떡갈비,draft,side,korean,85,,,,,,203.6,195.85,4,9.4,5.1,15.8,"beef,pork,soybean,wheat",9,1,2992,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+844,마늘칩 감자샐러드,draft,side,korean,55,,,,감자,,120.3,80.12,50.1,1.7,12.5,7.2,"egg,milk",7,1,2999,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +50% 차이: 사유 메모(review_note) 필요
+845,시래기닭조림,draft,main,korean,200,,,,,,391.3,210.1,86.2,44.8,48.7,6,"chicken,soybean,wheat",12,2,3082,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +86% 차이: 사유 메모(review_note) 필요
+846,두부튀김&무소스,draft,side,korean,106,,,,,,228.1,138.1,65.2,9,13,15.1,"egg,soybean,wheat",8,6,3084,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +65% 차이: 사유 메모(review_note) 필요
+847,오징어튀김&딸기쨈,draft,side,korean,129,,,,,,4790.1,591.6,709.7,13.7,53.7,501.5,"squid,wheat",6,1,3086,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +710% 차이: 사유 메모(review_note) 필요
+848,감귤콩샐러드,draft,side,korean,72,,,,,,141.3,145.7,-3,6.3,25.4,1.6,soybean,6,4,3175,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+849,바질향이 향긋한 고구마 찰 바케트,draft,,korean,100,,,,,,1171.5,286,309.6,30.3,58.8,93.8,"egg,milk",11,7,3190,slot_role 없음; foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +310% 차이: 사유 메모(review_note) 필요
+850,두유 크림 현미리소토,draft,one_dish,korean,365,,,,,,819.8,847.4,-3.3,29.7,129.1,18.6,"mackerel,soybean,wheat",9,4,3222,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+851,당근새우 카나페,draft,snack,korean,244.4,,,,,,,349.6,,,,,,0,15,3283,재료 없음; foods와 연결 안 된 재료 15개; portion_min·portion_max 없음; 계산 열량 없음
+852,아보카도 수란샐러드,draft,side,korean,220.9,,,,,,,172.1,,,,,,0,14,3290,재료 없음; foods와 연결 안 된 재료 14개; portion_min·portion_max 없음; 계산 열량 없음
+853,참깨 오렌지 쇠고기,draft,main,korean,160,,,,사태,,215.8,183,17.9,20.6,11.7,9.2,"pork,shellfish,soybean,wheat",10,2,980,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+854,치킨 버거 스테이크,draft,one_dish,korean,87,,,,가슴살,,103.9,128,-18.8,19,3.7,0.9,"chicken,wheat",4,3,981,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+855,토마토소스 달걀볶음,draft,side,korean,48,,,,,,88.9,111,-19.9,4.6,8.5,3.9,egg,4,3,982,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+856,낫토 시래기 라이스전,draft,snack,korean,55,,,,,,92.4,138,-33,3,16.8,1.1,"egg,wheat",3,9,985,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -33% 차이: 사유 메모(review_note) 필요
+857,나스와 샐러드,draft,main,korean,71,,,,디종머스타드,,43.6,92,-52.6,3.6,3.3,1.8,"egg,tomato",9,7,986,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+858,다시마전,draft,side,korean,61,,,,,,63.6,79,-19.5,2.2,12.1,1.2,wheat,9,6,987,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+859,모듬옥수수,draft,main,korean,130,,,,,,162.1,127,27.6,11.1,20.8,4.1,"chicken,pine_nut",7,3,988,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +28% 차이: 사유 메모(review_note) 필요
+860,버섯 들깨탕,draft,soup,korean,120,,,,,,43.8,124,-64.7,2.2,6.9,2.2,,7,4,989,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -65% 차이: 사유 메모(review_note) 필요
+861,산마드래싱과 실곤약 샐러드,draft,side,korean,36,,,,훈제가슴살,,36,97,-62.9,0.9,2.9,2.5,"milk,walnut",4,7,990,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -63% 차이: 사유 메모(review_note) 필요
+862,산호두부,draft,side,korean,63,,,,,,84.2,89.4,-5.8,3.9,12.6,1.8,soybean,5,6,991,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+863,섭산삼,draft,snack,korean,48,,,,,,38.4,233,-83.5,0.9,9.1,0.3,,4,5,992,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+864,시금치 돼지고기 볶음,draft,main,korean,100,,,,,,111.6,105,6.3,9.5,11.7,3.2,"soybean,wheat",8,3,993,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+865,발사믹과 로즈마리로 향을 낸 오븐구이 야채,draft,side,korean,200,,,,발사믹,,141.3,136,3.9,2.6,33.3,0.8,,7,3,994,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+866,종이에 싸서 구운 도미(파필로테),draft,side,korean,11,,,,,,32.4,104,-68.8,0.2,0.7,3.3,milk,7,11,995,foods와 연결 안 된 재료 11개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -69% 차이: 사유 메모(review_note) 필요
+867,무염 겉절이,draft,side,korean,32,,,,알배추,,44.6,11.96,272.9,2.1,9.3,0.6,,10,3,2993,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +273% 차이: 사유 메모(review_note) 필요
+868,닭가슴살호두크로켓,draft,main,korean,300,,,,,,422.2,623.5,-32.3,36.1,32,15.7,"chicken,egg,milk,peanut,soybean,walnut,wheat",18,2,3083,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+869,누룽지상추샐러드&유자드레싱,draft,side,korean,44,,,,,,4559.9,105.56,4219.7,0.6,6.3,503.6,,9,3,3176,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +4220% 차이: 사유 메모(review_note) 필요
+870,견과류 미숫가루 빵,draft,,korean,100,,,,,,1745.4,353,394.4,58.7,155.8,103,"egg,milk",13,4,3194,slot_role 없음; foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +394% 차이: 사유 메모(review_note) 필요
+871,돼지 함초 덮밥,draft,one_dish,korean,430,,,,,,795.5,816.8,-2.6,28.1,71,41.5,"pork,wheat",9,12,3223,foods와 연결 안 된 재료 12개; portion_min·portion_max 없음
+872,닭가슴살 채소쌈,draft,one_dish,korean,329.2,,,,,,286.2,266.3,7.5,62,0,2.6,chicken,1,12,3284,foods와 연결 안 된 재료 12개; portion_min·portion_max 없음
+873,콩감태유자 스콘,draft,snack,korean,75,,,,,,320.2,228.3,40.3,15.1,49.5,6.6,soybean,3,8,3687,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +40% 차이: 사유 메모(review_note) 필요
+874,호두 사과 샐러드,draft,snack,korean,74,,,,,,99.2,110,-9.8,0.9,10,6.6,"egg,walnut",5,4,997,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+875,고구마란,draft,snack,korean,90,,,,,,166.8,166,0.5,2.6,35,2.5,,4,1,998,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+876,과일 파이,draft,snack,korean,100,,,,,,191.4,182,5.2,2.7,39,3.2,"milk,wheat",6,1,999,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+877,수삼당근정과,draft,snack,korean,110,,,,,,105.1,110,-4.5,1.8,26.1,0.3,,4,1,1000,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+878,식혜 팥빙수,draft,snack,korean,20,,,,식혜,,11.3,136,-91.7,0.8,1.9,0,,2,4,1001,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -92% 차이: 사유 메모(review_note) 필요
+879,야채칩,draft,snack,korean,100,,,,,,76,72,5.6,1.4,17.9,0.2,,5,1,1002,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+880,잡곡강정,draft,snack,korean,25,,,,,,57.2,153,-62.6,0.4,13.8,0.1,,4,3,1003,foods와 연결 안 된 재료 3개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -63% 차이: 사유 메모(review_note) 필요
+881,잣 호두 강정,draft,snack,korean,14,,,,,,61.4,94,-34.7,1,5.9,4,"pine_nut,walnut",5,0,1004,1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+882,현미 크레이프,draft,snack,korean,85,,,,,,206.5,259,-20.3,3,46.2,1.4,"milk,wheat",5,3,1005,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+883,감자 주먹밥,draft,staple,korean,192,,,,,,206.2,240,-14.1,6.9,40.2,1.8,egg,6,5,1006,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+884,고기완두조림,draft,main,korean,100,,,,,,147.8,183,-19.2,10.4,17.4,4.2,,7,3,1007,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+885,니고랭,draft,one_dish,korean,134,,,,가슴살,,234.6,229,2.4,12.1,34.1,5.3,"chicken,egg,milk,shellfish,shrimp,tomato,wheat",13,3,1010,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+886,돼지갈비 볶음,draft,main,korean,90,,,,,,156.9,151,3.9,10.9,3.8,10.3,"pork,tomato",6,6,1012,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+887,미니 그라탕,draft,one_dish,korean,158,,,,,,226.6,236,-4,7.2,42,4,"soybean,wheat",8,6,1013,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+888,밀라노 스타일 포크 커틀렛,draft,main,korean,88,,,,등심,,149.1,229,-34.9,16.5,7.3,5.4,"egg,milk,pork,wheat",9,5,1014,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+889,바지락 볶음면,draft,one_dish,korean,166,,,,칼국수면,,312.7,235,33.1,13,54.6,3.9,"shellfish,shrimp,soybean,wheat",13,9,1015,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 +33% 차이: 사유 메모(review_note) 필요
+890,삼색 꽃 화전,draft,side,korean,52,,,,,,150.8,160.6,-6.1,1.4,37.9,0.4,,5,3,2995,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+891,알록달록연근튀김,draft,side,korean,34,,,,,,42.1,66.9,-37.1,1,9.3,0.1,"shrimp,wheat",7,4,3085,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -37% 차이: 사유 메모(review_note) 필요
+892,잎채소튀김,draft,side,korean,41,,,,,,97.4,222.6,-56.2,2.3,8.3,6,"egg,soybean,wheat",5,2,3087,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -56% 차이: 사유 메모(review_note) 필요
+893,포항초사과샐러드,draft,main,korean,31,,,,,,12.4,10.34,19.9,0.8,2.5,0.1,"soybean,wheat",8,1,3179,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+894,생선 파피요트,draft,one_dish,korean,189,,,,,,96.1,162,-40.7,0.1,0.7,10.1,,3,10,3224,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 -41% 차이: 사유 메모(review_note) 필요
+895,시금치 후무스,draft,,korean,166.6,,,,,,17.4,195.8,-91.1,2,2.9,0.2,,1,8,3285,slot_role 없음; foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 -91% 차이: 사유 메모(review_note) 필요
+896,클로－바,draft,snack,korean,40,,,,,,806.4,143.7,461.2,30.1,92.2,38.8,"milk,peanut,soybean",8,10,3688,foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 식약처 열량과 +461% 차이: 사유 메모(review_note) 필요
+897,매생이조랭이떡국,draft,soup,korean,356.2,,,,조랭이떡,,28.3,380.8,-92.6,4.2,2,0.5,"shellfish,soybean,wheat",8,2,743,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -93% 차이: 사유 메모(review_note) 필요
+898,문어핫바,draft,snack,korean,117.1,,,,,,150.1,191.5,-21.6,10.9,24.8,0.8,"tomato,wheat",10,3,744,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+899,매실장아찌와 과매기구이,draft,main,korean,107.2,,,,과메기,,101.5,230.2,-55.9,11.8,5.5,3.5,"soybean,wheat",13,3,745,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -56% 차이: 사유 메모(review_note) 필요
+900,자색고구마호떡,draft,snack,korean,66.2,,,,,,185.1,229.2,-19.2,4.1,33.3,4.1,"peanut,soybean,walnut",8,4,747,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+901,김치밥그라탕,draft,staple,korean,,,,,,,,515.1,,,,,,0,9,748,재료 없음; foods와 연결 안 된 재료 9개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+902,누룽지굴죽,draft,staple,korean,,,,,,,,239.3,,,,,,0,7,749,재료 없음; foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+903,콩비지완자탕,draft,soup,korean,,,,,,,,154.6,,,,,,0,13,750,재료 없음; foods와 연결 안 된 재료 13개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+904,돼지갈비구이와 백김치와인조림,draft,side,korean,,,,,등갈비,,,252,,,,,,0,11,751,재료 없음; foods와 연결 안 된 재료 11개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+905,오징어오곡밥순대,draft,side,korean,,,,,,,,105,,,,,,0,13,752,재료 없음; foods와 연결 안 된 재료 13개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+906,코다리 양념구이,draft,side,korean,,,,,,,,133,,,,,,0,10,753,재료 없음; foods와 연결 안 된 재료 10개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+907,대구버섯구이,draft,side,korean,,,,,대구살,,,197.9,,,,,,0,11,754,재료 없음; foods와 연결 안 된 재료 11개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+908,잔멸치땅콩볶음,draft,side,korean,,,,,잔멸치,,,145.6,,,,,,0,12,755,재료 없음; foods와 연결 안 된 재료 12개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+909,밥 샌드위치,draft,one_dish,korean,148,,,,,,205.4,322,-36.2,3.9,39.7,2.6,egg,3,4,1016,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -36% 차이: 사유 메모(review_note) 필요
+910,버섯을 넣은 가지 라자냐,draft,one_dish,korean,85,,,,,,89.3,136,-34.3,4.5,12.6,3.1,"milk,wheat",10,5,1017,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -34% 차이: 사유 메모(review_note) 필요
+911,생선찜 채소말이,draft,side,korean,80,,,,,,67.8,163,-58.4,2.1,12,2.1,"pine_nut,soybean,wheat",10,9,1019,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -58% 차이: 사유 메모(review_note) 필요
+912,쇠고기말이 쌈밥,draft,staple,korean,128,,,,,,192.3,204,-5.7,9.8,23.4,6.3,,9,5,1020,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+913,스테이크 샐러드,draft,main,korean,124,,,,등심,,122.5,177,-30.8,19.3,1.7,3.8,"pork,tomato",4,8,1021,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+914,씨앗죽,draft,staple,korean,135,,,,,,194.9,198,-1.6,6.3,26.1,7.5,"peanut,soybean",6,2,1023,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+915,오븐에 구운 또띠아 칩과 아보카도 딥,draft,snack,korean,45,,,,또띠아,,25.6,139,-81.6,0.6,2.6,1.8,tomato,3,6,1024,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -82% 차이: 사유 메모(review_note) 필요
+916,참치 쇠고기 양상추 쌈,draft,side,korean,83,,,,캔참치,,117.6,181,-35,3.2,24.5,0.3,"egg,soybean,wheat",6,7,1026,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+917,치킨 쇠고기 땅콩소스 꼬치,draft,main,korean,68,,,,가슴살,,105.1,148,-29,14.9,2.4,3.6,"chicken,milk,peanut,pork,soybean,wheat",6,3,1027,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+918,커리향이 들어간 치킨샐러드 샌드위치,draft,one_dish,korean,67,,,,가슴살,,166.8,194,-14,8.5,19.7,5.9,"chicken,egg,wheat",5,7,1028,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+919,클럽 샌드위치,draft,one_dish,korean,102,,,,가슴살,,175.8,1,17480,9,20,6.4,"chicken,egg,pork,tomato,wheat",7,6,1030,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +17480% 차이: 사유 메모(review_note) 필요
+920,토마토 야채 오븐구이,draft,side,korean,109,,,,,,77.5,103,-24.8,1.8,17.6,0.3,"tomato,wheat",7,8,1031,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+921,시금치비트무침,draft,side,korean,,,,,발사믹,,,38,,,,,,0,6,756,재료 없음; foods와 연결 안 된 재료 6개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+922,해초탕수,draft,side,korean,,,,,,,,128.7,,,,,,0,11,757,재료 없음; foods와 연결 안 된 재료 11개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+923,호두떡볶이,draft,side,korean,,,,,떡볶이떡,,,383.1,,,,,,0,6,759,재료 없음; foods와 연결 안 된 재료 6개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+924,죽순콩나물밥,draft,staple,korean,,,,,,,,368,,,,,,0,13,760,재료 없음; foods와 연결 안 된 재료 13개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+925,멍게비빔밥,draft,staple,korean,,,,,,,,399.5,,,,,,0,11,761,재료 없음; foods와 연결 안 된 재료 11개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+926,키조개샤브샤브,draft,soup,korean,,,,,관자,,,85.4,,,,,,0,10,762,재료 없음; foods와 연결 안 된 재료 10개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+927,가자미쑥국,draft,soup,korean,,,,,,,,123.4,,,,,,0,7,763,재료 없음; foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+928,달래바싹불고기,draft,side,korean,,,,,등심,,,197,,,,,,0,7,764,재료 없음; foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+929,오리고기곰피쌈,draft,main,korean,94,,,,,,122.7,137.3,-10.6,13.6,15.9,3,"soybean,wheat",8,0,765,portion_min·portion_max 없음
+930,바지락수제비볶음,draft,side,korean,,,,,,,,271.6,,,,,,0,14,766,재료 없음; foods와 연결 안 된 재료 14개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+931,민들레무침,draft,side,korean,,,,,,,,24.9,,,,,,0,7,767,재료 없음; foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+932,취나물들깨무침,draft,side,korean,78.2,,,,,,66.2,83.4,-20.6,2,8.7,3.3,"soybean,wheat",6,1,768,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+933,토마토소박이,draft,side,korean,,,,,,,,30,,,,,,0,7,769,재료 없음; foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+934,풋마늘오징어김치,draft,side,korean,0.2,,,,,,0.1,39.2,-99.7,0,0,0,,1,11,770,foods와 연결 안 된 재료 11개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -100% 차이: 사유 메모(review_note) 필요
+935,절편꽃말이떡,draft,snack,korean,,,,,절편,,,115.6,,,,,,0,7,771,재료 없음; foods와 연결 안 된 재료 7개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+936,가지볶음,draft,side,korean,77,,,,,,45.4,37.6,20.7,1.1,5.6,2.3,"soybean,wheat",6,0,1034,portion_min·portion_max 없음
+937,고등어 강정,draft,side,korean,57,,,,,,140.2,154.6,-9.3,7.7,9.9,7.4,"mackerel,peanut,soybean,tomato,wheat",9,4,1036,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+938,꽃게볶음,draft,main,korean,86,,,,,,104.6,109,-4,11.6,6.6,2.6,"crab,soybean,wheat",7,8,1037,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+939,다시마칩,draft,snack,korean,36,,,,,,40.7,61,-33.3,0.7,9.8,0.3,wheat,3,1,1038,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -33% 차이: 사유 메모(review_note) 필요
+940,브로콜리 쇠고기 볶음,draft,main,korean,125,,,,안심,,99.7,124,-19.6,9.2,14,1.1,"pork,soybean,wheat",7,5,1039,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+941,새우살을 채운 두부 스프(미네스트로네),draft,one_dish,korean,194,,,,,,124.2,117,6.2,13.2,6.5,4.3,"chicken,shellfish,shrimp,soybean,wheat",11,5,1040,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+942,시저 샐러드,draft,side,korean,100,,,,,,126.7,213,-40.5,5,19.1,3.4,"egg,wheat",6,13,1042,foods와 연결 안 된 재료 13개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+943,연두부 무순 냉국,draft,soup,korean,108,,,,,,65.9,71,-7.2,4.2,6.7,2.8,"soybean,wheat",10,3,1043,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+944,차가운 당근 수프,draft,one_dish,korean,87,,,,,,57.8,84,-31.2,0.9,5.8,3.7,milk,3,7,1045,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+945,태국식 불고기 샐러드,draft,side,korean,93,,,,,,32.7,89,-63.3,1.6,7.5,0.5,tomato,11,5,1046,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -63% 차이: 사유 메모(review_note) 필요
+946,팽이버섯 야채볶음,draft,side,korean,130,,,,,,78.6,83,-5.3,2.5,11.1,4.4,,5,2,1047,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+947,딸기연두부쉐이크,draft,snack,korean,200,,,,,,97.2,121,-19.7,3.5,19.5,1.6,soybean,3,1,772,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+948,봄주먹밥,draft,staple,korean,366,,,,,,416.6,252.4,65.1,9.1,44.8,22.1,soybean,15,6,774,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +65% 차이: 사유 메모(review_note) 필요
+949,구운 주먹밥,draft,staple,korean,190,,,,,,449.4,335.1,34.1,15,80.5,7.4,egg,7,1,775,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +34% 차이: 사유 메모(review_note) 필요
+950,깻잎장아찌롤,draft,staple,korean,321,,,,,,988.7,375.2,163.5,23,165.8,22.5,egg,9,5,776,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +164% 차이: 사유 메모(review_note) 필요
+951,롤 삼계탕,draft,soup,korean,365,,,,,,880.1,103.4,751.2,17.7,190.3,3.1,,8,3,777,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +751% 차이: 사유 메모(review_note) 필요
+952,효종갱(曉鍾羹),draft,soup,korean,140,,,,양지,,37,186.1,-80.1,2.8,8.7,0.2,,6,0,779,portion_min·portion_max 없음; 식약처 열량과 -80% 차이: 사유 메모(review_note) 필요
+953,갯벌의 여왕 모시조개의 달콤한 유혹,draft,side,korean,,,,,화이트와인,,,155,,,,,,0,1,781,재료 없음; foods와 연결 안 된 재료 1개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+954,고구마 타락죽,draft,staple,korean,332,,,,,,409.8,362.9,12.9,7.2,37.8,25.8,milk,8,1,782,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+955,두부 채소 볶음밥,draft,staple,korean,280.2,,,,,,328.7,322,2.1,11.6,55,6.3,soybean,15,4,784,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+956,건강 마늘 꿀환,draft,snack,korean,62,,,,,,108.5,167,-35,4.1,21.9,1.4,pine_nut,3,2,1049,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -35% 차이: 사유 메모(review_note) 필요
+957,과일 샐러드 또띠아,draft,snack,korean,125,,,,또띠아,,76.2,277,-72.5,0.9,19.2,0.5,,5,2,1051,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -72% 차이: 사유 메모(review_note) 필요
+958,수박 화채,draft,snack,korean,198,,,,,,89.8,126,-28.7,1.6,22.6,0.1,,4,1,1054,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+959,우유 생강차,draft,snack,korean,199,,,,,,160.3,108,48.4,6.5,15.5,8.3,milk,4,1,1055,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +48% 차이: 사유 메모(review_note) 필요
+960,레몬 들깨 소스를 품은 떡꼬치,draft,snack,korean,124,,,,떡볶이떡,,440.6,735,-40.1,2.2,16.6,41.1,"pine_nut,soybean",7,6,1056,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+961,누룽지 요거트 파르페,draft,snack,korean,310,,,,,,369.5,,,6.9,80.7,1.2,,4,1,1057,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+962,자색고구마 호떡,draft,snack,korean,72.2,,,,,,163,229.2,-28.9,3.1,32.3,2.3,walnut,6,6,1058,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+963,청국장지짐 케일쌈밥,draft,staple,korean,430,,,,,,367.6,398,-7.6,17.5,61.5,6.7,"pork,soybean",8,0,1059,portion_min·portion_max 없음
+964,마늘 불고기 덮밥,draft,staple,korean,592,,,,,,1398.4,598.4,133.7,53.3,133.5,67.8,"beef,soybean,wheat",9,2,1060,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +134% 차이: 사유 메모(review_note) 필요
+965,잡곡강정밥,draft,staple,korean,242,,,,잡곡쌀,,662.1,594.3,11.4,15.3,114.1,16.7,"soybean,walnut,wheat",9,1,1061,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+966,함박스테이크 볼 밥,draft,staple,korean,273.5,,,,,,465.7,439.5,6,22.9,25.2,29.6,"beef,pork,soybean,wheat",14,2,1062,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+967,곤드레 밥버거,draft,staple,korean,545.2,,,,곤드레나물,,1660.6,467,255.6,28.8,203.9,78.1,"egg,soybean,walnut,wheat",18,5,1063,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +256% 차이: 사유 메모(review_note) 필요
+968,대추닭살리조또,draft,staple,korean,173.6,,,,가슴살,,296.6,498.3,-40.5,15.3,45.4,5.6,"chicken,milk",11,1,1064,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+969,먹골배 카레주먹밥,draft,staple,korean,245,,,,,,732.4,379.2,93.1,17.6,121.9,16.2,"egg,shellfish",6,3,1065,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +93% 차이: 사유 메모(review_note) 필요
+970,신호등 통통이(어린이 곤약삼색주먹밥),draft,staple,korean,122.7,,,,,,207.4,441,-53,5.7,27.2,8.1,"beef,soybean,wheat",11,3,1066,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+971,양배추롤&참치두부쌈장,draft,one_dish,korean,308.5,,,,,,344.5,295,16.8,13.6,59,4.8,"shellfish,soybean,wheat",13,2,1067,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+972,라비올리 크림소스,draft,side,korean,231.8,,,,,,649.9,735.7,-11.7,36.9,7.3,51.2,"egg,milk,shrimp",10,5,785,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+973,라비올리 토마토소스,draft,side,korean,217,,,,,,140.6,330.8,-57.5,6.5,15.5,6.4,"egg,milk,tomato",11,7,786,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -58% 차이: 사유 메모(review_note) 필요
+974,미역 조랭이 떡국,draft,soup,korean,350,,,,조랭이떡,,66.1,368.7,-82.1,1.9,5.9,4.1,"soybean,wheat",6,2,787,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -82% 차이: 사유 메모(review_note) 필요
+975,버섯 리조또,draft,staple,korean,266,,,,,,287.5,325,-11.5,7.6,55.7,2.9,"chicken,milk",4,8,788,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+976,서리태 잣국수,draft,one_dish,korean,430.2,,,,,,473.6,478.7,-1.1,18.9,62.7,17.5,"pine_nut,soybean,tomato,wheat",7,2,789,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+977,쌈밥,draft,staple,korean,259,,,,,,260.8,315.1,-17.2,6.9,50.4,2.9,"soybean,squid,wheat",14,6,791,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+978,영양밥,draft,staple,korean,150,,,,,,306.8,321.5,-4.6,7.1,60.6,4.9,,13,3,792,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+979,팥죽,draft,staple,korean,350,,,,,,81.4,287.1,-71.6,3.9,15.3,0.4,,3,2,793,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -72% 차이: 사유 메모(review_note) 필요
+980,호박만두,draft,side,korean,131.7,,,,애호박,,206.5,211.2,-2.2,5.6,36.1,5,wheat,13,1,794,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+981,감자 팬케익,draft,side,korean,502.1,,,,,,485.7,399.7,21.5,13.2,40.8,30.5,"egg,wheat",10,6,795,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+982,단호박 두부 포타주,draft,one_dish,korean,80.6,,,,,,44.4,92.6,-52.1,1.6,7.8,1,soybean,4,2,796,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -52% 차이: 사유 메모(review_note) 필요
+983,쇠고기와 검은콩 요리,draft,side,korean,211.7,,,,,,269.6,346.5,-22.2,16.6,35.8,6.9,"chicken,pork,soybean,tomato",10,7,798,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+984,채소 커리를 곁들인 팬케익,draft,side,korean,,,,,,,,258.6,,,,,,0,0,799,재료 없음; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+985,양송이버섯 달걀 크레페,draft,side,korean,204.8,,,,,,308.2,319,-3.4,11.6,48.8,7.4,"egg,milk,wheat",10,5,800,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+986,파인애플떡갈비,draft,side,korean,142.7,,,,,,277.9,336.8,-17.5,10.4,18.9,17.5,"beef,soybean,wheat",11,0,1068,portion_min·portion_max 없음
+987,건강가지말이+참깨마요소스,draft,side,korean,470,,,,,,593.6,157.4,277.1,14.6,53.2,39.8,egg,11,1,1069,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +277% 차이: 사유 메모(review_note) 필요
+988,순창 고추장 두부강정,draft,side,korean,856,,,,,,1562.1,350.3,345.9,67.2,233.6,39.3,"beef,soybean,wheat",12,5,1070,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +346% 차이: 사유 메모(review_note) 필요
+989,곤약 백김치 말이,draft,main,korean,160,,,,백김치,,44.5,44.2,0.7,6.1,4.8,0.5,squid,4,5,1071,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+990,묵은지비프롤,draft,side,korean,241.5,,,,묵은지,,426.2,364.2,17,17.3,26.7,27,beef,10,6,1072,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+991,바나나를 감싼 일본식 달걀말이,draft,side,korean,5.2,,,,,,18.8,362.3,-94.8,0,4.5,0,,2,2,1073,foods와 연결 안 된 재료 2개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -95% 차이: 사유 메모(review_note) 필요
+992,그린커리,draft,main,korean,165,,,,가슴살,,95.6,465.7,-79.5,14,9,0.9,chicken,6,3,1074,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -80% 차이: 사유 메모(review_note) 필요
+993,현미 고구마 아란치니,draft,one_dish,korean,1191,,,,,,6107.1,458.6,1231.7,43.6,326.7,510.8,wheat,11,2,1075,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +1232% 차이: 사유 메모(review_note) 필요
+994,유자 치킨 꿔바로우,draft,main,korean,282,,,,가슴살,,333.4,376.5,-11.4,36.3,17.6,12.3,chicken,10,3,1076,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+995,펌킨크로켓,draft,side,korean,1131.5,,,,,,6447.7,335.6,1821.2,58.8,378.8,518.2,"milk,wheat",9,1,1077,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +1821% 차이: 사유 메모(review_note) 필요
+996,이태리튀밥,draft,staple,korean,179,,,,방울토마토,,599.7,508.7,17.9,16,108,9.8,"milk,wheat",7,5,1078,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+997,현미 입은 미트볼,draft,side,korean,411.7,,,,,,798.3,479.3,66.6,43.1,41.5,48.6,"beef,pork,soybean,wheat",13,3,1079,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +67% 차이: 사유 메모(review_note) 필요
+998,시금치 볶음 쌀국수,draft,one_dish,korean,396.5,,,,쌀국수,,779,584.8,33.2,38.8,134.2,6.2,"egg,peanut,shellfish,shrimp,soybean,wheat",11,4,1080,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +33% 차이: 사유 메모(review_note) 필요
+999,새우채소꼬치구이,draft,main,korean,215.5,,,,,,126.5,80.7,56.8,14.7,14.4,1.1,"shrimp,tomato",6,0,1081,portion_min·portion_max 없음; 식약처 열량과 +57% 차이: 사유 메모(review_note) 필요
+1000,영유아를 위한 고소한 닭꼬치,draft,main,korean,37.2,,,,가슴살,,47,324,-85.5,6.8,1,1.7,"chicken,milk",5,2,1082,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -86% 차이: 사유 메모(review_note) 필요
+1001,얌얌 맛있게타,draft,one_dish,korean,52.7,,,,바게트,,57.3,324.1,-82.3,4.8,4.1,3.3,milk,6,5,1083,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -82% 차이: 사유 메모(review_note) 필요
+1002,오! 푸룻한 뿌리채소,draft,side,korean,196,,,,,,156.8,308.4,-49.2,4.3,27,4.6,"peanut,soybean,walnut",7,4,1084,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -49% 차이: 사유 메모(review_note) 필요
+1003,채소 팬케익,draft,main,korean,157.2,,,,중력분,,160.6,286.1,-43.9,10.2,5.4,10.4,"egg,milk",4,9,801,foods와 연결 안 된 재료 9개; portion_min·portion_max 없음; 식약처 열량과 -44% 차이: 사유 메모(review_note) 필요
+1004,누룽지과자,draft,snack,korean,122,,,,흰자,,249.9,344.4,-27.4,8.7,21.2,15.2,"egg,peanut,soybean,walnut,wheat",8,2,802,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -27% 차이: 사유 메모(review_note) 필요
+1005,단호박 경단,draft,snack,korean,51,,,,카스텔라,,38.2,162.9,-76.6,1,5.4,1.8,pine_nut,7,3,803,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -77% 차이: 사유 메모(review_note) 필요
+1006,모듬탕수,draft,side,korean,71,,,,,,93.8,205,-54.2,0.8,7.2,7.1,"soybean,wheat",7,5,804,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -54% 차이: 사유 메모(review_note) 필요
+1007,새싹 비빔밥,draft,staple,korean,189.3,,,,,,259.8,282.4,-8,4.1,47,5.8,"soybean,wheat",11,5,805,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+1008,가지볶음,draft,side,korean,77,,,,,,45.4,37.6,20.7,1.1,5.6,2.3,"soybean,wheat",6,0,807,portion_min·portion_max 없음
+1009,감자냉채,draft,side,korean,41.6,,,,,,28.2,51.2,-44.9,0.8,6.5,0,,2,1,808,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -45% 차이: 사유 메모(review_note) 필요
+1010,고추잡채,draft,side,korean,76.9,,,,,,106.9,150.6,-29,6.5,5.3,6.6,"egg,pork",9,3,809,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -29% 차이: 사유 메모(review_note) 필요
+1011,나박김치,draft,side,korean,193,,,,,,43.3,39.6,9.3,2.2,9.1,0.5,,11,2,810,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1012,냉잡채,draft,side,korean,73.1,,,,,,175.4,129,36,0.9,20.7,10,"soybean,wheat",17,5,811,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+1013,단호박 두부찜,draft,side,korean,32.3,,,,,,25,37.9,-34,1.5,3.3,0.8,soybean,6,4,812,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -34% 차이: 사유 메모(review_note) 필요
+1014,단호박전,draft,side,korean,120.2,,,,,,298.2,310.4,-3.9,5.6,44.8,11,wheat,5,0,813,portion_min·portion_max 없음
+1015,도라지 검은깨 튀김,draft,snack,korean,43.5,,,,,,66.2,134.6,-50.8,1.5,12.7,1.3,wheat,7,2,814,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -51% 차이: 사유 메모(review_note) 필요
+1016,발사믹으로 양념한 채소요리,draft,side,korean,65.2,,,,콜리플라워,,16,300.6,-94.7,0.7,3.7,0,,6,8,815,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 -95% 차이: 사유 메모(review_note) 필요
+1017,버섯 굴소스 볶음,draft,main,korean,56.2,,,,,,18.6,38.1,-51.2,1.3,3.2,1,"soybean,wheat",10,2,816,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -51% 차이: 사유 메모(review_note) 필요
+1018,비트와 호두 요리,draft,snack,korean,154.1,,,,,,256.9,267.7,-4,2.6,33.9,13.4,,8,3,817,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1019,상추 겉절이,draft,side,korean,38.8,,,,,,14.4,19.4,-25.8,0.8,2.4,0.4,"soybean,wheat",9,2,818,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -26% 차이: 사유 메모(review_note) 필요
+1020,연근고구마샌드위치,draft,one_dish,korean,1015,,,,,,5306.9,420.7,1161.4,13.9,185.1,501.8,wheat,6,3,1085,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +1161% 차이: 사유 메모(review_note) 필요
+1021,파프리카깍두기(어린이용),draft,side,korean,128,,,,,,55.8,122.6,-54.5,3,10.7,0.3,,8,3,1086,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -54% 차이: 사유 메모(review_note) 필요
+1022,과일 김치,draft,side,korean,92.5,,,,,,73.9,98.3,-24.8,1.4,11,3.3,"peach,tomato",10,0,1087,portion_min·portion_max 없음
+1023,오이 짱아지 무침,draft,side,korean,50,,,,,,94.8,96.5,-1.8,2,9.5,6,,6,2,1088,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1024,비트 배추피클,draft,side,korean,277,,,,비트,,99.4,48.4,105.4,1.5,23.6,0.6,,9,2,1089,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +105% 차이: 사유 메모(review_note) 필요
+1025,오징어와사비마요무침,draft,side,korean,21,,,,,,106.1,347.6,-69.5,0.4,1.3,11,egg,4,4,1090,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -70% 차이: 사유 메모(review_note) 필요
+1026,삼색 버터롤,draft,snack,korean,338,,,,,,683.2,446.8,52.9,6.2,52.4,52.1,"milk,walnut",10,6,1091,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +53% 차이: 사유 메모(review_note) 필요
+1027,고구마빵&과일잼,draft,snack,korean,106,,,,,,186,198.4,-6.3,3,30.1,6.4,"milk,walnut",6,5,1092,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+1028,감말랭이 찰빵,draft,snack,korean,142.5,,,,,,968.7,598.5,61.9,1,16.6,100.1,wheat,6,4,1093,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +62% 차이: 사유 메모(review_note) 필요
+1029,바나나 속 달걀빵,draft,snack,korean,63.6,,,,,,102.1,496.2,-79.4,2.5,21.4,0.9,"milk,wheat",6,2,1094,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -79% 차이: 사유 메모(review_note) 필요
+1030,두부빼빼로,draft,snack,korean,63.6,,,,,,127.7,411,-68.9,3.4,11.7,7.5,"soybean,walnut,wheat",9,2,1095,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -69% 차이: 사유 메모(review_note) 필요
+1031,땅콩호박 타르트,draft,snack,korean,25.5,,,,땅콩호박,,166.2,337,-50.7,0.8,5.1,15.8,"milk,walnut",4,6,1096,foods와 연결 안 된 재료 6개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -51% 차이: 사유 메모(review_note) 필요
+1032,고구마 바나나 무스,draft,snack,korean,127,,,,,,195.6,211.2,-7.4,2,24.1,10.4,milk,5,6,1097,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+1033,단호박치즈스틱,draft,snack,korean,535,,,,춘권피,,1039.6,526.8,97.3,62.3,49.9,66,"milk,shrimp",8,3,1098,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +97% 차이: 사유 메모(review_note) 필요
+1034,크랜베리 샤브레 쿠키,draft,snack,korean,36,,,,크랜베리,,191.9,367.2,-47.7,0.3,1.3,20.7,milk,3,4,1099,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -48% 차이: 사유 메모(review_note) 필요
+1035,생과일 타르트,draft,snack,korean,96,,,,체리,,359.5,459.8,-21.8,1.2,7.5,36.4,milk,6,4,1100,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1036,당 떨어진 마들렌,draft,snack,korean,170.8,,,,,,1169.7,661.8,76.7,1.2,15,123.5,milk,4,8,1101,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +77% 차이: 사유 메모(review_note) 필요
+1037,삼색 머핀,draft,snack,korean,196.5,,,,,,767.1,651.3,17.8,1.9,17,77.6,"milk,walnut",9,4,1102,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1038,수삼 냉채,draft,side,korean,65.5,,,,,,32.4,38.4,-15.6,0.8,8,0.1,,8,2,819,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1039,아시아식 채소 두부 볶음,draft,side,korean,78.8,,,,그린빈,,108,375.4,-71.2,1.1,8.7,7.7,"soybean,wheat",7,7,820,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -71% 차이: 사유 메모(review_note) 필요
+1040,양배추 깻잎 피클,draft,side,korean,20.5,,,,,,15.3,14.1,8.5,0.3,3.6,0.1,,5,4,821,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음
+1041,얼갈이 무침,draft,main,korean,60,,,,얼갈이배추,,8.4,71.7,-88.3,0.7,1.6,0.1,,1,1,822,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -88% 차이: 사유 메모(review_note) 필요
+1042,오이초절임,draft,side,korean,75,,,,,,262.9,94.4,178.5,1.1,66.5,0.1,,8,4,824,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +178% 차이: 사유 메모(review_note) 필요
+1043,잡채,draft,side,korean,91.1,,,,등심,,149,197.7,-24.6,2.1,27.1,4,"egg,soybean,wheat",18,2,825,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1044,참기름 드레싱의 즉석 샐러드,draft,side,korean,71,,,,방울토마토,,80.9,77.7,4.1,1.2,6.5,5.7,"tomato,walnut",14,4,826,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1045,고추 장떡,draft,side,korean,93,,,,,,244.5,250.4,-2.4,5.8,41.8,6.2,wheat,6,3,827,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1046,호박 프리타타,draft,main,korean,223.1,,,,,,321.9,240.4,33.9,22.7,10.4,21,"egg,milk,tomato",10,4,828,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +34% 차이: 사유 메모(review_note) 필요
+1047,고구마 빠스,draft,side,korean,92,,,,,,255.6,253.9,0.7,0.7,41.3,10.1,,4,1,829,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1048,검은콩 스프,draft,one_dish,korean,205,,,,,,222.3,220.1,1,15.6,15.6,11,"chicken,soybean,tomato",6,7,830,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+1049,곤약 콩조림,draft,side,korean,,,,,,,,96.4,,,,,,0,0,831,재료 없음; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 계산 열량 없음
+1050,도토리묵 콩국,draft,soup,korean,62.7,,,,,,106.2,61.3,73.2,8.9,10.8,3.4,soybean,8,2,832,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +73% 차이: 사유 메모(review_note) 필요
+1051,두부 달걀전,draft,side,korean,69.1,,,,,,101.1,179.7,-43.7,5.5,3.6,7,"soybean,wheat",9,3,834,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -44% 차이: 사유 메모(review_note) 필요
+1052,두부선과 저나트륨 겨자 간장소스,draft,main,korean,88.4,,,,,,95.6,123.5,-22.6,6.9,3.1,5.9,soybean,7,3,835,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1053,두부 튀김 조림,draft,side,korean,115.5,,,,,,232.3,221.7,4.8,6.6,15.8,15.7,"soybean,wheat",11,3,836,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1054,바나나 스틱,draft,snack,korean,191,,,,,,484.4,395.7,22.4,10,29.7,38.8,"milk,peanut,soybean",5,6,1103,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+1055,달코미 고구마 타르트,draft,snack,korean,1033,,,,,,6617.6,359.9,1738.7,3.4,76.7,700.6,milk,4,2,1104,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +1739% 차이: 사유 메모(review_note) 필요
+1056,콩가루 고구마 타르트,draft,snack,korean,326,,,,,,1025.5,303,238.4,3.9,77.5,78.5,milk,6,3,1105,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +238% 차이: 사유 메모(review_note) 필요
+1057,코마레티,draft,snack,korean,15,,,,코코넛슬라이스,,58,679.1,-91.5,0,15,0,,1,3,1106,foods와 연결 안 된 재료 3개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -92% 차이: 사유 메모(review_note) 필요
+1058,수(Sugaer)다(Down) 고구마 케이크,draft,snack,korean,84,,,,,,106.3,227.9,-53.4,0.8,25.8,0.2,,4,3,1107,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+1059,단구마 무스 샌드 케이크,draft,snack,korean,164,,,,,,356.8,512.3,-30.4,2.4,29.2,26.1,milk,8,3,1108,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -30% 차이: 사유 메모(review_note) 필요
+1060,당근&그릭요거트 케이크,draft,snack,korean,374,,,,그릭요거트,,1222.7,22.8,5262.7,14.3,197.9,42.7,milk,5,6,1109,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +5263% 차이: 사유 메모(review_note) 필요
+1061,완두콩 롤,draft,snack,korean,125,,,,,,215.2,310.8,-30.8,8.7,34.3,4.7,"milk,wheat",3,3,1110,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -31% 차이: 사유 메모(review_note) 필요
+1062,단호박두부팬케이크,draft,snack,korean,128,,,,,,330.2,339.5,-2.7,9.1,61.4,5.3,"milk,soybean,wheat",5,1,1111,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1063,약밥 닮은 호떡,draft,snack,korean,230,,,,호떡반죽,,493.5,401.4,22.9,8,52.5,30.3,"pine_nut,walnut",8,3,1112,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1064,두부티라미수,draft,snack,korean,232,,,,,,423.7,693,-38.9,12.5,49,20.2,"milk,soybean,walnut",7,3,1113,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -39% 차이: 사유 메모(review_note) 필요
+1065,두부있슈,draft,snack,korean,189.2,,,,연두부,,356.6,416.5,-14.4,6.1,8.8,33.6,"milk,soybean,walnut",6,3,1114,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1066,바나나 생강 크림이 들어간 미숫가루 쿠키슈,draft,snack,korean,97.5,,,,코코넛밀크,,347.4,319.1,8.9,1.7,19.6,29.3,milk,5,7,1115,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음
+1067,단호박몽블랑,draft,snack,korean,378.5,,,,,,904.6,424.7,113,6,41.9,80.8,milk,5,7,1116,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +113% 차이: 사유 메모(review_note) 필요
+1068,렌틸콩 크레이프,draft,snack,korean,225,,,,,,243.6,595.3,-59.1,3.4,25,15.4,milk,7,4,1117,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -59% 차이: 사유 메모(review_note) 필요
+1069,콩 판나코타,draft,snack,korean,78,,,,,,210,300.1,-30,3.2,15,15.3,milk,3,3,1118,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -30% 차이: 사유 메모(review_note) 필요
+1070,고구마치즈크로켓,draft,snack,korean,550,,,,모짜렐라치즈,,1352.5,450,200.6,52.7,118.9,73.2,"milk,shrimp,wheat",11,4,1119,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 +201% 차이: 사유 메모(review_note) 필요
+1071,빵 대신 어묵 사라다,draft,snack,korean,613,,,,,,1005.2,369.1,172.3,29.5,118.1,44.7,"egg,wheat",10,3,1120,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +172% 차이: 사유 메모(review_note) 필요
+1072,청국장 시래기전,draft,main,korean,40.5,,,,,,94.4,118.4,-20.3,9,6.1,3.5,"egg,shrimp,soybean,wheat",7,5,839,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+1073,카레소스를 얹은 두부 스테이크,draft,side,korean,213,,,,,,160,199.4,-19.8,7.1,21.2,5.6,soybean,9,2,840,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1074,녹차 파나코타,draft,snack,korean,132.7,,,,,,269.8,310.3,-13.1,2.3,35.6,13.5,milk,4,5,843,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음
+1075,자색고구마찹쌀푸딩,draft,snack,korean,160.1,,,,,,139.2,165.2,-15.7,4.1,20,4.7,milk,3,2,1121,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1076,꽃설기,draft,snack,korean,8,,,,,,29.4,374,-92.1,1.1,3.3,1.5,milk,3,6,1122,foods와 연결 안 된 재료 6개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -92% 차이: 사유 메모(review_note) 필요
+1077,크랜베리 소보로 떡,draft,snack,korean,16,,,,크랜베리,,9.2,302.7,-97,0.1,2.4,0,,2,4,1123,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -97% 차이: 사유 메모(review_note) 필요
+1078,오미자 샹그리아,draft,snack,korean,450,,,,,,235.3,93.5,151.7,2.8,58.3,2,,6,0,1124,portion_min·portion_max 없음; 식약처 열량과 +152% 차이: 사유 메모(review_note) 필요
+1079,톡톡! 오미자 펀치,draft,snack,korean,60,,,,,,42.2,65.9,-36,0.3,11,0.2,,3,4,1125,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -36% 차이: 사유 메모(review_note) 필요
+1080,사과비트에이드,draft,snack,korean,62.5,,,,비트,,34.8,30.4,14.5,0.2,8.6,0.4,,3,2,1126,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1081,밤 라떼,draft,snack,korean,403,,,,,,455,337.2,34.9,13.2,77.4,10.3,"milk,soybean",4,0,1127,portion_min·portion_max 없음; 식약처 열량과 +35% 차이: 사유 메모(review_note) 필요
+1082,자두 라떼,draft,snack,korean,475,,,,,,250.8,210,19.4,8.8,31.2,10.8,milk,4,0,1128,portion_min·portion_max 없음
+1083,와인배숙,draft,snack,korean,5,,,,레드와인,,17.4,107.5,-83.8,0.2,4,0.1,,1,4,1129,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+1084,유자애(愛) 빠지다,draft,snack,korean,620.5,,,,,,203.2,153.2,32.6,3,51.8,0.4,,8,0,1130,portion_min·portion_max 없음; 식약처 열량과 +33% 차이: 사유 메모(review_note) 필요
+1085,쌀콩죽 요거트,draft,snack,korean,160,,,,,,122,166.5,-26.7,2.6,22.9,2.6,milk,3,3,1131,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -27% 차이: 사유 메모(review_note) 필요
+1086,상큼하자두,draft,snack,korean,275,,,,,,120.6,40.4,198.5,2.9,28.2,1.2,,3,3,1132,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +198% 차이: 사유 메모(review_note) 필요
+1087,비트두유,draft,snack,korean,215,,,,비트,,109.2,139.6,-21.8,6.1,12,3.6,soybean,2,2,1133,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1088,렌틸콩 두유,draft,snack,korean,298,,,,,,203.3,87.5,132.3,5.8,33.9,6,milk,4,3,1134,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +132% 차이: 사유 메모(review_note) 필요
+1089,군고구마 라떼,draft,snack,korean,305,,,,,,288.4,247.2,16.7,7.3,47,7.9,milk,3,1,1135,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1090,바지락 미역국,draft,soup,korean,285,,,,바지락,,74.2,53.5,38.7,6.7,3.9,3.4,"shellfish,shrimp,soybean,wheat",9,2,2952,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +39% 차이: 사유 메모(review_note) 필요
+1091,단호박견과류샐러드,draft,,korean,70,,,,단호박,,131.9,150.3,-12.2,3.1,16,6.8,"milk,walnut",7,2,2954,slot_role 없음; foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1092,함박스테이크&토마토카레소스,draft,side,korean,95,,,,,,288.1,84.01,242.9,12.2,26.9,14.1,"beef,tomato,wheat",8,2,2955,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +243% 차이: 사유 메모(review_note) 필요
+1093,모둠채소 수제피클,draft,side,korean,60,,,,,,76.4,24.3,214.4,0.9,19.2,0.1,,6,1,2956,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +214% 차이: 사유 메모(review_note) 필요
+1094,바지락 맑은국,draft,soup,korean,247,,,,바지락,,33.8,46.89,-27.9,4.3,3.2,0.5,shellfish,8,0,2957,portion_min·portion_max 없음; 식약처 열량과 -28% 차이: 사유 메모(review_note) 필요
+1095,일본식 계란말이,draft,main,korean,85,,,,계란,,224.5,138.34,62.3,19.5,6.6,12.4,egg,3,2,2958,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +62% 차이: 사유 메모(review_note) 필요
+1096,"소고기 가라아게, 칠리소스",draft,side,korean,107,,,,소고기,,467.6,200.49,133.2,16.3,55.3,20.1,"beef,tomato,wheat",9,1,2959,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +133% 차이: 사유 메모(review_note) 필요
+1097,"삼치튀김, 타르타르소스",draft,side,korean,65,,,,삼치,,418.3,139.65,199.5,21,29.4,22.8,"egg,wheat",11,1,2969,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +200% 차이: 사유 메모(review_note) 필요
+1098,두부해물완자,draft,main,korean,76,,,,두부,,244.1,116.15,110.2,17.3,28.5,6.1,"egg,shrimp,soybean,squid,wheat",11,1,2970,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +110% 차이: 사유 메모(review_note) 필요
+1099,톳나물 두부무침,draft,main,korean,50,,,,,,38.8,42.18,-8,3.5,1.3,2.1,soybean,5,1,2975,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1100,퀴노아 팥수프,draft,,korean,280,,,,퀴노아,,159,432.26,-63.2,2.9,16.5,9.1,"milk,wheat",8,2,2996,slot_role 없음; foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -63% 차이: 사유 메모(review_note) 필요
+1101,참치 두부 함박스테이크,draft,side,korean,120,,,,,,63.7,240.26,-73.5,3.2,10.4,1.2,"soybean,tomato,wheat",8,4,2997,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음; 식약처 열량과 -74% 차이: 사유 메모(review_note) 필요
+1102,김치양배추볶음,draft,side,korean,47,,,,,,33.6,34.24,-1.9,0.7,3,2.1,"shrimp,soybean,wheat",8,1,3000,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1103,"돈수육, 해물냉채",draft,one_dish,korean,74,,,,삼겹살,,410.6,131.87,211.4,31.9,23.2,19.5,"pork,shrimp,soybean,squid",17,6,3002,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 식약처 열량과 +211% 차이: 사유 메모(review_note) 필요
+1104,"알록달록화전, 멸치두부전",draft,side,korean,65,,,,,,116.5,147.88,-21.2,3.5,25.5,0.7,"soybean,wheat",7,4,3003,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1105,단호박떡볶이,draft,side,korean,47,,,,,,82,79.6,3,1.6,15.7,1.5,milk,6,0,3095,portion_min·portion_max 없음
+1106,배·라임 모히또,draft,snack,korean,10,,,,,,16.7,102.7,-83.7,1,3.2,0.3,,2,4,1136,foods와 연결 안 된 재료 4개; 1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 -84% 차이: 사유 메모(review_note) 필요
+1107,포도청 보리 수단,draft,snack,korean,200,,,,,,288.8,88.3,227.1,1.1,72.1,0.6,,4,1,1137,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +227% 차이: 사유 메모(review_note) 필요
+1108,감자주스,draft,snack,korean,610,,,,,,452.7,171.9,163.4,13.9,84,7.8,milk,3,0,1138,portion_min·portion_max 없음; 식약처 열량과 +163% 차이: 사유 메모(review_note) 필요
+1109,만가닥버섯볶음,draft,side,korean,43,,,,만가닥버섯,,24.7,25.34,-2.5,1.2,5.5,0.5,"soybean,wheat",7,4,2960,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1110,양파홍초절임,draft,side,korean,80,,,,,,30.2,56.87,-46.9,0.8,6.9,0.2,"soybean,wheat",5,1,2974,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -47% 차이: 사유 메모(review_note) 필요
+1111,고구마순나물,draft,side,korean,35,,,,고구마순,,141.1,50.18,181.2,2.8,19.5,5.7,soybean,8,2,3005,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +181% 차이: 사유 메모(review_note) 필요
+1112,저염 겉절이,draft,side,korean,70,,,,,,81.1,55.6,45.9,3,16.6,1.4,,10,3,3006,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +46% 차이: 사유 메모(review_note) 필요
+1113,아욱 된장무침,draft,main,korean,23,,,,아욱,,140.1,11.26,1144.2,9.4,21.4,3.7,"soybean,wheat",7,0,3009,1인분 g이 30~1500 밖; portion_min·portion_max 없음; 식약처 열량과 +1144% 차이: 사유 메모(review_note) 필요
+1114,검은콩부추전,draft,side,korean,35,,,,,,77.5,62.3,24.4,1.9,9.7,3.6,"egg,peanut,soybean,wheat",12,2,3088,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1115,고사리파전&단감전,draft,side,korean,206,,,,,,287.1,423.3,-32.2,5.8,61.2,2.2,"egg,wheat",9,1,3089,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+1116,바지락매생이전,draft,side,korean,46,,,,,,56.4,83.6,-32.5,3.2,10.5,0.5,"shellfish,soybean,wheat",6,2,3090,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 -32% 차이: 사유 메모(review_note) 필요
+1117,알콩달콩전,draft,side,korean,101,,,,,,238.6,175.5,36,7.2,15.8,16.7,"peanut,soybean,wheat",9,3,3091,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +36% 차이: 사유 메모(review_note) 필요
+1118,계란만두&토마토소스,draft,main,korean,144,,,,,,166.1,154.1,7.8,10.6,9.2,9.4,"egg,tomato",12,3,3092,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음
+1119,통도라지양념구이,draft,side,korean,50,,,,,,232.8,84.8,174.5,4.3,16.6,17.2,"soybean,wheat",9,1,3093,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +174% 차이: 사유 메모(review_note) 필요
+1120,삼색계란찜,draft,main,korean,126,,,,,,106.2,178.6,-40.5,9.5,3.4,5.9,"egg,milk",7,1,3094,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 -40% 차이: 사유 메모(review_note) 필요
+1121,고구마순들깨나물,draft,side,korean,111,,,,,,106.8,118.41,-9.8,0.7,21.4,2.1,,4,2,3180,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음
+1122,시금치토마토무침,draft,side,korean,105,,,,,,56,46.98,19.2,3.3,6.2,2.8,tomato,5,1,3182,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음
+1123,바나나미숫가루쉐이크,draft,snack,korean,154,,,,,,167.3,128.76,29.9,5.8,26.4,4.7,milk,3,0,3183,portion_min·portion_max 없음; 식약처 열량과 +30% 차이: 사유 메모(review_note) 필요
+1124,배쨈 식빵,draft,,korean,100,,,,,,785.5,303,159.2,14.2,34,63.9,"egg,milk",5,5,3185,slot_role 없음; foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +159% 차이: 사유 메모(review_note) 필요
+1125,사과 견과류 식빵,draft,,korean,100,,,,,,618.4,269,129.9,9.4,79.4,32.4,"egg,milk",5,3,3186,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +130% 차이: 사유 메모(review_note) 필요
+1126,카카오 깜빠뉴,draft,,korean,100,,,,,,1133.2,304,272.8,17.8,44.5,100.6,"milk,walnut",6,7,3187,slot_role 없음; foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 +273% 차이: 사유 메모(review_note) 필요
+1127,곶감 베이글,draft,,korean,100,,,,,,1584.8,285,456.1,49.5,313,26.3,wheat,7,3,3191,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +456% 차이: 사유 메모(review_note) 필요
+1128,단호박크림을 곁들인 브로콜리 베이글,draft,,korean,100,,,,,,1681.2,242,594.7,18.2,164.7,114.6,milk,7,1,3192,slot_role 없음; foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +595% 차이: 사유 메모(review_note) 필요
+1129,어묵 잡채,draft,one_dish,korean,184.5,,,,,,444.7,221.9,100.4,31,35.6,18.8,"pork,shellfish,soybean",10,1,3225,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +100% 차이: 사유 메모(review_note) 필요
+1130,토마토 비빔국수,draft,one_dish,korean,304,,,,,,384,346,11,9.5,82.4,1.5,"tomato,wheat",4,4,3227,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1131,멸치 전복 저염국수,draft,one_dish,korean,180,,,,,,371.8,179,107.7,12.7,68.6,7.7,"soybean,wheat",16,5,3228,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +108% 차이: 사유 메모(review_note) 필요
+1132,유부초절임,draft,side,korean,37,,,,유부,,47.2,34.32,37.5,1.1,9.8,0.8,soybean,8,0,2961,portion_min·portion_max 없음; 식약처 열량과 +38% 차이: 사유 메모(review_note) 필요
+1133,토마토 미소 된장국,draft,soup,korean,196,,,,토마토,,112.4,46.85,139.9,9.1,13.3,3.2,"soybean,tomato",9,1,3007,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +140% 차이: 사유 메모(review_note) 필요
+1134,미역 미소국,draft,soup,korean,245,,,,미소된장,,7.4,15.1,-51,0.8,1.2,0.1,soybean,4,3,3013,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -51% 차이: 사유 메모(review_note) 필요
+1135,포두부채소잡채,draft,side,korean,175,,,,,,223,289,-22.8,11.5,28.4,8.1,soybean,11,6,3096,foods와 연결 안 된 재료 6개; portion_min·portion_max 없음
+1136,속이 든든든한 밥 빵,draft,,korean,100,,,,,,1435.6,228,529.6,46.4,309.7,14.5,wheat,6,3,3196,slot_role 없음; foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 +530% 차이: 사유 메모(review_note) 필요
+1137,참외지 리코타버무리,draft,snack,korean,103,,,,,,110.6,203.9,-45.8,2.4,16.1,5,,7,3,3230,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -46% 차이: 사유 메모(review_note) 필요
+1138,과일 피클 젤리,draft,snack,korean,161,,,,,,121.3,78.9,53.7,1.6,31.4,0.3,tomato,7,5,3231,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +54% 차이: 사유 메모(review_note) 필요
+1139,바나나 쑥두부푸딩,draft,snack,korean,373,,,,,,220.8,482.8,-54.3,16.5,16.3,9.6,"milk,soybean",5,3,3232,foods와 연결 안 된 재료 3개; portion_min·portion_max 없음; 식약처 열량과 -54% 차이: 사유 메모(review_note) 필요
+1140,채소말이와 고구마가지구이,draft,one_dish,korean,324,,,,,,1083.4,548.4,97.6,6.3,84.2,81.1,milk,11,8,3233,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +98% 차이: 사유 메모(review_note) 필요
+1141,들깨 곤약 냉채,draft,one_dish,korean,180,,,,,,68.5,124,-44.8,10,7.3,0.5,"chicken,soybean,wheat",9,5,3234,foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 -45% 차이: 사유 메모(review_note) 필요
+1142,요거트 단호박 샐러드,draft,one_dish,korean,151.5,,,,,,245.9,270.6,-9.1,5.6,42.5,7,walnut,9,4,3236,foods와 연결 안 된 재료 4개; portion_min·portion_max 없음
+1143,타이거새우 현미볶음밥,draft,staple,korean,321,,,,,,,536.9,,,,,,0,10,3286,재료 없음; foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 계산 열량 없음
+1144,카레크림 두부면 파스타,draft,,korean,226.2,,,,,,93,197.7,-53,8.6,3,4.9,soybean,1,12,3289,slot_role 없음; foods와 연결 안 된 재료 12개; portion_min·portion_max 없음; 식약처 열량과 -53% 차이: 사유 메모(review_note) 필요
+1145,홍합 배춧국,draft,soup,korean,240,,,,홍합,,55.6,23.07,141,6.2,6.5,0.7,shellfish,7,1,2962,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +141% 차이: 사유 메모(review_note) 필요
+1146,얼큰 콩나물 수제비,draft,one_dish,korean,333,,,,,,418.9,228.82,83.1,13.5,85.1,2.6,"soybean,wheat",5,1,2977,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +83% 차이: 사유 메모(review_note) 필요
+1147,"단호박 생선탕수, 키위소스",draft,main,korean,97,,,,,,414.8,116.56,255.9,34.8,40.4,10.1,"egg,wheat",10,2,3008,foods와 연결 안 된 재료 2개; portion_min·portion_max 없음; 식약처 열량과 +256% 차이: 사유 메모(review_note) 필요
+1148,낙지모듬초말이,draft,side,korean,100,,,,,,127.1,46.7,172.2,7.7,24.6,0.9,"soybean,wheat",13,1,3097,foods와 연결 안 된 재료 1개; portion_min·portion_max 없음; 식약처 열량과 +172% 차이: 사유 메모(review_note) 필요
+1149,삼각김밥 빵,draft,,korean,100,,,,,,1032.9,212,387.2,98.5,52.5,48.3,"chicken,egg,milk,tomato",19,5,3197,slot_role 없음; foods와 연결 안 된 재료 5개; portion_min·portion_max 없음; 식약처 열량과 +387% 차이: 사유 메모(review_note) 필요
+1150,병아리콩 컵케이크,draft,snack,korean,386,,,,,,647.5,825.2,-21.5,26.1,84.3,22.8,"milk,soybean",5,8,3235,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음
+1151,양파토마토스튜,draft,soup,korean,288,,,,,,,36.2,,,,,,0,6,3292,재료 없음; foods와 연결 안 된 재료 6개; portion_min·portion_max 없음; 계산 열량 없음
+1152,황금팽이 비빔국수,draft,,korean,176.2,,,,,,84,102.7,-18.2,9.9,28.3,2.1,,1,15,3294,slot_role 없음; foods와 연결 안 된 재료 15개; portion_min·portion_max 없음
+1153,맛살 미역줄기전,draft,main,korean,70.6,,,,,,30,128.2,-76.6,4,8.4,0.8,,1,7,3295,foods와 연결 안 된 재료 7개; portion_min·portion_max 없음; 식약처 열량과 -77% 차이: 사유 메모(review_note) 필요
+1154,해산물샐러드와 미나리소스,draft,main,korean,192.8,,,,,,277,216.9,27.7,45.2,13.8,2.1,"shrimp,tomato",3,12,3297,foods와 연결 안 된 재료 12개; portion_min·portion_max 없음; 식약처 열량과 +28% 차이: 사유 메모(review_note) 필요
+1155,매운요거트 토마토샐러드,draft,side,korean,159.6,,,,,,,88.9,,,,,,0,10,3298,재료 없음; foods와 연결 안 된 재료 10개; portion_min·portion_max 없음; 계산 열량 없음
+1156,초코타르트,draft,snack,korean,40,,,,,,290.6,154.5,88.1,13.1,30.5,12.5,"milk,peanut,soybean",5,8,3689,foods와 연결 안 된 재료 8개; portion_min·portion_max 없음; 식약처 열량과 +88% 차이: 사유 메모(review_note) 필요
