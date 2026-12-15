@@ -1,0 +1,102 @@
+"""한 끼 안 메뉴 조합 규칙: 같이 놓으면 어색한 두 메뉴.
+
+끼니 틀(역할 조합)만 맞추면 "두부알찜 + 두부 구이", "볶음밥 + 떡잡채", "샐러드 + 김치찌개"처럼
+어색한 조합이 나와요. 두 메뉴가 아래 중 하나에 걸리면 어색하다고 봐요.
+
+- 같은 주재료: 많이 들어가는 재료 두 가지 중 겹치는 게 있어요
+  (두부알찜 + 두부조림, 시금치무침 + 시금치국).
+  밥은 빼요.
+- 같은 조리 종류: 이름 끝이 같은 샐러드·구이·조림·찜·전·볶음·튀김 두 개.
+- 고기·생선 요리 두 개: 주재료가 고기·생선인 반찬은 한 끼에 하나 (두부·달걀 반찬, 국은 괜찮아요).
+  한 그릇 요리(덮밥 등)에도 고기·생선 반찬은 안 놓아요.
+  단백질 보충 메뉴(protein_boost)는 목표를 맞추려고 더하는 거라 빼요.
+- 탄수화물 겹침: 떡·면·감자·고구마처럼 탄수화물이 많은 반찬은 한 끼에 하나이고,
+  한 그릇 요리와는 같이 안 놓아요.
+- 양식과 섞기: 양식 메뉴와 한식 국·찌개, 양식 메뉴와 다른 분류의 한 그릇 요리.
+
+최적화는 어색한 조합에 벌점을 줘서 되도록 피하고(못 피하면 영양 목표가 먼저예요),
+AI가 고른 끼니도 같은 규칙으로 검사해요.
+"""
+
+from itertools import combinations
+
+from app.planner.templates import PROTEIN_BOOST_TAG
+from app.planner.types import Dish
+
+# 이름이 이걸로 끝나면 그 조리 종류예요. 나물·무침은 두 개여도 흔해서 넣지 않아요.
+COOK_TYPES = ("샐러드", "구이", "조림", "찜", "전", "볶음", "튀김")
+# 주재료 이름(식약처 이름 첫 단계)이 이걸로 시작하면 고기·생선
+MEAT_FISH_FOODS = (
+    "닭", "돼지", "소고기", "쇠고기", "오리", "양고기", "베이컨", "햄", "소시지",
+    "연어", "고등어", "갈치", "대구", "명태", "동태", "황태", "조기", "삼치", "장어", "참치",
+    "꽁치", "가자미", "병어", "민어", "아귀", "멸치",
+    "오징어", "새우", "게", "꽃게", "낙지", "주꾸미", "문어", "홍합", "바지락", "굴", "전복",
+    "관자",
+)  # fmt: skip
+# 같은 주재료로 치지 않는 것 (밥)
+NOT_MAIN_FOODS = ("쌀밥", "현미밥", "멥쌀", "찹쌀", "보리밥")
+# 탄수화물 열량 비율과 양이 이 이상이면 탄수화물 반찬
+STARCH_RATIO = 0.55
+STARCH_MIN_CARB_G = 20.0
+STARCH_ROLES = ("side", "main", "soup")
+KOREAN_SOUP_ROLES = ("soup",)
+
+
+def cook_type(dish: Dish) -> str | None:
+    compact = dish.name.replace(" ", "")
+    return next((t for t in COOK_TYPES if compact.endswith(t)), None)
+
+
+def key_foods(dish: Dish) -> set[str]:
+    """많이 들어가는 재료 두 가지 (밥 빼고)."""
+    return {f for f in dish.main_foods[:2] if f not in NOT_MAIN_FOODS}
+
+
+def is_meat_fish(dish: Dish) -> bool:
+    """주재료가 고기·생선인 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴도 빼요."""
+    if dish.slot_role not in ("main", "side") or PROTEIN_BOOST_TAG in dish.tags:
+        return False
+    food = dish.main_foods[0] if dish.main_foods else ""
+    return food.startswith(MEAT_FISH_FOODS)
+
+
+def is_starchy(dish: Dish) -> bool:
+    """탄수화물이 많은 반찬·국 (떡, 면, 잡채, 감자·고구마 요리 등)."""
+    if dish.slot_role not in STARCH_ROLES:
+        return False
+    n = dish.per_serving
+    return n.kcal > 0 and n.carb >= STARCH_MIN_CARB_G and n.carb * 4 / n.kcal >= STARCH_RATIO
+
+
+def clash(a: Dish, b: Dish) -> str | None:
+    """두 메뉴를 한 끼에 같이 놓으면 어색한 이유. 괜찮으면 None."""
+    if a.id == b.id:
+        return None
+    if key_foods(a) & key_foods(b):
+        return "same_food"
+    type_a = cook_type(a)
+    if type_a and type_a == cook_type(b):
+        return "same_cook_type"
+    if is_meat_fish(a) and is_meat_fish(b):
+        return "two_meat_fish"
+    for x, y in ((a, b), (b, a)):
+        if x.slot_role == "one_dish" and is_meat_fish(y):
+            return "two_meat_fish"
+        if is_starchy(x) and (is_starchy(y) or y.slot_role == "one_dish"):
+            return "two_starches"
+        if x.cuisine == "western":
+            if y.slot_role in KOREAN_SOUP_ROLES and y.cuisine == "korean":
+                return "western_with_soup"
+            if "one_dish" in (x.slot_role, y.slot_role) and y.cuisine != "western":
+                return "western_mix"
+    return None
+
+
+def meal_clashes(dishes: list[Dish]) -> list[tuple[Dish, Dish, str]]:
+    """한 끼 메뉴 중 어색한 두 메뉴와 이유."""
+    out = []
+    for a, b in combinations(dishes, 2):
+        reason = clash(a, b)
+        if reason:
+            out.append((a, b, reason))
+    return out

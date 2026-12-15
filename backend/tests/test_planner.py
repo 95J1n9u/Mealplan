@@ -518,3 +518,65 @@ def test_week_mostly_uses_plain_rice_for_staple():
             if i.dish.slot_role == "staple"
         ]
     assert staples.count(1) > len(staples) * 0.6
+
+
+def _named(i, name, role, kcal, p, c, f, foods=(), **kw):
+    return Dish(
+        id=i,
+        name=name,
+        slot_role=role,
+        per_serving=Macros(kcal, p, c, f),
+        main_foods=tuple(foods),
+        **kw,
+    )
+
+
+def test_meal_combo_clashes():
+    from app.planner.combo import clash
+
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"])
+    tofu_egg = _named(2, "두부알찜", "main", 200, 15, 5, 12, ["달걀", "두부"])
+    tofu = _named(3, "두부조림", "side", 150, 10, 6, 9, ["두부"])
+    chicken = _named(4, "닭가슴살 데리야끼구이", "main", 250, 35, 8, 6, ["닭고기"])
+    pork = _named(5, "제육볶음", "side", 300, 15, 3, 25, ["돼지고기"])
+    rice_cake = _named(6, "떡잡채", "side", 250, 4, 50, 4, ["가래떡"])
+    potato = _named(7, "감자조림", "side", 150, 3, 30, 2, ["감자"])
+    salad = _named(8, "코울슬로샐러드", "side", 120, 2, 10, 8, ["양배추"], cuisine="western")
+    stew = _named(9, "김치찌개", "soup", 180, 12, 8, 10, ["배추김치"])
+    bowl = _named(10, "오야코동", "one_dish", 600, 30, 80, 15, ["쌀밥", "닭고기"])
+    namul = _named(11, "시금치나물", "side", 60, 3, 6, 3, ["시금치"])
+    boost = _named(
+        12, "닭가슴살 구이", "main", 240, 46, 0, 5, ["닭고기"], tags=frozenset({"protein_boost"})
+    )
+
+    assert clash(tofu_egg, tofu) == "same_food"  # 두부 겹침
+    assert clash(chicken, pork) == "two_meat_fish"
+    assert clash(rice_cake, potato) == "two_starches"
+    assert clash(bowl, rice_cake) == "two_starches"
+    assert clash(bowl, pork) == "two_meat_fish"
+    assert clash(salad, stew) == "western_with_soup"
+    assert clash(chicken, _named(13, "고등어구이", "side", 200, 20, 0, 12, ["고등어"])) in (
+        "same_cook_type",
+        "two_meat_fish",
+    )
+    # 자연스러운 조합
+    assert clash(rice, chicken) is None
+    assert clash(chicken, namul) is None
+    assert clash(chicken, tofu) is None  # 고기 + 두부 반찬은 괜찮아요
+    assert clash(rice, potato) is None  # 밥 + 감자조림은 흔해요
+    assert clash(bowl, namul) is None
+    assert clash(pork, boost) is None  # 단백질 보충 메뉴는 고기 요리로 치지 않아요
+
+
+def test_optimizer_avoids_clashing_side():
+    # 고기 반찬 다음 자리의 후보가 "같은 주재료 반찬"과 "나물" 둘이면 나물을 골라요.
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"])
+    chicken = _named(4, "닭가슴살 데리야끼구이", "main", 250, 35, 8, 6, ["닭고기"])
+    chicken_side = _named(20, "닭가슴살해파리무침", "side", 120, 15, 5, 3, ["닭고기"])
+    namul = _named(11, "시금치나물", "side", 120, 15, 5, 3, ["시금치"])
+    day = PlanDay(
+        meals=[PlanMeal(0, "점심", 1.0, items=[PlanItem(rice), PlanItem(chicken)])],
+        targets=Targets(800, 50, 90, 15),
+    )
+    solve_day(day, [Choice(meal_index=0, candidates=[chicken_side, namul], required=True)])
+    assert [i.dish.id for i in day.meals[0].items][-1] == 11

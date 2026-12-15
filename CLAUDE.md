@@ -46,7 +46,8 @@ backend/
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
     planner/    # 식단 엔진 (DB 없는 순수 함수): templates(끼니 틀), candidates(후보 거르기), rule_picker(규칙 선택기),
-                # optimizer(메뉴·양 정수 최적화), week(AI 없는 일주일), rebalance(재조정), shopping(장보기), catalog(DB 읽기)
+                # optimizer(메뉴·양 정수 최적화), combo(한 끼 안 어색한 조합), week(AI 없는 일주일), rebalance(재조정),
+                # shopping(장보기), catalog(DB 읽기)
                 # llm(Claude 호출, 실패는 상태로), llm_prompt(프롬프트·출력 스키마), validator(서버 검사),
                 # ai_week(AI 식단 + 대체 경로, 바꾸기 메모), llm_log(llm_calls 기록)
     services/   # kakao, apple, revenuecat, usage (예정)

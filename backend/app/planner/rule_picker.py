@@ -41,7 +41,8 @@ REPEAT_WEIGHT = 0.15
 UNUSUAL_WEIGHT = 0.1
 # 주식 후보 중 기본 밥
 PLAIN_RICE_WEIGHT = 6.0
-# 식사 끼니의 주식 자리를 기본 밥만으로 채울 확률 (나머지는 볶음밥·주먹밥·죽도 후보로)
+# 주반찬이 없는 끼니(아침 밥 + 국)의 주식 자리를 기본 밥만으로 채울 확률
+# (나머지는 볶음밥·주먹밥·죽도 후보로). 주반찬이 있는 끼니는 언제나 기본 밥만이에요.
 PLAIN_RICE_ONLY = 0.8
 # 한 그릇 요리 틀(덮밥·면 등)을 고르는 가중치. "밥 + 반찬" 틀은 1이에요.
 ONE_DISH_PATTERN_WEIGHT = 0.4
@@ -125,7 +126,9 @@ class RulePicker:
         for role, lo, hi in pattern:
             for n in range(hi):
                 cands = self.sample(role, need=need)
-                if role == "staple" and self.rng.random() < PLAIN_RICE_ONLY:
+                # 고기·생선 반찬과 같이 먹는 주식은 기본 밥만 (볶음밥 + 고기 반찬은 어색해요)
+                with_main = any(r == "main" for r, _, _ in pattern)
+                if role == "staple" and (with_main or self.rng.random() < PLAIN_RICE_ONLY):
                     rice = [d for d in cands if PLAIN_RICE_TAG in d.tags]
                     cands = rice or cands
                 if cands:

@@ -26,6 +26,7 @@ from app.models import PlanMealItem as ItemRow
 from app.planner.ai_week import pick_alternatives, plan_week_ai
 from app.planner.candidates import by_role, filter_candidates
 from app.planner.catalog import ShoppingRefs, load_catalog, load_dishes, load_shopping_refs
+from app.planner.combo import clash
 from app.planner.llm import LLMClient
 from app.planner.llm_log import save_llm_call
 from app.planner.optimizer import within_tolerance
@@ -599,6 +600,9 @@ async def alternatives(
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
     need = _slot_need(prefs, meal_row)
     pool = [d for d in picker.sample(role, ALT_POOL, need=need) if d.id not in used_today]
+    # 같은 끼니의 다른 메뉴와 어색한 조합(planner/combo.py)이 되는 후보는 뒤로 미뤄요.
+    others = [i.dish for j, i in enumerate(loaded.day.meals[meal_i].items) if j != item_i]
+    pool.sort(key=lambda d: any(clash(d, o) for o in others))
 
     if note and note.strip() and env.llm_factory is not None and prefs.ai_allowed:
         llm = env.llm_factory()

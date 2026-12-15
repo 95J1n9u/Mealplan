@@ -5,7 +5,8 @@
 1인분에서 멀어진 정도와 끼니 비율 벗어남을 벌점으로 더해 최소화해요 (명세서 "5. 양 맞추기").
 
 한 번에 먹을 수 있는 양이 되게, 한 끼에 국물 요리(국·탕·죽·국수 등)는 하나만 넣고(강한 조건),
-한 끼 무게가 MEAL_MAX_G를 넘으면 넘은 만큼 벌점을 줘요.
+한 끼 무게가 MEAL_MAX_G를 넘으면 넘은 만큼 벌점을 줘요. 한 끼 안에 어색한 두 메뉴(planner/combo.py,
+같은 주재료·고기 요리 두 개·탄수화물 겹침 등)를 고르면 벌점을 줘요.
 
 규칙 선택기로 만들 때는 끼니의 자리마다 후보 메뉴 몇 개(`Choice`)를 받아,
 그중 어느 메뉴를 쓸지도 같이 골라요. AI가 메뉴를 정한 식단은 양만 맞춰요.
@@ -16,6 +17,7 @@ from dataclasses import dataclass, field
 
 from ortools.linear_solver import pywraplp
 
+from app.planner.combo import clash
 from app.planner.templates import MAX_ITEMS_PER_MEAL, SHARE_BAND
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
 
@@ -33,6 +35,8 @@ SHARE_PENALTY = 0.5
 # 벌점 1은 칼로리 허용 오차(±5%)를 다 쓰는 것과 같아요.
 MEAL_MAX_G = 900.0
 OVERWEIGHT_PENALTY_PER_100G = 1.0
+# 한 끼 안 어색한 조합 하나당 벌점 (칼로리 허용 오차 2번 쓰는 것과 같아요)
+COMBO_PENALTY = 2.0
 
 
 @dataclass
@@ -121,12 +125,14 @@ def _solve(
     existing_free: list[pywraplp.Variable] = []
     used_by_dish: dict[int, list] = {}
     fixed_dish_ids: set[int] = set()
+    meal_present: list[list[Dish]] = [[] for _ in range(n_meals)]
 
     # 1) 이미 끼니에 있는 항목
     for m_idx, meal in enumerate(day.meals):
         for item in meal.items:
             n = item.dish.per_serving
             fixed_dish_ids.add(item.dish.id)
+            meal_present[m_idx].append(item.dish)
             meal_liquid_const[m_idx] += item.dish.liquid
             if item.fixed:
                 const = const + n.scaled(item.portion)
@@ -196,6 +202,8 @@ def _solve(
         if liquid:
             solver.Add(solver.Sum(liquid) <= max(0, 1 - meal_liquid_const[m_idx]))
 
+    combo_terms = _combo_terms(solver, picks, meal_present)
+
     k_tot = const.kcal + solver.Sum([x for terms in meal_terms for x in terms])
     p_tot = const.protein + solver.Sum(p_terms)
     c_tot = const.carb + solver.Sum(c_terms)
@@ -240,6 +248,9 @@ def _solve(
         solver.Add(over >= meal_grams_const[m_idx] + solver.Sum(meal_grams[m_idx]) - MEAL_MAX_G)
         objective.append(over * (OVERWEIGHT_PENALTY_PER_100G / 100))
 
+    if combo_terms:
+        objective.append(solver.Sum(combo_terms) * COMBO_PENALTY)
+
     solver.Minimize(solver.Sum(objective))
     params = pywraplp.MPSolverParameters()
     params.SetDoubleParam(params.RELATIVE_MIP_GAP, MIP_GAP)
@@ -258,6 +269,23 @@ def _solve(
             if y.solution_value() > 0.5
         ],
     )
+
+
+def _combo_terms(solver, picks, meal_present: list[list[Dish]]) -> list:
+    """어색한 조합마다 1이 되는 항: 고를 메뉴와 이미 있는 메뉴, 고를 메뉴 두 개."""
+    terms = []
+    by_meal: dict[int, list[tuple[Dish, pywraplp.Variable]]] = {}
+    for meal_index, dish, y, _ in picks:
+        for present in meal_present[meal_index]:
+            if clash(dish, present):
+                terms.append(y)
+        for other, y2 in by_meal.get(meal_index, []):
+            if other.id != dish.id and clash(dish, other):
+                z = solver.NumVar(0, 1, "")
+                solver.Add(z >= y + y2 - 1)
+                terms.append(z)
+        by_meal.setdefault(meal_index, []).append((dish, y))
+    return terms
 
 
 def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:
