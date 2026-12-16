@@ -61,8 +61,10 @@ final dioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
       baseUrl: resolveApiBaseUrl(),
-      connectTimeout: const Duration(seconds: 5),
-      receiveTimeout: const Duration(seconds: 20),
+      // Render 서버는 한동안 안 쓰면 잠들고, 깨어나는 데 30~60초 걸려요.
+      // 그동안 첫 요청이 끊기지 않게 넉넉히 기다려요.
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 90),
       // 503(DB 연결 안 됨)도 응답 본문을 읽을 수 있게 예외로 바꾸지 않아요.
       validateStatus: (status) => status != null && status < 600,
     ),
