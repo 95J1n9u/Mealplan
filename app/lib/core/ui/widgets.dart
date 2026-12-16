@@ -287,7 +287,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// "1,820kcal · 단 112g · 탄 205g · 지 54g" 한 줄
+/// "1,820kcal · 탄 205g · 단 112g · 지 54g" 한 줄 (탄단지 순서)
 class MacroLine extends StatelessWidget {
   const MacroLine(this.n, {super.key, this.style});
 
@@ -308,8 +308,8 @@ class MacroLine extends StatelessWidget {
             fontWeight: TossFontWeight.semiBold,
           ),
         ),
-        _dot('단', n.proteinG, MacroColors.protein, s),
         _dot('탄', n.carbG, MacroColors.carb, s),
+        _dot('단', n.proteinG, MacroColors.protein, s),
         _dot('지', n.fatG, MacroColors.fat, s),
       ],
     );
@@ -341,6 +341,7 @@ class TargetBars extends StatelessWidget {
     return Column(
       children: [
         _bar('열량', totals.kcal, targets.kcal, 'kcal', MacroColors.kcal),
+        _bar('탄수화물', totals.carbG, targets.carbG, 'g', MacroColors.carb),
         _bar(
           '단백질',
           totals.proteinG,
@@ -348,7 +349,6 @@ class TargetBars extends StatelessWidget {
           'g',
           MacroColors.protein,
         ),
-        _bar('탄수화물', totals.carbG, targets.carbG, 'g', MacroColors.carb),
         _bar('지방', totals.fatG, targets.fatG, 'g', MacroColors.fat),
       ],
     );

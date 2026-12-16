@@ -86,7 +86,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
       return;
     }
     if (p < 0 || c < 0 || f < 0) {
-      showSnack(context, '단백질·탄수화물·지방을 숫자로 넣어 주세요.');
+      showSnack(context, '탄수화물·단백질·지방을 숫자로 넣어 주세요.');
       return;
     }
     setState(() => _saving = true);
@@ -191,13 +191,13 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
                         children: [
                           Expanded(child: _num(_kcal, '열량', 'kcal')),
                           const SizedBox(width: 8),
-                          Expanded(child: _num(_protein, '단백질', 'g')),
+                          Expanded(child: _num(_carb, '탄수화물', 'g')),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Expanded(child: _num(_carb, '탄수화물', 'g')),
+                          Expanded(child: _num(_protein, '단백질', 'g')),
                           const SizedBox(width: 8),
                           Expanded(child: _num(_fat, '지방', 'g')),
                         ],
@@ -505,8 +505,8 @@ class _CalculatorSheetState extends State<_CalculatorSheet> {
             const SizedBox(height: 20),
             NoticeBox(
               r != null
-                  ? '하루 ${r.kcal}kcal · 단백질 ${r.proteinG}g · '
-                        '탄수화물 ${r.carbG}g · 지방 ${r.fatG}g'
+                  ? '하루 ${r.kcal}kcal · 탄수화물 ${r.carbG}g · '
+                        '단백질 ${r.proteinG}g · 지방 ${r.fatG}g'
                   : '나이·키·몸무게를 확인해 주세요.',
               tone: r != null ? NoticeTone.info : NoticeTone.neutral,
               icon: r != null ? Icons.check_circle : Icons.info_outline,

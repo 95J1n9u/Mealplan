@@ -185,8 +185,8 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 const SizedBox(height: 4),
                                 Text(
                                   '바꾼 뒤 하루 ${fmt(a.dayTotals.kcal)}kcal · '
-                                  '단 ${fmt(a.dayTotals.proteinG)} · '
                                   '탄 ${fmt(a.dayTotals.carbG)} · '
+                                  '단 ${fmt(a.dayTotals.proteinG)} · '
                                   '지 ${fmt(a.dayTotals.fatG)}',
                                   style: TossTextStyle.st11(
                                     color: AppColors.sub,

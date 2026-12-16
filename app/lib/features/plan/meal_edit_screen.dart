@@ -468,13 +468,13 @@ class _CustomSheetState extends State<_CustomSheet> {
             children: [
               Expanded(child: _num(_kcal, '열량', 'kcal')),
               const SizedBox(width: 6),
-              Expanded(child: _num(_p, '단백질', 'g')),
+              Expanded(child: _num(_c, '탄수화물', 'g')),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: _num(_c, '탄수화물', 'g')),
+              Expanded(child: _num(_p, '단백질', 'g')),
               const SizedBox(width: 6),
               Expanded(child: _num(_f, '지방', 'g')),
             ],
