@@ -179,8 +179,11 @@ class NoticeBox extends StatelessWidget {
     this.icon,
     this.tone = NoticeTone.neutral,
     this.child,
+    this.leading,
   });
 
+  /// 이모지·아이콘 대신 앞에 둘 위젯 (든든이 등)
+  final Widget? leading;
   final String text;
   final String? emoji;
   final IconData? icon;
@@ -204,7 +207,10 @@ class NoticeBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (emoji != null) ...[
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: 10),
+          ] else if (emoji != null) ...[
             Tossface(emoji!, size: 22),
             const SizedBox(width: 10),
           ] else if (icon != null) ...[
@@ -232,13 +238,17 @@ enum NoticeTone { neutral, info, warning, danger }
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
-    required this.emoji,
+    this.emoji = '',
     required this.title,
     this.description,
     this.action,
+    this.art,
   });
 
   final String emoji;
+
+  /// 이모지 대신 크게 보여줄 그림 (든든이 등)
+  final Widget? art;
   final String title;
   final String? description;
   final Widget? action;
@@ -251,7 +261,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Tossface(emoji, size: 64),
+            art ?? Tossface(emoji, size: 64),
             const SizedBox(height: 20),
             Text(
               title,

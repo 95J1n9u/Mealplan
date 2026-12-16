@@ -6,7 +6,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
 import '../../core/ui/theme.dart';
-import '../../core/ui/tossface.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 
 /// 2. 로그인. 카카오·Apple SDK 연결은 앱 키를 받은 뒤 붙여요 (아침 확인 목록).
@@ -47,7 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(flex: 2),
-              const Center(child: Tossface('🥗', size: 96)),
+              const Center(child: Mascot(mood: MascotMood.cheer, size: 140)),
               const SizedBox(height: 24),
               Text(
                 '식단표',

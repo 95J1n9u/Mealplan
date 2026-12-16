@@ -4,28 +4,28 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/ui/theme.dart';
-import '../../core/ui/tossface.dart';
+import '../../core/ui/mascot.dart';
 
 class _Page {
-  const _Page(this.emoji, this.title, this.body);
-  final String emoji;
+  const _Page(this.mood, this.title, this.body);
+  final MascotMood mood;
   final String title;
   final String body;
 }
 
 const _pages = [
   _Page(
-    '🥗',
+    MascotMood.cheer,
     '목표만 넣으면\n일주일 식단이 나와요',
     '칼로리와 단백질·탄수화물·지방 목표에 맞춰\n끼니마다 메뉴와 양을 정해 드려요.',
   ),
   _Page(
-    '📝',
+    MascotMood.basic,
     '마음에 안 들면 바꾸고,\n다르게 먹었으면 고쳐요',
     '메뉴를 바꾸거나 실제로 먹은 걸 적으면\n남은 끼니의 양을 다시 맞춰요.',
   ),
   _Page(
-    '🛍️',
+    MascotMood.proud,
     '장보기 목록까지\n한 번에 챙겨요',
     '일주일치 재료를 진열대별로 묶고,\n살 단위와 남는 양까지 알려 드려요.',
   ),
@@ -81,7 +81,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                           style: TossTextStyle.t6(color: AppColors.sub),
                         ),
                         const Spacer(),
-                        Center(child: Tossface(p.emoji, size: 160)),
+                        Center(child: Mascot(mood: p.mood, size: 200)),
                         const Spacer(),
                       ],
                     ),

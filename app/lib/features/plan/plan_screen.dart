@@ -5,6 +5,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/models/models.dart';
 import '../../core/time/clock.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plans/saved_plans_screen.dart';
@@ -40,7 +41,7 @@ class _EmptyPlan extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('식단표')),
       body: EmptyState(
-        emoji: '🥗',
+        art: const Mascot(mood: MascotMood.cheer, size: 150),
         title: '아직 식단이 없어요',
         description: '목표에 맞춘 일주일 식단을 만들어 볼까요?',
         action: FilledButton(
@@ -206,7 +207,7 @@ class DayView extends StatelessWidget {
   }
 }
 
-/// 하루 합계를 보고 단백질과 목표 범위를 한마디로 알려줘요.
+/// 든든이 한마디: 하루 합계를 보고 단백질과 목표 범위를 알려줘요.
 class _DayCheer extends StatelessWidget {
   const _DayCheer({required this.day});
 
@@ -215,15 +216,15 @@ class _DayCheer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final left = (day.targets.proteinG - day.totals.proteinG).round();
-    final (emoji, text) = switch (day) {
+    final (mood, text) = switch (day) {
       _ when !day.withinTolerance => (
-        '💡',
+        MascotMood.worried,
         '오늘은 목표에서 조금 벗어났어요. 메뉴를 바꾸면 다시 맞춰 볼게요.',
       ),
-      _ when left > 0 => ('💡', '단백질이 ${left}g 모자라요. 간식으로 채워 볼까요?'),
-      _ => ('🏃', '단백질 목표까지 든든하게 채웠어요!'),
+      _ when left > 0 => (MascotMood.basic, '단백질이 ${left}g 모자라요. 간식으로 채워 볼까요?'),
+      _ => (MascotMood.proud, '단백질 목표까지 든든하게 채웠어요!'),
     };
-    return NoticeBox(text, emoji: emoji);
+    return NoticeBox(text, leading: Mascot(mood: mood, size: 40));
   }
 }
 

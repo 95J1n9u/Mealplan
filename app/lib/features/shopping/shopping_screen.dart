@@ -7,8 +7,8 @@ import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
-import '../../core/ui/tossface.dart';
 import '../../core/ui/widgets.dart';
 import '../plan/plan_state.dart';
 
@@ -205,7 +205,12 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                               ],
                             ),
                           ),
-                          Tossface(finished ? '🎁' : '🛍️', size: 44),
+                          Mascot(
+                            mood: finished
+                                ? MascotMood.proud
+                                : MascotMood.cheer,
+                            size: 64,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),

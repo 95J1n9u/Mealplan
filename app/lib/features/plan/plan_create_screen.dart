@@ -8,6 +8,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/tossface.dart';
 import '../../core/ui/widgets.dart';
@@ -184,7 +185,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Tossface('🍳', size: 96),
+            const Mascot(mood: MascotMood.cheer, size: 150),
             const SizedBox(height: 32),
             AnimatedSwitcher(
               duration: TossDuration.normal,

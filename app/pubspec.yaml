@@ -120,11 +120,12 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-# 앱 아이콘: assets/icon/ 원본(든든이)에서 만들어요. 바꾼 뒤 `dart run flutter_launcher_icons`
+# 앱 아이콘: 든든이 그림(lib/core/ui/mascot.dart)에서 만들어요.
+# `RENDER_ICON=1 flutter test test/render_icon_test.dart` 뒤 `dart run flutter_launcher_icons`
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/icon/icon.png
   remove_alpha_ios: true
-  adaptive_icon_background: "#FFF8EC"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: assets/icon/icon_foreground.png
