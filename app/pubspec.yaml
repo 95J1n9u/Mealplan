@@ -70,9 +70,24 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # 본문·제목 글꼴 Pretendard 1.3.9 (SIL Open Font License 1.1, assets/fonts/Pretendard-OFL.txt)
+  # 앱에서 쓰는 굵기 4개만 넣어요: 400, 500, 600, 700
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
+
   # 토스페이스 이모지 PNG (Tossface ⓒ Viva Republica, 설정 > 만든 곳에 출처 표기)
   assets:
     - assets/tossface/
+    - assets/fonts/Pretendard-OFL.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

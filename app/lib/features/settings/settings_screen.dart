@@ -81,7 +81,7 @@ class SettingsScreen extends ConsumerWidget {
             _row(
               icon: Icons.favorite_border,
               title: '만든 곳',
-              subtitle: '이모지와 오픈소스 출처',
+              subtitle: '이모지·글꼴·오픈소스 출처',
               onTap: () => _credits(context),
             ),
           ]),
@@ -161,6 +161,19 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(
               'Tossface ⓒ Viva Republica\nhttps://toss.im/tossface/copyright',
+              style: TossTextStyle.t6(color: AppColors.body),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '글꼴',
+              style: TossTextStyle.st11(
+                color: AppColors.hint,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Pretendard (SIL Open Font License 1.1)\nⓒ Kil Hyung-jin',
               style: TossTextStyle.t6(color: AppColors.body),
             ),
             const SizedBox(height: 16),
