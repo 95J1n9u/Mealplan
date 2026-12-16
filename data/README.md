@@ -11,7 +11,7 @@
 | `food_units.csv` | 단위 환산 (`계란 1개 = 50g`). unit은 개·큰술·작은술·컵·줌·g 중 하나 | 사람 → `import_reference.py` |
 | `purchase_units.csv` | 장보기 구매 단위 (`15구 1판 = 900g`) | 사람 → `import_reference.py` |
 | `food_allergens.csv` | 이름으로 알 수 없는 알레르기를 직접 붙임 (가공 재료: 짜장소스·쯔유·데리야끼·굴소스의 대두·밀, 어묵·또띠아의 밀, 게맛살의 게·달걀 등. 흔한 시판 제품 원재료 기준으로 넓게) | 사람 → `import_reference.py` |
-| `seed/catalog.jsonl.gz` | 메뉴·재료 표(재료, 알레르기, 단위, 메뉴, 메뉴 재료, 조리 단계)를 그대로 담은 파일. 빈 DB를 채울 때 `catalog_seed load`. **공개 저장소라 사용자·식단 데이터와 비밀값은 넣지 않아요** | `catalog_seed.py` ↔ DB |
+| `seed/catalog.jsonl.gz` | 메뉴·재료 표(재료, 알레르기, 단위, 메뉴, 메뉴 재료, 조리 단계)를 그대로 담은 파일. 빈 DB를 채울 때 `catalog_seed load`, 이미 쓰는 DB(운영)에 새 메뉴만 더할 때 `catalog_seed sync --apply`. **공개 저장소라 사용자·식단 데이터와 비밀값은 넣지 않아요** | `catalog_seed.py` ↔ DB |
 | `review/` | 검수 시트(`dishes_*.csv`, `dish_ingredients_*.csv`), `unmatched.csv`, `fuzzy_matches.csv` | 스크립트 ↔ 사람 |
 
 알레르기는 재료 이름·분류에서 자동으로 넓게 붙이고(`backend/app/allergens.py`), 지우지는 않아요.

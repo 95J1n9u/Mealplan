@@ -23,7 +23,7 @@ from app.planner.catalog import load_catalog
 from app.planner.llm import AnthropicLLM
 from app.planner.llm_log import save_llm_call
 from app.planner.llm_prompt import build_system_prompt
-from app.planner.rule_picker import seed_for, under_week_limit
+from app.planner.rule_picker import fresh_this_week, seed_for
 from app.planner.templates import day_template, fits_template
 from app.planner.types import Dish
 from scripts.eval_engine import targets_50
@@ -61,7 +61,7 @@ def final_check(result: AiWeekResult, allowed: dict[int, Dish], banned: set[str]
     problems += [
         (None, None, f"weekly:{i}")
         for i, n in weekly.items()
-        if i in allowed and not under_week_limit(allowed[i], n - 1)
+        if i in allowed and not fresh_this_week(allowed[i], n - 1)
     ]
     return problems
 

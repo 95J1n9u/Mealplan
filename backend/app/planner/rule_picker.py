@@ -1,8 +1,10 @@
 """규칙 선택기: 역할별 후보에서 가중치를 둔 무작위 선택.
 
 - 끼니 자리마다 후보를 몇 개 뽑고, 그중 무엇을 얼마나 쓸지는 최적화가 정해요.
-- 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 같은 메뉴는 2번까지이고, 이미 나온 메뉴는
-  가중치를 크게 낮춰 되도록 한 번만 나와요. 기본 밥(흰쌀밥·현미밥·보리밥)은 횟수 제한이 없어요.
+- 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 주반찬·한 그릇 요리·국·주식은 한 번,
+  반찬은 두 번, 간식은 세 번까지 골라요 (`fresh_this_week`). 그 안에서 고를 메뉴가 없을 때만
+  2번까지(`under_week_limit`) 넓혀요. 기본 밥(흰쌀밥·현미밥·보리밥)은 횟수 제한이 없어요.
+  이미 나온 메뉴는 가중치도 크게 낮춰요 (재료가 겹쳐 장보기 점수가 높아도 반복이 이기지 않게).
 - 주식(staple)은 기본 밥을 훨씬 자주 골라요 (볶음밥·주먹밥보다 "밥 + 반찬"이 집밥다워요).
 - 낯선 메뉴(요리 대회 레시피 같은 것, app/familiar.py)는 후보 거르기에서 빠지고, 남은 경우에도
   가중치를 크게 낮춰요.
@@ -11,6 +13,10 @@
   새로 사야 하는 재료가 많을수록 가중치를 낮춰요 (재료는 장보기 이름으로 세요).
 - 끼니 조건(need)이 있으면 그 조건에 맞는 메뉴만 뽑아요: 밀프렙 반복 끼니는 냉동 추천,
   아침은 아침에 맞는 메뉴, 도시락 점심은 싸기 좋은 메뉴.
+- 아침은 전날 저녁에 미리 만들어 둘 수 있게: 전날 저녁 메뉴와 재료가 겹치는 메뉴의 가중치를
+  크게 높이고, 먹기 직전에 부치거나 굽는 메뉴(전·구이·오믈렛 등)는 낮춰요.
+- 점심과 저녁 균형: 한 그릇 요리(덮밥·면 등)는 하루 한 끼까지만 되도록 골라요. 끼니끼리 단백질
+  재료가 겹치지 않게 하는 건 최적화(planner/combo.day_clash)가 맡아요.
 - 쉬운 요리 위주(prefer_easy)면 보통 메뉴는 가중치를 낮춰 쉬운 메뉴가 훨씬 자주 나와요.
   어려운 메뉴는 후보 거르기(candidates.filter_candidates)에서 이미 빠져요.
 - 난수 시드는 (user_id, start_date)로 정해 같은 입력이면 같은 결과가 나와요.
@@ -24,6 +30,7 @@ from collections.abc import Iterable
 from datetime import date
 
 from app.cook_effort import EASY, NORMAL
+from app.planner.combo import key_foods
 from app.planner.optimizer import Choice
 from app.planner.templates import (
     PLAIN_RICE_TAG,
@@ -32,11 +39,23 @@ from app.planner.templates import (
     SlotSpec,
     patterns_for,
 )
-from app.planner.types import Dish, PlanMeal, SlotNeeds, fits, shop_keys
+from app.planner.types import NEED_BREAKFAST, Dish, PlanMeal, SlotNeeds, fits, shop_keys
 
+# 한 주에 같은 메뉴를 넣을 수 있는 횟수의 끝 (고를 메뉴가 모자랄 때, 사용자가 직접 바꿀 때)
 MAX_PER_WEEK = 2
+# 엔진이 고를 때 역할별 한 주 횟수 (없는 역할은 1번)
+FRESH_PER_WEEK = {"side": 2, "snack": 3}
 # 이번 주에 이미 나온 메뉴 (기본 밥 빼고)
-REPEAT_WEIGHT = 0.15
+REPEAT_WEIGHT = 0.03
+# 아침: 주재료가 전날 저녁 메뉴와 겹치면 가중치 1 + 이 값 배
+PREV_DINNER_BONUS = 6.0
+# 아침: 먹기 직전에 부치거나 굽는 메뉴 (미리 만들어 두기 어려워요)
+FRESH_COOK_ENDINGS = ("전", "부침", "구이", "튀김", "오믈렛", "스크램블", "프라이", "스테이크")
+FRESH_COOK_WEIGHT = 0.3
+# 아침 "밥 + 국 (+ 반찬)" 틀의 가중치 (전날 끓인 국을 데워 먹기 좋아요). 다른 틀은 1이에요.
+BREAKFAST_SOUP_PATTERN_WEIGHT = 2.5
+# 하루에 한 그릇 요리 끼니가 이미 있으면 다른 끼니에서 한 그릇 요리 틀을 고르는 가중치
+SECOND_ONE_DISH_WEIGHT = 0.1
 # 낯선 메뉴
 UNUSUAL_WEIGHT = 0.1
 # 주식 후보 중 기본 밥
@@ -50,16 +69,21 @@ RECENT_WEIGHT = 0.3
 OVERLAP_BONUS = 1.0
 # 새로 사야 하는 재료 1개마다 가중치에 곱하는 값의 지수 (exp(-1.0) ≈ 0.37)
 NEW_FOOD_PENALTY = 1.0
-# 쉬운 요리 위주일 때 난이도별 가중치 (쉬움 1, 보통 0.25, 어려움 0.05)
-EFFORT_WEIGHT = {EASY: 1.0, NORMAL: 0.25}
+# 쉬운 요리 위주일 때 난이도별 가중치 (쉬움 1, 보통 0.12, 어려움 0.05)
+EFFORT_WEIGHT = {EASY: 1.0, NORMAL: 0.12}
 HARD_WEIGHT = 0.05
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
 
 
 def under_week_limit(dish: Dish, count: int) -> bool:
-    """이번 주에 한 번 더 넣어도 되는지. 기본 밥은 매일 먹으니 제한이 없어요."""
+    """이번 주에 한 번 더 넣어도 되는지(넓은 기준). 기본 밥은 매일 먹으니 제한이 없어요."""
     return count < MAX_PER_WEEK or PLAIN_RICE_TAG in dish.tags
+
+
+def fresh_this_week(dish: Dish, count: int) -> bool:
+    """엔진이 고를 때의 한 주 기준: 주반찬·한 그릇 요리·국은 한 번, 반찬은 두 번, 간식은 세 번."""
+    return count < FRESH_PER_WEEK.get(dish.slot_role, 1) or PLAIN_RICE_TAG in dish.tags
 
 
 def seed_for(user_id: object, start_date: date) -> int:
@@ -83,6 +107,8 @@ class RulePicker:
         # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
         self.week_foods: set = set(week_foods)
         self.prefer_easy = prefer_easy
+        # 전날 저녁 메뉴의 주재료. 아침은 이 재료로 미리 만들어 둘 수 있는 메뉴를 골라요.
+        self.prev_dinner_foods: frozenset[str] = frozenset()
 
     # ── 하루 제안 ────────────────────────────────────────────────────
 
@@ -93,6 +119,16 @@ class RulePicker:
             for p in patterns_for(kind)
             if all(lo == 0 or self._available(role, need) for role, lo, _ in p)
         ]
+
+    def note_day(self, meals: list[PlanMeal]) -> None:
+        """하루가 정해지면 그날 저녁 재료를 기억해요. 다음 날 아침을 고를 때 써요."""
+        dinner = next((m for m in meals if m.label == "저녁"), None)
+        if dinner is None:
+            main_meals = [m for m in meals if not m.label.endswith("간식")]
+            dinner = main_meals[-1] if main_meals else None
+        self.prev_dinner_foods = frozenset(
+            f for item in (dinner.items if dinner else []) for f in key_foods(item.dish)
+        )
 
     def _available(self, role: str, need: frozenset[str] = frozenset()) -> bool:
         return any(
@@ -109,19 +145,42 @@ class RulePicker:
             for i, spec in enumerate(specs)
         ]
         choices: list[Choice] = []
+        one_dish_meals = 0
         for i, spec in enumerate(specs):
-            choices += self.propose_meal(spec, i, (needs or {}).get(i, frozenset()))
+            meal = self.propose_meal(
+                spec, i, (needs or {}).get(i, frozenset()), avoid_one_dish=one_dish_meals > 0
+            )
+            if spec.kind != "snack" and any(
+                d.slot_role == "one_dish" for c in meal for d in c.candidates
+            ):
+                one_dish_meals += 1
+            choices += meal
         return meals, choices
 
     def propose_meal(
-        self, spec: SlotSpec, meal_index: int, need: frozenset[str] = frozenset()
+        self,
+        spec: SlotSpec,
+        meal_index: int,
+        need: frozenset[str] = frozenset(),
+        avoid_one_dish: bool = False,
     ) -> list[Choice]:
-        """끼니 하나의 자리별 후보. AI가 고른 끼니가 검사에 걸렸을 때도 이걸로 다시 채워요."""
+        """끼니 하나의 자리별 후보. AI가 고른 끼니가 검사에 걸렸을 때도 이걸로 다시 채워요.
+
+        avoid_one_dish: 이날 다른 끼니가 이미 한 그릇 요리라 이 끼니는 되도록 "밥 + 반찬"으로 해요.
+        """
         patterns = self.usable_patterns(spec.kind, need)
         if not patterns:
             return []
         choices: list[Choice] = []
-        weights = [ONE_DISH_PATTERN_WEIGHT if _is_one_dish(p) else 1.0 for p in patterns]
+        one_dish_w = ONE_DISH_PATTERN_WEIGHT * (SECOND_ONE_DISH_WEIGHT if avoid_one_dish else 1)
+        weights = [
+            one_dish_w
+            if _is_one_dish(p)
+            else BREAKFAST_SOUP_PATTERN_WEIGHT
+            if spec.kind == "breakfast" and any(r == "soup" for r, _, _ in p)
+            else 1.0
+            for p in patterns
+        ]
         pattern = self.rng.choices(patterns, weights=weights, k=1)[0]
         for role, lo, hi in pattern:
             for n in range(hi):
@@ -161,12 +220,19 @@ class RulePicker:
     def sample(
         self, role: str, k: int = CANDIDATES_PER_CHOICE, need: frozenset[str] = frozenset()
     ) -> list[Dish]:
-        pool = [
-            d
-            for d in self.by_role.get(role, [])
-            if under_week_limit(d, self.week_counts[d.id]) and fits(d, need)
-        ]
-        return self._weighted_sample(pool, k)
+        """후보 k개. 이번 주 기준(fresh_this_week)에 맞는 메뉴가 모자라면 넓은 기준으로 채워요."""
+        dishes = [d for d in self.by_role.get(role, []) if fits(d, need)]
+        fresh = [d for d in dishes if fresh_this_week(d, self.week_counts[d.id])]
+        out = self._weighted_sample(fresh, k, need)
+        if len(out) < k:
+            taken = {d.id for d in out}
+            more = [
+                d
+                for d in dishes
+                if d.id not in taken and under_week_limit(d, self.week_counts[d.id])
+            ]
+            out += self._weighted_sample(more, k - len(out), need)
+        return out
 
     def sample_tagged(self, tag: str, k: int = CANDIDATES_PER_CHOICE) -> list[Dish]:
         pool = [
@@ -177,12 +243,15 @@ class RulePicker:
         ]
         return self._weighted_sample(pool, k)
 
-    def _weighted_sample(self, pool: list[Dish], k: int) -> list[Dish]:
+    def _weighted_sample(
+        self, pool: list[Dish], k: int, need: frozenset[str] = frozenset()
+    ) -> list[Dish]:
         """가중치를 둔 비복원 추출."""
         pool = list(pool)
         out: list[Dish] = []
+        breakfast = NEED_BREAKFAST in need
         while pool and len(out) < k:
-            weights = [self.weight(d) for d in pool]
+            weights = [self.weight(d, breakfast=breakfast) for d in pool]
             pick = self.rng.choices(range(len(pool)), weights=weights, k=1)[0]
             out.append(pool.pop(pick))
         return out
@@ -198,7 +267,7 @@ class RulePicker:
 
     # ── 메뉴 하나 ────────────────────────────────────────────────────
 
-    def weight(self, dish: Dish) -> float:
+    def weight(self, dish: Dish, breakfast: bool = False) -> float:
         w = 1.0
         if dish.id in self.recent:
             w *= RECENT_WEIGHT
@@ -216,6 +285,19 @@ class RulePicker:
             overlap = len(keys & self.week_foods) / len(keys)
             w *= 1 + OVERLAP_BONUS * overlap
             w *= math.exp(-NEW_FOOD_PENALTY * len(keys - self.week_foods))
+        if breakfast:
+            w *= self.breakfast_weight(dish)
+        return w
+
+    def breakfast_weight(self, dish: Dish) -> float:
+        """아침: 전날 저녁 재료로 미리 만들어 둘 수 있는 메뉴일수록 높게. 기본 밥은 그대로."""
+        if PLAIN_RICE_TAG in dish.tags:
+            return 1.0
+        w = 1.0
+        if key_foods(dish) & self.prev_dinner_foods:
+            w *= 1 + PREV_DINNER_BONUS
+        if dish.name.replace(" ", "").endswith(FRESH_COOK_ENDINGS):
+            w *= FRESH_COOK_WEIGHT
         return w
 
 

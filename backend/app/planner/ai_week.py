@@ -272,6 +272,7 @@ def _assemble(
             for item in meal.items
             if item.dish.id not in before[meal.slot_index]
         )
+        picker.note_day(day.meals)
         carry_prep(fixed, prep, di, len(dates), day)
         out.append(day)
     return WeekPlan(

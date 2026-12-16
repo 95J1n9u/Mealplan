@@ -34,9 +34,9 @@ def dish(i, role, kcal, p, c, f, **kw):
     return Dish(id=i, name=f"메뉴{i}", slot_role=role, per_serving=Macros(kcal, p, c, f), **kw)
 
 
-# 메뉴가 넉넉해야 한 주 2번 제한 안에서 다시 채울 수 있어요.
+# 메뉴가 넉넉해야 한 주 횟수 제한(주식·주반찬·국 1번, 반찬 2번) 안에서 다시 채울 수 있어요.
 CATALOG = (
-    [dish(101 + i, "staple", 280 + 7 * i, 5 + i % 3, 62 + i, 1 + i % 2) for i in range(11)]
+    [dish(101 + i, "staple", 280 + 7 * i, 5 + i % 3, 62 + i, 1 + i % 2) for i in range(21)]
     + [
         dish(
             201 + i,
@@ -47,10 +47,10 @@ CATALOG = (
             10 + i % 4,
             food_ids=frozenset({1000 + i}),
         )
-        for i in range(11)
+        for i in range(21)
     ]
     + [dish(301 + i, "side", 60 + 9 * i, 2 + i % 4, 6 + i % 5, 2 + i % 3) for i in range(11)]
-    + [dish(401 + i, "soup", 80 + 6 * i, 5 + i % 4, 5 + i % 6, 3 + i % 4) for i in range(11)]
+    + [dish(401 + i, "soup", 80 + 6 * i, 5 + i % 4, 5 + i % 6, 3 + i % 4) for i in range(21)]
     + [dish(501 + i, "one_dish", 540 + 20 * i, 26 + i, 72 + 2 * i, 14 + i) for i in range(4)]
     + [dish(601 + i, "snack", 180 + 15 * i, 6 + i, 26 + i, 5 + i % 2) for i in range(4)]
     + [dish(680, "snack", 150, 22, 3, 5, tags=frozenset({"protein_boost"}), portion_max=2.0)]
@@ -62,15 +62,15 @@ TARGETS = Targets(2200, 120, 250, 60)
 
 
 def good_week(days=7, meals=3) -> WeekPick:
-    """끼니 틀에 맞고, 같은 날 중복 없고, 한 주 2번 이하인 답."""
+    """끼니 틀에 맞고, 같은 날 중복 없고, 한 주 횟수 제한을 지키는 답."""
     out = []
     for d in range(days):
         day_meals = []
         for s in range(meals):
             n = d * meals + s
-            ids = [101 + n % 11, 201 + n % 11, 301 + n % 11, 401 + n % 11]
+            ids = [101 + n % 21, 201 + n % 21, 301 + n % 11, 401 + n % 21]
             if s == 0 and meals >= 3:  # 아침은 가볍게: 밥 + 국 + 반찬
-                ids = [101 + n % 11, 401 + n % 11, 301 + n % 11]
+                ids = [101 + n % 21, 401 + n % 21, 301 + n % 11]
             day_meals.append(MealPick(slot_index=s, dish_ids=ids))
         out.append(DayPick(date=(START + timedelta(days=d)).isoformat(), meals=day_meals))
     return WeekPick(days=out)
@@ -199,15 +199,51 @@ async def test_fixed_slot_is_kept_and_ai_cannot_touch_it():
     assert any(i.reason == "fixed_slot_touched" for i in result.issues)
 
 
-async def test_weekly_repeat_over_two_is_rejected():
+async def test_weekly_repeat_is_rejected():
+    """한 그릇 요리는 한 주 1번: 두 번째부터 걸려요. 다시 채울 때도 같은 기준이에요."""
     pick = good_week()
     for d in range(3):
         pick.days[d].meals[0].dish_ids = [501]
     result = await run(FakeLLM(pick))
     reasons = [i.reason for i in result.issues]
-    assert reasons.count("weekly_repeat") == 1
+    assert reasons.count("weekly_repeat") == 2
     count = sum(i.dish.id == 501 for d in result.plan.days for m in d.meals for i in m.items)
     assert count <= 2
+
+
+def test_validator_rejects_combo_and_fried_rice_with_main():
+    """한 끼 안 어색한 조합(같은 주재료 두 개), 주반찬 + 볶음밥은 걸려요 (기본 밥이 있을 때)."""
+    rice = dish(901, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    fried = dish(902, "staple", 450, 10, 70, 12)
+    tofu1 = dish(903, "main", 200, 20, 5, 10, main_foods=("두부",))
+    tofu2 = dish(904, "side", 120, 10, 4, 6, main_foods=("두부",))
+    spinach = dish(905, "side", 60, 3, 6, 2, main_foods=("시금치",))
+    allowed = {d.id: d for d in (rice, fried, tofu1, tofu2, spinach)}
+    slots = day_template(2)
+    pick = WeekPick(
+        days=[
+            DayPick(
+                date=START.isoformat(),
+                meals=[
+                    MealPick(slot_index=0, dish_ids=[901, 903, 904]),
+                    MealPick(slot_index=1, dish_ids=[902, 903, 905]),
+                ],
+            )
+        ]
+    )
+    # 같은 날 같은 메뉴(903)를 피하려고 두 번째 끼니는 날짜를 나눠 봐요.
+    v1 = validate_week(pick, dates=[START], slots=slots, allowed=allowed)
+    assert [i.reason for i in v1.issues][0] == "combo"
+    pick2 = WeekPick(
+        days=[
+            DayPick(
+                date=START.isoformat(),
+                meals=[MealPick(slot_index=0, dish_ids=[902, 903, 905])],
+            )
+        ]
+    )
+    v2 = validate_week(pick2, dates=[START], slots=slots, allowed=allowed)
+    assert [i.reason for i in v2.issues if i.reason != "missing"] == ["rice"]
 
 
 async def test_month_passes_previous_week_as_recent(monkeypatch):

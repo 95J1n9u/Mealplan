@@ -2,7 +2,9 @@
 
 - 쓸 수 있는 메뉴(검수됨 + 금지 목록 밖 + 고른 분류)인지. 알레르기는 메뉴 재료로 다시 확인해요.
 - 끼니 틀에 맞는지 (역할 조합, 개수 1~4)
-- 같은 날 중복, 한 주 3회 이상 반복이 없는지
+- 같은 날 중복이 없고, 한 주 횟수(주반찬·한 그릇 요리·국은 1번, 반찬 2번, 간식 3번)를 지키는지
+- 한 끼 안에 어색한 조합(planner/combo.py)이 없는지, 주반찬과 먹는 주식이 기본 밥인지
+  (볶음밥·주먹밥 + 고기 반찬은 어색해요. 쓸 수 있는 기본 밥이 있을 때만 봐요)
 - 고정한 끼니를 건드리지 않았는지, 날짜와 끼니 번호가 요청과 맞는지
 
 걸린 끼니는 AI를 다시 부르지 않고 규칙 선택기로 그 끼니만 다시 채워요.
@@ -14,9 +16,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
+from app.planner.combo import meal_clashes
 from app.planner.llm_prompt import WeekPick
-from app.planner.rule_picker import under_week_limit
-from app.planner.templates import SlotSpec, fits_template
+from app.planner.rule_picker import fresh_this_week
+from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, fits_template
 from app.planner.types import Dish
 
 MAX_FAIL_RATIO = 0.30
@@ -84,6 +87,7 @@ def validate_week(
                 by_slot[key] = list(meal.dish_ids)
 
     week_counts: Counter[int] = Counter(d.id for dishes in fixed.values() for d in dishes)
+    has_rice = any(PLAIN_RICE_TAG in d.tags for d in allowed.values())
     for di, d in enumerate(dates):
         day_used = {dish.id for (fdi, _), dishes in fixed.items() if fdi == di for dish in dishes}
         for si, spec in enumerate(slots):
@@ -95,7 +99,7 @@ def validate_week(
             reason = (
                 "missing"
                 if ids is None
-                else _check_meal(ids, spec, allowed, banned, day_used, week_counts)
+                else _check_meal(ids, spec, allowed, banned, day_used, week_counts, has_rice)
             )
             if reason:
                 out.failed.append(key)
@@ -116,6 +120,7 @@ def _check_meal(
     banned: set[str],
     day_used: set[int],
     week_counts: Counter[int],
+    has_rice: bool = False,
 ) -> str | None:
     if not ids:
         return "empty"
@@ -127,10 +132,20 @@ def _check_meal(
             return "allergen"
     if len(set(ids)) != len(ids) or day_used & set(ids):
         return "same_day_repeat"
-    if not all(under_week_limit(allowed[i], week_counts[i]) for i in ids):
+    if not all(fresh_this_week(allowed[i], week_counts[i]) for i in ids):
         return "weekly_repeat"
     if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind):
         return "template"
     if sum(allowed[i].liquid for i in ids) > 1:
         return "two_liquids"  # 국물 요리는 한 끼에 하나만
+    dishes = [allowed[i] for i in ids]
+    if meal_clashes(dishes):
+        return "combo"
+    roles = {d.slot_role for d in dishes}
+    if (
+        has_rice
+        and "main" in roles
+        and any(d.slot_role == "staple" and PLAIN_RICE_TAG not in d.tags for d in dishes)
+    ):
+        return "rice"
     return None

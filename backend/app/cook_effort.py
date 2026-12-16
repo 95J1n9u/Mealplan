@@ -6,7 +6,8 @@
   손이 많이 가는 조리법이 메뉴 이름이나 조리 순서에 있으면 어려움이에요.
   조리 시간이 길거나(50분 이상) 살 재료가 많아도(12가지 이상) 어려움이에요.
 - 쉬움: 위에 걸리지 않고, 살 재료 6가지 이하, 조리 시간 30분 이하(모르면 괜찮다고 봐요),
-  조리 순서 글이 짧고, 오븐·찜통·재워 두기 같은 한 단계 더 가는 조리가 없는 메뉴예요.
+  조리 순서 글이 짧고, 오븐·찜통·재워 두기·부치기(전)·꼬치 같은 한 단계 더 가는 조리가
+  없는 메뉴예요.
 - 나머지는 보통이에요.
 
 메뉴 이름과 조리 순서로 넓게 거르고, 사람이 검수 시트 tags로 바로잡을 수 있어요.
@@ -104,6 +105,11 @@ HARD_STEP_WORDS = (
 # 메뉴 이름이나 조리 순서에 들어 있으면 쉬움은 아니에요 (보통 이상).
 # 오븐은 없는 집이 많고, 찜통·체에 거르기·재워 두기는 한 단계 더 손이 가요.
 EFFORT_WORDS = ("오븐", "예열", "찜통", "체에 내", "체에 걸", "숙성", "재워", "재운")
+# 메뉴 이름에 들어 있으면 쉬움은 아니에요 (보통): 부치기, 꼬치에 꿰기, 겹겹이 쌓기, 당면 따로 볶기,
+# 칠리소스 만들기처럼 한 단계 더 가요.
+NOT_EASY_NAME_WORDS = ("부침", "꼬치", "밀푀유", "잡채", "칠리")
+# 이름이 이걸로 끝나면 부쳐 먹는 전이에요 (생선전, 호박전, 김치적).
+NOT_EASY_ENDINGS = ("전", "적")
 # 조리 순서에 "2시간", "1시간 30분"처럼 한 시간 이상 걸리는 말이 있으면 어려움
 LONG_TIME = re.compile(r"(\d+)\s*시간")
 
@@ -160,7 +166,12 @@ def cook_effort(
         or buy_count >= HARD_BUY_COUNT
     ):
         return HARD
-    extra = any(word in text for word in EFFORT_WORDS for text in (name, *steps))
+    compact = _compact(name)
+    extra = (
+        any(word in text for word in EFFORT_WORDS for text in (name, *steps))
+        or any(word in compact for word in NOT_EASY_NAME_WORDS)
+        or compact.endswith(NOT_EASY_ENDINGS)
+    )
     if (
         not extra
         and buy_count <= EASY_BUY_COUNT

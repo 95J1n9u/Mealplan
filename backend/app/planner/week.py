@@ -85,6 +85,7 @@ def plan_days(
                 break
         assert best is not None
         picker.commit_day(best[1].meals)
+        picker.note_day(best[1].meals)
         carry_prep(fixed, prep, d, days, best[1])
         out.append(best[1])
     return WeekPlan(start_date=start_date, days=out)

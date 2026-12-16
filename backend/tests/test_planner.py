@@ -1,6 +1,7 @@
 """식단 엔진 (DB 없이)."""
 
 import random
+from collections import Counter
 from datetime import date
 
 import pytest
@@ -169,7 +170,7 @@ def test_plan_days_deterministic_and_within_limits():
         for i in ids:
             counts[i] = counts.get(i, 0) + 1
         assert day.macros.protein >= target.protein - 1e-6 or not day.within_tolerance
-    assert max(counts.values()) <= 2  # 한 주 2번까지
+    assert max(counts.values()) <= MAX_PER_WEEK  # 한 주 2번까지 (모자랄 때만 넓혀요)
 
 
 def test_meal_prep_repeats_slot_within_batch():
@@ -580,3 +581,114 @@ def test_optimizer_avoids_clashing_side():
     )
     solve_day(day, [Choice(meal_index=0, candidates=[chicken_side, namul], required=True)])
     assert [i.dish.id for i in day.meals[0].items][-1] == 11
+
+
+def test_day_clash_same_protein_across_meals():
+    from app.planner.combo import day_clash, protein_family
+
+    chicken_salad = _named(1, "닭가슴살 샐러드", "main", 250, 30, 8, 8, ["닭고기_가슴살"])
+    chicken_grill = _named(2, "닭가슴살 구이", "main", 250, 35, 2, 8, ["닭고기_가슴살"])
+    pork = _named(3, "제육볶음", "main", 400, 25, 15, 25, ["돼지고기_앞다리"])
+    chicken_side = _named(4, "닭가슴살해파리무침", "side", 120, 15, 5, 3, ["닭고기"])
+    boost = _named(
+        5, "닭가슴살 스테이크", "main", 200, 30, 2, 5, ["닭고기"], tags=frozenset({"protein_boost"})
+    )
+    assert protein_family(chicken_salad) == "chicken"
+    assert protein_family(pork) == "pork"
+    assert day_clash(chicken_salad, chicken_grill)
+    assert not day_clash(chicken_salad, pork)
+    assert not day_clash(chicken_salad, chicken_side)  # 반찬은 따지지 않아요
+    assert not day_clash(chicken_salad, boost)  # 단백질 보충 메뉴도 빼요
+
+
+def test_optimizer_avoids_same_protein_for_lunch_and_dinner():
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"])
+    lunch_main = _named(2, "닭가슴살 샐러드", "main", 250, 30, 8, 8, ["닭고기"])
+    chicken = _named(3, "닭가슴살 구이", "main", 250, 30, 8, 8, ["닭고기"])
+    beef = _named(4, "소고기 버섯볶음", "main", 250, 30, 8, 8, ["소고기"])
+    day = PlanDay(
+        meals=[
+            PlanMeal(0, "점심", 0.5, items=[PlanItem(rice), PlanItem(lunch_main)]),
+            PlanMeal(1, "저녁", 0.5),
+        ],
+        targets=Targets(1120, 72, 152, 18),
+    )
+    rice2 = _named(5, "현미밥", "staple", 310, 6, 68, 1, ["현미밥"])
+    choices = [
+        Choice(meal_index=1, candidates=[rice2], required=True),
+        Choice(meal_index=1, candidates=[chicken, beef], required=True),
+    ]
+    solve_day(day, choices)
+    assert 4 in [i.dish.id for i in day.meals[1].items]
+
+
+def test_fresh_this_week_limits_by_role_and_falls_back():
+    from app.planner.rule_picker import fresh_this_week
+
+    main, side, snack = (
+        dish(1, "main", 1, 1, 1, 1),
+        dish(2, "side", 1, 1, 1, 1),
+        dish(3, "snack", 1, 1, 1, 1),
+    )
+    rice = dish(4, "staple", 1, 1, 1, 1, tags=frozenset({"기본밥"}))
+    assert fresh_this_week(main, 0) and not fresh_this_week(main, 1)
+    assert fresh_this_week(side, 1) and not fresh_this_week(side, 2)
+    assert fresh_this_week(snack, 2) and not fresh_this_week(snack, 3)
+    assert fresh_this_week(rice, 9)
+    # 고를 메뉴가 모자라면 넓은 기준(2번까지)으로 채워요.
+    mains = [dish(10 + i, "main", 250, 25, 5, 10) for i in range(2)]
+    picker = RulePicker(by_role(mains), random.Random(1))
+    picker.commit_dishes(mains)
+    assert {d.id for d in picker.sample("main", k=5)} == {10, 11}
+    picker.commit_dishes(mains)
+    assert picker.sample("main", k=5) == []
+
+
+def test_breakfast_prefers_dishes_from_previous_dinner():
+    from app.planner.types import NEED_BREAKFAST
+
+    spinach_soup = _named(1, "시금치된장국", "soup", 80, 5, 8, 3, ["시금치"])
+    radish_soup = _named(2, "무국", "soup", 80, 5, 8, 3, ["무"])
+    fish = _named(3, "고등어구이", "main", 250, 25, 1, 15, ["고등어"])
+    stew = _named(4, "고등어조림", "main", 250, 25, 6, 15, ["고등어"])
+    picker = RulePicker(by_role([spinach_soup, radish_soup, fish, stew]), random.Random(1))
+    dinner = PlanMeal(
+        0, "저녁", 1.0, items=[PlanItem(_named(9, "시금치나물", "side", 60, 3, 6, 2, ["시금치"]))]
+    )
+    picker.note_day([dinner])
+    assert picker.weight(spinach_soup, breakfast=True) > 3 * picker.weight(
+        radish_soup, breakfast=True
+    )
+    # 먹기 직전에 굽는 메뉴는 아침에 덜 골라요 (저녁에는 그대로).
+    assert picker.weight(fish, breakfast=True) < picker.weight(stew, breakfast=True)
+    assert picker.weight(fish) == picker.weight(stew)
+    # 아침 자리 후보 뽑기에도 쓰여요.
+    picks = Counter(
+        picker.sample("soup", k=1, need=frozenset({NEED_BREAKFAST}))[0].id for _ in range(200)
+    )
+    assert picks[1] > picks[2]
+
+
+def test_one_dish_at_most_once_a_day_mostly():
+    from app.planner.templates import day_template
+
+    cat = CATALOG + [dish(42 + i, "one_dish", 550, 25, 75, 15) for i in range(6)]
+    picker = RulePicker(by_role(cat), random.Random(3))
+    both = 0
+    for _ in range(200):
+        _, choices = picker.propose_day(day_template(2))
+        kinds = {
+            c.meal_index for c in choices if any(d.slot_role == "one_dish" for d in c.candidates)
+        }
+        both += kinds == {0, 1}
+    assert both < 10
+
+
+def test_cook_effort_not_easy_words_and_lunchbox_egg_steam():
+    assert cook_effort("생선전", buy_count=3) == NORMAL
+    assert cook_effort("칠리새우", buy_count=4) == NORMAL
+    assert cook_effort("버섯잡채", buy_count=5) == NORMAL
+    assert cook_effort("시금치나물", buy_count=2) == EASY
+    assert not lunchbox_ok("유부 달걀찜", "side")
+    assert not lunchbox_ok("두부알찜", "main")
+    assert lunchbox_ok("표고버섯쇠고기찜", "side")

@@ -14,6 +14,9 @@
   한 그릇 요리와는 같이 안 놓아요.
 - 양식과 섞기: 양식 메뉴와 한식 국·찌개, 양식 메뉴와 다른 분류의 한 그릇 요리.
 
+하루 안의 다른 끼니끼리도 봐요 (`day_clash`): 점심 닭가슴살 샐러드 + 저녁 닭가슴살 구이처럼
+주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선·해물·두부·달걀)가 같으면 단조로워요.
+
 최적화는 어색한 조합에 벌점을 줘서 되도록 피하고(못 피하면 영양 목표가 먼저예요),
 AI가 고른 끼니도 같은 규칙으로 검사해요.
 """
@@ -33,6 +36,20 @@ MEAT_FISH_FOODS = (
     "오징어", "새우", "게", "꽃게", "낙지", "주꾸미", "문어", "홍합", "바지락", "굴", "전복",
     "관자",
 )  # fmt: skip
+# 단백질 재료 종류: 주재료 이름(식약처 이름 첫 단계)이 이걸로 시작하면 그 종류
+PROTEIN_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("chicken", ("닭", "오리")),
+    ("pork", ("돼지", "베이컨", "햄", "소시지")),
+    ("beef", ("소고기", "쇠고기", "양고기")),
+    ("fish", ("연어", "고등어", "갈치", "대구", "명태", "동태", "황태", "조기", "삼치", "장어",
+              "참치", "꽁치", "가자미", "병어", "민어", "아귀", "생선")),
+    ("seafood", ("오징어", "새우", "게", "꽃게", "낙지", "주꾸미", "문어", "홍합", "바지락", "굴",
+                 "전복", "관자", "어묵")),
+    ("tofu", ("두부", "유부", "순두부")),
+    ("egg", ("달걀", "계란", "메추리")),
+)  # fmt: skip
+# 하루 안 끼니끼리 단백질 재료를 비교하는 역할 (주반찬, 한 그릇 요리)
+DAY_PROTEIN_ROLES = ("main", "one_dish")
 # 같은 주재료로 치지 않는 것 (밥)
 NOT_MAIN_FOODS = ("쌀밥", "현미밥", "멥쌀", "찹쌀", "보리밥")
 # 탄수화물 열량 비율과 양이 이 이상이면 탄수화물 반찬
@@ -90,6 +107,29 @@ def clash(a: Dish, b: Dish) -> str | None:
             if "one_dish" in (x.slot_role, y.slot_role) and y.cuisine != "western":
                 return "western_mix"
     return None
+
+
+def protein_family(dish: Dish) -> str | None:
+    """주재료 두 가지 중 처음 나오는 단백질 재료 종류."""
+    for food in dish.main_foods[:2]:
+        for family, prefixes in PROTEIN_FAMILIES:
+            if food.startswith(prefixes):
+                return family
+    return None
+
+
+def day_clash(a: Dish, b: Dish) -> bool:
+    """하루 안 다른 두 끼니에 놓으면 단조로운 두 메뉴.
+
+    주반찬·한 그릇 요리끼리 단백질 재료(닭·돼지·소·생선 등)가 같으면 단조로워요.
+    """
+    for d in (a, b):
+        if d.slot_role not in DAY_PROTEIN_ROLES or PROTEIN_BOOST_TAG in d.tags:
+            return False
+    if a.id == b.id:
+        return False
+    family = protein_family(a)
+    return family is not None and family == protein_family(b)
 
 
 def meal_clashes(dishes: list[Dish]) -> list[tuple[Dish, Dish, str]]:

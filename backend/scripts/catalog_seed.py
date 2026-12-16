@@ -3,6 +3,14 @@
     uv run python -m scripts.catalog_seed dump          # DB → data/seed/catalog.jsonl.gz
     uv run python -m scripts.catalog_seed load          # 파일 → DATABASE_URL의 DB (마이그레이션 뒤)
     uv run python -m scripts.catalog_seed load --force  # 비우고 다시 넣기 (식단 기록도 지워짐)
+    uv run python -m scripts.catalog_seed sync          # 이미 쓰는 DB에 새 메뉴만 더하기 (미리보기)
+    uv run python -m scripts.catalog_seed sync --apply  # 저장
+
+sync는 운영 DB(Render)처럼 식단 기록이 있어 비울 수 없는 DB에 씨앗 파일의 새 메뉴를 넣어요.
+메뉴는 (source, source_ref)로 같은 메뉴인지 봐요. DB에 없는 메뉴는 재료·조리 순서와 함께 더하고,
+DB에 draft로만 있는 메뉴는 씨앗 파일 내용으로 바꿔요. DB에서 검수가 끝난 메뉴(reviewed·hidden)는
+건드리지 않아요. 재료는 id와 이름이 모두 같은 DB 재료로만 이어요. 이름이 다르면 그 메뉴는 건너뛰고
+알려 줘요. 여러 번 돌려도 같은 결과예요.
 
 공개 저장소에 올라가는 파일이라 메뉴·재료 표만 담아요. 사용자·식단·동의·구독 같은 개인 데이터와
 비밀값은 절대 넣지 않아요. 클라우드 세션이나 새 DB(Render 무료 DB 만료 등)를 채울 때 써요.
@@ -15,7 +23,7 @@ import sys
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Table, func, insert, select, text
+from sqlalchemy import Table, delete, func, insert, select, text, update
 
 from app.models import Base
 from scripts._common import DATA_DIR, run_db
@@ -110,15 +118,102 @@ async def _load(session, force: bool) -> None:
     print("넣었어요:", ", ".join(f"{t} {len(r)}" for t, r in rows.items()))
 
 
+def _read_seed() -> dict[str, list[dict]]:
+    rows: dict[str, list[dict]] = {name: [] for name in CATALOG_TABLES}
+    with gzip.open(SEED_PATH, "rt", encoding="utf-8") as f:
+        for line in f:
+            item = json.loads(line)
+            rows[item["t"]].append(item["r"])
+    return rows
+
+
+async def _sync(session) -> dict[str, list[str]]:
+    """씨앗 파일의 새 메뉴를 DB에 더해요 (위 설명). 결과: 더함·바꿈·건너뜀 메뉴 이름."""
+    seed = _read_seed()
+    foods = _table("foods")
+    dishes = _table("dishes")
+    ings = _table("dish_ingredients")
+    steps = _table("recipe_steps")
+    db_food_names = dict((await session.execute(select(foods.c.id, foods.c.name_ko))).all())
+    seed_food_names = {r["id"]: r["name_ko"] for r in seed["foods"]}
+    db_dishes = {
+        (r.source, r.source_ref): (r.id, r.status)
+        for r in (
+            await session.execute(
+                select(dishes.c.id, dishes.c.source, dishes.c.source_ref, dishes.c.status)
+            )
+        ).all()
+    }
+    seed_ings: dict[int, list[dict]] = {}
+    for r in seed["dish_ingredients"]:
+        seed_ings.setdefault(r["dish_id"], []).append(r)
+    seed_steps: dict[int, list[dict]] = {}
+    for r in seed["recipe_steps"]:
+        seed_steps.setdefault(r["dish_id"], []).append(r)
+    decode = _decoder(dishes)
+    report: dict[str, list[str]] = {"added": [], "updated": [], "skipped": []}
+
+    for row in seed["dishes"]:
+        if row.get("source_ref") is None:
+            continue
+        found = db_dishes.get((row["source"], row["source_ref"]))
+        if found is not None and found[1] != "draft":
+            continue  # DB에서 검수가 끝난 메뉴는 그대로
+        if found is not None and row["status"] == "draft":
+            continue  # 둘 다 draft면 바꿀 게 없어요
+        its = seed_ings.get(row["id"], [])
+        bad = [
+            seed_food_names.get(i["food_id"], str(i["food_id"]))
+            for i in its
+            if db_food_names.get(i["food_id"]) != seed_food_names.get(i["food_id"])
+        ]
+        if bad:
+            report["skipped"].append(f"{row['name_ko']} (DB에 없는 재료: {', '.join(bad)})")
+            continue
+        values = decode({k: v for k, v in row.items() if k != "id"})
+        if found is None:
+            dish_id = await session.scalar(insert(dishes).values(**values).returning(dishes.c.id))
+            report["added"].append(row["name_ko"])
+        else:
+            dish_id = found[0]
+            await session.execute(update(dishes).where(dishes.c.id == dish_id).values(**values))
+            await session.execute(delete(ings).where(ings.c.dish_id == dish_id))
+            await session.execute(delete(steps).where(steps.c.dish_id == dish_id))
+            report["updated"].append(row["name_ko"])
+        ing_rows = [{**_without(i, "id"), "dish_id": dish_id} for i in its]
+        if ing_rows:
+            await session.execute(insert(ings), [_decoder(ings)(r) for r in ing_rows])
+        step_rows = [{**s, "dish_id": dish_id} for s in seed_steps.get(row["id"], [])]
+        if step_rows:
+            await session.execute(insert(steps), [_decoder(steps)(r) for r in step_rows])
+    await session.flush()
+    return report
+
+
+def _without(row: dict, key: str) -> dict:
+    return {k: v for k, v in row.items() if k != key}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["dump", "load"])
+    parser.add_argument("action", choices=["dump", "load", "sync"])
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--apply", action="store_true", help="sync: DB에 저장")
     args = parser.parse_args()
     if args.action == "dump":
         run_db(_dump, commit=False)
-    else:
+    elif args.action == "load":
         run_db(lambda s: _load(s, args.force))
+    else:
+        report = run_db(_sync, commit=args.apply)
+        print(
+            f"{'저장함' if args.apply else '미리보기(저장 안 함, --apply로 저장)'}: "
+            f"새 메뉴 {len(report['added'])}, 바꾼 메뉴 {len(report['updated'])}, "
+            f"건너뜀 {len(report['skipped'])}"
+        )
+        for key, title in (("added", "새 메뉴"), ("updated", "바꾼 메뉴"), ("skipped", "건너뜀")):
+            for name in report[key][:50]:
+                print(f"  {title}: {name}")
 
 
 if __name__ == "__main__":

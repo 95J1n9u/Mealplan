@@ -6,7 +6,8 @@
 
 한 번에 먹을 수 있는 양이 되게, 한 끼에 국물 요리(국·탕·죽·국수 등)는 하나만 넣고(강한 조건),
 한 끼 무게가 MEAL_MAX_G를 넘으면 넘은 만큼 벌점을 줘요. 한 끼 안에 어색한 두 메뉴(planner/combo.py,
-같은 주재료·고기 요리 두 개·탄수화물 겹침 등)를 고르면 벌점을 줘요.
+같은 주재료·고기 요리 두 개·탄수화물 겹침 등)를 고르면 벌점을 줘요. 하루 안 다른 끼니의 주반찬끼리
+단백질 재료가 같아도(점심 닭가슴살 + 저녁 닭가슴살) 조금 약한 벌점을 줘요.
 
 규칙 선택기로 만들 때는 끼니의 자리마다 후보 메뉴 몇 개(`Choice`)를 받아,
 그중 어느 메뉴를 쓸지도 같이 골라요. AI가 메뉴를 정한 식단은 양만 맞춰요.
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 
 from ortools.linear_solver import pywraplp
 
-from app.planner.combo import clash
+from app.planner.combo import clash, day_clash
 from app.planner.templates import MAX_ITEMS_PER_MEAL, SHARE_BAND
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
 
@@ -37,6 +38,8 @@ MEAL_MAX_G = 900.0
 OVERWEIGHT_PENALTY_PER_100G = 1.0
 # 한 끼 안 어색한 조합 하나당 벌점 (칼로리 허용 오차 2번 쓰는 것과 같아요)
 COMBO_PENALTY = 2.0
+# 하루 안 다른 끼니에 단백질 재료가 같은 주반찬 하나당 벌점
+DAY_REPEAT_PENALTY = 1.0
 
 
 @dataclass
@@ -203,6 +206,7 @@ def _solve(
             solver.Add(solver.Sum(liquid) <= max(0, 1 - meal_liquid_const[m_idx]))
 
     combo_terms = _combo_terms(solver, picks, meal_present)
+    day_terms = _day_terms(solver, picks, meal_present, [_is_snack(m.label) for m in day.meals])
 
     k_tot = const.kcal + solver.Sum([x for terms in meal_terms for x in terms])
     p_tot = const.protein + solver.Sum(p_terms)
@@ -250,6 +254,8 @@ def _solve(
 
     if combo_terms:
         objective.append(solver.Sum(combo_terms) * COMBO_PENALTY)
+    if day_terms:
+        objective.append(solver.Sum(day_terms) * DAY_REPEAT_PENALTY)
 
     solver.Minimize(solver.Sum(objective))
     params = pywraplp.MPSolverParameters()
@@ -285,6 +291,31 @@ def _combo_terms(solver, picks, meal_present: list[list[Dish]]) -> list:
                 solver.Add(z >= y + y2 - 1)
                 terms.append(z)
         by_meal.setdefault(meal_index, []).append((dish, y))
+    return terms
+
+
+def _is_snack(label: str) -> bool:
+    return label.endswith("간식")
+
+
+def _day_terms(solver, picks, meal_present: list[list[Dish]], snack: list[bool]) -> list:
+    """하루 안 다른 두 끼니(간식 빼고)에 단백질 재료가 같은 주반찬이 놓이면 1이 되는 항."""
+    terms = []
+    seen: list[tuple[int, Dish, pywraplp.Variable]] = []
+    for meal_index, dish, y, _ in picks:
+        if snack[meal_index]:
+            continue
+        for other_meal, present in enumerate(meal_present):
+            if other_meal == meal_index or snack[other_meal]:
+                continue
+            if any(day_clash(dish, p) for p in present):
+                terms.append(y)
+        for other_meal, other, y2 in seen:
+            if other_meal != meal_index and day_clash(dish, other):
+                z = solver.NumVar(0, 1, "")
+                solver.Add(z >= y + y2 - 1)
+                terms.append(z)
+        seen.append((meal_index, dish, y))
     return terms
 
 
