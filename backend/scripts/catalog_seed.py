@@ -6,11 +6,15 @@
     uv run python -m scripts.catalog_seed sync          # 이미 쓰는 DB에 새 메뉴만 더하기 (미리보기)
     uv run python -m scripts.catalog_seed sync --apply  # 저장
 
-sync는 운영 DB(Render)처럼 식단 기록이 있어 비울 수 없는 DB에 씨앗 파일의 새 메뉴를 넣어요.
-메뉴는 (source, source_ref)로 같은 메뉴인지 봐요. DB에 없는 메뉴는 재료·조리 순서와 함께 더하고,
-DB에 draft로만 있는 메뉴는 씨앗 파일 내용으로 바꿔요. DB에서 검수가 끝난 메뉴(reviewed·hidden)는
-건드리지 않아요. 재료는 id와 이름이 모두 같은 DB 재료로만 이어요. 이름이 다르면 그 메뉴는 건너뛰고
-알려 줘요. 여러 번 돌려도 같은 결과예요.
+sync는 운영 DB(Render)처럼 식단 기록이 있어 비울 수 없는 DB에 씨앗 파일의 메뉴를 맞춰요.
+메뉴는 (source, source_ref)로 같은 메뉴인지 봐요.
+- DB에 없는 메뉴는 재료·조리 순서와 함께 더해요.
+- DB에 draft로만 있는 메뉴는 씨앗 파일 내용으로 바꿔요.
+- DB에서 검수가 끝난 메뉴(reviewed·hidden)는 씨앗 파일도 검수가 끝났고 내용(상태·태그·영양·재료
+  등)이 다를 때만 바꿔요. 숨김(hidden)이나 태그·재료 고침을 운영 DB에 옮길 때 써요. 씨앗 파일이
+  draft면 검수 끝난 DB 메뉴를 되돌리지 않아요.
+메뉴 id는 그대로 두어서 식단 기록은 그대로 이어져요. 재료는 id와 이름이 모두 같은 DB 재료로만
+이어요. 이름이 다르면 그 메뉴는 건너뛰고 알려 줘요. 여러 번 돌려도 같은 결과예요.
 
 공개 저장소에 올라가는 파일이라 메뉴·재료 표만 담아요. 사용자·식단·동의·구독 같은 개인 데이터와
 비밀값은 절대 넣지 않아요. 클라우드 세션이나 새 DB(Render 무료 DB 만료 등)를 채울 때 써요.
@@ -127,23 +131,31 @@ def _read_seed() -> dict[str, list[dict]]:
     return rows
 
 
-async def _sync(session) -> dict[str, list[str]]:
-    """씨앗 파일의 새 메뉴를 DB에 더해요 (위 설명). 결과: 더함·바꿈·건너뜀 메뉴 이름."""
-    seed = _read_seed()
+# 씨앗 파일과 DB 메뉴가 같은지 볼 때 빼는 열
+_IGNORED = ("id", "updated_at")
+_ING_KEYS = ("food_id", "grams_per_serving", "optional", "raw_text", "in_nutrition")
+
+
+def _ing_key(rows) -> list[tuple]:
+    return sorted(tuple(r[k] for k in _ING_KEYS) for r in rows)
+
+
+async def _sync(session, seed: dict[str, list[dict]] | None = None) -> dict[str, list[str]]:
+    """씨앗 파일의 메뉴를 DB에 맞춰요 (위 설명). 결과: 더함·바꿈·건너뜀 메뉴 이름."""
+    seed = seed if seed is not None else _read_seed()
     foods = _table("foods")
     dishes = _table("dishes")
     ings = _table("dish_ingredients")
     steps = _table("recipe_steps")
     db_food_names = dict((await session.execute(select(foods.c.id, foods.c.name_ko))).all())
     seed_food_names = {r["id"]: r["name_ko"] for r in seed["foods"]}
-    db_dishes = {
-        (r.source, r.source_ref): (r.id, r.status)
-        for r in (
-            await session.execute(
-                select(dishes.c.id, dishes.c.source, dishes.c.source_ref, dishes.c.status)
-            )
-        ).all()
+    db_rows = {
+        (r["source"], r["source_ref"]): dict(r)
+        for r in (await session.execute(select(dishes))).mappings().all()
     }
+    db_ings: dict[int, list[dict]] = {}
+    for r in (await session.execute(select(ings))).mappings().all():
+        db_ings.setdefault(r["dish_id"], []).append(dict(r))
     seed_ings: dict[int, list[dict]] = {}
     for r in seed["dish_ingredients"]:
         seed_ings.setdefault(r["dish_id"], []).append(r)
@@ -156,12 +168,15 @@ async def _sync(session) -> dict[str, list[str]]:
     for row in seed["dishes"]:
         if row.get("source_ref") is None:
             continue
-        found = db_dishes.get((row["source"], row["source_ref"]))
-        if found is not None and found[1] != "draft":
-            continue  # DB에서 검수가 끝난 메뉴는 그대로
-        if found is not None and row["status"] == "draft":
-            continue  # 둘 다 draft면 바꿀 게 없어요
+        found = db_rows.get((row["source"], row["source_ref"]))
         its = seed_ings.get(row["id"], [])
+        if found is not None:
+            if row["status"] == "draft":
+                continue  # 씨앗 파일이 draft면 DB를 바꾸지 않아요
+            if found["status"] != "draft" and not _differs(
+                decode(_strip(row)), found, its, db_ings.get(found["id"], [])
+            ):
+                continue  # 이미 같아요
         bad = [
             seed_food_names.get(i["food_id"], str(i["food_id"]))
             for i in its
@@ -170,12 +185,12 @@ async def _sync(session) -> dict[str, list[str]]:
         if bad:
             report["skipped"].append(f"{row['name_ko']} (DB에 없는 재료: {', '.join(bad)})")
             continue
-        values = decode({k: v for k, v in row.items() if k != "id"})
+        values = decode(_strip(row))
         if found is None:
             dish_id = await session.scalar(insert(dishes).values(**values).returning(dishes.c.id))
             report["added"].append(row["name_ko"])
         else:
-            dish_id = found[0]
+            dish_id = found["id"]
             await session.execute(update(dishes).where(dishes.c.id == dish_id).values(**values))
             await session.execute(delete(ings).where(ings.c.dish_id == dish_id))
             await session.execute(delete(steps).where(steps.c.dish_id == dish_id))
@@ -188,6 +203,17 @@ async def _sync(session) -> dict[str, list[str]]:
             await session.execute(insert(steps), [_decoder(steps)(r) for r in step_rows])
     await session.flush()
     return report
+
+
+def _strip(row: dict) -> dict:
+    return {k: v for k, v in row.items() if k not in _IGNORED}
+
+
+def _differs(values: dict, db_row: dict, seed_its: list[dict], db_its: list[dict]) -> bool:
+    """씨앗 파일 메뉴(values)와 DB 메뉴가 다른지: 메뉴 열이나 재료가 하나라도 다르면 True."""
+    if any(db_row.get(k) != v for k, v in values.items()):
+        return True
+    return _ing_key(seed_its) != _ing_key(db_its)
 
 
 def _without(row: dict, key: str) -> dict:

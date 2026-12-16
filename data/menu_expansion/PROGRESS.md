@@ -58,7 +58,7 @@ reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870
 ## 다음 할 일
 
 5. 숨김 후보 목록 `hidden_candidates.csv` 만듦 (hide 196, keep 5) → 사용자 확인 뒤 status=hidden으로 반영. 숨기면 익숙한 reviewed가 약 674개라 900을 채우려면 익숙한 메뉴 약 230개를 더 써야 해요
-6. `catalog_seed sync`가 상태·태그·재료 변경도 반영하게 (운영 DB용)
+6. ~~`catalog_seed sync`가 상태·태그·재료 변경도 반영하게~~ 끝 (테스트 `tests/test_catalog_sync.py`). 운영 DB에는 사용자가 `sync`(미리보기) → `sync --apply`로 반영
 7. `eval_engine`으로 용도별 평가, 역할별 개수 확인 → 2차
 
 ## 사용자 확인이 필요한 것

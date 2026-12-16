@@ -1,0 +1,113 @@
+"""catalog_seed sync: 새 메뉴 더하기, 검수 끝난 메뉴의 상태·태그·재료 바꾸기, 되돌리지 않기."""
+
+from sqlalchemy import select
+
+from app.models import Dish, DishIngredient, Food
+from scripts.catalog_seed import _sync
+
+
+def _dish(seed_id, ref, status="reviewed", tags=(), kcal=100.0):
+    return {
+        "id": seed_id,
+        "name_ko": f"시험 메뉴 {ref}",
+        "slot_role": "side",
+        "cuisine": "korean",
+        "serving_g": 100.0,
+        "kcal": kcal,
+        "protein_g": 5.0,
+        "carb_g": 10.0,
+        "fat_g": 3.0,
+        "ref_kcal": None,
+        "ref_protein_g": None,
+        "ref_carb_g": None,
+        "ref_fat_g": None,
+        "ref_sodium_mg": None,
+        "portion_min": 0.5,
+        "portion_max": 1.5,
+        "tags": list(tags),
+        "prep_minutes": 10,
+        "status": status,
+        "source": "own",
+        "source_ref": f"test-sync-{ref}",
+        "image_url": None,
+        "review_note": None,
+        "unmatched_parts": [],
+        "updated_at": "2026-01-01T00:00:00+00:00",
+    }
+
+
+def _ing(seed_id, dish_id, food_id, grams):
+    return {
+        "id": seed_id,
+        "dish_id": dish_id,
+        "food_id": food_id,
+        "grams_per_serving": grams,
+        "optional": False,
+        "raw_text": None,
+        "in_nutrition": True,
+    }
+
+
+async def _setup(db_session):
+    food = Food(name_ko="시험재료_싱크", source="own")
+    db_session.add(food)
+    await db_session.flush()
+    foods = [{"id": food.id, "name_ko": food.name_ko}]
+    return food.id, foods
+
+
+def _seed(foods, dishes, ings):
+    return {"foods": foods, "dishes": dishes, "dish_ingredients": ings, "recipe_steps": []}
+
+
+async def _get(db_session, ref):
+    return await db_session.scalar(select(Dish).where(Dish.source_ref == f"test-sync-{ref}"))
+
+
+async def test_sync_adds_then_is_idempotent(db_session):
+    food_id, foods = await _setup(db_session)
+    seed = _seed(foods, [_dish(9_000_001, "a")], [_ing(1, 9_000_001, food_id, 100.0)])
+    report = await _sync(db_session, seed)
+    assert report["added"] == ["시험 메뉴 a"]
+    again = await _sync(db_session, seed)
+    assert again == {"added": [], "updated": [], "skipped": []}
+
+
+async def test_sync_updates_reviewed_dish_status_tags_and_ingredients(db_session):
+    food_id, foods = await _setup(db_session)
+    await _sync(
+        db_session, _seed(foods, [_dish(9_000_002, "b")], [_ing(1, 9_000_002, food_id, 100.0)])
+    )
+    before = await _get(db_session, "b")
+    dish_id = before.id
+
+    hidden = _dish(9_000_002, "b", status="hidden", tags=["낯선메뉴"], kcal=120.0)
+    seed = _seed(foods, [hidden], [_ing(1, 9_000_002, food_id, 120.0)])
+    report = await _sync(db_session, seed)
+    assert report["updated"] == ["시험 메뉴 b"]
+
+    db_session.expire_all()
+    after = await _get(db_session, "b")
+    assert after.id == dish_id  # id가 그대로라 식단 기록이 이어져요
+    assert after.status == "hidden"
+    assert after.tags == ["낯선메뉴"]
+    assert after.kcal == 120.0
+    grams = await db_session.scalars(
+        select(DishIngredient.grams_per_serving).where(DishIngredient.dish_id == dish_id)
+    )
+    assert list(grams) == [120.0]
+    assert (await _sync(db_session, seed))["updated"] == []
+
+
+async def test_sync_never_downgrades_reviewed_to_draft(db_session):
+    food_id, foods = await _setup(db_session)
+    await _sync(
+        db_session, _seed(foods, [_dish(9_000_003, "c")], [_ing(1, 9_000_003, food_id, 100.0)])
+    )
+    draft = _dish(9_000_003, "c", status="draft", kcal=999.0)
+    report = await _sync(db_session, _seed(foods, [draft], [_ing(1, 9_000_003, food_id, 50.0)]))
+    assert report["updated"] == []
+    db_session.expire_all()
+    dish = await _get(db_session, "c")
+    assert dish.status == "reviewed"
+    assert dish.kcal == 100.0

@@ -106,7 +106,7 @@ uv run python -m scripts.apply_review ... --apply                               
 uv run python -m scripts.m1_status             # 완료 기준 확인
 uv run python -m scripts.catalog_seed dump     # 메뉴·재료 표 → data/seed/catalog.jsonl.gz (검수 반영 뒤 다시 내보내기)
 uv run python -m scripts.catalog_seed load     # 빈 DB에 메뉴·재료 넣기 (클라우드 세션, 새 DB)
-uv run python -m scripts.catalog_seed sync --apply   # 운영 DB처럼 쓰던 DB에 씨앗 파일의 새 메뉴만 더하기 (검수 끝난 메뉴는 그대로, 여러 번 돌려도 같음)
+uv run python -m scripts.catalog_seed sync --apply   # 운영 DB처럼 쓰던 DB에 씨앗 파일 맞추기: 새 메뉴 더하기, 검수 끝난 메뉴의 숨김·태그·재료 고침 반영 (draft로 되돌리지 않음, 여러 번 돌려도 같음)
 uv run python -m scripts.eval_engine           # M2 완료 기준: 목표 50개 × 7일 식단이 허용 오차 안인 비율 (몇 분 걸려요, --easy는 쉬운 요리 위주)
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```
