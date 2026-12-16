@@ -1,0 +1,46 @@
+dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,source_ref
+17197,참치 또띠아랩,reviewed,one_dish,western,,0.7,1.5,10,"랩,참치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-100
+17198,고구마 닭가슴살 샐러드,reviewed,one_dish,western,,0.7,1.5,15,"샐러드,닭가슴살,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-101
+17199,두부 현미 샐러드볼,reviewed,one_dish,western,,0.7,1.5,10,"샐러드,두부,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-102
+17200,소고기 샐러드,reviewed,one_dish,western,,0.7,1.5,15,"샐러드,소고기,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-103
+17201,새우 샐러드,reviewed,one_dish,western,,0.7,1.5,15,"샐러드,새우,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-104
+17202,월남쌈,reviewed,one_dish,other,,0.7,1.5,25,"쌈,새우,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-105
+17203,유부우동,reviewed,one_dish,japanese,,0.7,1.5,15,"국수,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-106
+17204,어묵우동,reviewed,one_dish,japanese,,0.7,1.5,15,"국수,어묵,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-107
+17205,소고기 미역국밥,reviewed,one_dish,korean,,0.7,1.5,30,"국밥,미역,소고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-108
+17206,순두부 국밥,reviewed,one_dish,korean,,0.7,1.5,20,"국밥,두부,매운맛,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-109
+17162,닭가슴살 김치볶음밥,reviewed,one_dish,korean,,0.7,1.5,15,"볶음밥,김치,닭가슴살,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-65
+17163,참치 김치볶음밥,reviewed,one_dish,korean,,0.7,1.5,15,"볶음밥,김치,참치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-66
+17164,스팸 김치볶음밥,reviewed,one_dish,korean,,0.7,1.5,15,"볶음밥,김치,햄,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-67
+17165,베이컨 볶음밥,reviewed,one_dish,korean,,0.7,1.5,15,"볶음밥,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-68
+17166,김치 치즈 볶음밥,reviewed,one_dish,korean,,0.7,1.5,15,"볶음밥,김치,치즈,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-69
+17167,회덮밥,reviewed,one_dish,korean,,0.7,1.5,15,"덮밥,생선,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-70
+17168,열무비빔밥,reviewed,one_dish,korean,,0.7,1.5,15,"비빔밥,김치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-71
+17169,부타동,reviewed,one_dish,japanese,,0.7,1.5,20,"덮밥,돼지고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-72
+17170,닭가슴살 덮밥,reviewed,one_dish,korean,,0.7,1.5,20,"덮밥,닭가슴살,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-73
+17171,돼지고기 숙주덮밥,reviewed,one_dish,korean,,0.7,1.5,15,"덮밥,돼지고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-74
+17172,소고기 버섯덮밥,reviewed,one_dish,korean,,0.7,1.5,20,"덮밥,소고기,버섯,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-75
+17173,두부 덮밥,reviewed,one_dish,korean,,0.7,1.5,20,"덮밥,두부,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-76
+17174,에그 스크램블 덮밥,reviewed,one_dish,korean,,0.7,1.5,10,"덮밥,달걀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-77
+17175,호박죽,reviewed,one_dish,korean,,0.7,1.5,40,"죽,단호박,익숙한메뉴,용도_유지,아침추천","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-78
+17176,팥죽,reviewed,one_dish,korean,,0.7,1.5,90,"죽,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-79
+17177,참치죽,reviewed,one_dish,korean,,0.7,1.5,20,"죽,참치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-80
+17178,계란죽,reviewed,one_dish,korean,,0.7,1.5,15,"죽,달걀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-81
+17179,막국수,reviewed,one_dish,korean,,0.7,1.5,15,"국수,메밀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-82
+17180,들기름 막국수,reviewed,one_dish,korean,,0.7,1.5,15,"국수,메밀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-83
+17181,김치말이국수,reviewed,one_dish,korean,,0.7,1.5,15,"국수,김치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-84
+17182,열무국수,reviewed,one_dish,korean,,0.7,1.5,15,"국수,김치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-85
+17183,볶음우동,reviewed,one_dish,japanese,,0.7,1.5,15,"면,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-86
+17184,소고기 쌀국수,reviewed,one_dish,other,,0.7,1.5,20,"면,소고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-87
+17185,닭가슴살 쌀국수,reviewed,one_dish,other,,0.7,1.5,20,"면,닭가슴살,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-88
+17186,버섯 리조또,reviewed,one_dish,western,,0.7,1.5,25,"리조또,버섯,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-89
+17187,닭가슴살 크림리조또,reviewed,one_dish,western,,0.7,1.5,25,"리조또,닭가슴살,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-90
+17188,감바스와 식빵,reviewed,one_dish,western,,0.7,1.5,15,"새우,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-91
+17189,또띠아 피자,reviewed,one_dish,western,,0.7,1.5,15,"피자,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-92
+17190,햄치즈 샌드위치,reviewed,one_dish,western,,0.7,1.5,10,"샌드위치,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-93
+17191,감자 샐러드 샌드위치,reviewed,one_dish,western,,0.7,1.5,20,"샌드위치,감자,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-94
+17192,베이컨 에그 토스트,reviewed,one_dish,western,,0.7,1.5,10,"토스트,달걀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-95
+17193,프렌치토스트,reviewed,one_dish,western,,0.7,1.5,10,"토스트,달걀,익숙한메뉴,용도_유지,아침추천","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-96
+17194,바나나 팬케이크,reviewed,one_dish,western,,0.7,1.5,15,"팬케이크,바나나,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-97
+17195,오트밀 달걀죽,reviewed,one_dish,korean,,0.7,1.5,10,"오트밀,달걀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-98
+17196,불고기 또띠아랩,reviewed,one_dish,western,,0.7,1.5,20,"랩,소고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-99

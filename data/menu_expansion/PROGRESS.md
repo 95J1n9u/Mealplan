@@ -52,8 +52,11 @@ foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealp
 | 5 | `batches/05_snack.txt` | 41 (간식: 과일·견과·요거트·쉐이크·닭가슴살·떡·고구마) | reviewed (`review/dishes_ex_05.csv`) |
 | 6 | `batches/06_main2.txt` | 67 (주반찬 2차: 돼지·소·닭·오리·생선·새우·두부·햄) | reviewed (`review/dishes_ex_06.csv`) |
 | 7 | `batches/07_soup_side2.txt` | 51 (국·찌개 25, 곁반찬 23, 밥 3) | reviewed (`review/dishes_ex_07.csv`) |
+| 8 | `batches/08_one_dish2.txt` | 45 (한 그릇 2차: 볶음밥·덮밥·죽·국수·쌀국수·리조또·토스트·샐러드·랩) | reviewed (`review/dishes_ex_08.csv`) |
 
-reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870
+reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870 → 915
+
+엔진 평가 (`eval_engine`, 메뉴 870개일 때): 350일 중 349일 허용 오차 안(99.7%), 단백질 부족 0일, M2 기준 통과.
 
 ## 다음 할 일
 
