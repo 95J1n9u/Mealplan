@@ -26,9 +26,11 @@ from mathutils.bvhtree import BVHTree
 ROOT = Path(__file__).resolve().parents[2]  # app/
 MOODS = ["basic", "cheer", "proud", "worried"]
 
-# 그릇: 반지름 1인 구를 세로로 살짝 눌러요. 입구는 z = CUT * SQ
-SQ = 0.88
-CUT = 0.5
+# 그릇: 반지름 1인 구를 세로로 눌러 위를 넓게 자른 밥공기 모양. 입구는 z = CUT * SQ
+SQ = 0.82
+CUT = 0.22
+# 얼굴은 그릇 배 가운데쯤에 둬요
+FACE_DZ = -0.24
 
 
 def hex_rgb(h: str, a: float = 1.0):
@@ -94,7 +96,8 @@ def ellipsoid(name, loc, scale, mat, coll, rot=(0, 0, 0), seg=48):
 
 
 def bowl_point(x, z, out=0.0):
-    """그릇 바깥 면(타원체) 위 앞쪽 점과 바깥 방향."""
+    """그릇 바깥 면(타원체) 위 앞쪽 점과 바깥 방향. 얼굴 좌표라 FACE_DZ만큼 내려요."""
+    z += FACE_DZ
     y = -math.sqrt(max(1e-6, 1 - x * x - (z / SQ) ** 2))
     n = Vector((x, y, z / (SQ * SQ))).normalized()
     return Vector((x, y, z)) + n * out, n
@@ -161,7 +164,9 @@ def build():
         "bowl_in": material("bowl_in", "#1554C4", rough=0.8),
         "rim": material("rim", "#7AAEF8", rough=0.7, sheen=0.15),
         "rice": material("rice", "#C9D2DF", rough=0.85, sss=0.3, sheen=0.1),
-        "band": material("band", "#FF9A2E", rough=0.7, sss=0.1, sheen=0.15),
+        "spam": material("spam", "#F09A8A", rough=0.6, sss=0.25, sheen=0.1),
+        "sear": material("sear", "#B95A40", rough=0.7),
+        "foot": material("foot", "#1A5FD6", rough=0.75, sheen=0.1),
         "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
         "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
         "grain": material("grain", "#E4E9F0", rough=0.75, sss=0.3, sheen=0.1),
@@ -192,7 +197,7 @@ def build():
     r_open = math.sqrt(1 - CUT * CUT)
     bpy.ops.mesh.primitive_torus_add(
         major_radius=r_open - 0.03,
-        minor_radius=0.055,
+        minor_radius=0.07,
         major_segments=96,
         minor_segments=24,
         location=(0, 0, CUT * SQ),
@@ -222,8 +227,9 @@ def build():
         ],
     ]:
         e = mb.elements.new()
-        e.co = (x, y, z)
-        e.radius = r
+        # 처음 만든 둥근 그릇(입구 z 0.44, 반지름 0.87) 기준 좌표를 넓은 밥공기에 맞춰 옮겨요
+        e.co = (x * 1.12, y * 1.12, CUT * SQ + (z - 0.44) * 0.58)
+        e.radius = r * 1.06
         e.stiffness = 2.6
     mobj = bpy.data.objects.new("rice_mb", mb)
     base.objects.link(mobj)
@@ -254,61 +260,33 @@ def build():
     sm = rice.modifiers.new("smooth", "CORRECTIVE_SMOOTH")
     sm.iterations = 8
 
-    # 머리띠: 밥 표면을 따라 도는 튜브 (앞이 살짝 아래로 기울어요)
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     rice_eval = rice.evaluated_get(dg)
     tree = BVHTree.FromObject(rice_eval, dg)
 
-    def rice_r(theta, z):
-        d = Vector((math.cos(theta), math.sin(theta), 0))
-        hit = tree.ray_cast(Vector((0, 0, z)), d)
-        return (hit[0] - Vector((0, 0, z))).length if hit[0] else 0.8
-
-    band_pts = []
-    n = 40
-    for i in range(n):
-        t = 2 * math.pi * i / n
-        z = 0.86 + 0.1 * math.sin(t) + 0.03 * math.cos(t)  # 앞(-y)이 낮게
-        r = rice_r(t, z) + 0.035
-        band_pts.append((r * math.cos(t), r * math.sin(t), z))
-    tube("band", band_pts, 0.09, M["band"], base, cyclic=True)
-
-    # 매듭과 꼬리 (오른쪽 앞)
-    tk = -0.45
-    zk = 0.86 + 0.1 * math.sin(tk) + 0.03 * math.cos(tk)
-    rk = rice_r(tk, zk) + 0.07
-    knot = Vector((rk * math.cos(tk), rk * math.sin(tk), zk))
-    ellipsoid("knot", knot, (0.14, 0.12, 0.13), M["band"], base)
-    out = Vector((math.cos(tk), math.sin(tk), 0))
-    tube(
-        "tail_up",
-        [
-            tuple(knot),
-            tuple(knot + out * 0.18 + Vector((0.05, 0, 0.12))),
-            tuple(knot + out * 0.32 + Vector((0.1, 0.02, 0.2))),
-        ],
-        0.085,
-        M["band"],
-        base,
-        taper_end=True,
+    # 굽: 밥공기 바닥의 동그란 받침
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=64, radius=0.46, depth=0.14, location=(0, 0, -SQ - 0.02)
     )
-    tube(
-        "tail_down",
-        [
-            tuple(knot),
-            tuple(knot + out * 0.18 + Vector((0.05, 0, -0.06))),
-            tuple(knot + out * 0.3 + Vector((0.08, 0.04, -0.16))),
-        ],
-        0.08,
-        M["band"],
-        base,
-        taper_end=True,
+    foot = link(bpy.context.active_object, base)
+    shade_smooth(foot)
+    foot.data.materials.append(M["foot"])
+    fb = foot.modifiers.new("bev", "BEVEL")
+    fb.width = 0.05
+    fb.segments = 5
+    # 그릇 아래쪽을 두르는 옅은 줄무늬 (밥공기 무늬)
+    zl = -0.6
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=math.sqrt(1 - (zl / SQ) ** 2),
+        minor_radius=0.022,
+        major_segments=96,
+        minor_segments=12,
+        location=(0, 0, zl),
     )
-
-    # 발
-    for x in (-0.42, 0.42):
-        ellipsoid("foot", (x, -0.08, -0.84), (0.25, 0.27, 0.13), M["bowl"], base)
+    stripe = link(bpy.context.active_object, base)
+    shade_smooth(stripe)
+    stripe.data.materials.append(M["rim"])
 
     # 통통한 밥알: 밥 표면에 큼직한 쌀알을 반쯤 묻어요 (장난감처럼 단순하게)
     golden = math.pi * (3 - math.sqrt(5))
@@ -318,9 +296,9 @@ def build():
         rr = math.sqrt(1 - zc * zc)
         a = golden * i + math.sin(i * 12.9898) * 0.35  # 살짝 흩뜨려요
         d = Vector((rr * math.cos(a), rr * math.sin(a), zc * 1.1)).normalized()
-        origin = Vector((0, 0, 0.55))
+        origin = Vector((0, 0, 0.3))
         hit = tree.ray_cast(origin, d)
-        if not hit[0] or hit[0].z < 0.5:
+        if not hit[0] or hit[0].z < CUT * SQ + 0.06:
             continue
         g = ellipsoid(
             "grain",
@@ -335,11 +313,40 @@ def build():
         spin = Euler((0, 0, (i * 2.399 + math.sin(i * 3.7)) % math.pi)).to_quaternion()
         g.rotation_quaternion = twist @ spin
 
+    spam(base, M, tree)
+
     # 표정별 부품
     for mood, coll in moods.items():
         build_mood(mood, coll, M)
 
     return scene, moods
+
+
+def spam(coll, M, tree):
+    """밥 위에 올린 구운 햄 한 장 (상표 없이). 살짝 앞으로 기울여 윗면이 보이게."""
+    hit = tree.ray_cast(Vector((0, -0.18, 3)), Vector((0, 0, -1)))
+    top = hit[0] if hit[0] else Vector((0, 0, 0.9))
+    bpy.ops.mesh.primitive_cube_add(size=2, location=top + Vector((0, 0, 0.0)))
+    o = link(bpy.context.active_object, coll)
+    o.name = "spam"
+    o.scale = (0.56, 0.38, 0.1)
+    o.rotation_euler = (0.5, -0.05, 0.14)
+    o.data.materials.append(M["spam"])
+    b = o.modifiers.new("bev", "BEVEL")
+    b.width = 0.08
+    b.segments = 6
+    b.affect = "EDGES"
+    shade_smooth(o)
+    # 윗면 굽기 자국 세 줄 (햄 기준 좌표)
+    for k in (-0.5, 0.0, 0.5):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.1, depth=1.3)
+        g = link(bpy.context.active_object, coll)
+        g.parent = o
+        g.location = (k, 0, 1.0)
+        g.rotation_euler = (math.pi / 2, 0, 0.6)
+        g.scale = (0.45, 0.65, 0.95)
+        shade_smooth(g)
+        g.data.materials.append(M["sear"])
 
 
 def eye(coll, M, x, z, w=0.075, h=0.125):
@@ -369,9 +376,9 @@ def build_mood(mood, coll, M):
             eye(coll, M, x, 0.02)
     if mood == "basic":
         # 팔을 배 앞에 살포시 모아요
-        arms(coll, M, [(-0.78, -0.3, 0.5), (0.78, -0.3, -0.5)], y=-0.5)
+        arms(coll, M, [(-0.86, -0.42, 0.5), (0.86, -0.42, -0.5)], y=-0.42)
     if mood == "cheer":
-        arms(coll, M, [(-1.06, 0.5, -0.45), (1.06, 0.5, 0.45)])
+        arms(coll, M, [(-1.12, 0.3, -0.45), (1.12, 0.3, 0.45)])
     if mood == "proud":
         for x in (-EYE_X, EYE_X):
             face_curve(
@@ -387,7 +394,7 @@ def build_mood(mood, coll, M):
                 M["ink"],
                 coll,
             )
-        arms(coll, M, [(-0.78, -0.3, 0.5), (0.78, -0.3, -0.5)], y=-0.5)
+        arms(coll, M, [(-0.86, -0.42, 0.5), (0.86, -0.42, -0.5)], y=-0.42)
         for loc, sz in [
             ((-1.25, -0.4, 1.0), 0.17),
             ((1.3, -0.4, 0.35), 0.12),
@@ -399,8 +406,8 @@ def build_mood(mood, coll, M):
             eye(coll, M, x, -0.03, w=0.068, h=0.105)
         face_curve("brow_l", [(-0.3, 0.12), (-0.21, 0.14), (-0.13, 0.18)], 0.018, M["ink"], coll)
         face_curve("brow_r", [(0.3, 0.12), (0.21, 0.14), (0.13, 0.18)], 0.018, M["ink"], coll)
-        arms(coll, M, [(-0.7, -0.15, 0.7), (0.7, -0.15, -0.7)], y=-0.55)
-        drop(coll, M, (0.74, -0.62, 0.32))
+        arms(coll, M, [(-0.78, -0.3, 0.7), (0.78, -0.3, -0.7)], y=-0.5)
+        drop(coll, M, (0.74, -0.68, 0.02))
 
 
 def star(coll, M, loc, s):
@@ -468,7 +475,7 @@ def lights_camera(scene):
     cam.lens = 112
     co = bpy.data.objects.new("cam", cam)
     co.location = (0, -10.5, 1.9)
-    co.rotation_euler = (Vector((0, 0, 0.28)) - co.location).to_track_quat("-Z", "Y").to_euler()
+    co.rotation_euler = (Vector((0, 0, 0.1)) - co.location).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(co)
     scene.camera = co
     return co

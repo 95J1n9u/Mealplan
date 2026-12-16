@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 enum MascotMood { basic, cheer, proud, worried }
 
 /// 대표 캐릭터 "든든이" (2026-12 3D 점토 스타일).
-/// 통통한 파란 밥그릇에 밥 더미와 주황 머리띠, 짧은 팔다리. 무광 점토 재질에 흰 스티커 테두리.
+/// 굽 달린 파란 밥공기에 소복한 밥과 구운 햄(스팸) 한 장, 짧은 팔. 무광 점토 재질에 흰 스티커 테두리.
 /// Blender로 만든 3D 모델을 표정마다 PNG로 렌더링해서 써요
 /// (tool/mascot3d/render.py, 앱 아이콘도 같은 스크립트가 만들어요).
 /// 장식이라 화면 읽기에서는 빼요.
