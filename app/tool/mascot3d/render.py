@@ -41,7 +41,7 @@ def hex_rgb(h: str, a: float = 1.0):
 # ---------------------------------------------------------------- 재질
 
 
-def material(name, color, rough=0.35, coat=0.0, sss=0.0, emit=0.0, alpha=1.0, trans=0.0):
+def material(name, color, rough=0.75, coat=0.0, sss=0.0, emit=0.0, alpha=1.0, trans=0.0, sheen=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
@@ -53,6 +53,9 @@ def material(name, color, rough=0.35, coat=0.0, sss=0.0, emit=0.0, alpha=1.0, tr
         b.inputs["Subsurface Weight"].default_value = sss
         b.inputs["Subsurface Radius"].default_value = (0.25, 0.22, 0.2)
         b.inputs["Subsurface Scale"].default_value = 0.08
+    if sheen:
+        b.inputs["Sheen Weight"].default_value = sheen
+        b.inputs["Sheen Roughness"].default_value = 0.6
     if emit:
         b.inputs["Emission Color"].default_value = hex_rgb(color)
         b.inputs["Emission Strength"].default_value = emit
@@ -152,20 +155,18 @@ def build():
         scene.collection.children.link(c)
         moods[m] = c
 
+    # 토스 파랑 한 가지 계열 + 머리띠만 주황. 광택 없는 말랑한 점토 재질
     M = {
-        "bowl": material("bowl", "#3D8BFF", rough=0.28, coat=0.6),
-        "bowl_in": material("bowl_in", "#2A6BE0", rough=0.35),
-        "rim": material("rim", "#A8CFFF", rough=0.25, coat=0.5),
-        "rice": material("rice", "#EEEBE4", rough=0.6, sss=0.3),
-        "grain": material("grain", "#F7F5F0", rough=0.35, sss=0.4),
-        "band": material("band", "#FF9419", rough=0.3, coat=0.4),
-        "ink": material("ink", "#141B28", rough=0.12, coat=1.0),
-        "white": material("white", "#FFFFFF", rough=0.2, emit=2.5),
-        "mouth": material("mouth", "#3A1824", rough=0.3, coat=0.6),
-        "tongue": material("tongue", "#FF6F86", rough=0.3, sss=0.3),
-        "cheek": material("cheek", "#FF7F9C", rough=0.5, alpha=0.75),
-        "star": material("star", "#FFC83D", rough=0.3, emit=1.2),
-        "drop": material("drop", "#9CCBFF", rough=0.05, trans=0.7),
+        "bowl": material("bowl", "#1F6FF2", rough=0.7, sss=0.12, sheen=0.15),
+        "bowl_in": material("bowl_in", "#1554C4", rough=0.8),
+        "rim": material("rim", "#7AAEF8", rough=0.7, sheen=0.15),
+        "rice": material("rice", "#C9D2DF", rough=0.85, sss=0.3, sheen=0.1),
+        "band": material("band", "#FF9A2E", rough=0.7, sss=0.1, sheen=0.15),
+        "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
+        "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
+        "grain": material("grain", "#E4E9F0", rough=0.75, sss=0.3, sheen=0.1),
+        "star": material("star", "#FFD15C", rough=0.7, sheen=0.4, emit=0.3),
+        "drop": material("drop", "#BCD9FF", rough=0.45, sss=0.4),
     }
 
     # 그릇: 위를 잘라낸 구 + 두께 + 매끈하게
@@ -251,42 +252,7 @@ def build():
     shade_smooth(rice)
     rice_me.materials.append(M["rice"])
     sm = rice.modifiers.new("smooth", "CORRECTIVE_SMOOTH")
-    sm.iterations = 4
-
-    # 밥알: 표면에 쌀알을 흩뿌려요
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8)
-    grain = bpy.context.active_object
-    grain.name = "grain"
-    grain.scale = (0.062, 0.032, 0.028)
-    bpy.ops.object.transform_apply(scale=True)
-    shade_smooth(grain)
-    grain.data.materials.append(M["grain"])
-    grain.hide_render = True
-    link(grain, base)
-    ps = rice.modifiers.new("grains", "PARTICLE_SYSTEM").particle_system
-    st = ps.settings
-    st.type = "HAIR"
-    st.use_advanced_hair = True
-    st.count = 1900
-    st.hair_length = 1.0
-    st.render_type = "OBJECT"
-    st.instance_object = grain
-    st.particle_size = 1.25
-    st.size_random = 0.35
-    st.use_rotations = True
-    st.rotation_mode = "NOR"
-    st.phase_factor_random = 2.0
-    st.rotation_factor_random = 0.12
-    st.emit_from = "FACE"
-    st.use_even_distribution = True
-    st.distribution = "JIT"
-    st.use_emit_random = True
-    # 그릇 테 근처에는 밥알을 뿌리지 않아요 (테 밖으로 흘러내린 것처럼 보여서)
-    vg = rice.vertex_groups.new(name="top")
-    for v in rice_me.vertices:
-        w = min(1.0, max(0.0, (v.co.z - (CUT * SQ + 0.04)) / 0.08))
-        vg.add([v.index], w, "REPLACE")
-    ps.vertex_group_density = "top"
+    sm.iterations = 8
 
     # 머리띠: 밥 표면을 따라 도는 튜브 (앞이 살짝 아래로 기울어요)
     bpy.context.view_layer.update()
@@ -344,107 +310,97 @@ def build():
     for x in (-0.42, 0.42):
         ellipsoid("foot", (x, -0.08, -0.84), (0.25, 0.27, 0.13), M["bowl"], base)
 
-    # 볼
-    for x in (-0.55, 0.55):
-        on_bowl("cheek", x, -0.16, (0.13, 0.02, 0.08), M["cheek"], base, out=0.0)
+    # 통통한 밥알: 밥 표면에 큼직한 쌀알을 반쯤 묻어요 (장난감처럼 단순하게)
+    golden = math.pi * (3 - math.sqrt(5))
+    count = 240
+    for i in range(count):
+        zc = 1 - 1.15 * (i + 0.5) / count  # 위쪽 반구와 조금 아래까지
+        rr = math.sqrt(1 - zc * zc)
+        a = golden * i + math.sin(i * 12.9898) * 0.35  # 살짝 흩뜨려요
+        d = Vector((rr * math.cos(a), rr * math.sin(a), zc * 1.1)).normalized()
+        origin = Vector((0, 0, 0.55))
+        hit = tree.ray_cast(origin, d)
+        if not hit[0] or hit[0].z < 0.5:
+            continue
+        g = ellipsoid(
+            "grain",
+            hit[0] - hit[1] * 0.02,
+            (0.13 + 0.02 * math.sin(i * 7.1), 0.068, 0.06),
+            M["grain"],
+            base,
+            seg=24,
+        )
+        g.rotation_mode = "QUATERNION"
+        twist = Vector((0, 0, 1)).rotation_difference(hit[1])
+        spin = Euler((0, 0, (i * 2.399 + math.sin(i * 3.7)) % math.pi)).to_quaternion()
+        g.rotation_quaternion = twist @ spin
 
     # 표정별 부품
     for mood, coll in moods.items():
         build_mood(mood, coll, M)
 
-    # 바닥 (그림자만 받아요)
-    bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, -0.95))
-    ground = link(bpy.context.active_object, base)
-    ground.is_shadow_catcher = True
-
     return scene, moods
 
 
-def eye(coll, M, x, z, w=0.11, h=0.14):
-    on_bowl("eye", x, z, (w, 0.05, h), M["ink"], coll, out=-0.01)
-    # 반짝이는 빛 둘
-    p, _ = bowl_point(x + w * 0.35, z + h * 0.35, 0.04)
-    ellipsoid("hl", p, (0.035, 0.02, 0.035), M["white"], coll, seg=16)
-    p, _ = bowl_point(x - w * 0.3, z - h * 0.4, 0.035)
-    ellipsoid("hl2", p, (0.016, 0.01, 0.016), M["white"], coll, seg=16)
+def eye(coll, M, x, z, w=0.075, h=0.125):
+    on_bowl("eye", x, z, (w, 0.045, h), M["ink"], coll, out=-0.008)
+    p, _ = bowl_point(x + w * 0.25, z + h * 0.42, 0.03)
+    ellipsoid("hl", p, (0.022, 0.012, 0.03), M["white"], coll, seg=16)
 
 
-def open_mouth(coll, M, z=-0.27):
-    # 위가 평평한 D 모양 입: 타원체 위쪽 절반을 잘라요
-    m = on_bowl("mouth", 0, z, (0.18, 0.045, 0.16), M["mouth"], coll, out=-0.015)
-    bpy.ops.mesh.primitive_cube_add(size=1, location=bowl_point(0, z + 0.19, 0)[0])
-    cutter = bpy.context.active_object
-    cutter.scale = (0.5, 0.5, 0.4)
-    cutter.rotation_euler = facing(bowl_point(0, z, 0)[1])
-    cutter.hide_render = True
-    cutter.hide_viewport = True
-    link(cutter, coll)
-    b = m.modifiers.new("cut", "BOOLEAN")
-    b.operation = "DIFFERENCE"
-    b.object = cutter
-    t = on_bowl("tongue", 0, z - 0.1, (0.1, 0.03, 0.05), M["tongue"], coll, out=0.008)
-    return m, t
-
-
-def arms(coll, M, spots):
+def arms(coll, M, spots, y=-0.05):
     for x, z, tilt in spots:
         ellipsoid(
             "arm",
-            (x, -0.05, z),
-            (0.17, 0.15, 0.22),
+            (x, y, z),
+            (0.2, 0.18, 0.24),
             M["bowl"],
             coll,
             rot=(0, tilt, 0),
         )
 
 
+EYE_X = 0.2
+
+
 def build_mood(mood, coll, M):
     if mood in ("basic", "cheer"):
-        for x in (-0.3, 0.3):
-            eye(coll, M, x, 0.0)
+        for x in (-EYE_X, EYE_X):
+            eye(coll, M, x, 0.02)
     if mood == "basic":
-        face_curve(
-            "smile",
-            [(-0.12, -0.2), (-0.06, -0.255), (0.0, -0.27), (0.06, -0.255), (0.12, -0.2)],
-            0.024,
-            M["ink"],
-            coll,
-        )
-        arms(coll, M, [(-1.02, -0.12, 0.35), (1.02, -0.12, -0.35)])
+        # 팔을 배 앞에 살포시 모아요
+        arms(coll, M, [(-0.78, -0.3, 0.5), (0.78, -0.3, -0.5)], y=-0.5)
     if mood == "cheer":
-        open_mouth(coll, M)
-        arms(coll, M, [(-1.08, 0.5, -0.45), (1.08, 0.5, 0.45)])
+        arms(coll, M, [(-1.06, 0.5, -0.45), (1.06, 0.5, 0.45)])
     if mood == "proud":
-        for x in (-0.3, 0.3):
+        for x in (-EYE_X, EYE_X):
             face_curve(
                 "happy_eye",
-                [(x - 0.1, -0.02), (x - 0.05, 0.06), (x, 0.08), (x + 0.05, 0.06), (x + 0.1, -0.02)],
-                0.03,
+                [
+                    (x - 0.07, -0.0),
+                    (x - 0.035, 0.06),
+                    (x, 0.075),
+                    (x + 0.035, 0.06),
+                    (x + 0.07, 0.0),
+                ],
+                0.026,
                 M["ink"],
                 coll,
             )
-        open_mouth(coll, M)
-        arms(coll, M, [(-1.02, -0.12, 0.35), (1.02, -0.12, -0.35)])
-        for loc, s in [
-            ((-1.3, -0.4, 1.05), 0.16),
-            ((1.32, -0.4, 0.35), 0.11),
-            ((-1.0, -0.4, 1.4), 0.09),
+        arms(coll, M, [(-0.78, -0.3, 0.5), (0.78, -0.3, -0.5)], y=-0.5)
+        for loc, sz in [
+            ((-1.25, -0.4, 1.0), 0.17),
+            ((1.3, -0.4, 0.35), 0.12),
+            ((-0.95, -0.4, 1.38), 0.09),
         ]:
-            star(coll, M, loc, s)
+            star(coll, M, loc, sz)
     if mood == "worried":
-        for x in (-0.3, 0.3):
-            eye(coll, M, x, -0.04, w=0.095, h=0.12)
-        face_curve("brow_l", [(-0.42, 0.1), (-0.3, 0.13), (-0.2, 0.19)], 0.022, M["ink"], coll)
-        face_curve("brow_r", [(0.42, 0.1), (0.3, 0.13), (0.2, 0.19)], 0.022, M["ink"], coll)
-        face_curve(
-            "wavy",
-            [(-0.13, -0.27), (-0.065, -0.22), (0.0, -0.25), (0.065, -0.28), (0.13, -0.23)],
-            0.022,
-            M["ink"],
-            coll,
-        )
-        arms(coll, M, [(-0.98, -0.22, 0.55), (0.98, -0.22, -0.55)])
-        drop(coll, M, (0.86, -0.55, 0.4))
+        for x in (-EYE_X, EYE_X):
+            eye(coll, M, x, -0.03, w=0.068, h=0.105)
+        face_curve("brow_l", [(-0.3, 0.12), (-0.21, 0.14), (-0.13, 0.18)], 0.018, M["ink"], coll)
+        face_curve("brow_r", [(0.3, 0.12), (0.21, 0.14), (0.13, 0.18)], 0.018, M["ink"], coll)
+        arms(coll, M, [(-0.7, -0.15, 0.7), (0.7, -0.15, -0.7)], y=-0.55)
+        drop(coll, M, (0.74, -0.62, 0.32))
 
 
 def star(coll, M, loc, s):
@@ -498,19 +454,18 @@ def lights_camera(scene):
         o.rotation_euler = (Vector((0, 0, 0.3)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
         scene.collection.objects.link(o)
 
-    area("key", (-3, -4, 7), 380, 3)
-    area("fill", (5, -4, 1.5), 90, 5, "#EAF2FF")
-    area("rim", (2, 5, 4), 300, 3, "#FFF4E8")
-    area("top", (0, -1, 7), 60, 6)
+    area("key", (-4, -5, 6), 420, 9)
+    area("fill", (5, -4, 1), 120, 9, "#EAF2FF")
+    area("rim", (2, 5, 4), 200, 6, "#FFFFFF")
 
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = hex_rgb("#F2F5FA")
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = hex_rgb("#EEF3FB")
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
     scene.world = world
 
     cam = bpy.data.cameras.new("cam")
-    cam.lens = 118
+    cam.lens = 112
     co = bpy.data.objects.new("cam", cam)
     co.location = (0, -10.5, 1.9)
     co.rotation_euler = (Vector((0, 0, 0.28)) - co.location).to_track_quat("-Z", "Y").to_euler()
@@ -549,6 +504,28 @@ def render(scene, moods, out_dir: Path, size: int, samples: int, icon: bool):
         bpy.ops.render.render(write_still=True)
 
 
+def sticker(path: Path, border: float = 0.028):
+    """렌더한 그림에 흰 스티커 테두리와 옅은 그림자를 둘러요."""
+    from PIL import Image, ImageChops, ImageFilter
+
+    im = Image.open(path).convert("RGBA")
+    a = im.getchannel("A")
+    r = max(2, int(im.width * border))
+    # 흐린 뒤 문턱을 넘긴 곳 = 둥글게 넓힌 외곽
+    grown = a.filter(ImageFilter.GaussianBlur(r * 0.6)).point(lambda v: 255 if v > 6 else 0)
+    grown = grown.filter(ImageFilter.GaussianBlur(1.2))
+    shadow_a = grown.filter(ImageFilter.GaussianBlur(r * 0.8)).point(lambda v: int(v * 0.22))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shadow = Image.new("RGBA", im.size, (27, 58, 122, 0))
+    shadow.putalpha(ImageChops.offset(shadow_a, 0, int(r * 0.5)))
+    out.alpha_composite(shadow)
+    white = Image.new("RGBA", im.size, (255, 255, 255, 0))
+    white.putalpha(grown)
+    out.alpha_composite(white)
+    out.alpha_composite(im)
+    out.save(path)
+
+
 def main():
     args = sys.argv[1:]
     preview = "--preview" in args
@@ -560,15 +537,22 @@ def main():
     else:
         out = ROOT / "assets" / "mascot"
         render(scene, moods, out, 768, 160, icon=True)
+    for m in MOODS:
+        sticker(out / f"{m}.png")
+    if not preview:
         make_icons(out / "_icon_raw.png")
 
 
+ICON_BG = "#3182F6"  # pubspec의 adaptive_icon_background와 같아요
+
+
 def make_icons(raw: Path):
-    """렌더한 든든이를 흰 배경 아이콘과 안드로이드 adaptive 앞그림으로 만들어요."""
+    """렌더한 든든이를 토스 파랑 배경 아이콘과 안드로이드 adaptive 앞그림으로 만들어요."""
     from PIL import Image
 
+    sticker(raw, border=0.022)
     im = Image.open(raw).convert("RGBA")
-    icon = Image.new("RGBA", im.size, "#FFFFFF")
+    icon = Image.new("RGBA", im.size, ICON_BG)
     icon.alpha_composite(im)
     icon.convert("RGB").save(ROOT / "assets" / "icon" / "icon.png")
     # adaptive 아이콘: 가운데 안전 영역(약 66%) 안에 들어가게 작게
