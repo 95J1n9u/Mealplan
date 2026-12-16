@@ -1,0 +1,5 @@
+dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,source_ref
+16482,견과류 한 줌,reviewed,snack,korean,,0.5,2.0,1,"견과,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-sn-09
+16483,호두 한 줌,reviewed,snack,korean,,0.5,2.0,1,"견과,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-sn-10
+16500,땅콩 한 줌,reviewed,snack,korean,,0.5,2.0,1,"견과,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-sn-28
+16512,피스타치오 한 줌,reviewed,snack,western,,0.5,2.0,1,"견과,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-sn-40

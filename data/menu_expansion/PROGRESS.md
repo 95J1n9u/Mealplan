@@ -49,16 +49,17 @@ foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealp
 | 2 | `batches/02_main.txt` | 60 (주반찬) | reviewed (`review/dishes_ex_02.csv`) |
 | 3 | `batches/03_side.txt` | 79 (곁반찬: 달걀·조림·볶음·나물·무침·전·김치·샐러드) | reviewed (`review/dishes_ex_03.csv`) |
 | 4 | `batches/04_one_dish.txt` | 64 (한 그릇: 김밥·비빔밥·덮밥·카레·볶음밥·국밥·면·파스타·포케·샌드위치) | reviewed (`review/dishes_ex_04.csv`) |
+| 5 | `batches/05_snack.txt` | 41 (간식: 과일·견과·요거트·쉐이크·닭가슴살·떡·고구마) | reviewed (`review/dishes_ex_05.csv`) |
 
-reviewed 합계: 454 → 508 → 568 → 647 → 711
+reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752
 
 ## 다음 할 일
 
-4. 묶음 5: 간식(snack) + 아침 메뉴
 5. 낯선 reviewed 메뉴 숨김 후보 목록 (`hidden_candidates.csv`) → 사용자 확인
 6. `catalog_seed sync`가 상태·태그·재료 변경도 반영하게 (운영 DB용)
 7. `eval_engine`으로 용도별 평가, 역할별 개수 확인 → 2차
 
 ## 사용자 확인이 필요한 것
 
-- (아직 없음)
+- 견과류 간식은 1인분 30g으로 잡았어요(검수 기준 최소 30g). 한 줌 25g보다 조금 많아요.
+- CSV 두 개(`own_dishes.csv`, `own_dish_ingredients.csv`)의 줄 끝을 `\n` 하나로 맞췄어요(이전엔 `\r\n`이 섞임). 그래서 diff가 커 보여요.

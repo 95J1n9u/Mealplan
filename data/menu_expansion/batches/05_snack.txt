@@ -1,0 +1,42 @@
+# 1차 묶음 5: 간식(snack)과 가벼운 아침
+own-ex-sn-01|사과 한 개|korean|snack|1|과일|사과 200
+own-ex-sn-02|귤 두 개|korean|snack|1|과일|귤 160
+own-ex-sn-03|딸기 한 접시|korean|snack|2|과일|딸기 150
+own-ex-sn-04|키위 두 개|korean|snack|2|과일|키위 160
+own-ex-sn-05|블루베리 요거트|korean|snack|2|요거트,과일|플레인요거트 150, 블루베리 50
+own-ex-sn-06|그래놀라 요거트|korean|snack|2|요거트|플레인요거트 150, 그래놀라 30, 블루베리 20
+own-ex-sn-07|바나나 땅콩버터|korean|snack|2|바나나|바나나 120, 땅콩버터 16
+own-ex-sn-08|사과 땅콩버터|korean|snack|3|과일|사과 150, 땅콩버터 16
+own-ex-sn-09|견과류 한 줌|korean|snack|1|견과|아몬드 12, 호두 10, 캐슈넛 8
+own-ex-sn-10|호두 한 줌|korean|snack|1|견과|호두 30
+own-ex-sn-11|군밤|korean|snack|20|밤|밤_구운것 80
+own-ex-sn-12|찐 옥수수|korean|snack|30|옥수수|옥수수 150
+own-ex-sn-13|군고구마|korean|snack|40|고구마|고구마_점질(호박) 고구마_구운것 150
+own-ex-sn-14|감자구이|korean|snack|30|감자|감자_수미_구운것 150, 소금 0.5
+own-ex-sn-15|가래떡구이|korean|snack|10|떡|가래떡 100, 꿀_아카시아 8
+own-ex-sn-16|바나나 우유 쉐이크|korean|snack|5|쉐이크,바나나|바나나 100, 우유 200
+own-ex-sn-17|딸기 바나나 스무디|korean|snack|5|쉐이크,과일|딸기 80, 바나나 60, 플레인요거트 80, 우유 100
+own-ex-sn-18|프로틴 바나나 쉐이크|korean|snack|5|쉐이크,고단백|프로틴음료 250, 바나나 100
+own-ex-sn-19|두유 오트밀 쉐이크|korean|snack|5|쉐이크|두유 200, 오트밀 30, 바나나 60
+own-ex-sn-20|미숫가루|korean|snack|3|음료|보리_미숫가루_분말화한것 30, 우유 200, 꿀_아카시아 5
+own-ex-sn-21|오버나이트 오트밀|western|snack|5|오트밀|오트밀 40, 우유 150, 플레인요거트 50, 블루베리 30, 꿀_아카시아 5
+own-ex-sn-22|닭가슴살 한 팩|korean|snack|2|닭가슴살,고단백|삶은닭가슴살 100
+own-ex-sn-23|닭가슴살 소시지|korean|snack|3|닭가슴살,고단백|닭고기_가슴(껍질 제거)_구운것(팬) 70, 소시지 30
+own-ex-sn-24|삶은 달걀 두 개와 우유|korean|snack|10|달걀,고단백|삶은달걀 100, 우유 200
+own-ex-sn-25|치즈 달걀말이|korean|snack|10|달걀|달걀 100, 슬라이스치즈 20, 식용유 3
+own-ex-sn-26|두부 반 모|korean|snack|3|두부,고단백|두부 150, 간장 5
+own-ex-sn-28|땅콩 한 줌|korean|snack|1|견과|땅콩 30
+own-ex-sn-29|고구마 우유|korean|snack|5|고구마,음료|찐고구마 100, 우유 200
+own-ex-sn-30|단호박 샐러드|korean|snack|15|단호박|단호박 120, 플레인요거트 30, 아몬드 10
+own-ex-sn-31|토마토 모짜렐라|western|snack|5|토마토,치즈|토마토 150, 모짜렐라치즈 40, 올리브유 4
+own-ex-sn-32|오이 스틱과 쌈장|korean|snack|3|채소|오이 150, 쌈장 15
+own-ex-sn-33|당근 스틱과 후무스|western|snack|5|채소|당근 100, 병아리콩_수입산(인도산)_말린것을 삶은 것 50, 올리브유 5, 레몬 3
+own-ex-sn-34|크림치즈 식빵|western|snack|3|빵|식빵 35, 크림치즈 15
+own-ex-sn-35|땅콩버터 토스트|western|snack|3|빵|식빵 35, 땅콩버터 16, 바나나 40
+own-ex-sn-36|떡꼬치|korean|snack|15|떡,매운맛|떡볶이떡 100, 고추장 10, 케첩 8, 올리고당 8, 식용유 5
+own-ex-sn-37|누룽지|korean|snack|10|누룽지|누룽지 40, 물 300
+own-ex-sn-38|구운 계란|korean|snack|30|달걀|달걀 100, 소금 0.3
+own-ex-sn-39|참치 오이 스틱|korean|snack|5|참치,고단백|참치 60, 오이 80, 마요네즈 5
+own-ex-sn-40|피스타치오 한 줌|western|snack|1|견과|피스타치오넛_볶은것 30
+own-ex-sn-41|과일 요거트 볼|western|snack|5|요거트,과일|그릭요거트 150, 바나나 50, 딸기 50, 그래놀라 15
+own-ex-sn-42|어묵꼬치|korean|snack|10|어묵|어묵 80, 무 30, 대파 5, 국간장 3, 물 200

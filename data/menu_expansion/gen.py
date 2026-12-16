@@ -236,9 +236,9 @@ def main() -> None:
         print("\n".join(errors))
         sys.exit(1)
     with open(dishes_path, "a", encoding="utf-8", newline="") as f:
-        csv.writer(f).writerows(new_dishes)
+        csv.writer(f, lineterminator="\n").writerows(new_dishes)
     with open(ings_path, "a", encoding="utf-8", newline="") as f:
-        csv.writer(f).writerows(new_ings)
+        csv.writer(f, lineterminator="\n").writerows(new_ings)
     print(f"메뉴 {len(new_dishes)}개, 재료 {len(new_ings)}줄을 더했어요")
 
 
