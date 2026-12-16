@@ -152,6 +152,66 @@ def ceramic_material(name, color, glaze=True, speckle=1.0):
     return m
 
 
+def spam_material():
+    """햄 단면 무늬: 분홍 바탕에 연한 지방 알갱이와 조금 진한 살코기 점을 은은하게."""
+    m = material("spam", "#F7949A", rough=0.5, sss=0.3, sheen=0.1)
+    N, L = m.node_tree.nodes, m.node_tree.links
+    bsdf = N["Principled BSDF"]
+    obj = N.new("ShaderNodeTexCoord").outputs["Object"]
+
+    def specks(scale, size, seed, color, amount, src):
+        """보로노이 칸 중 일부에만 작은 점을 찍어요."""
+        vor = N.new("ShaderNodeTexVoronoi")
+        vor.inputs["Scale"].default_value = scale
+        mp = N.new("ShaderNodeMapping")
+        mp.inputs["Location"].default_value = (seed, seed * 0.7, seed * 1.3)
+        L.new(obj, mp.inputs["Vector"])
+        L.new(mp.outputs["Vector"], vor.inputs["Vector"])
+        dot = N.new("ShaderNodeMapRange")  # 가운데에서 가까울수록 1
+        L.new(vor.outputs["Distance"], dot.inputs["Value"])
+        dot.inputs["From Min"].default_value = size * 0.6
+        dot.inputs["From Max"].default_value = size
+        dot.inputs["To Min"].default_value = amount
+        dot.inputs["To Max"].default_value = 0.0
+        pick = N.new("ShaderNodeTexWhiteNoise")
+        L.new(vor.outputs["Position"], pick.inputs["Vector"])
+        gate = N.new("ShaderNodeMath")
+        gate.operation = "GREATER_THAN"
+        L.new(pick.outputs["Value"], gate.inputs[0])
+        gate.inputs[1].default_value = 0.3
+        fac = N.new("ShaderNodeMath")
+        fac.operation = "MULTIPLY"
+        L.new(dot.outputs["Result"], fac.inputs[0])
+        L.new(gate.outputs[0], fac.inputs[1])
+        mix = N.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        L.new(fac.outputs[0], mix.inputs["Factor"])
+        a = next(x for x in mix.inputs if x.name == "A" and x.type == "RGBA")
+        b = next(x for x in mix.inputs if x.name == "B" and x.type == "RGBA")
+        if isinstance(src, tuple):
+            a.default_value = src
+        else:
+            L.new(src, a)
+        b.default_value = hex_rgb(color)
+        return next(x for x in mix.outputs if x.name == "Result" and x.type == "RGBA")
+
+    # 바탕도 살짝 얼룩지게
+    cloud = N.new("ShaderNodeTexNoise")
+    cloud.inputs["Scale"].default_value = 6
+    cloud.inputs["Detail"].default_value = 4
+    L.new(obj, cloud.inputs["Vector"])
+    ramp = N.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[0].color = hex_rgb("#F28C93")
+    ramp.color_ramp.elements[1].position = 0.65
+    ramp.color_ramp.elements[1].color = hex_rgb("#F9A2A6")
+    L.new(cloud.outputs["Fac"], ramp.inputs["Fac"])
+    col = specks(24, 0.3, 0.0, "#FCC4C2", 0.7, ramp.outputs["Color"])  # 지방 알갱이
+    col = specks(34, 0.26, 3.1, "#E37883", 0.5, col)  # 살코기 점
+    L.new(col, bsdf.inputs["Base Color"])
+    return m
+
+
 # ---------------------------------------------------------------- 도형 도우미
 
 
@@ -248,7 +308,7 @@ def build():
         "bowl_in": ceramic_material("bowl_in", "#1554C4"),
         "rim": ceramic_material("rim", "#8CBAFA", speckle=0.5),
         "rice": material("rice", "#C9D2DF", rough=0.85, sss=0.3, sheen=0.1),
-        "spam": material("spam", "#F7949A", rough=0.5, sss=0.3, sheen=0.1),
+        "spam": spam_material(),
         "foot": ceramic_material("foot", "#1959CC", glaze=False),
         "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
         "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
