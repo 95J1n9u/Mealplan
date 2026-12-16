@@ -185,8 +185,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Mascot(mood: MascotMood.cheer, size: 150),
-            const SizedBox(height: 32),
+            const MascotHop(size: 150),
+            const SizedBox(height: 24),
             AnimatedSwitcher(
               duration: TossDuration.normal,
               child: Text(

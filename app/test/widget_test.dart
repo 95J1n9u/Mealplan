@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/storage/local_store.dart';
+import 'package:mealplan/core/ui/mascot.dart';
 import 'package:mealplan/core/ui/widgets.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
 import 'package:material_ui/material_ui.dart';
@@ -241,5 +242,18 @@ void main() {
     expect(targetFill(1000, 2000), 0.5);
     expect(targetFill(2600, 2000), 1.0);
     expect(targetFill(100, 0), 0.0);
+  });
+
+  test('깡충 뛰는 든든이: 웅크림 → 팔 들고 뜀 → 내려앉음 → 쉼', () {
+    final crouch = hopPose(0.1);
+    expect(crouch.height, 0);
+    expect(crouch.scaleY, lessThan(1));
+    expect(crouch.armsUp, isFalse);
+    final top = hopPose(0.38);
+    expect(top.height, greaterThan(0.95));
+    expect(top.armsUp, isTrue);
+    expect(hopPose(0.7).scaleY, lessThan(1));
+    final rest = hopPose(0.9);
+    expect((rest.height, rest.scaleX, rest.scaleY), (0, 1, 1));
   });
 }
