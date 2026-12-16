@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 
 class _Item {
@@ -65,38 +67,122 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('약관 동의')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: CheckboxListTile(
-              value: all,
-              onChanged: (v) =>
-                  setState(() => _agreed.updateAll((_, _) => v ?? false)),
-              title: const Text(
-                '모두 동의',
-                style: TextStyle(fontWeight: FontWeight.w700),
+          const PageTitle(
+            '식단을 만들기 전에\n동의가 필요해요',
+            description: '필수 항목에 동의하면 바로 시작할 수 있어요.',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Material(
+              color: AppColors.fill,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _agreed.updateAll((_, _) => !all)),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      _Check(on: all, size: 26),
+                      const SizedBox(width: 12),
+                      Text(
+                        '모두 동의',
+                        style: TossTextStyle.t5(
+                          color: AppColors.title,
+                          weight: TossFontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           for (final i in _items)
-            CheckboxListTile(
-              value: _agreed[i.type],
-              onChanged: (v) => setState(() => _agreed[i.type] = v ?? false),
-              title: Text('${i.required ? '[필수]' : '[선택]'} ${i.title}'),
-              subtitle: Text(i.detail),
+            InkWell(
+              onTap: () => setState(() => _agreed[i.type] = !_agreed[i.type]!),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 14, 20, 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Check(on: _agreed[i.type]!, size: 22, plain: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: i.required ? '[필수] ' : '[선택] ',
+                                  style: TextStyle(
+                                    color: i.required
+                                        ? AppColors.primary
+                                        : AppColors.hint,
+                                  ),
+                                ),
+                                TextSpan(text: i.title),
+                              ],
+                            ),
+                            style: TossTextStyle.t6(
+                              color: AppColors.body,
+                              weight: TossFontWeight.medium,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            i.detail,
+                            style: TossTextStyle.st11(color: AppColors.sub),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            onPressed: _canGo && !_busy ? _submit : null,
-            child: const Text('동의하고 계속'),
-          ),
+      bottomNavigationBar: BottomCta(
+        child: FilledButton(
+          onPressed: _canGo && !_busy ? _submit : null,
+          child: const Text('동의하고 계속'),
         ),
       ),
+    );
+  }
+}
+
+/// 동그란 체크 (모두 동의) 또는 체크 표시만 (항목)
+class _Check extends StatelessWidget {
+  const _Check({required this.on, required this.size, this.plain = false});
+
+  final bool on;
+  final double size;
+  final bool plain;
+
+  @override
+  Widget build(BuildContext context) {
+    if (plain) {
+      return Icon(
+        Icons.check,
+        size: size,
+        color: on ? AppColors.primary : TossColors.grey300,
+      );
+    }
+    return AnimatedContainer(
+      duration: TossDuration.fast,
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: on ? AppColors.primary : TossColors.grey300,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(Icons.check, size: size * 0.7, color: Colors.white),
     );
   }
 }

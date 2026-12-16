@@ -9,7 +9,7 @@ import 'support/fakes.dart';
 void main() {
   testWidgets('처음 열면 안내 → 로그인 → 동의 → 목표 입력 순서로 가요', (tester) async {
     final (repo, _) = await pumpApp(tester, ready: false);
-    expect(find.textContaining('의학적 조언이 아닙니다'), findsOneWidget);
+    expect(find.textContaining('의학적 조언이 아니에요'), findsOneWidget);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('다음'));
       await tester.pumpAndSettle();
@@ -75,6 +75,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilterChip, '저녁'));
     await tester.tap(find.text('점심은 도시락으로'));
     await tester.ensureVisible(find.text('7일분'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('7일분'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(FilledButton, '식단 만들기'));

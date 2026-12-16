@@ -1,113 +1,201 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
-/// 브랜드 색 (디자인 시안 "든든이" 보드와 같은 값).
-class BrandColors {
-  /// 그릇 초록: 주 버튼, 강조. 흰 글자와 대비 5:1 이상
-  static const bowl = Color(0xFF1A7A50);
+/// 앱 색: 토스 디자인 시스템 팔레트에서 골라 써요.
+/// 강조색은 파랑 하나(primary)만 쓰고, 빨강은 지우기·경고에만 써요.
+class AppColors {
+  static const primary = TossColors.blue500;
+  static const primaryWeak = TossColors.blue50;
 
-  /// 깊은 초록: 본문 글자
-  static const ink = Color(0xFF14382A);
+  /// 목록 화면 배경. 흰 카드를 올려 묶음을 나눠요.
+  static const page = TossColors.grey100;
 
-  /// 머리띠 주황: 포인트 색. 글자색으로는 쓰지 않아요 (흰 배경 대비 부족)
-  static const band = Color(0xFFFF7A45);
+  /// 폼·소개 화면 배경, 카드
+  static const surface = TossColors.white;
 
-  /// 밥 크림: 화면 배경
-  static const cream = Color(0xFFFFF8EC);
+  static const title = TossColors.grey900;
+  static const body = TossColors.grey800;
+  static const sub = TossColors.grey600;
+  static const hint = TossColors.grey500;
+  static const line = TossColors.grey200;
+  static const fill = TossColors.grey100;
 
-  /// 연두: 강조 배경, 말풍선
-  static const leaf = Color(0xFFE3F4EA);
-
-  /// 보조 글자
-  static const muted = Color(0xFF3D5A4C);
-
-  /// 카드 테두리
-  static const line = Color(0xFFE8DFC9);
+  static const danger = TossColors.red500;
+  static const success = TossColors.green500;
+  static const warning = TossColors.orange500;
 }
-
-/// 제목 글꼴 (Jua, OFL). 본문은 기기 기본 한글 글꼴을 써요.
-const headingFont = 'Jua';
 
 /// 탄단지 색: 화면 어디서나 같은 색을 써요.
 class MacroColors {
-  static const protein = Color(0xFFE0614A);
-  static const carb = Color(0xFFE9A23B);
-  static const fat = Color(0xFF4A90C2);
-  static const kcal = BrandColors.bowl;
+  static const protein = TossColors.blue500;
+  static const carb = TossColors.orange400;
+  static const fat = TossColors.teal500;
+  static const kcal = TossColors.grey800;
 }
 
 ThemeData appTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: BrandColors.bowl,
-    primary: BrandColors.bowl,
-    onPrimary: Colors.white,
-    primaryContainer: BrandColors.leaf,
-    onPrimaryContainer: BrandColors.ink,
-    secondary: BrandColors.band,
-    onSecondary: BrandColors.ink,
-    surface: BrandColors.cream,
-    onSurface: BrandColors.ink,
-    onSurfaceVariant: BrandColors.muted,
-    outlineVariant: BrandColors.line,
+  final base = TossTheme.light(primaryColor: AppColors.primary);
+  final buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(16),
   );
-  final base = ThemeData(colorScheme: scheme).textTheme;
-  TextStyle? heading(TextStyle? s) =>
-      s?.copyWith(fontFamily: headingFont, fontWeight: FontWeight.w400);
-  final textTheme = base
-      .copyWith(
-        displaySmall: heading(base.displaySmall),
-        headlineLarge: heading(base.headlineLarge),
-        headlineMedium: heading(base.headlineMedium),
-        headlineSmall: heading(base.headlineSmall),
-        titleLarge: heading(base.titleLarge),
-      )
-      .apply(bodyColor: BrandColors.ink, displayColor: BrandColors.ink);
-  return ThemeData(
-    colorScheme: scheme,
-    textTheme: textTheme,
-    scaffoldBackgroundColor: scheme.surface,
-    appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
+  return base.copyWith(
+    scaffoldBackgroundColor: AppColors.surface,
+    appBarTheme: base.appBarTheme.copyWith(
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
-      titleTextStyle: const TextStyle(
-        fontFamily: headingFont,
-        fontSize: 22,
-        color: BrandColors.ink,
+      titleSpacing: 20,
+      titleTextStyle: TossTextStyle.t5(
+        color: AppColors.title,
+        weight: TossFontWeight.bold,
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: BrandColors.leaf,
-      surfaceTintColor: Colors.transparent,
-    ),
-    cardTheme: CardThemeData(
+    cardTheme: const CardThemeData(
       elevation: 0,
-      color: Colors.white,
+      color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: BrandColors.line),
+        borderRadius: BorderRadius.all(Radius.circular(20)),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: TossColors.blue100,
+        disabledForegroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(56),
+        elevation: 0,
+        shape: buttonShape,
+        textStyle: TossTextStyle.t5(weight: TossFontWeight.semiBold),
       ),
     ),
+    // 보조 버튼: 회색 바탕, 테두리 없음 (토스 weak 버튼)
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: AppColors.fill,
+        foregroundColor: TossColors.grey700,
+        disabledForegroundColor: TossColors.grey400,
+        minimumSize: const Size.fromHeight(52),
+        side: BorderSide.none,
+        elevation: 0,
+        shape: buttonShape,
+        textStyle: TossTextStyle.t6(weight: TossFontWeight.semiBold),
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      isDense: true,
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: TossTextStyle.t6(weight: TossFontWeight.semiBold),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: AppColors.surface,
+        foregroundColor: TossColors.grey600,
+        selectedBackgroundColor: AppColors.primaryWeak,
+        selectedForegroundColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: TossTextStyle.st10(weight: TossFontWeight.semiBold),
+        minimumSize: const Size(0, 44),
+      ),
     ),
     chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      backgroundColor: AppColors.fill,
+      selectedColor: AppColors.primaryWeak,
+      disabledColor: AppColors.fill,
+      checkmarkColor: AppColors.primary,
+      side: BorderSide.none,
+      labelStyle: TossTextStyle.st10(
+        color: TossColors.grey700,
+        weight: TossFontWeight.medium,
+      ),
+      secondaryLabelStyle: TossTextStyle.st10(
+        color: AppColors.primary,
+        weight: TossFontWeight.semiBold,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      showCheckmark: false,
+    ),
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      fillColor: AppColors.fill,
+      isDense: true,
+    ),
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      minVerticalPadding: 12,
+      iconColor: TossColors.grey500,
+      titleTextStyle: TossTextStyle.t6(
+        color: AppColors.title,
+        weight: TossFontWeight.medium,
+      ),
+      subtitleTextStyle: TossTextStyle.st11(color: AppColors.sub),
+    ),
+    dividerTheme: const DividerThemeData(
+      color: AppColors.fill,
+      thickness: 1,
+      space: 1,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: Colors.transparent,
+      elevation: 0,
+      height: 64,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
+          size: 24,
+          color: s.contains(WidgetState.selected)
+              ? AppColors.title
+              : TossColors.grey400,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => TossTextStyle.st13(
+          color: s.contains(WidgetState.selected)
+              ? AppColors.title
+              : TossColors.grey500,
+          weight: TossFontWeight.medium,
+        ),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: AppColors.title,
+      unselectedLabelColor: TossColors.grey500,
+      labelStyle: TossTextStyle.t6(weight: TossFontWeight.bold),
+      unselectedLabelStyle: TossTextStyle.t6(weight: TossFontWeight.medium),
+      indicatorColor: AppColors.title,
+      indicatorSize: TabBarIndicatorSize.label,
+      dividerColor: AppColors.fill,
+      tabAlignment: TabAlignment.start,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: TossColors.grey800,
+      contentTextStyle: TossTextStyle.st10(color: Colors.white),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+    ),
+    dialogTheme: base.dialogTheme.copyWith(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TossTextStyle.t4(
+        color: AppColors.title,
+        weight: TossFontWeight.bold,
+      ),
+      contentTextStyle: TossTextStyle.t6(color: TossColors.grey700),
+    ),
+    bottomSheetTheme: base.bottomSheetTheme.copyWith(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: TossColors.grey300,
+      dragHandleSize: const Size(36, 4),
     ),
   );
 }

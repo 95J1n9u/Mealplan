@@ -1,0 +1,22 @@
+name: toss_design_system
+description: 토스 앱 스타일의 Flutter 디자인 시스템 (색, 글꼴, 간격, 모서리, 애니메이션, 위젯). toss-design 스킬에서 가져온 MIT 패키지예요.
+version: 1.0.0
+publish_to: 'none'
+
+# 이 앱에 맞춘 점 (원본: .claude/skills/toss-design, 원본 패키지는 스킬 zip의 toss_design_system):
+# - Flutter 3.50부터 Material이 material_ui 패키지로 나뉘어서, import를 material_ui로 바꿨어요.
+# - 쓰지 않는 flutter_screenutil 의존성을 뺐어요.
+# - 토스페이스 이모지 폰트(약 12MB)는 넣지 않았어요. 앱은 assets/tossface PNG 몇 개만 써요.
+#   TossFaceEmoji 위젯을 쓰면 기기 이모지 글꼴로 보여요.
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+flutter:
+  uses-material-design: true

@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_screen.dart';
 import 'plan_state.dart';
@@ -40,9 +42,12 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
           builder: (ctx) => AlertDialog(
             title: const Text('남은 끼니를 다시 맞췄어요'),
             content: Text(carry.message),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             actions: [
               FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(80, 40)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('확인'),
               ),
@@ -77,117 +82,123 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
     }
     final editable = meal.state == 'planned' || meal.state == 'locked';
     return Scaffold(
+      backgroundColor: AppColors.page,
       appBar: AppBar(
-        title: Text('${mdKo(day.date)} (${weekdayKo(day.date)}) ${meal.label}'),
+        backgroundColor: AppColors.page,
+        title: Text('${mdKo(day.date)} (${weekdayKo(day.date)})'),
+        actions: [
+          IconButton(
+            tooltip: meal.state == 'locked' ? '고정 풀기' : '메뉴 고정',
+            onPressed: _busy
+                ? null
+                : () => _setState(
+                    view,
+                    meal,
+                    meal.state == 'locked' ? 'planned' : 'locked',
+                  ),
+            icon: Icon(
+              meal.state == 'locked' ? Icons.lock : Icons.lock_open,
+              color: meal.state == 'locked' ? AppColors.primary : null,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
-          Row(
-            children: [
-              MealStateChip(state: meal.state),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: MacroLine(meal.totals),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      meal.label,
+                      style: TossTextStyle.t3(
+                        color: AppColors.title,
+                        weight: TossFontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    MealStateChip(state: meal.state),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                MacroLine(
+                  meal.totals,
+                  style: TossTextStyle.st10(color: AppColors.sub),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
           if (meal.state == 'skipped')
             const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: NoticeBox(
                 '안 먹은 끼니라 아래 메뉴는 하루 합계에서 빠져요.',
-                style: TextStyle(color: Colors.grey),
+                icon: Icons.info_outline,
               ),
             ),
-          for (final item in meal.items) ...[
-            Opacity(
-              opacity: meal.state == 'skipped' ? 0.45 : 1,
-              child: _ItemCard(
-                item: item,
-                canSwap: editable && !item.isCustom && !_busy,
-                onSwap: () => _openSwap(view, meal, item),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('이날 합계', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  TargetBars(totals: day.totals, targets: day.targets),
+          SectionCard(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              children: [
+                for (final (i, item) in meal.items.indexed) ...[
+                  if (i > 0) const Divider(indent: 20, endIndent: 20),
+                  Opacity(
+                    opacity: meal.state == 'skipped' ? 0.45 : 1,
+                    child: _ItemCard(
+                      item: item,
+                      canSwap: editable && !item.isCustom && !_busy,
+                      onSwap: () => _openSwap(view, meal, item),
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
+          ),
+          SectionCard(
+            title: '이날 합계',
+            child: TargetBars(totals: day.totals, targets: day.targets),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _busy || meal.state == 'eaten'
-                          ? null
-                          : () => _setState(view, meal, 'eaten'),
-                      icon: const Icon(Icons.check),
-                      label: const Text('계획대로 먹었어요'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => context.push('/meal/${meal.id}/edit'),
-                      child: const Text('다르게 먹었어요'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy || meal.state == 'skipped'
-                          ? null
-                          : () => _setState(view, meal, 'skipped'),
-                      child: const Text('안 먹었어요'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.outlined(
-                    tooltip: meal.state == 'locked' ? '고정 풀기' : '메뉴 고정',
+      bottomNavigationBar: BottomCta(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
                     onPressed: _busy
                         ? null
-                        : () => _setState(
-                            view,
-                            meal,
-                            meal.state == 'locked' ? 'planned' : 'locked',
-                          ),
-                    icon: Icon(
-                      meal.state == 'locked' ? Icons.lock_open : Icons.lock,
-                    ),
+                        : () => context.push('/meal/${meal.id}/edit'),
+                    child: const Text('다르게 먹었어요'),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy || meal.state == 'skipped'
+                        ? null
+                        : () => _setState(view, meal, 'skipped'),
+                    child: const Text('안 먹었어요'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _busy || meal.state == 'eaten'
+                  ? null
+                  : () => _setState(view, meal, 'eaten'),
+              child: const Text('계획대로 먹었어요'),
+            ),
+          ],
         ),
       ),
     );
@@ -220,51 +231,63 @@ class _ItemCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: item.dishId == null
-            ? null
-            : () => showModalBottomSheet<void>(
-                context: context,
-                showDragHandle: true,
-                isScrollControlled: true,
-                builder: (_) => DishSheet(dishId: item.dishId!),
-              ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+    return InkWell(
+      onTap: item.dishId == null
+          ? null
+          : () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => DishSheet(dishId: item.dishId!),
+            ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          item.name,
+                          style: TossTextStyle.t5(
+                            color: AppColors.title,
+                            weight: TossFontWeight.semiBold,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    if (item.isCustom || item.grams != null)
-                      Text(
-                        item.isCustom ? '직접 입력' : '${fmt(item.grams!)}g',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    const SizedBox(height: 4),
-                    MacroLine(item.nutrition),
-                  ],
-                ),
+                      if (item.isCustom || item.grams != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          item.isCustom ? '직접 입력' : '${fmt(item.grams!)}g',
+                          style: TossTextStyle.st11(color: AppColors.hint),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  MacroLine(item.nutrition),
+                ],
               ),
-              if (canSwap)
-                TextButton.icon(
-                  onPressed: onSwap,
-                  icon: const Icon(Icons.swap_horiz, size: 18),
-                  label: const Text('바꾸기'),
+            ),
+            if (canSwap)
+              TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: AppColors.primaryWeak,
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  textStyle: TossTextStyle.st11(
+                    weight: TossFontWeight.semiBold,
+                  ),
                 ),
-            ],
-          ),
+                onPressed: onSwap,
+                child: const Text('바꾸기'),
+              ),
+          ],
         ),
       ),
     );
@@ -293,41 +316,46 @@ class DishSheet extends ConsumerWidget {
           );
         }
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(d.dish.name, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
+              Text(
+                d.dish.name,
+                style: TossTextStyle.t3(
+                  color: AppColors.title,
+                  weight: TossFontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 '${slotRoleNames[d.dish.slotRole] ?? ''} · '
-                '${cuisineNames[d.dish.cuisine] ?? ''}',
-                style: Theme.of(context).textTheme.bodySmall,
+                '${cuisineNames[d.dish.cuisine] ?? ''} · 1인분',
+                style: TossTextStyle.st11(color: AppColors.sub),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               MacroLine(d.dish.perServing),
               if (d.allergens.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final a in d.allergens)
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: const Icon(Icons.warning_amber, size: 16),
-                        label: Text(allergenNames[a] ?? a),
-                      ),
-                  ],
+                NoticeBox(
+                  '알레르기 성분: '
+                  '${[for (final a in d.allergens) allergenNames[a] ?? a].join(', ')}',
+                  tone: NoticeTone.warning,
+                  icon: Icons.warning_amber_rounded,
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 24),
               Text(
                 '재료 (기본 레시피 기준)',
-                style: Theme.of(context).textTheme.titleSmall,
+                style: TossTextStyle.st11(
+                  color: AppColors.hint,
+                  weight: TossFontWeight.semiBold,
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(
+                style: TossTextStyle.t6(color: AppColors.body),
                 [
                   for (final i in d.ingredients)
                     '${i.name} ${fmt(i.grams)}g${i.eaten ? '' : '(국물용)'}',

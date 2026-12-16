@@ -1,0 +1,34 @@
+# Flutter 분석 옵션
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # 코드 스타일
+    prefer_single_quotes: true
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    prefer_final_fields: true
+    prefer_final_locals: true
+
+    # 문서화
+    public_member_api_docs: false
+
+    # 타입
+    always_declare_return_types: true
+    always_specify_types: false
+    avoid_dynamic_calls: true
+
+    # 기타
+    sort_constructors_first: true
+    sort_unnamed_constructors_first: true
+    use_super_parameters: true
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - build/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true

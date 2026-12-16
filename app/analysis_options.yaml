@@ -14,6 +14,8 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    # 가져온 디자인 시스템 패키지 (원본 그대로 두려고 린트에서 빼요)
+    - packages/**
 
 linter:
   # The lint rules applied to this project can be customized in the

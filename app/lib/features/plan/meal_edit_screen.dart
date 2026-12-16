@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_state.dart';
 
@@ -136,6 +138,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
         builder: (ctx) => AlertDialog(
           title: const Text('반영했어요'),
           content: Text(lines.join('\n\n')),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           actions: [
             FilledButton(onPressed: () => ctx.pop(), child: const Text('확인')),
           ],
@@ -175,103 +178,145 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sum = _sum;
     return Scaffold(
-      appBar: AppBar(title: const Text('실제로 먹은 것')),
+      backgroundColor: AppColors.page,
+      appBar: AppBar(
+        backgroundColor: AppColors.page,
+        title: const Text('실제로 먹은 것'),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
-          const Text('먹은 메뉴와 양으로 고쳐 주세요. 저장하면 같은 날 남은 끼니의 양을 다시 맞춰요.'),
-          const SizedBox(height: 12),
-          for (final r in _rows)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            r.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => setState(() => _rows.remove(r)),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    if (r.custom == null)
-                      Row(
-                        children: [
-                          Text('양 ${(r.portion * 100).round()}%'),
-                          Expanded(
-                            child: Slider(
-                              value: r.portion.clamp(0.3, 3.0),
-                              min: 0.3,
-                              max: 3.0,
-                              divisions: 27,
-                              onChanged: (v) => setState(
-                                () => r.portion = (v * 10).round() / 10,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    MacroLine(r.total),
-                  ],
-                ),
-              ),
-            ),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _addDish,
-                  icon: const Icon(Icons.search),
-                  label: const Text('메뉴 검색'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _addCustom,
-                  icon: const Icon(Icons.edit_note),
-                  label: const Text('직접 입력'),
-                ),
-              ),
-            ],
+          const PageTitle(
+            '무엇을 먹었나요?',
+            description: '먹은 메뉴와 양으로 고쳐 주세요.\n저장하면 같은 날 남은 끼니의 양을 다시 맞춰요.',
+            padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const Text('이 끼니 합계'),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: MacroLine(_sum),
+          SectionCard(
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_rows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                    child: Text(
+                      '아직 메뉴가 없어요. 이대로 저장하면 안 먹은 끼니가 돼요.',
+                      style: TossTextStyle.st11(color: AppColors.hint),
                     ),
                   ),
+                for (final r in _rows) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                r.name,
+                                style: TossTextStyle.t5(
+                                  color: AppColors.title,
+                                  weight: TossFontWeight.semiBold,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '빼기',
+                              onPressed: () => setState(() => _rows.remove(r)),
+                              icon: const Icon(
+                                Icons.close,
+                                size: 20,
+                                color: TossColors.grey400,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (r.custom == null)
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 64,
+                                child: Text(
+                                  '양 ${(r.portion * 100).round()}%',
+                                  style: TossTextStyle.st11(
+                                    color: AppColors.primary,
+                                    weight: TossFontWeight.semiBold,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Slider(
+                                  value: r.portion.clamp(0.3, 3.0),
+                                  min: 0.3,
+                                  max: 3.0,
+                                  divisions: 27,
+                                  onChanged: (v) => setState(
+                                    () => r.portion = (v * 10).round() / 10,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        MacroLine(r.total),
+                      ],
+                    ),
+                  ),
+                  const Divider(indent: 20, endIndent: 20),
                 ],
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _addDish,
+                          icon: const Icon(Icons.search, size: 20),
+                          label: const Text('메뉴 검색'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _addCustom,
+                          icon: const Icon(Icons.edit_note, size: 20),
+                          label: const Text('직접 입력'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SectionCard(
+            child: Row(
+              children: [
+                Text(
+                  '이 끼니 합계',
+                  style: TossTextStyle.t6(
+                    color: AppColors.title,
+                    weight: TossFontWeight.semiBold,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: MacroLine(sum),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            onPressed: _busy ? null : _save,
-            child: Text(_rows.isEmpty ? '안 먹은 걸로 저장' : '저장하고 다시 맞추기'),
-          ),
+      bottomNavigationBar: BottomCta(
+        child: FilledButton(
+          onPressed: _busy ? null : _save,
+          child: Text(_rows.isEmpty ? '안 먹은 걸로 저장하기' : '저장하고 다시 맞추기'),
         ),
       ),
     );
@@ -315,9 +360,9 @@ class _DishSearchSheetState extends ConsumerState<DishSearchSheet> {
       height: MediaQuery.of(context).size.height * 0.75,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           0,
-          16,
+          20,
           MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
@@ -336,9 +381,16 @@ class _DishSearchSheetState extends ConsumerState<DishSearchSheet> {
                 children: [
                   for (final d in _results)
                     ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                       title: Text(d.name),
-                      subtitle: MacroLine(d.perServing),
-                      trailing: Text(slotRoleNames[d.slotRole] ?? ''),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: MacroLine(d.perServing),
+                      ),
+                      trailing: Text(
+                        slotRoleNames[d.slotRole] ?? '',
+                        style: TossTextStyle.st12(color: AppColors.hint),
+                      ),
                       onTap: () => Navigator.pop(context, d),
                     ),
                 ],
@@ -379,22 +431,28 @@ class _CustomSheetState extends State<_CustomSheet> {
     final ok = _name.text.trim().isNotEmpty && kcal != null;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        20,
         0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('직접 입력', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 4),
-          const Text(
-            '숫자를 모르면 "메뉴 검색"으로 비슷한 메뉴를 골라 주세요.',
-            style: TextStyle(fontSize: 12),
+          Text(
+            '직접 입력',
+            style: TossTextStyle.t4(
+              color: AppColors.title,
+              weight: TossFontWeight.bold,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
+          Text(
+            '숫자를 모르면 "메뉴 검색"으로 비슷한 메뉴를 골라 주세요.',
+            style: TossTextStyle.st11(color: AppColors.sub),
+          ),
+          const SizedBox(height: 20),
           TextField(
             controller: _name,
             maxLength: 100,
@@ -435,7 +493,7 @@ class _CustomSheetState extends State<_CustomSheet> {
                     ),
                   )
                 : null,
-            child: const Text('추가'),
+            child: const Text('추가하기'),
           ),
         ],
       ),

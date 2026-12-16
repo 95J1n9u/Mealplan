@@ -31,6 +31,9 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  # 토스 스타일 디자인 시스템 (MIT, .claude/skills/toss-design에서 가져와 material_ui에 맞춤)
+  toss_design_system:
+    path: packages/toss_design_system
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -67,11 +70,9 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # 제목 글꼴 Jua (SIL Open Font License 1.1, assets/fonts/Jua-OFL.txt)
-  fonts:
-    - family: Jua
-      fonts:
-        - asset: assets/fonts/Jua-Regular.ttf
+  # 토스페이스 이모지 PNG (Tossface ⓒ Viva Republica, 설정 > 만든 곳에 출처 표기)
+  assets:
+    - assets/tossface/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

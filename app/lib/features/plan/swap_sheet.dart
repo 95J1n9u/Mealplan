@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_state.dart';
 
@@ -95,28 +97,31 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final alts = _alts;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        20,
         0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${widget.item.name} 바꾸기',
-            style: Theme.of(context).textTheme.titleLarge,
+            '${widget.item.name} 대신\n무엇을 먹을까요?',
+            style: TossTextStyle.t4(
+              color: AppColors.title,
+              weight: TossFontWeight.bold,
+            ),
           ),
-          const SizedBox(height: 4),
-          const Text(
+          const SizedBox(height: 6),
+          Text(
             '바꾸면 하루 합계가 목표에 맞게 양이 다시 맞춰져요.',
-            style: TextStyle(fontSize: 12),
+            style: TossTextStyle.st11(color: AppColors.sub),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (_error != null)
             SizedBox(
-              height: 160,
+              height: 200,
               child: ErrorView(error: _error!, onRetry: _load),
             )
           else if (alts == null)
@@ -125,64 +130,92 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (alts.isEmpty)
-            const SizedBox(
+            SizedBox(
               height: 120,
-              child: Center(child: Text('바꿀 수 있는 메뉴가 없어요.')),
+              child: Center(
+                child: Text(
+                  '바꿀 수 있는 메뉴가 없어요.',
+                  style: TossTextStyle.t6(color: AppColors.sub),
+                ),
+              ),
             )
           else
             for (final a in alts)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
+                child: Material(
+                  color: TossColors.grey50,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
                     onTap: _busy ? null : () => _swap(a),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  a.dish.name,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        a.dish.name,
+                                        style: TossTextStyle.t5(
+                                          color: AppColors.title,
+                                          weight: TossFontWeight.semiBold,
+                                        ),
+                                      ),
+                                    ),
+                                    if (a.dish.servingG != null) ...[
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${fmt(a.dish.servingG! * a.portion)}g',
+                                        style: TossTextStyle.st11(
+                                          color: AppColors.hint,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '바꾼 뒤 하루 ${fmt(a.dayTotals.kcal)}kcal · '
+                                  '단 ${fmt(a.dayTotals.proteinG)} · '
+                                  '탄 ${fmt(a.dayTotals.carbG)} · '
+                                  '지 ${fmt(a.dayTotals.fatG)}',
+                                  style: TossTextStyle.st11(
+                                    color: AppColors.sub,
                                   ),
                                 ),
-                              ),
-                              if (a.dish.servingG != null)
-                                Text(
-                                  '${fmt(a.dish.servingG! * a.portion)}g',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '바꾼 뒤 하루: ${fmt(a.dayTotals.kcal)}kcal · '
-                            '단 ${fmt(a.dayTotals.proteinG)} · '
-                            '탄 ${fmt(a.dayTotals.carbG)} · '
-                            '지 ${fmt(a.dayTotals.fatG)}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if (!a.withinTolerance)
-                            const Text(
-                              '목표와 조금 차이가 나요',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFFC26A1B),
-                              ),
+                                if (!a.withinTolerance) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '목표와 조금 차이가 나요',
+                                    style: TossTextStyle.st12(
+                                      color: TossColors.orange700,
+                                      weight: TossFontWeight.medium,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: TossColors.grey400,
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ),
               ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -196,8 +229,12 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(minimumSize: const Size(72, 44)),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(88, 50),
+                  backgroundColor: AppColors.primaryWeak,
+                  foregroundColor: AppColors.primary,
+                ),
                 onPressed: _busy || alts == null
                     ? null
                     : () => _load(note: _note.text),

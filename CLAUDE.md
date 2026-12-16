@@ -56,8 +56,11 @@ backend/
                 # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_llm (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
-  lib/core/     # api client, router (이후 auth, theme)
+  lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
+  packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
+  assets/tossface/  # 토스페이스 PNG. 출처 표기 "Tossface ⓒ Viva Republica"는 설정 > 만든 곳
+.claude/skills/toss-design/  # 화면 디자인 규칙(토스식). 화면을 만들거나 고칠 때 따라요
 data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/,
                 # seed/catalog.jsonl.gz (메뉴·재료 표만, 개인 데이터 없음. 공개 저장소라 비밀값·사용자 데이터 금지)
 scripts/cloud_setup.sh  # 클라우드 세션 준비(PostgreSQL 켜기, 마이그레이션, 카탈로그 넣기). .claude/settings.json의 SessionStart 훅이 불러요

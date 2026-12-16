@@ -681,6 +681,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.14"
+  toss_design_system:
+    dependency: "direct main"
+    description:
+      path: "packages/toss_design_system"
+      relative: true
+    source: path
+    version: "1.0.0"
   typed_data:
     dependency: transitive
     description:

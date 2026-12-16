@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
+import '../../core/ui/theme.dart';
+import '../../core/ui/tossface.dart';
 import '../../core/ui/widgets.dart';
 
 /// 2. 로그인. 카카오·Apple SDK 연결은 앱 키를 받은 뒤 붙여요 (아침 확인 목록).
@@ -36,47 +39,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(),
-              Icon(Icons.restaurant_menu, size: 56, color: scheme.primary),
-              const SizedBox(height: 16),
+              const Spacer(flex: 2),
+              const Center(child: Tossface('🥗', size: 96)),
+              const SizedBox(height: 24),
               Text(
                 '식단표',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style: TossTextStyle.t2(
+                  color: AppColors.title,
+                  weight: TossFontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
-              const Text('운동하는 사람을 위한 탄단지 식단', textAlign: TextAlign.center),
-              const Spacer(),
+              Text(
+                '운동하는 사람을 위한 탄단지 식단',
+                textAlign: TextAlign.center,
+                style: TossTextStyle.t6(color: AppColors.sub),
+              ),
+              const Spacer(flex: 3),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFFEE500),
-                  foregroundColor: Colors.black87,
+                  foregroundColor: const Color(0xD9000000),
                 ),
                 onPressed: _busy ? null : () => _notReady('카카오'),
-                icon: const Icon(Icons.chat_bubble),
+                icon: const Icon(Icons.chat_bubble, size: 20),
                 label: const Text('카카오로 시작하기'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.black,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: _busy ? null : () => _notReady('Apple'),
-                icon: const Icon(Icons.apple),
+                icon: const Icon(Icons.apple, size: 22),
                 label: const Text('Apple로 시작하기'),
               ),
               if (kDebugMode) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _devLogin,
                   icon: _busy
@@ -85,11 +93,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.developer_mode),
+                      : const Icon(Icons.developer_mode, size: 20),
                   label: const Text('개발용 로그인 (로컬 서버)'),
                 ),
               ],
-              const SizedBox(height: 12),
             ],
           ),
         ),

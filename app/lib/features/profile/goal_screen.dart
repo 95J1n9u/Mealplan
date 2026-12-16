@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'macro_calculator.dart';
 
@@ -155,181 +157,240 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(fontWeight: FontWeight.w700);
     return Scaffold(
+      backgroundColor: AppColors.page,
       appBar: AppBar(
+        backgroundColor: AppColors.page,
         title: Text(widget.editing ? '목표 수정' : '목표 입력'),
         automaticallyImplyLeading: widget.editing,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.only(bottom: 24),
               children: [
-                Row(
-                  children: [
-                    Expanded(child: Text('하루 목표', style: title)),
-                    TextButton.icon(
-                      onPressed: _openCalculator,
-                      icon: const Icon(Icons.calculate_outlined),
-                      label: const Text('계산 도우미'),
+                if (!widget.editing)
+                  const PageTitle(
+                    '하루 목표를 알려주세요',
+                    description: '이 숫자에 맞춰 끼니마다 메뉴와 양을 정해요.',
+                    padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  ),
+                SectionCard(
+                  title: '하루 목표',
+                  trailing: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: _num(_kcal, '열량', 'kcal')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _num(_protein, '단백질', 'g')),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: _num(_carb, '탄수화물', 'g')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _num(_fat, '지방', 'g')),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Text('하루 끼니 수', style: title),
-                const SizedBox(height: 8),
-                SegmentedButton<int>(
-                  segments: [
-                    for (final n in [2, 3, 4, 5])
-                      ButtonSegment(value: n, label: Text('$n끼')),
-                  ],
-                  selected: {_meals},
-                  onSelectionChanged: (s) => setState(() => _meals = s.first),
-                ),
-                const SizedBox(height: 24),
-                Text('운동 시간대', style: title),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final e in workoutTimes.entries)
-                      ChoiceChip(
-                        label: Text(e.value),
-                        selected: _workout == e.key,
-                        onSelected: (v) =>
-                            setState(() => _workout = v ? e.key : null),
+                    onPressed: _openCalculator,
+                    icon: const Icon(Icons.calculate_outlined, size: 18),
+                    label: const Text('계산 도우미'),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: _num(_kcal, '열량', 'kcal')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _num(_protein, '단백질', 'g')),
+                        ],
                       ),
-                  ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: _num(_carb, '탄수화물', 'g')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _num(_fat, '지방', 'g')),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(child: Text('함께 먹는 사람 (나 포함)', style: title)),
-                    IconButton(
-                      onPressed: _household > 1
-                          ? () => setState(() => _household--)
-                          : null,
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    Text('$_household명'),
-                    IconButton(
-                      onPressed: _household < 6
-                          ? () => setState(() => _household++)
-                          : null,
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                  ],
+                SectionCard(
+                  title: '하루 끼니 수',
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final n in [2, 3, 4, 5])
+                        ButtonSegment(value: n, label: Text('$n끼')),
+                    ],
+                    selected: {_meals},
+                    onSelectionChanged: (s) => setState(() => _meals = s.first),
+                  ),
                 ),
-                const Text(
-                  '장보기 양에만 반영돼요. 가족 몫은 1인분으로 계산해요.',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 24),
-                Text('알레르기', style: title),
-                const SizedBox(height: 4),
-                const Text(
-                  '고른 재료는 어떤 경우에도 식단에 넣지 않아요.',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final e in allergenNames.entries)
-                      FilterChip(
-                        label: Text(e.value),
-                        selected: _allergens.contains(e.key),
-                        onSelected: (v) => setState(
-                          () => v
-                              ? _allergens.add(e.key)
-                              : _allergens.remove(e.key),
+                SectionCard(
+                  title: '운동 시간대',
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final e in workoutTimes.entries)
+                        ChoiceChip(
+                          label: Text(e.value),
+                          selected: _workout == e.key,
+                          onSelected: (v) =>
+                              setState(() => _workout = v ? e.key : null),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(child: Text('싫어하는 재료', style: title)),
-                    TextButton.icon(
-                      onPressed: _addDislike,
-                      icon: const Icon(Icons.add),
-                      label: const Text('추가'),
+                SectionCard(
+                  title: '함께 먹는 사람 (나 포함)',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '장보기 양에만 반영돼요.\n가족 몫은 1인분으로 계산해요.',
+                              style: TossTextStyle.st11(color: AppColors.sub),
+                            ),
+                          ),
+                          _stepButton(
+                            Icons.remove,
+                            _household > 1
+                                ? () => setState(() => _household--)
+                                : null,
+                          ),
+                          SizedBox(
+                            width: 44,
+                            child: Text(
+                              '$_household명',
+                              textAlign: TextAlign.center,
+                              style: TossTextStyle.t5(
+                                color: AppColors.title,
+                                weight: TossFontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          _stepButton(
+                            Icons.add,
+                            _household < 6
+                                ? () => setState(() => _household++)
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                SectionCard(
+                  title: '알레르기',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '고른 재료는 어떤 경우에도 식단에 넣지 않아요.',
+                        style: TossTextStyle.st11(color: AppColors.sub),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final e in allergenNames.entries)
+                            FilterChip(
+                              label: Text(e.value),
+                              selected: _allergens.contains(e.key),
+                              onSelected: (v) => setState(
+                                () => v
+                                    ? _allergens.add(e.key)
+                                    : _allergens.remove(e.key),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                SectionCard(
+                  title: '싫어하는 재료',
+                  trailing: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
                     ),
-                  ],
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final d in _dislikes)
-                      InputChip(
-                        label: Text(d.name),
-                        onDeleted: () => setState(() => _dislikes.remove(d)),
-                      ),
-                    if (_dislikes.isEmpty)
-                      const Text('없음', style: TextStyle(color: Colors.grey)),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Text('좋아하는 음식 종류', style: title),
-                const SizedBox(height: 4),
-                const Text(
-                  '고르지 않으면 전부 섞어서 만들어요.',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final e in cuisineNames.entries)
-                      FilterChip(
-                        label: Text(e.value),
-                        selected: _cuisines.contains(e.key),
-                        onSelected: (v) => setState(
-                          () => v
-                              ? _cuisines.add(e.key)
-                              : _cuisines.remove(e.key),
+                    onPressed: _addDislike,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('추가'),
+                  ),
+                  child: _dislikes.isEmpty
+                      ? Text(
+                          '아직 없어요. 빼고 싶은 재료를 추가해 보세요.',
+                          style: TossTextStyle.st11(color: AppColors.hint),
+                        )
+                      : Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final d in _dislikes)
+                              InputChip(
+                                label: Text(d.name),
+                                deleteIconColor: TossColors.grey500,
+                                onDeleted: () =>
+                                    setState(() => _dislikes.remove(d)),
+                              ),
+                          ],
                         ),
+                ),
+                SectionCard(
+                  title: '좋아하는 음식 종류',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '고르지 않으면 전부 섞어서 만들어요.',
+                        style: TossTextStyle.st11(color: AppColors.sub),
                       ),
-                  ],
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final e in cuisineNames.entries)
+                            FilterChip(
+                              label: Text(e.value),
+                              selected: _cuisines.contains(e.key),
+                              onSelected: (v) => setState(
+                                () => v
+                                    ? _cuisines.add(e.key)
+                                    : _cuisines.remove(e.key),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            onPressed: _saving || _loading ? null : _save,
-            child: Text(widget.editing ? '저장' : '저장하고 식단 만들러 가기'),
-          ),
+      bottomNavigationBar: BottomCta(
+        child: FilledButton(
+          onPressed: _saving || _loading ? null : _save,
+          child: Text(widget.editing ? '저장하기' : '저장하고 식단 만들러 가기'),
         ),
       ),
     );
   }
 
+  Widget _stepButton(IconData icon, VoidCallback? onTap) => IconButton.filled(
+    style: IconButton.styleFrom(
+      backgroundColor: AppColors.fill,
+      foregroundColor: TossColors.grey700,
+      disabledBackgroundColor: TossColors.grey50,
+      disabledForegroundColor: TossColors.grey300,
+    ),
+    onPressed: onTap,
+    icon: Icon(icon, size: 20),
+  );
+
   Widget _num(TextEditingController c, String label, String unit) => TextField(
     controller: c,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+    style: TossTextStyle.t5(
+      color: AppColors.title,
+      weight: TossFontWeight.semiBold,
+    ),
     decoration: InputDecoration(labelText: label, suffixText: unit),
   );
 }
@@ -380,23 +441,30 @@ class _CalculatorSheetState extends State<_CalculatorSheet> {
     final r = _result;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        20,
         0,
-        16,
+        20,
         16 + MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('목표 계산 도우미', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            const Text(
-              '키·몸무게·나이는 이 기기 안에서만 계산하고 저장하거나 보내지 않아요.',
-              style: TextStyle(fontSize: 12),
+            Text(
+              '목표 계산 도우미',
+              style: TossTextStyle.t4(
+                color: AppColors.title,
+                weight: TossFontWeight.bold,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
+            Text(
+              '키·몸무게·나이는 이 기기 안에서만 계산하고 저장하거나 보내지 않아요.',
+              style: TossTextStyle.st11(color: AppColors.sub),
+            ),
+            const SizedBox(height: 20),
             SegmentedButton<Sex>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: Sex.male, label: Text('남성')),
                 ButtonSegment(value: Sex.female, label: Text('여성')),
@@ -426,6 +494,7 @@ class _CalculatorSheetState extends State<_CalculatorSheet> {
             ),
             const SizedBox(height: 12),
             SegmentedButton<Goal>(
+              showSelectedIcon: false,
               segments: [
                 for (final g in Goal.values)
                   ButtonSegment(value: g, label: Text(g.label)),
@@ -433,17 +502,16 @@ class _CalculatorSheetState extends State<_CalculatorSheet> {
               selected: {_goal},
               onSelectionChanged: (s) => setState(() => _goal = s.first),
             ),
+            const SizedBox(height: 20),
+            NoticeBox(
+              r != null
+                  ? '하루 ${r.kcal}kcal · 단백질 ${r.proteinG}g · '
+                        '탄수화물 ${r.carbG}g · 지방 ${r.fatG}g'
+                  : '나이·키·몸무게를 확인해 주세요.',
+              tone: r != null ? NoticeTone.info : NoticeTone.neutral,
+              icon: r != null ? Icons.check_circle : Icons.info_outline,
+            ),
             const SizedBox(height: 16),
-            if (r != null)
-              Text(
-                '하루 ${r.kcal}kcal · 단백질 ${r.proteinG}g · '
-                '탄수화물 ${r.carbG}g · 지방 ${r.fatG}g',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              )
-            else
-              const Text('나이·키·몸무게를 확인해 주세요.', textAlign: TextAlign.center),
-            const SizedBox(height: 12),
             FilledButton(
               onPressed: r == null ? null : () => Navigator.pop(context, r),
               child: const Text('이 목표 쓰기'),
@@ -498,7 +566,7 @@ class _FoodSearchSheetState extends ConsumerState<_FoodSearchSheet> {
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.7,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(
           children: [
             TextField(
@@ -514,6 +582,7 @@ class _FoodSearchSheetState extends ConsumerState<_FoodSearchSheet> {
                 children: [
                   for (final f in _results)
                     ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                       title: Text(f.name),
                       onTap: () => Navigator.pop(context, f),
                     ),

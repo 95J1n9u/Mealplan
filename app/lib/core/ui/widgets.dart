@@ -1,9 +1,11 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
 import 'theme.dart';
+import 'tossface.dart';
 
 String fmt(double v) => v.round().toString();
 
@@ -13,7 +15,269 @@ String weekdayKo(DateTime d) => _weekdays[d.weekday - 1];
 
 String mdKo(DateTime d) => '${d.month}/${d.day}';
 
-/// "열량 1,820 · 단 112 · 탄 205 · 지 54" 한 줄
+/// 화면 맨 위 큰 제목과 짧은 설명 (토스식 한 화면 한 가지 일)
+class PageTitle extends StatelessWidget {
+  const PageTitle(
+    this.title, {
+    super.key,
+    this.description,
+    this.emoji,
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 24),
+  });
+
+  final String title;
+  final String? description;
+  final String? emoji;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (emoji != null) ...[
+            Tossface(emoji!, size: 48),
+            const SizedBox(height: 16),
+          ],
+          Text(
+            title,
+            style: TossTextStyle.t3(
+              color: AppColors.title,
+              weight: TossFontWeight.bold,
+            ),
+          ),
+          if (description != null) ...[
+            const SizedBox(height: 8),
+            Text(description!, style: TossTextStyle.t6(color: AppColors.sub)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 회색 배경 위에 올리는 흰 카드
+class SectionCard extends StatelessWidget {
+  const SectionCard({
+    super.key,
+    required this.child,
+    this.title,
+    this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(20, 20, 20, 20),
+    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    this.onTap,
+  });
+
+  final Widget child;
+  final String? title;
+  final Widget? trailing;
+  final EdgeInsets padding;
+  final EdgeInsets margin;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title!,
+                    style: TossTextStyle.t5(
+                      color: AppColors.title,
+                      weight: TossFontWeight.bold,
+                    ),
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          child,
+        ],
+      ),
+    );
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+      ),
+    );
+  }
+}
+
+/// 작은 회색 소제목 (목록 묶음 이름)
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(
+    this.text, {
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(20, 24, 20, 8),
+  });
+
+  final String text;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: Text(
+      text,
+      style: TossTextStyle.st11(
+        color: AppColors.hint,
+        weight: TossFontWeight.semiBold,
+      ),
+    ),
+  );
+}
+
+/// 화면 아래에 붙는 주 버튼 자리 (Scaffold.bottomNavigationBar에 넣어요)
+class BottomCta extends StatelessWidget {
+  const BottomCta({super.key, required this.child, this.top});
+
+  final Widget child;
+
+  /// 버튼 위 한 줄 안내 같은 것
+  final Widget? top;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (top != null) ...[top!, const SizedBox(height: 8)],
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 연한 회색 안내 상자. 앞에 이모지나 아이콘을 둘 수 있어요.
+class NoticeBox extends StatelessWidget {
+  const NoticeBox(
+    this.text, {
+    super.key,
+    this.emoji,
+    this.icon,
+    this.tone = NoticeTone.neutral,
+    this.child,
+  });
+
+  final String text;
+  final String? emoji;
+  final IconData? icon;
+  final NoticeTone tone;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (tone) {
+      NoticeTone.neutral => (TossColors.grey50, TossColors.grey700),
+      NoticeTone.info => (AppColors.primaryWeak, TossColors.blue700),
+      NoticeTone.warning => (TossColors.orange50, TossColors.grey800),
+      NoticeTone.danger => (TossColors.red50, TossColors.red700),
+    };
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (emoji != null) ...[
+            Tossface(emoji!, size: 22),
+            const SizedBox(width: 10),
+          ] else if (icon != null) ...[
+            Icon(icon, size: 20, color: fg),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: TossTextStyle.st10(color: fg)),
+                ?child,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum NoticeTone { neutral, info, warning, danger }
+
+/// 비어 있을 때 보여주는 가운데 안내 (이모지 + 제목 + 설명 + 버튼)
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.emoji,
+    required this.title,
+    this.description,
+    this.action,
+  });
+
+  final String emoji;
+  final String title;
+  final String? description;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tossface(emoji, size: 64),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TossTextStyle.t4(
+                color: AppColors.title,
+                weight: TossFontWeight.bold,
+              ),
+            ),
+            if (description != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                description!,
+                textAlign: TextAlign.center,
+                style: TossTextStyle.t6(color: AppColors.sub),
+              ),
+            ],
+            if (action != null) ...[const SizedBox(height: 28), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "1,820kcal · 단 112g · 탄 205g · 지 54g" 한 줄
 class MacroLine extends StatelessWidget {
   const MacroLine(this.n, {super.key, this.style});
 
@@ -22,13 +286,17 @@ class MacroLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = style ?? Theme.of(context).textTheme.bodySmall;
+    final s = style ?? TossTextStyle.st11(color: AppColors.sub);
     return Wrap(
       spacing: 10,
+      runSpacing: 2,
       children: [
         Text(
           '${fmt(n.kcal)}kcal',
-          style: s?.copyWith(fontWeight: FontWeight.w600),
+          style: s.copyWith(
+            color: AppColors.body,
+            fontWeight: TossFontWeight.semiBold,
+          ),
         ),
         _dot('단', n.proteinG, MacroColors.protein, s),
         _dot('탄', n.carbG, MacroColors.carb, s),
@@ -37,7 +305,7 @@ class MacroLine extends StatelessWidget {
     );
   }
 
-  Widget _dot(String label, double v, Color c, TextStyle? s) => Row(
+  Widget _dot(String label, double v, Color c, TextStyle s) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
@@ -45,7 +313,7 @@ class MacroLine extends StatelessWidget {
         height: 6,
         decoration: BoxDecoration(color: c, shape: BoxShape.circle),
       ),
-      const SizedBox(width: 3),
+      const SizedBox(width: 4),
       Text('$label ${fmt(v)}g', style: s),
     ],
   );
@@ -62,67 +330,61 @@ class TargetBars extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        _bar('열량', totals.kcal, targets.kcal, 'kcal', MacroColors.kcal),
         _bar(
-          context,
-          '열량',
-          totals.kcal,
-          targets.kcal,
-          'kcal',
-          MacroColors.kcal,
-        ),
-        _bar(
-          context,
           '단백질',
           totals.proteinG,
           targets.proteinG,
           'g',
           MacroColors.protein,
         ),
-        _bar(
-          context,
-          '탄수화물',
-          totals.carbG,
-          targets.carbG,
-          'g',
-          MacroColors.carb,
-        ),
-        _bar(context, '지방', totals.fatG, targets.fatG, 'g', MacroColors.fat),
+        _bar('탄수화물', totals.carbG, targets.carbG, 'g', MacroColors.carb),
+        _bar('지방', totals.fatG, targets.fatG, 'g', MacroColors.fat),
       ],
     );
   }
 
-  Widget _bar(
-    BuildContext context,
-    String label,
-    double v,
-    double target,
-    String unit,
-    Color color,
-  ) {
+  Widget _bar(String label, double v, double target, String unit, Color color) {
     final ratio = target <= 0 ? 0.0 : (v / target).clamp(0.0, 1.25);
-    final text = Theme.of(context).textTheme.bodySmall;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
         children: [
-          SizedBox(width: 56, child: Text(label, style: text)),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: ratio / 1.25,
-                minHeight: 8,
-                color: color,
-                backgroundColor: color.withValues(alpha: 0.12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TossTextStyle.st11(color: AppColors.sub),
+                ),
               ),
-            ),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: fmt(v),
+                      style: TossTextStyle.st11(
+                        color: AppColors.title,
+                        weight: TossFontWeight.semiBold,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' / ${fmt(target)}$unit',
+                      style: TossTextStyle.st11(color: AppColors.hint),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          SizedBox(
-            width: 104,
-            child: Text(
-              '${fmt(v)} / ${fmt(target)}$unit',
-              textAlign: TextAlign.right,
-              style: text,
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: ratio / 1.25,
+              minHeight: 8,
+              color: color,
+              backgroundColor: AppColors.fill,
             ),
           ),
         ],
@@ -141,26 +403,19 @@ class ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = toApiException(error);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              e.isOffline ? Icons.wifi_off : Icons.error_outline,
-              size: 40,
-              color: Theme.of(context).colorScheme.outline,
+    return EmptyState(
+      emoji: e.isOffline ? '📦' : '💡',
+      title: e.isOffline ? '인터넷 연결을 확인해 주세요' : '잠시 문제가 생겼어요',
+      description: e.message,
+      action: onRetry == null
+          ? null
+          : SizedBox(
+              width: 160,
+              child: OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('다시 시도'),
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(e.message, textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 12),
-              TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
@@ -181,14 +436,48 @@ class OfflineBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: Theme.of(context).colorScheme.tertiaryContainer,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: const Text(
+      color: TossColors.orange50,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      child: Text(
         '오프라인이에요. 마지막으로 받은 내용을 보여줘요 (읽기만 가능).',
-        style: TextStyle(fontSize: 13),
+        style: TossTextStyle.st11(color: TossColors.grey800),
       ),
     );
   }
+}
+
+/// 다이얼로그 아래 버튼 두 개 (토스식: 왼쪽 회색, 오른쪽 파랑 또는 빨강)
+List<Widget> dialogActions({
+  required BuildContext context,
+  required String cancel,
+  required String confirm,
+  required VoidCallback onConfirm,
+  bool danger = false,
+}) {
+  return [
+    Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(cancel),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 52),
+              backgroundColor: danger ? AppColors.danger : null,
+            ),
+            onPressed: onConfirm,
+            child: Text(confirm),
+          ),
+        ),
+      ],
+    ),
+  ];
 }
 
 /// 유료 기능·횟수 제한에 걸렸을 때: 안내하고 구독 화면으로 보내요.
@@ -200,18 +489,32 @@ Future<void> askUpgrade(
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      content: Text(message),
-      actions: [
-        TextButton(onPressed: () => ctx.pop(), child: const Text('닫기')),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(120, 40)),
-          onPressed: () {
-            ctx.pop();
-            context.push('/paywall');
-          },
-          child: Text(action),
-        ),
-      ],
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Tossface('🎁', size: 40),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: TossTextStyle.t5(
+              color: AppColors.title,
+              weight: TossFontWeight.semiBold,
+            ),
+          ),
+        ],
+      ),
+      actions: dialogActions(
+        context: ctx,
+        cancel: '닫기',
+        confirm: action,
+        onConfirm: () {
+          ctx.pop();
+          context.push('/paywall');
+        },
+      ),
     ),
   );
 }

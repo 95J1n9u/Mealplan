@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
-import '../../core/ui/mascot.dart';
+import '../../core/ui/theme.dart';
+import '../../core/ui/tossface.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'plan_state.dart';
@@ -157,8 +159,20 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     return PopScope(
       canPop: !_working,
       child: Scaffold(
-        appBar: AppBar(title: const Text('식단 만들기')),
+        backgroundColor: _working ? AppColors.surface : AppColors.page,
+        appBar: AppBar(
+          backgroundColor: _working ? AppColors.surface : AppColors.page,
+          title: const Text('식단 만들기'),
+        ),
         body: _working ? _progress() : _form(),
+        bottomNavigationBar: _working
+            ? null
+            : BottomCta(
+                child: FilledButton(
+                  onPressed: _create,
+                  child: const Text('식단 만들기'),
+                ),
+              ),
       ),
     );
   }
@@ -170,28 +184,68 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Mascot(mood: MascotMood.cheer, size: 160),
-            const SizedBox(height: 20),
-            const SizedBox(
-              width: 160,
-              child: LinearProgressIndicator(minHeight: 6),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              _progressText,
-              style: Theme.of(context).textTheme.titleMedium,
-              textAlign: TextAlign.center,
+            const Tossface('🍳', size: 96),
+            const SizedBox(height: 32),
+            AnimatedSwitcher(
+              duration: TossDuration.normal,
+              child: Text(
+                _progressText,
+                key: ValueKey(_progressText),
+                style: TossTextStyle.t4(
+                  color: AppColors.title,
+                  weight: TossFontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               _month ? '한 달 식단은 1분쯤 걸릴 수 있어요.' : '보통 10~30초 걸려요.',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: TossTextStyle.t6(color: AppColors.sub),
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: 180,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: const LinearProgressIndicator(minHeight: 6),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _switch({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(
+      title,
+      style: TossTextStyle.t6(
+        color: AppColors.title,
+        weight: TossFontWeight.semiBold,
+      ),
+    ),
+    subtitle: Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(subtitle, style: TossTextStyle.st11(color: AppColors.sub)),
+    ),
+    value: value,
+    onChanged: onChanged,
+  );
+
+  Widget _small(String text) => Text(
+    text,
+    style: TossTextStyle.st11(
+      color: AppColors.sub,
+      weight: TossFontWeight.semiBold,
+    ),
+  );
 
   /// 밀프렙 선택: 반복할 끼니와 며칠분씩 만들지
   List<Widget> _prepSection() {
@@ -201,25 +255,19 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     // 끼니 수를 읽기 전에는 기본값만 보여 주고, 읽은 뒤에 선택을 정해요.
     final slots = loaded == null ? lunch : (_prepSlots ??= lunch);
     return [
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(
-          '밀프렙으로 만들기',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        subtitle: const Text(
-          '고른 끼니를 같은 메뉴·같은 양으로 며칠씩 반복해요. 도시락을 한 번에 준비하기 좋아요.',
-        ),
+      _switch(
+        title: '밀프렙으로 만들기',
+        subtitle: '고른 끼니를 같은 메뉴·같은 양으로 며칠씩 반복해요. 도시락을 한 번에 준비하기 좋아요.',
         value: _prep,
         onChanged: (v) => setState(() => _prep = v),
       ),
       if (_prep) ...[
-        const SizedBox(height: 4),
-        const Text('반복할 끼니'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
+        _small('반복할 끼니'),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             for (var i = 0; i < labels.length; i++)
               FilterChip(
@@ -235,12 +283,12 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        const Text('한 번에 며칠분'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 16),
+        _small('한 번에 며칠분'),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             for (var n = 2; n <= 7; n++)
               ChoiceChip(
@@ -250,12 +298,12 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(
+        const SizedBox(height: 12),
+        NoticeBox(
           '반복 끼니에는 냉동해 두기 좋은 메뉴만 넣어요. '
           '냉동해 두고 먹기 전날 냉장실로 옮겨 녹이고, 녹인 건 다시 얼리지 마세요. '
           '일주일이면 ${(7 / _batchDays).ceil()}번 만들어요.',
-          style: Theme.of(context).textTheme.bodySmall,
+          icon: Icons.ac_unit,
         ),
       ],
     ];
@@ -264,91 +312,120 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   Widget _form() {
     final start = _start;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        Text('기간', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('일주일')),
-            ButtonSegment(
-              value: true,
-              label: Text('한 달'),
-              icon: Icon(Icons.workspace_premium, size: 18),
-            ),
-          ],
-          selected: {_month},
-          onSelectionChanged: (s) => setState(() => _month = s.first),
+        const PageTitle(
+          '어떤 식단을 만들까요?',
+          description: '목표 열량과 단백질은 언제나 맞춰요.',
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
         ),
-        const SizedBox(height: 20),
-        Text('시작일', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('오늘부터')),
-            ButtonSegment(value: true, label: Text('다음 월요일부터')),
-          ],
-          selected: {_nextMonday},
-          onSelectionChanged: (s) => setState(() => _nextMonday = s.first),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '${start.year}년 ${mdKo(start)} (${weekdayKo(start)}) 시작',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            '만들기 쉬운 요리 위주로',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          subtitle: const Text('튀김·베이킹·김치 담그기처럼 손이 많이 가는 메뉴는 빼고 짜요.'),
-          value: _easy,
-          onChanged: (v) => setState(() => _easy = v),
-        ),
-        if (_hasLunch)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              '점심은 도시락으로',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            subtitle: const Text('국물·면 없이 싸 가기 좋은 메뉴로 점심을 짜요.'),
-            value: _lunchbox,
-            onChanged: (v) => setState(() => _lunchbox = v),
-          ),
-        ..._prepSection(),
-        const SizedBox(height: 20),
-        if (_aiPlan) ...[
-          Text('요청 메모 (선택)', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _note,
-            maxLength: 100,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: '예: 매운 건 빼고, 생선 요리는 자주',
-            ),
-          ),
-          const Text(
-            '메모는 AI 추천에 쓰여요. 이름·몸무게 같은 개인정보는 적지 말아 주세요.',
-            style: TextStyle(fontSize: 12),
-          ),
-        ] else
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.auto_awesome),
-              title: const Text('이번 식단은 기본 식단으로 만들어요'),
-              subtitle: const Text(
-                '무료 AI 식단은 첫 식단에서 써 봤어요. 기본 식단도 목표 열량과 단백질은 똑같이 맞춰요. '
-                '프리미엄에서는 AI가 요청 메모까지 읽고 메뉴를 골라요.',
+        SectionCard(
+          title: '기간',
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('일주일')),
+              ButtonSegment(
+                value: true,
+                label: Text('한 달'),
+                icon: Icon(Icons.workspace_premium, size: 18),
               ),
-              onTap: () => context.push('/paywall'),
+            ],
+            selected: {_month},
+            onSelectionChanged: (s) => setState(() => _month = s.first),
+          ),
+        ),
+        SectionCard(
+          title: '시작일',
+          trailing: Text(
+            '${start.year}년 ${mdKo(start)} (${weekdayKo(start)})',
+            style: TossTextStyle.st11(color: AppColors.primary),
+          ),
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('오늘부터')),
+              ButtonSegment(value: true, label: Text('다음 월요일부터')),
+            ],
+            selected: {_nextMonday},
+            onSelectionChanged: (s) => setState(() => _nextMonday = s.first),
+          ),
+        ),
+        SectionCard(
+          padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _switch(
+                title: '만들기 쉬운 요리 위주로',
+                subtitle: '튀김·베이킹·김치 담그기처럼 손이 많이 가는 메뉴는 빼고 짜요.',
+                value: _easy,
+                onChanged: (v) => setState(() => _easy = v),
+              ),
+              if (_hasLunch)
+                _switch(
+                  title: '점심은 도시락으로',
+                  subtitle: '국물·면 없이 싸 가기 좋은 메뉴로 점심을 짜요.',
+                  value: _lunchbox,
+                  onChanged: (v) => setState(() => _lunchbox = v),
+                ),
+              ..._prepSection(),
+            ],
+          ),
+        ),
+        if (_aiPlan)
+          SectionCard(
+            title: '요청 메모 (선택)',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _note,
+                  maxLength: 100,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    hintText: '예: 매운 건 빼고, 생선 요리는 자주',
+                  ),
+                ),
+                Text(
+                  '메모는 AI 추천에 쓰여요. 이름·몸무게 같은 개인정보는 적지 말아 주세요.',
+                  style: TossTextStyle.st12(color: AppColors.hint),
+                ),
+              ],
+            ),
+          )
+        else
+          SectionCard(
+            onTap: () => context.push('/paywall'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Tossface('💡', size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '이번 식단은 기본 식단으로 만들어요',
+                        style: TossTextStyle.t6(
+                          color: AppColors.title,
+                          weight: TossFontWeight.semiBold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '무료 AI 식단은 첫 식단에서 써 봤어요. 기본 식단도 목표 열량과 단백질은 똑같이 맞춰요. '
+                        '프리미엄에서는 AI가 요청 메모까지 읽고 메뉴를 골라요.',
+                        style: TossTextStyle.st11(color: AppColors.sub),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: TossColors.grey400),
+              ],
             ),
           ),
-        const SizedBox(height: 24),
-        FilledButton(onPressed: _create, child: const Text('식단 만들기')),
       ],
     );
   }

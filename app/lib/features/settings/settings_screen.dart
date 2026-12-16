@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 
 final entitlementsProvider = FutureProvider.autoDispose<Entitlements>(
@@ -19,83 +21,169 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ent = ref.watch(entitlementsProvider).value;
     return Scaffold(
-      appBar: AppBar(title: const Text('설정')),
+      backgroundColor: AppColors.page,
+      appBar: AppBar(backgroundColor: AppColors.page, title: const Text('설정')),
       body: ListView(
+        padding: const EdgeInsets.only(top: 4, bottom: 24),
         children: [
-          ListTile(
-            leading: const Icon(Icons.track_changes),
-            title: const Text('목표 수정'),
-            subtitle: const Text('열량·탄단지, 끼니 수, 알레르기, 싫어하는 재료'),
-            onTap: () => context.push('/goal?edit=1'),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.workspace_premium),
-            title: const Text('구독'),
-            subtitle: Text(
-              ent == null
+          _group([
+            _row(
+              icon: Icons.track_changes,
+              title: '목표 수정',
+              subtitle: '열량·탄단지, 끼니 수, 알레르기, 싫어하는 재료',
+              onTap: () => context.push('/goal?edit=1'),
+            ),
+          ]),
+          _group([
+            _row(
+              icon: Icons.workspace_premium,
+              title: '구독',
+              subtitle: ent == null
                   ? '확인 중'
                   : ent.premium
                   ? '프리미엄 이용 중'
                         '${ent.expiresAt != null ? ' (${mdKo(ent.expiresAt!.toLocal())}까지)' : ''}'
                   : '무료 (일주일 식단 주 1회, 바꾸기 하루 3번)',
+              onTap: () => context.push('/paywall'),
             ),
-            onTap: () => context.push('/paywall'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.restore),
-            title: const Text('구매 복원'),
-            onTap: () async {
-              try {
-                final e = await ref
-                    .read(repositoryProvider)
-                    .entitlements(refresh: true);
-                ref.invalidate(entitlementsProvider);
-                if (context.mounted) {
-                  showSnack(context, e.premium ? '구독을 복원했어요.' : '복원할 구독이 없어요.');
+            _row(
+              icon: Icons.restore,
+              title: '구매 복원',
+              onTap: () async {
+                try {
+                  final e = await ref
+                      .read(repositoryProvider)
+                      .entitlements(refresh: true);
+                  ref.invalidate(entitlementsProvider);
+                  if (context.mounted) {
+                    showSnack(
+                      context,
+                      e.premium ? '구독을 복원했어요.' : '복원할 구독이 없어요.',
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) showError(context, e);
                 }
-              } catch (e) {
-                if (context.mounted) showError(context, e);
-              }
-            },
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('이용약관'),
-            onTap: () => _todo(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('개인정보처리방침'),
-            onTap: () => _todo(context),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('로그아웃'),
-            onTap: () => ref.read(sessionProvider.notifier).logout(),
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.person_remove_outlined,
-              color: Theme.of(context).colorScheme.error,
+              },
             ),
-            title: Text(
-              '회원 탈퇴',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ]),
+          _group([
+            _row(
+              icon: Icons.description_outlined,
+              title: '이용약관',
+              onTap: () => _todo(context),
             ),
-            onTap: () => _confirmDelete(context, ref),
-          ),
-          const SizedBox(height: 24),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            _row(
+              icon: Icons.privacy_tip_outlined,
+              title: '개인정보처리방침',
+              onTap: () => _todo(context),
+            ),
+            _row(
+              icon: Icons.favorite_border,
+              title: '만든 곳',
+              subtitle: '이모지와 오픈소스 출처',
+              onTap: () => _credits(context),
+            ),
+          ]),
+          _group([
+            _row(
+              icon: Icons.logout,
+              title: '로그아웃',
+              onTap: () => ref.read(sessionProvider.notifier).logout(),
+            ),
+            _row(
+              icon: Icons.person_remove_outlined,
+              title: '회원 탈퇴',
+              danger: true,
+              onTap: () => _confirmDelete(context, ref),
+            ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(
-              '식단은 참고용이며 의학적 조언이 아닙니다.',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              '식단은 참고용이고 의학적 조언이 아니에요.\n'
+              'Tossface ⓒ Viva Republica',
+              style: TossTextStyle.st12(color: AppColors.hint),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _group(List<Widget> rows) => SectionCard(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Column(children: rows),
+  );
+
+  Widget _row({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    bool danger = false,
+    required VoidCallback onTap,
+  }) => ListTile(
+    leading: Icon(icon, color: danger ? AppColors.danger : TossColors.grey500),
+    title: Text(
+      title,
+      style: danger ? const TextStyle(color: AppColors.danger) : null,
+    ),
+    subtitle: subtitle == null ? null : Text(subtitle),
+    trailing: const Icon(Icons.chevron_right, color: TossColors.grey300),
+    onTap: onTap,
+  );
+
+  /// 출처 표기: 토스페이스 이모지(이용 조건상 표기 필요)와 글꼴·오픈소스
+  void _credits(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '만든 곳',
+              style: TossTextStyle.t4(
+                color: AppColors.title,
+                weight: TossFontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '이모지',
+              style: TossTextStyle.st11(
+                color: AppColors.hint,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Tossface ⓒ Viva Republica\nhttps://toss.im/tossface/copyright',
+              style: TossTextStyle.t6(color: AppColors.body),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '오픈소스',
+              style: TossTextStyle.st11(
+                color: AppColors.hint,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'toss_design_system (MIT) 외 Flutter 패키지',
+              style: TossTextStyle.t6(color: AppColors.body),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton(
+              onPressed: () =>
+                  showLicensePage(context: ctx, applicationName: '식단표'),
+              child: const Text('라이선스 전체 보기'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -107,22 +195,19 @@ class SettingsScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('회원 탈퇴'),
+        title: const Text('정말 탈퇴할까요?'),
         content: const Text(
           '목표, 식단, 장보기 기록이 모두 지워지고 되돌릴 수 없어요. '
           '구독은 스토어에서 따로 해지해야 해요.',
         ),
-        actions: [
-          TextButton(onPressed: () => ctx.pop(false), child: const Text('취소')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              minimumSize: const Size(80, 40),
-            ),
-            onPressed: () => ctx.pop(true),
-            child: const Text('탈퇴'),
-          ),
-        ],
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: dialogActions(
+          context: ctx,
+          cancel: '취소',
+          confirm: '탈퇴하기',
+          danger: true,
+          onConfirm: () => ctx.pop(true),
+        ),
       ),
     );
     if (ok != true) return;
