@@ -51,8 +51,9 @@ foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealp
 | 4 | `batches/04_one_dish.txt` | 64 (한 그릇: 김밥·비빔밥·덮밥·카레·볶음밥·국밥·면·파스타·포케·샌드위치) | reviewed (`review/dishes_ex_04.csv`) |
 | 5 | `batches/05_snack.txt` | 41 (간식: 과일·견과·요거트·쉐이크·닭가슴살·떡·고구마) | reviewed (`review/dishes_ex_05.csv`) |
 | 6 | `batches/06_main2.txt` | 67 (주반찬 2차: 돼지·소·닭·오리·생선·새우·두부·햄) | reviewed (`review/dishes_ex_06.csv`) |
+| 7 | `batches/07_soup_side2.txt` | 51 (국·찌개 25, 곁반찬 23, 밥 3) | reviewed (`review/dishes_ex_07.csv`) |
 
-reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819
+reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870
 
 ## 다음 할 일
 
