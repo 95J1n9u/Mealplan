@@ -308,6 +308,21 @@ class PlanItem {
   bool get isCustom => dishId == null;
 }
 
+/// 먹음으로 표시한 끼니의 합계. 먹은 끼니가 없으면 null이에요.
+Nutrition? eatenTotals(PlanDay day) {
+  final eaten = [
+    for (final m in day.meals)
+      if (m.state == 'eaten') m.totals,
+  ];
+  if (eaten.isEmpty) return null;
+  return Nutrition(
+    kcal: eaten.fold(0.0, (a, n) => a + n.kcal),
+    proteinG: eaten.fold(0.0, (a, n) => a + n.proteinG),
+    carbG: eaten.fold(0.0, (a, n) => a + n.carbG),
+    fatG: eaten.fold(0.0, (a, n) => a + n.fatG),
+  );
+}
+
 const mealStateNames = {
   'planned': '계획',
   'locked': '고정',

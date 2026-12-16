@@ -23,7 +23,7 @@ AI가 고른 끼니도 같은 규칙으로 검사해요.
 
 from itertools import combinations
 
-from app.planner.templates import PROTEIN_BOOST_TAG
+from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG
 from app.planner.types import Dish
 
 # 이름이 이걸로 끝나면 그 조리 종류예요. 나물·무침은 두 개여도 흔해서 넣지 않아요.
@@ -65,7 +65,9 @@ def cook_type(dish: Dish) -> str | None:
 
 
 def key_foods(dish: Dish) -> set[str]:
-    """많이 들어가는 재료 두 가지 (밥 빼고)."""
+    """많이 들어가는 재료 두 가지 (밥 빼고). 기본 밥(콩밥·잡곡밥 등)은 주재료가 없다고 봐요."""
+    if PLAIN_RICE_TAG in dish.tags:
+        return set()
     return {f for f in dish.main_foods[:2] if f not in NOT_MAIN_FOODS}
 
 

@@ -195,7 +195,18 @@ class DayView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TargetBars(totals: day.totals, targets: day.targets),
+              TargetBars(
+                totals: day.totals,
+                targets: day.targets,
+                eaten: eatenTotals(day),
+              ),
+              if (eatenTotals(day) != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '진한 색은 먹은 양, 연한 색은 남은 계획이에요',
+                  style: TossTextStyle.st13(color: AppColors.hint),
+                ),
+              ],
               const SizedBox(height: 14),
               _DayCheer(day: day),
             ],

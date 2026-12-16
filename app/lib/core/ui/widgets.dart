@@ -330,32 +330,68 @@ class MacroLine extends StatelessWidget {
 }
 
 /// 목표 대비 하루 합계 막대 4개
+///
+/// 막대 끝이 목표(100%)예요. 목표보다 적으면 덜 차고, 넘으면 꽉 찬 뒤 숫자를 주황으로 보여줘요.
+/// eaten을 주면 먹은 양은 진하게, 남은 계획은 연하게 그려서 하루 동안 막대가 차오르는 게 보여요.
 class TargetBars extends StatelessWidget {
-  const TargetBars({super.key, required this.totals, required this.targets});
+  const TargetBars({
+    super.key,
+    required this.totals,
+    required this.targets,
+    this.eaten,
+  });
 
   final Nutrition totals;
   final Nutrition targets;
 
+  /// 먹음으로 표시한 끼니의 합계. 없으면 계획 합계만 진하게 그려요.
+  final Nutrition? eaten;
+
   @override
   Widget build(BuildContext context) {
+    final e = eaten;
     return Column(
       children: [
-        _bar('열량', totals.kcal, targets.kcal, 'kcal', MacroColors.kcal),
-        _bar('탄수화물', totals.carbG, targets.carbG, 'g', MacroColors.carb),
+        _bar(
+          '열량',
+          totals.kcal,
+          e?.kcal,
+          targets.kcal,
+          'kcal',
+          MacroColors.kcal,
+        ),
+        _bar(
+          '탄수화물',
+          totals.carbG,
+          e?.carbG,
+          targets.carbG,
+          'g',
+          MacroColors.carb,
+        ),
         _bar(
           '단백질',
           totals.proteinG,
+          e?.proteinG,
           targets.proteinG,
           'g',
           MacroColors.protein,
         ),
-        _bar('지방', totals.fatG, targets.fatG, 'g', MacroColors.fat),
+        _bar('지방', totals.fatG, e?.fatG, targets.fatG, 'g', MacroColors.fat),
       ],
     );
   }
 
-  Widget _bar(String label, double v, double target, String unit, Color color) {
-    final ratio = target <= 0 ? 0.0 : (v / target).clamp(0.0, 1.25);
+  Widget _bar(
+    String label,
+    double v,
+    double? eatenV,
+    double target,
+    String unit,
+    Color color,
+  ) {
+    final planned = targetFill(v, target);
+    final done = eatenV == null ? planned : targetFill(eatenV, target);
+    final over = target > 0 && v > target * overTargetRatio;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -374,7 +410,7 @@ class TargetBars extends StatelessWidget {
                     TextSpan(
                       text: fmt(v),
                       style: TossTextStyle.st11(
-                        color: AppColors.title,
+                        color: over ? TossColors.orange500 : AppColors.title,
                         weight: TossFontWeight.semiBold,
                       ),
                     ),
@@ -390,18 +426,39 @@ class TargetBars extends StatelessWidget {
           const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio / 1.25,
-              minHeight: 8,
-              color: color,
-              backgroundColor: AppColors.fill,
+            child: SizedBox(
+              height: 8,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: AppColors.fill),
+                  _fill(planned, color.withValues(alpha: 0.3)),
+                  _fill(done, color),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _fill(double widthFactor, Color color) => Align(
+    alignment: Alignment.centerLeft,
+    child: FractionallySizedBox(
+      widthFactor: widthFactor,
+      heightFactor: 1,
+      child: ColoredBox(color: color),
+    ),
+  );
 }
+
+/// 목표보다 이만큼 넘으면 숫자를 주황으로 보여줘요 (칼로리 허용 오차 5%).
+const overTargetRatio = 1.05;
+
+/// 막대가 찬 비율: 목표면 1(꽉 참), 넘어도 1이에요.
+double targetFill(double value, double target) =>
+    target <= 0 ? 0.0 : (value / target).clamp(0.0, 1.0);
 
 /// 불러오기 실패 화면: 메시지와 다시 시도
 class ErrorView extends StatelessWidget {

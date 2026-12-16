@@ -6,6 +6,8 @@
   2번까지(`under_week_limit`) 넓혀요. 기본 밥(흰쌀밥·현미밥·보리밥)은 횟수 제한이 없어요.
   이미 나온 메뉴는 가중치도 크게 낮춰요 (재료가 겹쳐 장보기 점수가 높아도 반복이 이기지 않게).
 - 주식(staple)은 기본 밥을 훨씬 자주 골라요 (볶음밥·주먹밥보다 "밥 + 반찬"이 집밥다워요).
+- 기본 밥은 하루에 한 종류만 써요 (`start_day`): 오늘은 흰쌀밥, 내일은 콩밥처럼 날마다 바꾸고,
+  흰쌀밥은 조금 더 자주, 어제와 같은 밥은 덜 골라요.
 - 낯선 메뉴(요리 대회 레시피 같은 것, app/familiar.py)는 후보 거르기에서 빠지고, 남은 경우에도
   가중치를 크게 낮춰요.
 - 최근(지난 식단)에 나온 메뉴는 가중치를 낮춰요.
@@ -60,6 +62,10 @@ SECOND_ONE_DISH_WEIGHT = 0.1
 UNUSUAL_WEIGHT = 0.1
 # 주식 후보 중 기본 밥
 PLAIN_RICE_WEIGHT = 6.0
+# 그날의 기본 밥 고르기: 흰쌀밥은 조금 더 자주, 어제와 같은 밥은 덜
+WHITE_RICE_NAME = "흰쌀밥"
+WHITE_RICE_WEIGHT = 1.5
+SAME_RICE_AS_YESTERDAY_WEIGHT = 0.2
 # 주반찬이 없는 끼니(아침 밥 + 국)의 주식 자리를 기본 밥만으로 채울 확률
 # (나머지는 볶음밥·주먹밥·죽도 후보로). 주반찬이 있는 끼니는 언제나 기본 밥만이에요.
 PLAIN_RICE_ONLY = 0.8
@@ -109,6 +115,31 @@ class RulePicker:
         self.prefer_easy = prefer_easy
         # 전날 저녁 메뉴의 주재료. 아침은 이 재료로 미리 만들어 둘 수 있는 메뉴를 골라요.
         self.prev_dinner_foods: frozenset[str] = frozenset()
+        # 오늘 먹을 기본 밥 (start_day가 정해요). 없으면 끼니마다 기본 밥 후보에서 골라요.
+        self.day_rice: Dish | None = None
+        self.rice_days: Counter[int] = Counter()
+
+    def start_day(self, rice: Dish | None = None) -> Dish | None:
+        """하루를 시작할 때 그날의 기본 밥 하나를 정해요. 이날 주식 자리의 기본 밥은 이것만 써요.
+
+        rice를 주면(고정한 끼니·AI가 고른 밥) 그걸 쓰고, 없으면 쓸 수 있는 기본 밥 중에서 골라요.
+        이번 주에 덜 나온 밥일수록, 흰쌀밥은 조금 더, 어제와 같은 밥은 덜 골라요.
+        """
+        yesterday = self.day_rice
+        if rice is None:
+            pool = [d for d in self.by_role.get("staple", []) if PLAIN_RICE_TAG in d.tags]
+            if pool:
+                weights = [
+                    (WHITE_RICE_WEIGHT if d.name == WHITE_RICE_NAME else 1.0)
+                    * (SAME_RICE_AS_YESTERDAY_WEIGHT if yesterday and d.id == yesterday.id else 1)
+                    / (1 + self.rice_days[d.id])
+                    for d in pool
+                ]
+                rice = self.rng.choices(pool, weights=weights, k=1)[0]
+        self.day_rice = rice
+        if rice is not None:
+            self.rice_days[rice.id] += 1
+        return rice
 
     # ── 하루 제안 ────────────────────────────────────────────────────
 
@@ -187,12 +218,25 @@ class RulePicker:
                 cands = self.sample(role, need=need)
                 # 고기·생선 반찬과 같이 먹는 주식은 기본 밥만 (볶음밥 + 고기 반찬은 어색해요)
                 with_main = any(r == "main" for r, _, _ in pattern)
-                if role == "staple" and (with_main or self.rng.random() < PLAIN_RICE_ONLY):
-                    rice = [d for d in cands if PLAIN_RICE_TAG in d.tags]
-                    cands = rice or cands
+                if role == "staple":
+                    rice_only = with_main or self.rng.random() < PLAIN_RICE_ONLY
+                    cands = self._staple_candidates(cands, need, rice_only)
                 if cands:
                     choices.append(Choice(meal_index=meal_index, candidates=cands, required=n < lo))
         return choices
+
+    def _staple_candidates(
+        self, cands: list[Dish], need: frozenset[str], rice_only: bool
+    ) -> list[Dish]:
+        """주식 후보: 기본 밥은 그날의 밥(day_rice)만. rice_only면 기본 밥만 (볶음밥·죽 빼고)."""
+        rice = self.day_rice if self.day_rice is not None and fits(self.day_rice, need) else None
+        if rice_only:
+            if rice is not None:
+                return [rice]
+            return [d for d in cands if PLAIN_RICE_TAG in d.tags] or cands
+        if rice is None:
+            return cands
+        return [d for d in cands if PLAIN_RICE_TAG not in d.tags] + [rice]
 
     def boost_choices(
         self,

@@ -1,6 +1,7 @@
 """AI 없이 규칙 선택기 + 최적화로 여러 날 식단을 만들어요 (generator = rules).
 
-하루마다 선택기가 끼니 자리별 후보를 내고, 최적화가 메뉴와 양을 같이 골라요.
+하루마다 그날의 기본 밥 하나를 정하고(고정한 끼니에 밥이 있으면 그 밥),
+선택기가 끼니 자리별 후보를 내고, 최적화가 메뉴와 양을 같이 골라요.
 허용 오차를 못 맞추면 단백질 보충 자리를 더해 다시 풀고, 그래도 안 되면 후보를 새로 뽑아
 몇 번 더 해 본 뒤 가장 가까운 날을 써요.
 
@@ -8,13 +9,14 @@ AI가 고른 식단(planner/ai_week.py)도 하루 풀기는 여기 `solve_day_wi
 """
 
 import random
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import RulePicker
-from app.planner.templates import SlotSpec, day_template, label_needs
+from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, day_template, label_needs
 from app.planner.types import (
     NEED_FREEZER,
     Dish,
@@ -73,6 +75,7 @@ def plan_days(
     for d in range(days):
         day_fixed = {s: items for (di, s), items in fixed.items() if di == d}
         needs = slot_needs(specs, d, days, prep, lunchbox)
+        picker.start_day(day_rice(day_fixed.values()))
         best: tuple[tuple[int, float], PlanDay] | None = None
         for _attempt in range(attempts):
             meals, choices = picker.propose_day(specs, needs)
@@ -89,6 +92,11 @@ def plan_days(
         carry_prep(fixed, prep, d, days, best[1])
         out.append(best[1])
     return WeekPlan(start_date=start_date, days=out)
+
+
+def day_rice(meals: Iterable[Iterable[PlanItem]]) -> Dish | None:
+    """이날 끼니(고정한 끼니, AI가 고른 끼니)에 이미 있는 기본 밥. 하루 밥을 이걸로 맞춰요."""
+    return next((i.dish for items in meals for i in items if PLAIN_RICE_TAG in i.dish.tags), None)
 
 
 def slot_needs(

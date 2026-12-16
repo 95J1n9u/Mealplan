@@ -521,6 +521,37 @@ def test_week_mostly_uses_plain_rice_for_staple():
     assert staples.count(1) > len(staples) * 0.6
 
 
+def test_one_plain_rice_per_day_and_varies_across_days():
+    """하루에 기본 밥은 한 종류이고, 날마다 바뀌어요 (오늘 흰쌀밥, 내일 콩밥)."""
+    white = Dish(**{**CATALOG[0].__dict__, "name": "흰쌀밥", "tags": frozenset({PLAIN_RICE_TAG})})
+    beans = Dish(**{**CATALOG[1].__dict__, "name": "콩밥", "tags": frozenset({PLAIN_RICE_TAG})})
+    catalog = [white, beans, *CATALOG[2:]]
+    target = Targets(1800, 90, 220, 55)
+    week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=3, days=7)
+    used = []
+    for d in week.days:
+        rice = {i.dish.id for m in d.meals for i in m.items if PLAIN_RICE_TAG in i.dish.tags}
+        assert len(rice) <= 1
+        used += list(rice)
+    assert set(used) == {white.id, beans.id}
+
+
+def test_start_day_uses_given_rice():
+    rice = dish(72, "staple", 310, 6, 68, 1, tags=frozenset({PLAIN_RICE_TAG}))
+    other = dish(73, "staple", 310, 6, 68, 1, tags=frozenset({PLAIN_RICE_TAG}))
+    picker = RulePicker(by_role([rice, other, *CATALOG[2:]]), random.Random(1))
+    assert picker.start_day(other) is other
+    spec = day_template(3)[1]
+    staples = [
+        d
+        for _ in range(10)  # 한 그릇 요리 틀이 나오면 주식이 없어서 여러 번 봐요
+        for c in picker.propose_meal(spec, 1)
+        for d in c.candidates
+        if d.slot_role == "staple"
+    ]
+    assert staples and all(d is other for d in staples)
+
+
 def _named(i, name, role, kcal, p, c, f, foods=(), **kw):
     return Dish(
         id=i,

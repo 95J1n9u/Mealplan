@@ -32,6 +32,7 @@ from app.planner.week import (
     SlotItems,
     WeekPlan,
     carry_prep,
+    day_rice,
     plan_days,
     slot_needs,
     solve_day_with_boost,
@@ -253,6 +254,8 @@ def _assemble(
                 else:
                     refill.append(si)
 
+        # 다시 채우는 끼니의 밥도 이날 AI·고정 끼니의 밥과 같게 해요.
+        picker.start_day(day_rice(items[si] for si in sorted(items)))
         best = None
         for _attempt in range(DAY_ATTEMPTS if refill else 1):
             choices = [c for si in refill for c in picker.propose_meal(slots[si], si, needs[si])]

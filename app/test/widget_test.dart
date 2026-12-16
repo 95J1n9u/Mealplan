@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/storage/local_store.dart';
+import 'package:mealplan/core/ui/widgets.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -233,5 +234,12 @@ void main() {
       goal: Goal.cut,
     );
     expect(low.kcal, greaterThanOrEqualTo(minKcal));
+  });
+
+  test('하루 합계 막대: 목표면 꽉 차고, 덜 먹으면 덜 차요', () {
+    expect(targetFill(2000, 2000), 1.0);
+    expect(targetFill(1000, 2000), 0.5);
+    expect(targetFill(2600, 2000), 1.0);
+    expect(targetFill(100, 0), 0.0);
   });
 }

@@ -9,6 +9,9 @@
 
 같은 날·한 주에 겹친 메뉴만 있는 끼니는 버리지 않고, 겹친 메뉴를 같은 역할의 안 쓴 메뉴
 (주재료가 비슷하고 쉬운 것 먼저)로 바꿔서 살려요. AI가 한 주 횟수를 자주 못 세서예요.
+끼니 틀·밥·어색한 조합·국물 두 개에 걸린 끼니도 먼저 고쳐 봐요: 기본 밥으로 바꾸거나 더하기,
+어색한 메뉴 하나를 같은 역할의 다른 메뉴로 바꾸기(곁반찬부터), 하나 빼기 순서예요.
+하루 안의 기본 밥은 한 종류로 맞춰요 (고정한 끼니의 밥, 없으면 그날 AI가 가장 많이 고른 밥).
 그 밖에 걸린 끼니는 AI를 다시 부르지 않고 규칙 선택기로 그 끼니만 다시 채워요.
 걸린 끼니가 전체의 30%를 넘으면 식단 전체를 규칙 선택기로 만들어요.
 """
@@ -122,13 +125,51 @@ def validate_week(
             out.accepted[key] = dishes
             day_used |= set(ids)
             week_counts.update(ids)
+        if _unify_day_rice(out.accepted, di, len(slots), fixed):
+            out.issues.append(Issue(d.isoformat(), None, "day_rice_unified"))
     return out
 
 
+def _unify_day_rice(
+    accepted: dict[tuple[int, int], list[Dish]],
+    di: int,
+    n_slots: int,
+    fixed: dict[tuple[int, int], list[Dish]],
+) -> bool:
+    """이날 기본 밥을 한 종류로 맞춰요. 고정한 끼니의 밥이 먼저, 없으면 가장 많이 고른 밥
+    (같으면 앞 끼니의 밥). 바꿨으면 True. 기본 밥은 주재료가 없다고 봐서 조합 검사는 그대로예요.
+    """
+    keys = [(di, si) for si in range(n_slots)]
+    rice: dict[int, Dish] = {}
+    counts: Counter[int] = Counter()
+    for k in keys:
+        for dish in fixed.get(k) or accepted.get(k) or []:
+            if PLAIN_RICE_TAG in dish.tags:
+                rice.setdefault(dish.id, dish)
+                counts[dish.id] += 1
+    if len(counts) <= 1:
+        return False
+    fixed_rice = [d for k in keys for d in fixed.get(k, []) if PLAIN_RICE_TAG in d.tags]
+    order = list(rice)
+    most = max(order, key=lambda i: (counts[i], -order.index(i)))
+    target = fixed_rice[0] if fixed_rice else rice[most]
+    changed = False
+    for k in keys:
+        if k in accepted:
+            meal = accepted[k]
+            new = [target if PLAIN_RICE_TAG in d.tags else d for d in meal]
+            if [d.id for d in new] != [d.id for d in meal]:
+                accepted[k] = new
+                changed = True
+    return changed
+
+
 # 끼니를 버리지 않고 고쳐서 살리는 검사: 겹친 메뉴 바꾸기, 끼니 틀 맞추기(하나 빼기, 밥 더하기),
-# 주반찬 끼니의 볶음밥을 기본 밥으로 바꾸기
-REPAIRABLE = ("same_day_repeat", "weekly_repeat", "template", "rice")
+# 주반찬 끼니의 볶음밥을 기본 밥으로 바꾸기, 어색한 메뉴·국물 하나 바꾸거나 빼기
+REPAIRABLE = ("same_day_repeat", "weekly_repeat", "template", "rice", "combo", "two_liquids")
 REPLACE_SCAN = 60
+# 어색한 조합을 고칠 때 바꿔 볼 순서 (곁반찬부터, 주반찬·한 그릇 요리는 마지막)
+SWAP_ORDER = {"side": 0, "snack": 1, "soup": 2, "staple": 3, "main": 4, "one_dish": 5}
 
 
 def _repair_meal(ids: list[int], spec: SlotSpec, ctx, by_role) -> list[int] | None:
@@ -151,17 +192,52 @@ def _repair_meal(ids: list[int], spec: SlotSpec, ctx, by_role) -> list[int] | No
         tries.append(swapped)
         if all(allowed[i].slot_role != "staple" for i in base):
             tries.append([rice[0].id, *base])
-    # 하나씩 빼 보기 (곁반찬·간식부터)
-    order = {"side": 0, "snack": 1, "soup": 2, "staple": 3, "main": 4, "one_dish": 5}
-    for t in list(tries):
-        for i in sorted(t, key=lambda x: order.get(allowed[x].slot_role, 9)):
-            rest = [x for x in t if x != i]
-            if rest:
-                tries.append(rest)
     for t in tries:
         if ok(t):
             return t
+    # 어색한 메뉴 하나를 같은 역할의 다른 메뉴로 바꿔 보기 (곁반찬부터)
+    for t in tries:
+        for pos in sorted(range(len(t)), key=lambda p: SWAP_ORDER.get(allowed[t[p]].slot_role, 9)):
+            for c in _swap_candidates(t, pos, allowed, banned, day_used, week_counts, by_role):
+                cand = [*t[:pos], c.id, *t[pos + 1 :]]
+                if ok(cand):
+                    return cand
+    # 하나씩 빼 보기 (곁반찬·간식부터)
+    for t in tries:
+        for i in sorted(t, key=lambda x: SWAP_ORDER.get(allowed[x].slot_role, 9)):
+            rest = [x for x in t if x != i]
+            if rest and ok(rest):
+                return rest
     return None
+
+
+def _swap_candidates(
+    ids: list[int],
+    pos: int,
+    allowed: dict[int, Dish],
+    banned: set[str],
+    day_used: set[int],
+    week_counts: Counter[int],
+    by_role: dict[str, list[Dish]],
+) -> list[Dish]:
+    """ids[pos] 자리에 넣어 볼 같은 역할의 메뉴.
+
+    끼니 안 다른 메뉴와 어색하지 않은 것만, 쉬운 것 먼저예요.
+    """
+    dish = allowed[ids[pos]]
+    others = [allowed[x] for p, x in enumerate(ids) if p != pos]
+    taken = set(ids) | day_used
+    out = [
+        c
+        for c in by_role.get(dish.slot_role, [])
+        if c.id not in taken
+        and not c.allergens & banned
+        and fresh_this_week(c, week_counts[c.id])
+        and not c.unusual
+        and PLAIN_RICE_TAG not in c.tags
+    ]
+    out.sort(key=lambda c: (c.effort, c.liquid, c.id))
+    return [c for c in out[: REPLACE_SCAN * 2] if not meal_clashes([*others, c])][:REPLACE_SCAN]
 
 
 def _replace_repeats(

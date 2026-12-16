@@ -253,8 +253,9 @@ def test_weekly_repeat_without_spare_dish_is_rejected():
     assert [i.reason for i in v.issues if i.reason != "missing"] == ["weekly_repeat"]
 
 
-def test_validator_rejects_combo_and_fried_rice_with_main():
-    """한 끼 안 어색한 조합(같은 주재료 두 개), 주반찬 + 볶음밥은 걸려요 (기본 밥이 있을 때)."""
+def test_validator_repairs_combo_and_fried_rice_with_main():
+    """한 끼 안 어색한 조합(같은 주재료 두 개)은 곁반찬을 바꿔서, 주반찬 + 볶음밥은 기본 밥으로
+    바꿔서 살려요 (기본 밥이 있을 때)."""
     rice = dish(901, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
     fried = dish(902, "staple", 450, 10, 70, 12)
     tofu1 = dish(903, "main", 200, 20, 5, 10, main_foods=("두부",))
@@ -275,7 +276,9 @@ def test_validator_rejects_combo_and_fried_rice_with_main():
     )
     # 같은 날 같은 메뉴(903)를 피하려고 두 번째 끼니는 날짜를 나눠 봐요.
     v1 = validate_week(pick, dates=[START], slots=slots, allowed=allowed)
-    assert [i.reason for i in v1.issues][0] == "combo"
+    assert [i.reason for i in v1.issues][0] == "combo_repaired"
+    # 두부 곁반찬(904)을 어색하지 않은 시금치(905)로 바꿔요
+    assert v1.accepted[(0, 0)] == [rice, tofu1, spinach]
     pick2 = WeekPick(
         days=[
             DayPick(
@@ -288,6 +291,51 @@ def test_validator_rejects_combo_and_fried_rice_with_main():
     # 볶음밥은 기본 밥으로 바꿔서 살려요
     assert [i.reason for i in v2.issues if i.reason != "missing"] == ["rice_repaired"]
     assert v2.accepted[(0, 0)] == [rice, tofu1, spinach]
+
+
+def test_combo_without_replacement_fails():
+    """어색한 메뉴를 바꿀 메뉴가 없고 빼면 끼니 틀이 깨지면 걸려요 (규칙 선택기로 다시 채움)."""
+    rice = dish(911, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    tofu1 = dish(912, "main", 200, 20, 5, 10, main_foods=("두부",))
+    tofu2 = dish(913, "side", 120, 10, 4, 6, main_foods=("두부",))
+    allowed = {d.id: d for d in (rice, tofu1, tofu2)}
+    pick = WeekPick(
+        days=[
+            DayPick(
+                date=START.isoformat(), meals=[MealPick(slot_index=0, dish_ids=[911, 912, 913])]
+            )
+        ]
+    )
+    v = validate_week(pick, dates=[START], slots=day_template(2), allowed=allowed)
+    assert (0, 0) in v.failed
+    assert "combo" in [i.reason for i in v.issues]
+
+
+def test_day_rice_is_unified_to_most_picked():
+    """하루 안의 기본 밥은 AI가 가장 많이 고른 밥으로 맞춰요."""
+    white = dish(921, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    brown = dish(922, "staple", 300, 7, 63, 2, tags=frozenset({"기본밥"}))
+    mains = [dish(923 + i, "main", 250, 25, 5, 10, main_foods=(f"재료{i}",)) for i in range(3)]
+    sides = [dish(926 + i, "side", 60, 3, 6, 2, main_foods=(f"채소{i}",)) for i in range(2)]
+    allowed = {d.id: d for d in (white, brown, *mains, *sides)}
+    slots = day_template(3)
+    pick = WeekPick(
+        days=[
+            DayPick(
+                date=START.isoformat(),
+                meals=[
+                    MealPick(slot_index=0, dish_ids=[922, 923]),
+                    MealPick(slot_index=1, dish_ids=[921, 924, 926]),
+                    MealPick(slot_index=2, dish_ids=[922, 925, 927]),
+                ],
+            )
+        ]
+    )
+    v = validate_week(pick, dates=[START], slots=slots, allowed=allowed)
+    assert not v.failed
+    staples = [d for si in range(3) for d in v.accepted[(0, si)] if d.slot_role == "staple"]
+    assert staples == [brown, brown, brown]
+    assert "day_rice_unified" in [i.reason for i in v.issues]
 
 
 async def test_month_passes_previous_week_as_recent(monkeypatch):
