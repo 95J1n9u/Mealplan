@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI
 
 from app.api import auth, catalog, dev, health, me, plans, webhooks
@@ -12,9 +14,15 @@ from app.services.revenuecat import RevenueCatRest
 
 def _llm_factory():
     """ANTHROPIC_API_KEY가 있을 때만 AI를 써요. 없으면 규칙 식단만 만들어요."""
-    key = get_settings().anthropic_api_key
+    settings = get_settings()
+    key = settings.anthropic_api_key
     if key is None or not key.get_secret_value():
+        logging.getLogger(__name__).warning("AI 식단 꺼짐: ANTHROPIC_API_KEY가 없어요")
         return None
+    # 키 값은 남기지 않고 길이만 남겨요 (잘못 붙여 넣었는지 확인용)
+    logging.getLogger(__name__).warning(
+        "AI 식단 켜짐: 모델 %s, 키 길이 %d", settings.llm_model, len(key.get_secret_value())
+    )
     return AnthropicLLM
 
 

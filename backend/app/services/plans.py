@@ -210,6 +210,13 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     leftovers = await _leftover_names(session, plan) if prefs.premium else ()
     weeks = MONTH_WEEKS if plan.period == "month" else 1
     use_ai = env.llm_factory is not None and prefs.ai_allowed
+    if not use_ai:
+        log.warning(
+            "규칙 식단 plan=%s (AI 키 %s, AI 허용 %s)",
+            plan.id,
+            "있음" if env.llm_factory is not None else "없음",
+            prefs.ai_allowed,
+        )
 
     def run_all() -> list[tuple[WeekPlan, object]]:
         """스레드에서 돌려요. AI 클라이언트도 이 스레드의 이벤트 루프에서 만들어요."""
@@ -242,6 +249,17 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
+                    # 배포 서버에서 AI가 실제로 쓰였는지 로그로 확인할 수 있게 상태만 남겨요
+                    # (요청 메모·목표 같은 개인 값은 남기지 않아요)
+                    log.warning(
+                        "AI 식단 plan=%s week=%d 결과=%s 이유=%s 모델=%s %sms",
+                        plan.id,
+                        w,
+                        r.plan.generator,
+                        r.fallback_reason or "ok",
+                        r.call.model if r.call else "-",
+                        r.call.latency_ms if r.call else "-",
+                    )
                 else:
                     week = plan_days(
                         allowed,
