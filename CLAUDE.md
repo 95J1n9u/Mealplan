@@ -59,7 +59,8 @@ app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
-  lib/core/ui/mascot.dart  # 든든이(파란 밥그릇+주황 머리띠) 그림. 앱 아이콘도 여기서 만듦 (test/render_icon_test.dart)
+  lib/core/ui/mascot.dart  # 든든이(파란 밥그릇+주황 머리띠) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌
+  tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦
   assets/tossface/  # 토스페이스 PNG. 출처 표기 "Tossface ⓒ Viva Republica"는 설정 > 만든 곳
 .claude/skills/toss-design/  # 화면 디자인 규칙(토스식). 화면을 만들거나 고칠 때 따라요
 data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/,
