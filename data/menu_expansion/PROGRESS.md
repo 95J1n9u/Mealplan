@@ -46,12 +46,12 @@ foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealp
 | 묶음 | 파일 | 메뉴 수 | 상태 |
 | --- | --- | --- | --- |
 | 1 | `batches/01_staple_soup.txt` | 54 (밥·죽 14, 국·찌개 39, 떡만둣국 1) | reviewed (`review/dishes_ex_01.csv`) |
+| 2 | `batches/02_main.txt` | 60 (주반찬) | reviewed (`review/dishes_ex_02.csv`) |
 
-reviewed 합계: 454 → 508
+reviewed 합계: 454 → 508 → 568
 
 ## 다음 할 일
 
-1. 묶음 2: 주반찬(main) — 제육볶음, 불고기, 닭갈비, 닭볶음탕, 생선구이·조림, 두부조림 등 research.csv의 main 중 new
 2. 묶음 3: 곁반찬(side) — 나물, 볶음, 조림, 김치류, 전
 3. 묶음 4: 한 그릇 요리(one_dish) — 덮밥, 국밥, 면, 김밥, 샐러드·포케·샌드위치
 4. 묶음 5: 간식(snack) + 아침 메뉴
