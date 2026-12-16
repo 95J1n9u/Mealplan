@@ -9,6 +9,7 @@
 테스트에서는 같은 `complete()`를 가진 FakeLLM으로 바꿔 끼워요.
 """
 
+import logging
 import time
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
@@ -17,6 +18,8 @@ import anthropic
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
+
+log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -106,6 +109,14 @@ class AnthropicLLM:
             result.status = NO_CREDENTIALS
         except anthropic.APIStatusError as e:
             result.status = f"http_{e.status_code}"
+            # API가 돌려준 오류 종류와 설명만 남겨요(요청 원문·개인정보는 넣지 않아요).
+            err = e.body.get("error", {}) if isinstance(e.body, dict) else {}
+            log.warning(
+                "Claude API 오류 %s %s: %s",
+                e.status_code,
+                err.get("type", "-"),
+                str(err.get("message", e.message))[:300],
+            )
         except anthropic.APIConnectionError:
             result.status = CONNECTION_ERROR
         except (ValidationError, ValueError):
