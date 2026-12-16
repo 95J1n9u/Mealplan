@@ -57,11 +57,13 @@ reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870
 
 ## 다음 할 일
 
-5. 낯선 reviewed 메뉴 숨김 후보 목록 (`hidden_candidates.csv`) → 사용자 확인
+5. 숨김 후보 목록 `hidden_candidates.csv` 만듦 (hide 196, keep 5) → 사용자 확인 뒤 status=hidden으로 반영. 숨기면 익숙한 reviewed가 약 674개라 900을 채우려면 익숙한 메뉴 약 230개를 더 써야 해요
 6. `catalog_seed sync`가 상태·태그·재료 변경도 반영하게 (운영 DB용)
 7. `eval_engine`으로 용도별 평가, 역할별 개수 확인 → 2차
 
 ## 사용자 확인이 필요한 것
+
+- `hidden_candidates.csv`: 숨길 메뉴 196개(자동 판정 109, Claude 판단 80, 같은 이름 중복 12 중 일부). suggest 열이 hide면 숨기고 keep이면 남기자는 의견이에요. 아직 DB에는 반영 안 했어요.
 
 - 견과류 간식은 1인분 30g으로 잡았어요(검수 기준 최소 30g). 한 줌 25g보다 조금 많아요.
 - CSV 두 개(`own_dishes.csv`, `own_dish_ingredients.csv`)의 줄 끝을 `\n` 하나로 맞췄어요(이전엔 `\r\n`이 섞임). 그래서 diff가 커 보여요.

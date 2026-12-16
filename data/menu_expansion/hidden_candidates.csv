@@ -1,0 +1,202 @@
+dish_id,name_ko,slot_role,source,reason,suggest
+1355,두부김치,side,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1723,두부조림,side,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1638,떡꼬치,side,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+742,배깍두기,side,mfds,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1463,오징어숙회,side,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1297,김치찌개,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1570,대구탕,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1296,동태찌개,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1436,어묵국,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1445,육개장,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1294,청국장찌개,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+1480,홍합탕,soup,mafra,같은 이름 중복(직접 작성 메뉴가 있음),hide
+251,감닭떡갈비,main,mfds,낯선 메뉴(Claude 판단),hide
+439,삼계치킨롤,main,mfds,낯선 메뉴(Claude 판단),hide
+74,새우와스테이크,main,mfds,낯선 메뉴(Claude 판단),hide
+132,생선카레튀김,main,mfds,낯선 메뉴(Claude 판단),hide
+96,아몬드치킨볼,main,mfds,낯선 메뉴(Claude 판단),hide
+737,오징어말이 케첩조림,main,mfds,낯선 메뉴(Claude 판단),hide
+207,토마토두루치기,main,mfds,낯선 메뉴(Claude 판단),hide
+206,토마토오리볶음,main,mfds,낯선 메뉴(Claude 판단),hide
+267,토마토콩조림,main,mfds,낯선 메뉴(Claude 판단),hide
+966,함박스테이크 볼 밥,main,mfds,낯선 메뉴(Claude 판단),hide
+150,호박잎삼계,main,mfds,낯선 메뉴(Claude 판단),hide
+885,니고랭,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+527,두부곤약파스타,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+66,라이스버거떡갈비,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+909,밥 샌드위치,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+976,서리태 잣국수,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+640,참나물페스토 파스타,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+164,참치비빔밥롤,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+305,토마토샐러드라면,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+53,토마토스프파스타,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+1469,해물밥전,one_dish,mafra,낯선 메뉴(Claude 판단),hide
+294,호박 고구마 스프,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+393,홍합 쌀옹심이국,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+103,황태포당면국수,one_dish,mfds,낯선 메뉴(Claude 판단),hide
+314,계란숙샐러드,side,mfds,낯선 메뉴(Claude 판단),hide
+307,김말이두부스테이크,side,mfds,낯선 메뉴(Claude 판단),hide
+448,깻잎단호박튀김,side,mfds,낯선 메뉴(Claude 판단),hide
+1554,냉고기쌈,side,mafra,낯선 메뉴(Claude 판단),hide
+122,논우렁순무섞박지,side,mfds,낯선 메뉴(Claude 판단),hide
+1105,단호박떡볶이,side,mfds,낯선 메뉴(Claude 판단),hide
+107,라면월남쌈튀김,side,mfds,낯선 메뉴(Claude 판단),hide
+732,마 두부 오징어전,side,mfds,낯선 메뉴(Claude 판단),hide
+540,마감자전,side,mfds,낯선 메뉴(Claude 판단),hide
+549,무대하무침,side,mfds,낯선 메뉴(Claude 판단),hide
+572,무오색쌈,side,mfds,낯선 메뉴(Claude 판단),hide
+990,묵은지비프롤,side,mfds,낯선 메뉴(Claude 판단),hide
+1448,양상추튀김,side,mafra,낯선 메뉴(Claude 판단),hide
+798,찰 어묵찜,side,mfds,낯선 메뉴(Claude 판단),hide
+398,토마토김치,side,mfds,낯선 메뉴(Claude 판단),hide
+1755,토마토미니새송이볶음,side,mafra,낯선 메뉴(Claude 판단),hide
+933,토마토소박이,side,mfds,낯선 메뉴(Claude 판단),hide
+92,해물애호박 전병말이,side,mfds,낯선 메뉴(Claude 판단),hide
+922,해초탕수,side,mfds,낯선 메뉴(Claude 판단),hide
+389,고구마라떼,snack,mfds,낯선 메뉴(Claude 판단),hide
+875,고구마란,snack,mfds,낯선 메뉴(Claude 판단),hide
+876,과일 파이,snack,mfds,낯선 메뉴(Claude 판단),hide
+817,김치떡,snack,mfds,낯선 메뉴(Claude 판단),hide
+1062,단호박두부팬케이크,snack,mfds,낯선 메뉴(Claude 판단),hide
+543,단호박푸딩,snack,mfds,낯선 메뉴(Claude 판단),hide
+1015,도라지 검은깨 튀김,snack,mfds,낯선 메뉴(Claude 판단),hide
+947,딸기연두부쉐이크,snack,mfds,낯선 메뉴(Claude 판단),hide
+1031,땅콩호박 타르트,snack,mfds,낯선 메뉴(Claude 판단),hide
+813,멸치 누룽지과자,snack,mfds,낯선 메뉴(Claude 판단),hide
+887,미니 그라탕,snack,mfds,낯선 메뉴(Claude 판단),hide
+1139,바나나 쑥두부푸딩,snack,mfds,낯선 메뉴(Claude 판단),hide
+1086,상큼하자두,snack,mfds,낯선 메뉴(Claude 판단),hide
+246,세 가지곡물콩라미수,snack,mfds,낯선 메뉴(Claude 판단),hide
+1085,쌀콩죽 요거트,snack,mfds,낯선 메뉴(Claude 판단),hide
+1061,완두콩 롤,snack,mfds,낯선 메뉴(Claude 판단),hide
+1451,우유두부,snack,mafra,낯선 메뉴(Claude 판단),hide
+1082,자두 라떼,snack,mfds,낯선 메뉴(Claude 판단),hide
+1075,자색고구마찹쌀푸딩,snack,mfds,낯선 메뉴(Claude 판단),hide
+1056,콩가루 고구마 타르트,snack,mfds,낯선 메뉴(Claude 판단),hide
+874,호두 사과 샐러드,snack,mfds,낯선 메뉴(Claude 판단),hide
+923,호두떡볶이,snack,mfds,낯선 메뉴(Claude 판단),hide
+927,가자미쑥국,soup,mfds,낯선 메뉴(Claude 판단),hide
+290,굴림만두된장국,soup,mfds,낯선 메뉴(Claude 판단),hide
+625,낙지묵은지콩나물국,soup,mfds,낯선 메뉴(Claude 판단),hide
+284,들깨된장육개장,soup,mfds,낯선 메뉴(Claude 판단),hide
+285,삼색묵냉국,soup,mfds,낯선 메뉴(Claude 판단),hide
+280,새우단배추된장국,soup,mfds,낯선 메뉴(Claude 판단),hide
+48,쑥갓부대찌개,soup,mfds,낯선 메뉴(Claude 판단),hide
+782,완두콩 스프,soup,mfds,낯선 메뉴(Claude 판단),hide
+954,고구마 타락죽,staple,mfds,낯선 메뉴(Claude 판단),hide
+914,씨앗죽,staple,mfds,낯선 메뉴(Claude 판단),hide
+498,애호박장떡말이밥,staple,mfds,낯선 메뉴(Claude 판단),hide
+230,주꾸미보리죽,staple,mfds,낯선 메뉴(Claude 판단),hide
+924,죽순콩나물밥,staple,mfds,낯선 메뉴(Claude 판단),hide
+1675,채소치즈죽,staple,mafra,낯선 메뉴(Claude 판단),hide
+786,향향 볶음밥,staple,mfds,낯선 메뉴(Claude 판단),hide
+1118,계란만두&토마토소스,main,mfds,낯선 메뉴(자동 판정),hide
+475,과일갈비찜,main,mfds,낯선 메뉴(자동 판정),hide
+756,과일삼겹살조림&파채무침,main,mfds,낯선 메뉴(자동 판정),hide
+718,과일퓨레수제함박스테이크,main,mfds,낯선 메뉴(자동 판정),hide
+253,다마고도후,main,mfds,낯선 메뉴(자동 판정),hide
+501,딸기소스닭가슴살채소무침,main,mfds,낯선 메뉴(자동 판정),hide
+825,미나리버섯고기말이&산채소스,main,mfds,낯선 메뉴(자동 판정),hide
+991,바나나를 감싼 일본식 달걀말이,main,mfds,낯선 메뉴(자동 판정),hide
+485,발사믹소스를 곁들인 오리스테이크,main,mfds,낯선 메뉴(자동 판정),hide
+489,버섯과 두부 비프웰링턴,main,mfds,낯선 메뉴(자동 판정),hide
+446,별미병어조림,main,mfds,낯선 메뉴(자동 판정),hide
+547,사과소스폭찹,main,mfds,낯선 메뉴(자동 판정),hide
+668,생선까스&타르타르소스,main,mfds,낯선 메뉴(자동 판정) — 흔한 메뉴라 남기자는 의견,keep
+445,수박즙돼지목심구이,main,mfds,낯선 메뉴(자동 판정),hide
+444,수삼매운닭찜,main,mfds,낯선 메뉴(자동 판정),hide
+187,스테이크카나페,main,mfds,낯선 메뉴(자동 판정),hide
+264,아귀나가사키조림,main,mfds,낯선 메뉴(자동 판정),hide
+929,오리고기곰피쌈,main,mfds,낯선 메뉴(자동 판정),hide
+738,오징어보쌈과 저나트륨 된장소스,main,mfds,낯선 메뉴(자동 판정),hide
+391,오징어채소말이와 치킨양념소스,main,mfds,낯선 메뉴(자동 판정),hide
+25,유자 대구조림,main,mfds,낯선 메뉴(자동 판정),hide
+77,유자삼치구이,main,mfds,낯선 메뉴(자동 판정),hide
+90,크림소스치킨롤,main,mfds,낯선 메뉴(자동 판정),hide
+266,타콤소스닭조림,main,mfds,낯선 메뉴(자동 판정),hide
+476,토마토소스닭갈비,main,mfds,낯선 메뉴(자동 판정),hide
+986,파인애플떡갈비,main,mfds,낯선 메뉴(자동 판정),hide
+170,함초떡갈비,main,mfds,낯선 메뉴(자동 판정),hide
+1697,녹차콩국수,one_dish,mafra,낯선 메뉴(자동 판정),hide
+168,닭가슴살청포묵비빔밥,one_dish,mfds,낯선 메뉴(자동 판정),hide
+850,두유 크림 현미리소토,one_dish,mfds,낯선 메뉴(자동 판정),hide
+972,라비올리 크림소스,one_dish,mfds,낯선 메뉴(자동 판정),hide
+106,로제소스라면,one_dish,mfds,낯선 메뉴(자동 판정),hide
+839,알록달록 시금치 당근 수제비,one_dish,mfds,낯선 메뉴(자동 판정),hide
+30,우렁된장소스 배추롤,one_dish,mfds,낯선 메뉴(자동 판정),hide
+987,건강가지말이+참깨마요소스,side,mfds,낯선 메뉴(자동 판정),hide
+1115,고사리파전&단감전,side,mfds,낯선 메뉴(자동 판정),hide
+477,골뱅이과일무침,side,mfds,낯선 메뉴(자동 판정),hide
+1022,과일 김치,side,mfds,낯선 메뉴(자동 판정),hide
+788,과일 요구르트 샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+449,냉머위들깨나물,side,mfds,낯선 메뉴(자동 판정),hide
+151,노른자크림 육회샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+369,녹차와 대추밀전병,side,mfds,낯선 메뉴(자동 판정),hide
+778,단감피클,side,mfds,낯선 메뉴(자동 판정),hide
+719,달콤과일깍두기,side,mfds,낯선 메뉴(자동 판정),hide
+350,닭가슴살샌드스테이크,side,mfds,낯선 메뉴(자동 판정),hide
+1380,닭고기수삼샐러드,side,mafra,낯선 메뉴(자동 판정),hide
+410,더덕비트물김치,side,mfds,낯선 메뉴(자동 판정),hide
+372,도라지 유자청생채,side,mfds,낯선 메뉴(자동 판정),hide
+753,돈불고기 파인애플볶음,side,mfds,낯선 메뉴(자동 판정),hide
+764,돼지고기 토마토 두부볶음,side,mfds,낯선 메뉴(자동 판정),hide
+478,두유 마 떡갈비,side,mfds,낯선 메뉴(자동 판정),hide
+278,땅콩소스 버섯가지나물,side,mfds,낯선 메뉴(자동 판정),hide
+431,룰룰랄라,side,mfds,낯선 메뉴(자동 판정),hide
+432,매실소스를 곁들인 돼지고기만두,side,mfds,낯선 메뉴(자동 판정),hide
+497,미숫가루 부추전,side,mfds,낯선 메뉴(자동 판정),hide
+28,민들레 샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+865,발사믹과 로즈마리로 향을 낸 오븐구이 야채,side,mfds,낯선 메뉴(자동 판정),hide
+379,봄날의 연못,side,mfds,낯선 메뉴(자동 판정),hide
+318,불고기 소스를 곁들인 두부구이,side,mfds,낯선 메뉴(자동 판정),hide
+1024,비트 배추피클,side,mfds,낯선 메뉴(자동 판정),hide
+216,비트양파김치,side,mfds,낯선 메뉴(자동 판정),hide
+1097,"삼치튀김, 타르타르소스",side,mfds,낯선 메뉴(자동 판정) — 흔한 메뉴라 남기자는 의견,keep
+701,성주참외동치미,side,mfds,낯선 메뉴(자동 판정),hide
+427,속채운대저토마토백김치,side,mfds,낯선 메뉴(자동 판정),hide
+10,스트로베리 샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+921,시금치비트무침,side,mfds,낯선 메뉴(자동 판정),hide
+502,쑥호두달걀말이,side,mfds,낯선 메뉴(자동 판정),hide
+793,야채 과일 돌구이,side,mfds,낯선 메뉴(자동 판정),hide
+553,연근배추홍시샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+796,영양 달걀찜,side,mfds,낯선 메뉴(자동 판정) — 흔한 메뉴라 남기자는 의견,keep
+994,유자 치킨 꿔바로우,side,mfds,낯선 메뉴(자동 판정),hide
+279,유자향의 곤약 냉채,side,mfds,낯선 메뉴(자동 판정),hide
+385,잣소스새송이볶음,side,mfds,낯선 메뉴(자동 판정),hide
+401,저염 동치미,side,mfds,낯선 메뉴(자동 판정) — 흔한 메뉴라 남기자는 의견,keep
+406,주꾸미보양샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+144,참깨흑임 자연두부샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+120,참외깍두기,side,mfds,낯선 메뉴(자동 판정),hide
+9,치커리샐러드와 올리브 마늘 소스,side,mfds,낯선 메뉴(자동 판정),hide
+1073,카레소스를 얹은 두부 스테이크,side,mfds,낯선 메뉴(자동 판정),hide
+259,케일 오미자 샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+388,콜라비물김치,side,mfds,낯선 메뉴(자동 판정),hide
+89,콜라비오미자 물김치,side,mfds,낯선 메뉴(자동 판정),hide
+516,크림치즈떡볶이,side,mfds,낯선 메뉴(자동 판정),hide
+855,토마토소스 달걀볶음,side,mfds,낯선 메뉴(자동 판정) — 흔한 메뉴라 남기자는 의견,keep
+344,토마토제철나물 샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+248,토마토주스를곁들인컵토마토,side,mfds,낯선 메뉴(자동 판정),hide
+893,포항초사과샐러드,side,mfds,낯선 메뉴(자동 판정),hide
+843,퓨전떡갈비,side,mfds,낯선 메뉴(자동 판정),hide
+310,한입꼬치구이,side,mfds,낯선 메뉴(자동 판정),hide
+313,녹차귀리라떼,snack,mfds,낯선 메뉴(자동 판정),hide
+1059,단구마 무스 샌드 케이크,snack,mfds,낯선 메뉴(자동 판정),hide
+1087,비트두유,snack,mfds,낯선 메뉴(자동 판정),hide
+1080,사과비트에이드,snack,mfds,낯선 메뉴(자동 판정),hide
+836,서양식 씨리얼(뮤즐리),snack,mfds,낯선 메뉴(자동 판정),hide
+877,수삼당근정과,snack,mfds,낯선 메뉴(자동 판정),hide
+1083,와인배숙,snack,mfds,낯선 메뉴(자동 판정),hide
+918,커리향이 들어간 치킨샐러드 샌드위치,snack,mfds,낯선 메뉴(자동 판정),hide
+269,견과류들깨해장탕,soup,mfds,낯선 메뉴(자동 판정),hide
+5,사과 새우 북엇국,soup,mfds,낯선 메뉴(자동 판정),hide
+941,새우살을 채운 두부 스프(미네스트로네),soup,mfds,낯선 메뉴(자동 판정),hide
+6,저염 된장으로 맛을 낸 황태해장국,soup,mfds,낯선 메뉴(자동 판정),hide
+289,토마토요구르트된장국,soup,mfds,낯선 메뉴(자동 판정),hide
+952,효종갱(曉鍾羹),soup,mfds,낯선 메뉴(자동 판정),hide
+787,흑임자 두부국,soup,mfds,낯선 메뉴(자동 판정),hide
+86,오이냉국을 곁들인 오색쌈밥,staple,mfds,낯선 메뉴(자동 판정),hide
+568,웰빙카레죽,staple,mfds,낯선 메뉴(자동 판정),hide
+453,전복영양밥과 부추양념장,staple,mfds,낯선 메뉴(자동 판정),hide
+963,청국장지짐 케일쌈밥,staple,mfds,낯선 메뉴(자동 판정),hide
+211,함초타락죽,staple,mfds,낯선 메뉴(자동 판정),hide
