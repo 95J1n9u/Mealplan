@@ -42,3 +42,23 @@ own-pb-09,닭가슴살 고구마 도시락,korean,one_dish,20,닭가슴살|고�
 own-rc-01,흰쌀밥,korean,staple,1,밥|기본밥,초안(Claude): 기본 밥 한 공기 210g
 own-rc-02,현미밥,korean,staple,1,밥|기본밥,초안(Claude): 기본 밥 한 공기 210g
 own-rc-03,보리밥,korean,staple,1,밥|기본밥,초안(Claude): 쌀밥 140g + 보리밥 70g (쌀 2 : 보리 1)
+own-sp-01,삶은 닭가슴살,korean,main,15,닭가슴살|고단백|protein_boost,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 닭가슴살 한 덩이 130g
+own-sp-02,돼지 안심 구이,korean,main,15,돼지고기|고단백,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 안심 130g
+own-sp-03,연어 구이,korean,main,15,연어|고단백,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 연어 120g (조리한 수입 연어 평균값)
+own-sp-04,달걀프라이,korean,side,5,달걀,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 달걀 2개
+own-sp-05,삶은 메추리알,korean,snack,15,달걀|고단백|protein_boost,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 메추리알 8개쯤 80g
+own-sp-06,참치캔,korean,snack,1,참치|고단백|protein_boost,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 기름 뺀 참치 한 캔 100g
+own-sp-07,찐 고구마,korean,snack,30,고구마,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 중간 크기 1개 150g
+own-sp-08,찐 감자,korean,snack,25,감자,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 중간 크기 1개 150g
+own-sp-09,찐 단호박,korean,snack,15,단호박,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 150g
+own-sp-10,바나나,korean,snack,1,과일,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 1개 120g
+own-sp-11,방울토마토,korean,snack,1,과일|채소,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 한 줌 150g
+own-sp-12,오트밀,western,one_dish,5,오트밀|아침추천|익숙한메뉴,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 오트밀 40g + 우유 200g + 바나나 반 개
+own-sp-13,그릭요거트,western,snack,1,요거트,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 플레인 150g
+own-sp-14,우유 한 잔,korean,snack,1,우유|음료,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 200ml
+own-sp-15,두유 한 잔,korean,snack,1,두유|음료,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 한 팩 190ml
+own-sp-16,구운 아몬드,korean,snack,1,견과,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 한 줌 30g
+own-sp-17,귀리밥,korean,staple,1,밥|기본밥,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 한 공기 210g: 쌀밥 150g + 귀리밥 60g (식약처 귀리밥만으로는 한 공기 450kcal가 넘어 섞어 계산)
+own-sp-18,데친 브로콜리,korean,side,5,채소,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 80g
+own-sp-19,양배추찜,korean,side,10,채소,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 100g (쌈장은 따로)
+own-sp-20,양상추 토마토 샐러드,korean,side,5,채소|샐러드,초안(Claude): 운동 식단에 흔한 간단한 메뉴. 양상추 60g + 방울토마토 50g + 올리브유
