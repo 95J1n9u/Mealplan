@@ -260,6 +260,17 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         r.call.model if r.call else "-",
                         r.call.latency_ms if r.call else "-",
                     )
+                    if r.validation is not None and r.validation.issues:
+                        # 검사에 걸린 이유별 개수만 남겨요 (메뉴 이름·개인 값 없음)
+                        reasons = Counter(i.reason for i in r.validation.issues)
+                        log.warning(
+                            "AI 식단 검사 plan=%s week=%d 걸린 끼니 %d/%d 이유=%s",
+                            plan.id,
+                            w,
+                            len(r.validation.failed),
+                            r.validation.total,
+                            dict(reasons.most_common()),
+                        )
                 else:
                     week = plan_days(
                         allowed,
