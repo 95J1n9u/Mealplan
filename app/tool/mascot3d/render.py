@@ -272,12 +272,12 @@ def build():
         "bowl": material("bowl", "#1F6FF2", rough=0.7, sss=0.12, sheen=0.15),
         "bowl_in": material("bowl_in", "#1554C4", rough=0.8),
         "rim": material("rim", "#7AAEF8", rough=0.7, sheen=0.15),
-        "rice": material("rice", "#C9D2DF", rough=0.85, sss=0.3, sheen=0.1),
+        "rice": material("rice", "#D3DAE4", rough=0.8, sss=0.3, sheen=0.1),
         "spam": spam_material(),
         "foot": material("foot", "#1A5FD6", rough=0.75, sheen=0.1),
         "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
         "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
-        "grain": material("grain", "#E4E9F0", rough=0.75, sss=0.3, sheen=0.1),
+        "grain": material("grain", "#F0F3F7", rough=0.42, sss=0.55, sheen=0.1),
         "star": material("star", "#FFD15C", rough=0.7, sheen=0.4, emit=0.3),
         "drop": material("drop", "#BCD9FF", rough=0.45, sss=0.4),
     }
@@ -396,30 +396,7 @@ def build():
     shade_smooth(stripe)
     stripe.data.materials.append(M["rim"])
 
-    # 통통한 밥알: 밥 표면에 큼직한 쌀알을 반쯤 묻어요 (장난감처럼 단순하게)
-    golden = math.pi * (3 - math.sqrt(5))
-    count = 240
-    for i in range(count):
-        zc = 1 - 1.15 * (i + 0.5) / count  # 위쪽 반구와 조금 아래까지
-        rr = math.sqrt(1 - zc * zc)
-        a = golden * i + math.sin(i * 12.9898) * 0.35  # 살짝 흩뜨려요
-        d = Vector((rr * math.cos(a), rr * math.sin(a), zc * 1.1)).normalized()
-        origin = Vector((0, 0, 0.3))
-        hit = tree.ray_cast(origin, d)
-        if not hit[0] or hit[0].z < CUT * SQ + 0.06:
-            continue
-        g = ellipsoid(
-            "grain",
-            hit[0] - hit[1] * 0.02,
-            (0.13 + 0.02 * math.sin(i * 7.1), 0.068, 0.06),
-            M["grain"],
-            base,
-            seg=24,
-        )
-        g.rotation_mode = "QUATERNION"
-        twist = Vector((0, 0, 1)).rotation_difference(hit[1])
-        spin = Euler((0, 0, (i * 2.399 + math.sin(i * 3.7)) % math.pi)).to_quaternion()
-        g.rotation_quaternion = twist @ spin
+    rice_grains(base, M, tree)
 
     spam(base, M, tree)
 
@@ -428,6 +405,77 @@ def build():
         build_mood(mood, coll, M)
 
     return scene, moods
+
+
+def grain_template():
+    """쌀알 하나: 통통한 타원에 한쪽 끝이 살짝 좁고, 길이 방향으로 조금 휘어요."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1.0)
+    for v in bm.verts:
+        x = v.co.x
+        taper = 1 - 0.18 * max(0.0, x)  # +x 끝(씨눈 쪽)이 좁아요
+        v.co.y *= taper
+        v.co.z *= taper
+        v.co.z += 0.18 * (1 - x * x)  # 가운데가 살짝 솟게 휘어요
+        v.co.x *= 0.045
+        v.co.y *= 0.024
+        v.co.z *= 0.02
+    return bm
+
+
+def rice_grains(coll, M, tree, count=5200):
+    """밥 표면을 쌀알로 촘촘히 덮어요. 두 겹으로 쌓아서 밥 더미처럼 도톰하게.
+
+    쌀알마다 물체를 만들면 느려서, 한 메시에 모두 모아 넣어요. 같은 그림이 나오게 정해진 난수만 써요.
+    """
+    from mathutils import Matrix, Quaternion
+
+    def h(i, k):
+        v = math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+        return v - math.floor(v)
+
+    tbm = grain_template()
+    tpl_me = bpy.data.meshes.new("grain_tpl")
+    tbm.to_mesh(tpl_me)
+    tbm.free()
+    out = bmesh.new()
+    golden = math.pi * (3 - math.sqrt(5))
+    origin = Vector((0, 0, 0.15))
+    placed = 0
+    for i in range(count):
+        zc = 1 - 1.2 * (i + 0.5) / count
+        if zc < -0.2:
+            break
+        rr = math.sqrt(max(0.0, 1 - zc * zc))
+        a = golden * i + (h(i, 1) - 0.5) * 0.4
+        d = Vector((rr * math.cos(a), rr * math.sin(a), zc * 1.2)).normalized()
+        hit = tree.ray_cast(origin, d)
+        if not hit[0] or hit[0].z < CUT * SQ + 0.04:
+            continue
+        layer = 1 if h(i, 2) > 0.55 else 0  # 일부는 한 겹 위에 얹어요
+        n = hit[1]
+        loc = hit[0] + n * (-0.008 + layer * 0.022)
+        align = Vector((0, 0, 1)).rotation_difference(n)
+        spin = Quaternion((0, 0, 1), h(i, 3) * math.tau)
+        tilt = Quaternion((1, 0, 0), (h(i, 4) - 0.5) * 0.7)
+        scale = 0.85 + h(i, 5) * 0.35
+        mat = Matrix.Translation(loc) @ (align @ spin @ tilt).to_matrix().to_4x4()
+        mat = mat @ Matrix.Scale(scale, 4)
+        start = len(out.verts)
+        out.from_mesh(tpl_me)  # 기존 내용 뒤에 쌀알 하나를 덧붙여요
+        out.verts.ensure_lookup_table()
+        bmesh.ops.transform(out, matrix=mat, verts=out.verts[start:])
+        placed += 1
+    me = bpy.data.meshes.new("grains")
+    out.to_mesh(me)
+    out.free()
+    bpy.data.meshes.remove(tpl_me)
+    o = bpy.data.objects.new("grains", me)
+    shade_smooth(o)
+    me.materials.append(M["grain"])
+    coll.objects.link(o)
+    print("밥알", placed, flush=True)
+    return o
 
 
 def spam(coll, M, tree):
