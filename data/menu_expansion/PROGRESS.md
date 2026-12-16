@@ -1,0 +1,64 @@
+# 메뉴 풀 늘리기 진행 상황
+
+다음 세션은 이 파일과 `git log`를 먼저 읽고 이어서 해요. 숫자는 로컬 DB(씨앗 파일을 넣은 DB) 기준이에요.
+
+## 목표 (2026-12-16 사용자와 합의)
+
+- 검수 끝난 익숙한 메뉴 **1,000~1,200개**. 1차는 약 900개까지 늘린 뒤 평가하고, 2차에서 모자란 역할만 채워요.
+- 역할별 목표: main 250~300, side 300~350, soup 120~150, one_dish 120~150, staple 50~60, snack 80~100.
+- 용도(다이어트·유지·근력·벌크업)에 따라 메뉴 스타일을 우선 고를 수 있게 용도 태그를 붙여요.
+  영양 숫자 목표는 최적화가 맞추고, 용도 태그는 "같은 숫자 안에서 어떤 스타일을 먼저 고를지"에만 써요.
+- 낯선 메뉴(요리 대회식 창작 요리)는 **지우지 않고 숨겨요**(status=hidden 또는 낯선메뉴 태그).
+  저장된 식단이 메뉴 id를 참조하고, 판단을 되돌릴 수 있어야 해서예요. 익숙한 메뉴를 먼저 채운 뒤 숨겨요.
+- 운영 DB(Render)에는 사용자가 확인한 뒤 sync로 반영해요. 세션 안에서 운영 DB를 건드리지 않아요.
+
+## 정한 기준
+
+- **조사 목록**: `research.csv` (이름, 역할, 용도, 끼니). 웹 조사(다이어트·벌크업 식단 기사, 한국갤럽 선호 음식,
+  국민건강통계 반찬 빈도)와 흔한 가정식을 바탕으로 만든 목록이에요. 레시피 글은 복사하지 않고 메뉴 이름·조합만 참고해요.
+- **draft를 고치지 않고 새로 써요**: 조사 목록과 이름이 같은 draft 64개를 봤더니 여러 인분이 섞였거나(열량 2~10배),
+  역할이 틀렸거나(불고기가 side), 재료가 빠져 있었어요. 그래서 흔한 메뉴는 1인분 기준으로 새로 써요(`own-ex-*`).
+  같은 이름의 draft는 draft로 그대로 둬요(식단에 안 쓰여요).
+- **작성 형식**: `batches/*.txt` 한 줄 형식 → `gen.py`가 `data/own_dishes.csv`, `data/own_dish_ingredients.csv`에 더해요.
+  재료 짧은 이름은 `gen.py`의 ALIASES. 1인분 g은 흔한 가정식 레시피 기준 추정(밥 1공기 210g, 국 물 250~350g 등).
+- **태그**: 모든 메뉴에 `익숙한메뉴`. research.csv에 있으면 `용도_다이어트|용도_유지|용도_근력|용도_벌크업`,
+  끼니에 아침이면 `아침추천`, 도시락이면 `도시락추천`. 잡곡밥·흑미밥·곤약밥·콩밥은 `기본밥`(매일 써도 되는 밥).
+- **검수**: `review_batch.py`로 시트를 만들고 `apply_review`로 반영. `check_dish()` 기준을 넘어야 reviewed.
+  portion은 역할별 기본값(staple 0.5~2, soup 0.5~1.5, main 0.5~2, side 0.5~1.5, one_dish 0.7~1.5, snack 0.5~2).
+- **키 이름**: `own-ex-st-NN`(staple) `-sp-`(soup) `-mn-`(main) `-sd-`(side) `-od-`(one_dish) `-sn-`(snack).
+
+## 한 묶음 끝낼 때마다 (세션이 끊겨도 잃지 않게)
+
+```bash
+python3 data/menu_expansion/gen.py data/menu_expansion/batches/NN_xxx.txt --foods <foods 이름 목록>
+cd backend
+uv run python -m scripts.import_own_dishes --apply
+PYTHONPATH=. uv run python ../data/menu_expansion/review_batch.py own-ex-xx- > ../data/review/dishes_ex_NN.csv
+uv run python -m scripts.apply_review ../data/review/dishes_ex_NN.csv --apply
+uv run python -m scripts.catalog_seed dump
+# 이 파일의 진행 표를 고치고 커밋·푸시
+```
+
+foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealplan -Atc "select name_ko from foods" > foods.txt`
+
+## 진행 표
+
+| 묶음 | 파일 | 메뉴 수 | 상태 |
+| --- | --- | --- | --- |
+| 1 | `batches/01_staple_soup.txt` | 54 (밥·죽 14, 국·찌개 39, 떡만둣국 1) | reviewed (`review/dishes_ex_01.csv`) |
+
+reviewed 합계: 454 → 508
+
+## 다음 할 일
+
+1. 묶음 2: 주반찬(main) — 제육볶음, 불고기, 닭갈비, 닭볶음탕, 생선구이·조림, 두부조림 등 research.csv의 main 중 new
+2. 묶음 3: 곁반찬(side) — 나물, 볶음, 조림, 김치류, 전
+3. 묶음 4: 한 그릇 요리(one_dish) — 덮밥, 국밥, 면, 김밥, 샐러드·포케·샌드위치
+4. 묶음 5: 간식(snack) + 아침 메뉴
+5. 낯선 reviewed 메뉴 숨김 후보 목록 (`hidden_candidates.csv`) → 사용자 확인
+6. `catalog_seed sync`가 상태·태그·재료 변경도 반영하게 (운영 DB용)
+7. `eval_engine`으로 용도별 평가, 역할별 개수 확인 → 2차
+
+## 사용자 확인이 필요한 것
+
+- (아직 없음)
