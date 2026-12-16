@@ -206,11 +206,32 @@ async def test_weekly_repeat_is_replaced_with_unused_dish():
         pick.days[d].meals[0].dish_ids = [501]
     result = await run(FakeLLM(pick))
     reasons = [i.reason for i in result.issues]
-    assert reasons.count("repeat_replaced") == 2
+    assert reasons.count("weekly_repeat_repaired") == 2
     assert "weekly_repeat" not in reasons
     assert result.plan.generator == "llm"
     count = sum(i.dish.id == 501 for d in result.plan.days for m in d.meals for i in m.items)
     assert count == 1
+
+
+def test_template_and_rice_are_repaired():
+    """밥 없는 끼니엔 기본 밥을 더하고, 주반찬 + 볶음밥은 기본 밥으로 바꾸고, 넘치는 반찬은 빼요."""
+    rice = dish(901, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    fried = dish(902, "staple", 450, 10, 70, 12)
+    pork = dish(903, "main", 300, 25, 5, 15, main_foods=("돼지고기",))
+    beef = dish(904, "main", 300, 25, 5, 15, main_foods=("소고기",))
+    sides = [dish(910 + i, "side", 60, 3, 6, 2, main_foods=(f"채소{i}",)) for i in range(4)]
+    allowed = {d.id: d for d in (rice, fried, pork, beef, *sides)}
+    slots = day_template(2)
+    meals = [
+        MealPick(slot_index=0, dish_ids=[903, 910]),  # 밥이 없음
+        MealPick(slot_index=1, dish_ids=[902, 904, 911]),  # 주반찬 + 볶음밥
+    ]
+    pick = WeekPick(days=[DayPick(date=START.isoformat(), meals=meals)])
+    v = validate_week(pick, dates=[START], slots=slots, allowed=allowed)
+    assert not v.failed
+    assert v.accepted[(0, 0)] == [rice, pork, sides[0]]
+    assert v.accepted[(0, 1)] == [rice, beef, sides[1]]
+    assert [i.reason for i in v.issues] == ["template_repaired", "rice_repaired"]
 
 
 def test_weekly_repeat_without_spare_dish_is_rejected():
@@ -264,7 +285,9 @@ def test_validator_rejects_combo_and_fried_rice_with_main():
         ]
     )
     v2 = validate_week(pick2, dates=[START], slots=slots, allowed=allowed)
-    assert [i.reason for i in v2.issues if i.reason != "missing"] == ["rice"]
+    # 볶음밥은 기본 밥으로 바꿔서 살려요
+    assert [i.reason for i in v2.issues if i.reason != "missing"] == ["rice_repaired"]
+    assert v2.accepted[(0, 0)] == [rice, tofu1, spinach]
 
 
 async def test_month_passes_previous_week_as_recent(monkeypatch):
