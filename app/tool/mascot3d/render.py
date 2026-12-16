@@ -69,6 +69,115 @@ def material(name, color, rough=0.75, coat=0.0, sss=0.0, emit=0.0, alpha=1.0, tr
     return m
 
 
+def spam_material():
+    """노릇하게 구운 햄: 윗면·모서리는 갈색으로 눋고 굽기 자국이 나고, 옆면은 분홍 단면."""
+    m = bpy.data.materials.new("spam")
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    bsdf = N["Principled BSDF"]
+
+    def node(kind, **props):
+        n = N.new(kind)
+        for k, v in props.items():
+            setattr(n, k, v)
+        return n
+
+    def sock(n, name, kind, out=False):
+        group = n.outputs if out else n.inputs
+        return next(x for x in group if x.name == name and x.type == kind)
+
+    def remap(src, a, b, lo=0.0, hi=1.0):
+        r = node("ShaderNodeMapRange", clamp=True)
+        L.new(src, r.inputs["Value"])
+        r.inputs["From Min"].default_value = a
+        r.inputs["From Max"].default_value = b
+        r.inputs["To Min"].default_value = lo
+        r.inputs["To Max"].default_value = hi
+        return r.outputs["Result"]
+
+    def mix(fac, a, b):
+        x = node("ShaderNodeMix", data_type="RGBA")
+        if isinstance(fac, float):
+            x.inputs["Factor"].default_value = fac
+        else:
+            L.new(fac, sock(x, "Factor", "VALUE"))
+        for name, v in (("A", a), ("B", b)):
+            t = sock(x, name, "RGBA")
+            if isinstance(v, tuple):
+                t.default_value = v
+            else:
+                L.new(v, t)
+        return sock(x, "Result", "RGBA", out=True)
+
+    def math_op(op, a, b):
+        x = node("ShaderNodeMath", operation=op)
+        L.new(a, x.inputs[0])
+        L.new(b, x.inputs[1])
+        return x.outputs[0]
+
+    tc = node("ShaderNodeTexCoord")
+    obj = tc.outputs["Object"]
+    pos = node("ShaderNodeSeparateXYZ")
+    L.new(obj, pos.inputs[0])
+    nrm = node("ShaderNodeSeparateXYZ")
+    L.new(tc.outputs["Normal"], nrm.inputs[0])
+
+    # 얼마나 눋었나: 윗면은 많이, 옆면은 위아래 모서리 쪽만
+    top = remap(nrm.outputs["Z"], 0.35, 0.95)
+    edge_up = remap(pos.outputs["Z"], 0.1, 1.0, 0.0, 0.8)
+    neg = node("ShaderNodeMath", operation="MULTIPLY")
+    L.new(pos.outputs["Z"], neg.inputs[0])
+    neg.inputs[1].default_value = -1
+    edge_down = remap(neg.outputs[0], 0.4, 1.0, 0.0, 0.5)
+    brown = math_op("MAXIMUM", math_op("MAXIMUM", top, edge_up), edge_down)
+
+    noise = node("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.5
+    noise.inputs["Detail"].default_value = 8
+    noise.inputs["Roughness"].default_value = 0.6
+    L.new(obj, noise.inputs["Vector"])
+    fine = node("ShaderNodeTexNoise")
+    fine.inputs["Scale"].default_value = 28
+    fine.inputs["Detail"].default_value = 4
+    L.new(obj, fine.inputs["Vector"])
+
+    pink = mix(remap(fine.outputs["Fac"], 0.3, 0.7), hex_rgb("#EC9384"), hex_rgb("#F5AE9F"))
+    seared = mix(remap(noise.outputs["Fac"], 0.38, 0.66), hex_rgb("#E4A066"), hex_rgb("#A2502A"))
+    # 윗면 군데군데 덜 익은 분홍이 비쳐요
+    blot = node("ShaderNodeTexNoise")
+    blot.inputs["Scale"].default_value = 2.2
+    blot.inputs["Detail"].default_value = 3
+    L.new(obj, blot.inputs["Vector"])
+    seared = mix(remap(blot.outputs["Fac"], 0.56, 0.7, 0.0, 0.55), seared, hex_rgb("#E99A84"))
+    color = mix(brown, pink, seared)
+
+    # 굽기 자국: 비스듬한 줄무늬를 가늘게, 윗면에만
+    wave = node("ShaderNodeTexWave", wave_type="BANDS", bands_direction="DIAGONAL")
+    wave.inputs["Scale"].default_value = 0.62
+    wave.inputs["Distortion"].default_value = 0.25
+    wave.inputs["Detail"].default_value = 3
+    L.new(obj, wave.inputs["Vector"])
+    stripe = math_op("MULTIPLY", remap(wave.outputs["Fac"], 0.84, 0.97, 0.0, 0.85), top)
+    color = mix(stripe, color, hex_rgb("#4E2210"))
+    L.new(color, bsdf.inputs["Base Color"])
+
+    # 눋은 곳은 기름기로 살짝 반들반들
+    L.new(remap(brown, 0.0, 1.0, 0.62, 0.38), bsdf.inputs["Roughness"])
+    bsdf.inputs["Subsurface Weight"].default_value = 0.15
+    bsdf.inputs["Subsurface Radius"].default_value = (0.4, 0.15, 0.1)
+    bsdf.inputs["Subsurface Scale"].default_value = 0.05
+
+    # 바삭한 결과 굽기 자국 홈
+    height = math_op("SUBTRACT", fine.outputs["Fac"], math_op("MULTIPLY", stripe, stripe))
+    bump = node("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.35
+    bump.inputs["Distance"].default_value = 0.02
+    L.new(height, bump.inputs["Height"])
+    L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
 # ---------------------------------------------------------------- 도형 도우미
 
 
@@ -164,8 +273,7 @@ def build():
         "bowl_in": material("bowl_in", "#1554C4", rough=0.8),
         "rim": material("rim", "#7AAEF8", rough=0.7, sheen=0.15),
         "rice": material("rice", "#C9D2DF", rough=0.85, sss=0.3, sheen=0.1),
-        "spam": material("spam", "#F09A8A", rough=0.6, sss=0.25, sheen=0.1),
-        "sear": material("sear", "#B95A40", rough=0.7),
+        "spam": spam_material(),
         "foot": material("foot", "#1A5FD6", rough=0.75, sheen=0.1),
         "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
         "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
@@ -337,16 +445,6 @@ def spam(coll, M, tree):
     b.segments = 6
     b.affect = "EDGES"
     shade_smooth(o)
-    # 윗면 굽기 자국 세 줄 (햄 기준 좌표)
-    for k in (-0.5, 0.0, 0.5):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.1, depth=1.3)
-        g = link(bpy.context.active_object, coll)
-        g.parent = o
-        g.location = (k, 0, 1.0)
-        g.rotation_euler = (math.pi / 2, 0, 0.6)
-        g.scale = (0.45, 0.65, 0.95)
-        shade_smooth(g)
-        g.data.materials.append(M["sear"])
 
 
 def eye(coll, M, x, z, w=0.075, h=0.125):
