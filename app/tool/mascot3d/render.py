@@ -69,6 +69,89 @@ def material(name, color, rough=0.75, coat=0.0, sss=0.0, emit=0.0, alpha=1.0, tr
     return m
 
 
+def ceramic_material(name, color, glaze=True, speckle=1.0):
+    """유약 바른 도자기: 색이 살짝 얼룩지고, 작은 점(철분 반점)과 미세한 굴곡이 있어요.
+
+    glaze=False면 유약 없는 굽 바닥처럼 거칠고 광이 없어요.
+    """
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    bsdf = N["Principled BSDF"]
+    # 부품(그릇·팔·굽)마다 크기가 달라도 무늬 크기가 같게 월드 좌표를 써요
+    geo = N.new("ShaderNodeNewGeometry")
+    obj = geo.outputs["Position"]
+
+    def ramp(src, a, b, ca, cb):
+        r = N.new("ShaderNodeValToRGB")
+        r.color_ramp.elements[0].position = a
+        r.color_ramp.elements[0].color = ca
+        r.color_ramp.elements[1].position = b
+        r.color_ramp.elements[1].color = cb
+        L.new(src, r.inputs["Fac"])
+        return r.outputs["Color"]
+
+    base = hex_rgb(color)
+    darker = tuple(c * 0.86 for c in base[:3]) + (1,)
+    lighter = tuple(min(1, c * 1.1 + 0.01) for c in base[:3]) + (1,)
+
+    # 유약이 고르지 않게 흐른 듯한 큰 얼룩
+    cloud = N.new("ShaderNodeTexNoise")
+    cloud.inputs["Scale"].default_value = 1.6
+    cloud.inputs["Detail"].default_value = 6
+    L.new(obj, cloud.inputs["Vector"])
+    col = ramp(cloud.outputs["Fac"], 0.25, 0.75, darker, lighter)
+
+    # 작은 반점
+    vor = N.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = 90
+    vor.inputs["Randomness"].default_value = 1
+    L.new(obj, vor.inputs["Vector"])
+    dot = ramp(vor.outputs["Distance"], 0.0, 0.08, (1, 1, 1, 1), (0, 0, 0, 1))
+    sel = N.new("ShaderNodeTexWhiteNoise")  # 반점은 일부 칸에만
+    L.new(vor.outputs["Position"], sel.inputs["Vector"])
+    pick = N.new("ShaderNodeMath")
+    pick.operation = "GREATER_THAN"
+    L.new(sel.outputs["Value"], pick.inputs[0])
+    pick.inputs[1].default_value = 0.8
+    mask = N.new("ShaderNodeMath")
+    mask.operation = "MULTIPLY"
+    L.new(dot, mask.inputs[0])
+    L.new(pick.outputs[0], mask.inputs[1])
+    amt = N.new("ShaderNodeMath")
+    amt.operation = "MULTIPLY"
+    L.new(mask.outputs[0], amt.inputs[0])
+    amt.inputs[1].default_value = 0.45 * speckle
+    mix = N.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    L.new(amt.outputs[0], mix.inputs["Factor"])
+    a_in = next(x for x in mix.inputs if x.name == "A" and x.type == "RGBA")
+    b_in = next(x for x in mix.inputs if x.name == "B" and x.type == "RGBA")
+    L.new(col, a_in)
+    b_in.default_value = hex_rgb("#0E2E6E")
+    out = next(x for x in mix.outputs if x.name == "Result" and x.type == "RGBA")
+    L.new(out, bsdf.inputs["Base Color"])
+
+    # 표면의 미세한 굴곡
+    fine = N.new("ShaderNodeTexNoise")
+    fine.inputs["Scale"].default_value = 45
+    fine.inputs["Detail"].default_value = 4
+    L.new(obj, fine.inputs["Vector"])
+    bump = N.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.05 if glaze else 0.3
+    bump.inputs["Distance"].default_value = 0.01
+    L.new(fine.outputs["Fac"], bump.inputs["Height"])
+    L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    bsdf.inputs["Roughness"].default_value = 0.45 if glaze else 0.85
+    if glaze:
+        # 유약 층: 은은하게 반들반들 (너무 번쩍이지 않게)
+        bsdf.inputs["Coat Weight"].default_value = 0.55
+        bsdf.inputs["Coat Roughness"].default_value = 0.12
+    return m
+
+
 def spam_material():
     """노릇하게 구운 햄: 윗면·모서리는 갈색으로 눋고 굽기 자국이 나고, 옆면은 분홍 단면."""
     m = bpy.data.materials.new("spam")
@@ -269,12 +352,13 @@ def build():
 
     # 토스 파랑 한 가지 계열 + 머리띠만 주황. 광택 없는 말랑한 점토 재질
     M = {
-        "bowl": material("bowl", "#1F6FF2", rough=0.7, sss=0.12, sheen=0.15),
-        "bowl_in": material("bowl_in", "#1554C4", rough=0.8),
-        "rim": material("rim", "#7AAEF8", rough=0.7, sheen=0.15),
+        # 그릇은 유약 바른 도자기: 밥알·햄처럼 실제 질감이 있어야 서로 어울려요
+        "bowl": ceramic_material("bowl", "#1F6FF2"),
+        "bowl_in": ceramic_material("bowl_in", "#1554C4"),
+        "rim": ceramic_material("rim", "#8CBAFA", speckle=0.5),
         "rice": material("rice", "#D3DAE4", rough=0.8, sss=0.3, sheen=0.1),
         "spam": spam_material(),
-        "foot": material("foot", "#1A5FD6", rough=0.75, sheen=0.1),
+        "foot": ceramic_material("foot", "#1959CC", glaze=False),
         "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
         "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
         "grain": material("grain", "#F0F3F7", rough=0.42, sss=0.55, sheen=0.1),
