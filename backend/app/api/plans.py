@@ -54,7 +54,7 @@ from app.schemas.api import (
 )
 from app.services import plans as svc
 from app.services import usage
-from app.services.revenuecat import get_subscription, is_premium
+from app.services.revenuecat import get_subscription, is_dev_account, is_premium
 
 router = APIRouter(prefix="/plans", tags=["plans"], responses=ERROR_RESPONSES)
 
@@ -79,7 +79,8 @@ async def create_plan(
         <= today + timedelta(days=START_FUTURE_DAYS)
     ):
         raise validation_error("시작 날짜를 확인해 주세요")
-    premium = is_premium(await get_subscription(session, user.id))
+    sub = await get_subscription(session, user.id)
+    premium = is_premium(sub)
     if body.period == "month" and not premium:
         raise premium_required("한 달 식단은 유료 구독에서 만들 수 있어요")
     prep = None
@@ -91,7 +92,7 @@ async def create_plan(
         if any(s < 0 or s >= n_slots for s in slots):
             raise validation_error("반복할 끼니를 확인해 주세요")
         prep = MealPrep(slots=tuple(slots), batch_days=body.meal_prep.batch_days)
-    await usage.check_and_count_plan(session, user.id, premium)
+    await usage.check_and_count_plan(session, user.id, premium, is_dev_account(sub))
 
     # 무료는 첫 식단만 AI로 만들어요. 요청 메모는 AI만 읽으니 규칙 식단이면 버려요.
     ai_plan = await svc.ai_plan_available(session, user.id, premium)
@@ -342,8 +343,8 @@ async def get_alternatives(
     item = await _own_item(session, meal, item_id)
     if note and note.strip():
         # 메모가 있으면 AI를 부르니, 무료 바꾸기가 남았을 때만 해요.
-        premium = is_premium(await get_subscription(session, user.id))
-        await usage.check_swap(session, user.id, premium)
+        sub = await get_subscription(session, user.id)
+        await usage.check_swap(session, user.id, is_premium(sub), is_dev_account(sub))
     alts = await svc.alternatives(env, session, plan, meal, item, note)
     await session.commit()
     return AlternativesOut(
@@ -383,8 +384,8 @@ async def swap(
     plan = await _ready_plan(session, user, plan_id)
     meal = await _own_meal(session, plan, meal_id)
     item = await _own_item(session, meal, body.item_id)
-    premium = is_premium(await get_subscription(session, user.id))
-    counter = await usage.check_swap(session, user.id, premium)
+    sub = await get_subscription(session, user.id)
+    counter = await usage.check_swap(session, user.id, is_premium(sub), is_dev_account(sub))
     dish = await svc.check_swap_dish(env, session, plan, meal, body.dish_id)
     if dish is None:
         raise validation_error("이 메뉴로는 바꿀 수 없어요")

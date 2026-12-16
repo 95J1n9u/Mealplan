@@ -1,4 +1,5 @@
 """사용량 제한 (usage_counters): 무료는 식단 주 1회·바꾸기 하루 3번, 유료는 식단 하루 10회.
+개발용 로그인 계정(unlimited=True)은 세기만 하고 막지 않아요.
 
 날짜는 한국 시간 기준이에요. 한국은 서머타임이 없어서 UTC+9 고정으로 계산해요.
 """
@@ -38,10 +39,14 @@ async def counter(session: AsyncSession, user_id: uuid.UUID, day: date) -> Usage
     ).scalar_one()
 
 
-async def check_and_count_plan(session: AsyncSession, user_id: uuid.UUID, premium: bool) -> None:
+async def check_and_count_plan(
+    session: AsyncSession, user_id: uuid.UUID, premium: bool, unlimited: bool = False
+) -> None:
     day = today_kst()
     row = await counter(session, user_id, day)
-    if premium:
+    if unlimited:
+        pass
+    elif premium:
         if row.plans_generated >= PREMIUM_PLANS_PER_DAY:
             raise limit_reached("오늘은 식단을 더 만들 수 없어요. 내일 다시 해 주세요")
     else:
@@ -58,9 +63,11 @@ async def check_and_count_plan(session: AsyncSession, user_id: uuid.UUID, premiu
     row.plans_generated += 1
 
 
-async def check_swap(session: AsyncSession, user_id: uuid.UUID, premium: bool) -> UsageCounter:
+async def check_swap(
+    session: AsyncSession, user_id: uuid.UUID, premium: bool, unlimited: bool = False
+) -> UsageCounter:
     row = await counter(session, user_id, today_kst())
-    if not premium and row.swaps >= FREE_SWAPS_PER_DAY:
+    if not premium and not unlimited and row.swaps >= FREE_SWAPS_PER_DAY:
         raise limit_reached("오늘 무료 바꾸기를 다 썼어요")
     return row
 

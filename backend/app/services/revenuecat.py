@@ -64,6 +64,15 @@ def _parse_time(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+# 개발용 로그인(app/api/dev.py)이 쓰는 가짜 스토어 이름. 이 계정은 사용량 제한을 받지 않아요.
+DEV_STORE = "dev"
+
+
+def is_dev_account(sub: Subscription | None) -> bool:
+    """개발용 로그인 계정인지 (APP_ENV=local에서만 만들어져요)."""
+    return sub is not None and sub.store == DEV_STORE
+
+
 def is_premium(sub: Subscription | None, now: datetime | None = None) -> bool:
     now = now or datetime.now(UTC)
     if sub is None or sub.entitlement != ENTITLEMENT or sub.status != "active":

@@ -766,3 +766,23 @@ async def test_dev_login_issues_tokens(db_session, monkeypatch):
         ent = (await c.get("/v1/me/entitlements")).json()
         assert ent["premium"] is True
         assert ent["ai_plan_available"] is True
+
+    # 개발용 계정은 식단 만들기·바꾸기 횟수 제한을 받지 않아요 (세기는 해요)
+    import uuid
+
+    from app.api.errors import ApiError
+    from app.services import usage
+    from app.services.revenuecat import get_subscription, is_dev_account
+
+    uid = uuid.UUID(again["user"]["id"])
+    assert is_dev_account(await get_subscription(db_session, uid))
+    row = await usage.counter(db_session, uid, today_kst())
+    row.plans_generated = usage.PREMIUM_PLANS_PER_DAY
+    row.swaps = 99
+    with pytest.raises(ApiError):
+        await usage.check_and_count_plan(db_session, uid, premium=True)
+    await usage.check_and_count_plan(db_session, uid, premium=True, unlimited=True)
+    assert row.plans_generated == usage.PREMIUM_PLANS_PER_DAY + 1
+    with pytest.raises(ApiError):
+        await usage.check_swap(db_session, uid, premium=False)
+    await usage.check_swap(db_session, uid, premium=False, unlimited=True)
