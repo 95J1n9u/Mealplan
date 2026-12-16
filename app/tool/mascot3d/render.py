@@ -152,115 +152,6 @@ def ceramic_material(name, color, glaze=True, speckle=1.0):
     return m
 
 
-def spam_material():
-    """노릇하게 구운 햄: 윗면·모서리는 갈색으로 눋고 굽기 자국이 나고, 옆면은 분홍 단면."""
-    m = bpy.data.materials.new("spam")
-    m.use_nodes = True
-    nt = m.node_tree
-    N, L = nt.nodes, nt.links
-    bsdf = N["Principled BSDF"]
-
-    def node(kind, **props):
-        n = N.new(kind)
-        for k, v in props.items():
-            setattr(n, k, v)
-        return n
-
-    def sock(n, name, kind, out=False):
-        group = n.outputs if out else n.inputs
-        return next(x for x in group if x.name == name and x.type == kind)
-
-    def remap(src, a, b, lo=0.0, hi=1.0):
-        r = node("ShaderNodeMapRange", clamp=True)
-        L.new(src, r.inputs["Value"])
-        r.inputs["From Min"].default_value = a
-        r.inputs["From Max"].default_value = b
-        r.inputs["To Min"].default_value = lo
-        r.inputs["To Max"].default_value = hi
-        return r.outputs["Result"]
-
-    def mix(fac, a, b):
-        x = node("ShaderNodeMix", data_type="RGBA")
-        if isinstance(fac, float):
-            x.inputs["Factor"].default_value = fac
-        else:
-            L.new(fac, sock(x, "Factor", "VALUE"))
-        for name, v in (("A", a), ("B", b)):
-            t = sock(x, name, "RGBA")
-            if isinstance(v, tuple):
-                t.default_value = v
-            else:
-                L.new(v, t)
-        return sock(x, "Result", "RGBA", out=True)
-
-    def math_op(op, a, b):
-        x = node("ShaderNodeMath", operation=op)
-        L.new(a, x.inputs[0])
-        L.new(b, x.inputs[1])
-        return x.outputs[0]
-
-    tc = node("ShaderNodeTexCoord")
-    obj = tc.outputs["Object"]
-    pos = node("ShaderNodeSeparateXYZ")
-    L.new(obj, pos.inputs[0])
-    nrm = node("ShaderNodeSeparateXYZ")
-    L.new(tc.outputs["Normal"], nrm.inputs[0])
-
-    # 얼마나 눋었나: 윗면은 많이, 옆면은 위아래 모서리 쪽만
-    top = remap(nrm.outputs["Z"], 0.35, 0.95)
-    edge_up = remap(pos.outputs["Z"], 0.1, 1.0, 0.0, 0.8)
-    neg = node("ShaderNodeMath", operation="MULTIPLY")
-    L.new(pos.outputs["Z"], neg.inputs[0])
-    neg.inputs[1].default_value = -1
-    edge_down = remap(neg.outputs[0], 0.4, 1.0, 0.0, 0.5)
-    brown = math_op("MAXIMUM", math_op("MAXIMUM", top, edge_up), edge_down)
-
-    noise = node("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 3.5
-    noise.inputs["Detail"].default_value = 8
-    noise.inputs["Roughness"].default_value = 0.6
-    L.new(obj, noise.inputs["Vector"])
-    fine = node("ShaderNodeTexNoise")
-    fine.inputs["Scale"].default_value = 28
-    fine.inputs["Detail"].default_value = 4
-    L.new(obj, fine.inputs["Vector"])
-
-    pink = mix(remap(fine.outputs["Fac"], 0.3, 0.7), hex_rgb("#EC9384"), hex_rgb("#F5AE9F"))
-    seared = mix(remap(noise.outputs["Fac"], 0.38, 0.66), hex_rgb("#E4A066"), hex_rgb("#A2502A"))
-    # 윗면 군데군데 덜 익은 분홍이 비쳐요
-    blot = node("ShaderNodeTexNoise")
-    blot.inputs["Scale"].default_value = 2.2
-    blot.inputs["Detail"].default_value = 3
-    L.new(obj, blot.inputs["Vector"])
-    seared = mix(remap(blot.outputs["Fac"], 0.56, 0.7, 0.0, 0.55), seared, hex_rgb("#E99A84"))
-    color = mix(brown, pink, seared)
-
-    # 굽기 자국: 비스듬한 줄무늬를 가늘게, 윗면에만
-    wave = node("ShaderNodeTexWave", wave_type="BANDS", bands_direction="DIAGONAL")
-    wave.inputs["Scale"].default_value = 0.62
-    wave.inputs["Distortion"].default_value = 0.25
-    wave.inputs["Detail"].default_value = 3
-    L.new(obj, wave.inputs["Vector"])
-    stripe = math_op("MULTIPLY", remap(wave.outputs["Fac"], 0.84, 0.97, 0.0, 0.85), top)
-    color = mix(stripe, color, hex_rgb("#4E2210"))
-    L.new(color, bsdf.inputs["Base Color"])
-
-    # 눋은 곳은 기름기로 살짝 반들반들
-    L.new(remap(brown, 0.0, 1.0, 0.62, 0.38), bsdf.inputs["Roughness"])
-    bsdf.inputs["Subsurface Weight"].default_value = 0.15
-    bsdf.inputs["Subsurface Radius"].default_value = (0.4, 0.15, 0.1)
-    bsdf.inputs["Subsurface Scale"].default_value = 0.05
-
-    # 바삭한 결과 굽기 자국 홈
-    height = math_op("SUBTRACT", fine.outputs["Fac"], math_op("MULTIPLY", stripe, stripe))
-    bump = node("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.35
-    bump.inputs["Distance"].default_value = 0.02
-    L.new(height, bump.inputs["Height"])
-    L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return m
-
-
 # ---------------------------------------------------------------- 도형 도우미
 
 
@@ -356,12 +247,12 @@ def build():
         "bowl": ceramic_material("bowl", "#1F6FF2"),
         "bowl_in": ceramic_material("bowl_in", "#1554C4"),
         "rim": ceramic_material("rim", "#8CBAFA", speckle=0.5),
-        "rice": material("rice", "#D3DAE4", rough=0.8, sss=0.3, sheen=0.1),
-        "spam": spam_material(),
+        "rice": material("rice", "#C9D2DF", rough=0.85, sss=0.3, sheen=0.1),
+        "spam": material("spam", "#F7949A", rough=0.5, sss=0.3, sheen=0.1),
         "foot": ceramic_material("foot", "#1959CC", glaze=False),
         "ink": material("ink", "#1A2436", rough=0.3, coat=0.3),
         "white": material("white", "#FFFFFF", rough=0.3, emit=1.5),
-        "grain": material("grain", "#F0F3F7", rough=0.42, sss=0.55, sheen=0.1),
+        "grain": material("grain", "#E4E9F0", rough=0.75, sss=0.3, sheen=0.1),
         "star": material("star", "#FFD15C", rough=0.7, sheen=0.4, emit=0.3),
         "drop": material("drop", "#BCD9FF", rough=0.45, sss=0.4),
     }
@@ -467,20 +358,30 @@ def build():
     fb = foot.modifiers.new("bev", "BEVEL")
     fb.width = 0.05
     fb.segments = 5
-    # 그릇 아래쪽을 두르는 옅은 줄무늬 (밥공기 무늬)
-    zl = -0.6
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=math.sqrt(1 - (zl / SQ) ** 2),
-        minor_radius=0.022,
-        major_segments=96,
-        minor_segments=12,
-        location=(0, 0, zl),
-    )
-    stripe = link(bpy.context.active_object, base)
-    shade_smooth(stripe)
-    stripe.data.materials.append(M["rim"])
 
-    rice_grains(base, M, tree)
+    # 통통한 밥알: 밥 표면에 큼직한 쌀알을 반쯤 묻어요 (장난감처럼 단순하게)
+    golden = math.pi * (3 - math.sqrt(5))
+    count = 240
+    for i in range(count):
+        zc = 1 - 1.15 * (i + 0.5) / count  # 위쪽 반구와 조금 아래까지
+        rr = math.sqrt(1 - zc * zc)
+        a = golden * i + math.sin(i * 12.9898) * 0.35  # 살짝 흩뜨려요
+        d = Vector((rr * math.cos(a), rr * math.sin(a), zc * 1.1)).normalized()
+        hit = tree.ray_cast(Vector((0, 0, 0.3)), d)
+        if not hit[0] or hit[0].z < CUT * SQ + 0.06:
+            continue
+        g = ellipsoid(
+            "grain",
+            hit[0] - hit[1] * 0.02,
+            (0.13 + 0.02 * math.sin(i * 7.1), 0.068, 0.06),
+            M["grain"],
+            base,
+            seg=24,
+        )
+        g.rotation_mode = "QUATERNION"
+        twist = Vector((0, 0, 1)).rotation_difference(hit[1])
+        spin = Euler((0, 0, (i * 2.399 + math.sin(i * 3.7)) % math.pi)).to_quaternion()
+        g.rotation_quaternion = twist @ spin
 
     spam(base, M, tree)
 
@@ -491,92 +392,38 @@ def build():
     return scene, moods
 
 
-def grain_template():
-    """쌀알 하나: 통통한 타원에 한쪽 끝이 살짝 좁고, 길이 방향으로 조금 휘어요."""
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1.0)
-    for v in bm.verts:
-        x = v.co.x
-        taper = 1 - 0.18 * max(0.0, x)  # +x 끝(씨눈 쪽)이 좁아요
-        v.co.y *= taper
-        v.co.z *= taper
-        v.co.z += 0.18 * (1 - x * x)  # 가운데가 살짝 솟게 휘어요
-        v.co.x *= 0.045
-        v.co.y *= 0.024
-        v.co.z *= 0.02
-    return bm
-
-
-def rice_grains(coll, M, tree, count=5200):
-    """밥 표면을 쌀알로 촘촘히 덮어요. 두 겹으로 쌓아서 밥 더미처럼 도톰하게.
-
-    쌀알마다 물체를 만들면 느려서, 한 메시에 모두 모아 넣어요. 같은 그림이 나오게 정해진 난수만 써요.
-    """
-    from mathutils import Matrix, Quaternion
-
-    def h(i, k):
-        v = math.sin(i * 12.9898 + k * 78.233) * 43758.5453
-        return v - math.floor(v)
-
-    tbm = grain_template()
-    tpl_me = bpy.data.meshes.new("grain_tpl")
-    tbm.to_mesh(tpl_me)
-    tbm.free()
-    out = bmesh.new()
-    golden = math.pi * (3 - math.sqrt(5))
-    origin = Vector((0, 0, 0.15))
-    placed = 0
-    for i in range(count):
-        zc = 1 - 1.2 * (i + 0.5) / count
-        if zc < -0.2:
-            break
-        rr = math.sqrt(max(0.0, 1 - zc * zc))
-        a = golden * i + (h(i, 1) - 0.5) * 0.4
-        d = Vector((rr * math.cos(a), rr * math.sin(a), zc * 1.2)).normalized()
-        hit = tree.ray_cast(origin, d)
-        if not hit[0] or hit[0].z < CUT * SQ + 0.04:
-            continue
-        layer = 1 if h(i, 2) > 0.55 else 0  # 일부는 한 겹 위에 얹어요
-        n = hit[1]
-        loc = hit[0] + n * (-0.008 + layer * 0.022)
-        align = Vector((0, 0, 1)).rotation_difference(n)
-        spin = Quaternion((0, 0, 1), h(i, 3) * math.tau)
-        tilt = Quaternion((1, 0, 0), (h(i, 4) - 0.5) * 0.7)
-        scale = 0.85 + h(i, 5) * 0.35
-        mat = Matrix.Translation(loc) @ (align @ spin @ tilt).to_matrix().to_4x4()
-        mat = mat @ Matrix.Scale(scale, 4)
-        start = len(out.verts)
-        out.from_mesh(tpl_me)  # 기존 내용 뒤에 쌀알 하나를 덧붙여요
-        out.verts.ensure_lookup_table()
-        bmesh.ops.transform(out, matrix=mat, verts=out.verts[start:])
-        placed += 1
-    me = bpy.data.meshes.new("grains")
-    out.to_mesh(me)
-    out.free()
-    bpy.data.meshes.remove(tpl_me)
-    o = bpy.data.objects.new("grains", me)
-    shade_smooth(o)
-    me.materials.append(M["grain"])
-    coll.objects.link(o)
-    print("밥알", placed, flush=True)
-    return o
-
-
 def spam(coll, M, tree):
-    """밥 위에 올린 구운 햄 한 장 (상표 없이). 살짝 앞으로 기울여 윗면이 보이게."""
+    """밥 위에 올린 햄 한 장 (상표 없이): 양 끝이 둥근 긴 모양, 분홍 단색으로 단순하게."""
+    length, width, thick = 1.2, 0.62, 0.15
+    r = width / 2
+    half = length / 2 - r
+    bm = bmesh.new()
+    pts = []
+    for cx, a0 in ((half, -math.pi / 2), (-half, math.pi / 2)):  # 오른쪽 반원 → 왼쪽 반원
+        for k in range(25):
+            a = a0 + math.pi * k / 24
+            pts.append(bm.verts.new((cx + r * math.cos(a), r * math.sin(a), -thick / 2)))
+    face = bm.faces.new(pts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.z += thick
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("spam")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("spam", me)
+    coll.objects.link(o)
     hit = tree.ray_cast(Vector((0, -0.18, 3)), Vector((0, 0, -1)))
     top = hit[0] if hit[0] else Vector((0, 0, 0.9))
-    bpy.ops.mesh.primitive_cube_add(size=2, location=top + Vector((0, 0, 0.0)))
-    o = link(bpy.context.active_object, coll)
-    o.name = "spam"
-    o.scale = (0.56, 0.38, 0.1)
-    o.rotation_euler = (0.5, -0.05, 0.14)
-    o.data.materials.append(M["spam"])
-    b = o.modifiers.new("bev", "BEVEL")
-    b.width = 0.08
+    o.location = top + Vector((0, -0.05, 0.06))
+    o.rotation_euler = (0.85, -0.05, 0.1)
+    me.materials.append(M["spam"])
+    b = o.modifiers.new("bev", "BEVEL")  # 위아래 모서리만 둥글게 (옆면 곡선은 각도가 작아 그대로)
+    b.limit_method = "ANGLE"
+    b.width = 0.06
     b.segments = 6
-    b.affect = "EDGES"
-    shade_smooth(o)
+    for poly in me.polygons:  # 옆면은 매끈하게, 윗면·아랫면은 평평하게
+        poly.use_smooth = abs(poly.normal.z) < 0.5
 
 
 def eye(coll, M, x, z, w=0.075, h=0.125):
