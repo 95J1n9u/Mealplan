@@ -220,7 +220,8 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
             recent_ids = list(recent)
             for w in range(weeks):
                 start = plan.start_date + timedelta(days=WEEK_DAYS * w)
-                seed = seed_for(plan.user_id, start)
+                # 식단 id로 섞어서, 지우고 다시 만들어도 다른 식단이 나와요.
+                seed = seed_for(plan.id, start)
                 if llm is not None:
                     r = await plan_week_ai(
                         llm,
@@ -592,7 +593,7 @@ async def alternatives(
     week_foods = {k for i in others if i in by_id for k in shop_keys(by_id[i])}
     picker = RulePicker(
         by_role(allowed),
-        random.Random(seed_for(plan.user_id, meal_row.date) + item_row.id),
+        random.Random(seed_for(plan.id, meal_row.date) + item_row.id),
         recent_ids=(),
         week_foods=week_foods,
         prefer_easy=prefs.easy,
