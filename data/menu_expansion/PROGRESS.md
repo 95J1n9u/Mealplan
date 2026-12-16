@@ -47,9 +47,9 @@ foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealp
 | --- | --- | --- | --- |
 | 1 | `batches/01_staple_soup.txt` | 54 (밥·죽 14, 국·찌개 39, 떡만둣국 1) | reviewed (`review/dishes_ex_01.csv`) |
 | 2 | `batches/02_main.txt` | 60 (주반찬) | reviewed (`review/dishes_ex_02.csv`) |
-| 3 | `batches/03_side.txt` | 80 (곁반찬: 달걀·조림·볶음·나물·무침·전·김치·샐러드) | reviewed (`review/dishes_ex_03.csv`) |
+| 3 | `batches/03_side.txt` | 79 (곁반찬: 달걀·조림·볶음·나물·무침·전·김치·샐러드) | reviewed (`review/dishes_ex_03.csv`) |
 
-reviewed 합계: 454 → 508 → 568 → 648
+reviewed 합계: 454 → 508 → 568 → 647
 
 ## 다음 할 일
 
