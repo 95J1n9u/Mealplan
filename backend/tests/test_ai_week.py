@@ -199,16 +199,37 @@ async def test_fixed_slot_is_kept_and_ai_cannot_touch_it():
     assert any(i.reason == "fixed_slot_touched" for i in result.issues)
 
 
-async def test_weekly_repeat_is_rejected():
-    """한 그릇 요리는 한 주 1번: 두 번째부터 걸려요. 다시 채울 때도 같은 기준이에요."""
+async def test_weekly_repeat_is_replaced_with_unused_dish():
+    """한 그릇 요리는 한 주 1번: 두 번째부터는 끼니를 버리지 않고 안 쓴 같은 역할 메뉴로 바꿔요."""
     pick = good_week()
     for d in range(3):
         pick.days[d].meals[0].dish_ids = [501]
     result = await run(FakeLLM(pick))
     reasons = [i.reason for i in result.issues]
-    assert reasons.count("weekly_repeat") == 2
+    assert reasons.count("repeat_replaced") == 2
+    assert "weekly_repeat" not in reasons
+    assert result.plan.generator == "llm"
     count = sum(i.dish.id == 501 for d in result.plan.days for m in d.meals for i in m.items)
-    assert count <= 2
+    assert count == 1
+
+
+def test_weekly_repeat_without_spare_dish_is_rejected():
+    """바꿀 메뉴가 없으면 예전처럼 걸려서 규칙 선택기가 다시 채워요."""
+    only = dish(950, "one_dish", 550, 30, 70, 15)
+    allowed = {only.id: only}
+    slots = day_template(2)
+    pick = WeekPick(
+        days=[
+            DayPick(
+                date=(START + timedelta(days=d)).isoformat(),
+                meals=[MealPick(slot_index=0, dish_ids=[950])],
+            )
+            for d in range(2)
+        ]
+    )
+    dates = [START, START + timedelta(days=1)]
+    v = validate_week(pick, dates=dates, slots=slots, allowed=allowed)
+    assert [i.reason for i in v.issues if i.reason != "missing"] == ["weekly_repeat"]
 
 
 def test_validator_rejects_combo_and_fried_rice_with_main():

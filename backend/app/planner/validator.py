@@ -7,7 +7,9 @@
   (볶음밥·주먹밥 + 고기 반찬은 어색해요. 쓸 수 있는 기본 밥이 있을 때만 봐요)
 - 고정한 끼니를 건드리지 않았는지, 날짜와 끼니 번호가 요청과 맞는지
 
-걸린 끼니는 AI를 다시 부르지 않고 규칙 선택기로 그 끼니만 다시 채워요.
+같은 날·한 주에 겹친 메뉴만 있는 끼니는 버리지 않고, 겹친 메뉴를 같은 역할의 안 쓴 메뉴
+(주재료가 비슷하고 쉬운 것 먼저)로 바꿔서 살려요. AI가 한 주 횟수를 자주 못 세서예요.
+그 밖에 걸린 끼니는 AI를 다시 부르지 않고 규칙 선택기로 그 끼니만 다시 채워요.
 걸린 끼니가 전체의 30%를 넘으면 식단 전체를 규칙 선택기로 만들어요.
 """
 
@@ -88,6 +90,9 @@ def validate_week(
 
     week_counts: Counter[int] = Counter(d.id for dishes in fixed.values() for d in dishes)
     has_rice = any(PLAIN_RICE_TAG in d.tags for d in allowed.values())
+    by_role: dict[str, list[Dish]] = {}
+    for dish in sorted(allowed.values(), key=lambda x: x.id):
+        by_role.setdefault(dish.slot_role, []).append(dish)
     for di, d in enumerate(dates):
         day_used = {dish.id for (fdi, _), dishes in fixed.items() if fdi == di for dish in dishes}
         for si, spec in enumerate(slots):
@@ -101,6 +106,14 @@ def validate_week(
                 if ids is None
                 else _check_meal(ids, spec, allowed, banned, day_used, week_counts, has_rice)
             )
+            if reason in REPAIRABLE:
+                assert ids is not None
+                fixed_ids = _replace_repeats(ids, allowed, banned, day_used, week_counts, by_role)
+                if fixed_ids is not None and not _check_meal(
+                    fixed_ids, spec, allowed, banned, day_used, week_counts, has_rice
+                ):
+                    out.issues.append(Issue(d.isoformat(), si, "repeat_replaced"))
+                    ids, reason = fixed_ids, None
             if reason:
                 out.failed.append(key)
                 out.issues.append(Issue(d.isoformat(), si, reason))
@@ -110,6 +123,48 @@ def validate_week(
             out.accepted[key] = dishes
             day_used |= set(ids)
             week_counts.update(ids)
+    return out
+
+
+REPAIRABLE = ("same_day_repeat", "weekly_repeat")
+
+
+def _replace_repeats(
+    ids: list[int],
+    allowed: dict[int, Dish],
+    banned: set[str],
+    day_used: set[int],
+    week_counts: Counter[int],
+    by_role: dict[str, list[Dish]],
+) -> list[int] | None:
+    """겹친 메뉴(같은 끼니·같은 날 중복, 한 주 횟수 넘김)를 같은 역할의 다른 메뉴로 바꿔요.
+
+    바꿀 메뉴는 주재료가 많이 겹치고, 쉽고, 낯설지 않은 것 먼저예요. 못 찾으면 None.
+    """
+    if any(i not in allowed for i in ids):
+        return None
+    out: list[int] = []
+    for i in ids:
+        dish = allowed[i]
+        if i not in out and i not in day_used and fresh_this_week(dish, week_counts[i]):
+            out.append(i)
+            continue
+        taken = set(out) | set(ids) | day_used
+        same = set(dish.main_foods)
+        candidates = [
+            c
+            for c in by_role.get(dish.slot_role, [])
+            if c.id not in taken
+            and not c.allergens & banned
+            and fresh_this_week(c, week_counts[c.id])
+            and not c.unusual
+        ]
+        if not candidates:
+            return None
+        best = min(
+            candidates, key=lambda c: (-len(same & set(c.main_foods)), c.effort, c.liquid, c.id)
+        )
+        out.append(best.id)
     return out
 
 
