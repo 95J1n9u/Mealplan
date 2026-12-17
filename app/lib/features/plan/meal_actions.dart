@@ -1,0 +1,78 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/api/repository.dart';
+import '../../core/models/models.dart';
+import '../../core/ui/widgets.dart';
+import 'plan_state.dart';
+
+String mealDoneText(String state) => switch (state) {
+  'eaten' => '먹은 걸로 기록했어요.',
+  'skipped' => '안 먹은 걸로 기록하고 남은 끼니 양을 다시 맞췄어요.',
+  'locked' => '메뉴를 고정했어요. 다른 끼니를 고쳐도 이 메뉴는 그대로고 양만 맞춰요.',
+  _ => '계획 상태로 되돌렸어요.',
+};
+
+/// 끼니 상태를 바꿔요 (먹음·안 먹음·고정·계획). 성공하면 true.
+///
+/// 남은 끼니를 다시 맞춘 내용(다음 날로 넘김 등)이 있으면 대화상자로 보여 줘요.
+/// [undo]를 주면 알림에 "되돌리기"가 붙어요 (식단표에서 바로 체크할 때).
+Future<bool> setMealState(
+  BuildContext context,
+  WidgetRef ref, {
+  required String planId,
+  required Meal meal,
+  required String state,
+  bool undo = false,
+}) async {
+  final before = meal.state;
+  try {
+    final r = await ref
+        .read(repositoryProvider)
+        .updateMeal(planId, meal.id, state: state);
+    ref.read(currentPlanProvider.notifier).replaceDay(r.day);
+    if (!context.mounted) return true;
+    final carry = r.carryOver;
+    if (carry != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('남은 끼니를 다시 맞췄어요'),
+          content: Text(carry.message),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          actions: [
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      );
+    } else if (undo) {
+      showSnack(
+        context,
+        '${meal.label} ${mealDoneText(state)}',
+        actionLabel: '되돌리기',
+        onAction: () async {
+          try {
+            final r = await ref
+                .read(repositoryProvider)
+                .updateMeal(planId, meal.id, state: before);
+            ref.read(currentPlanProvider.notifier).replaceDay(r.day);
+          } catch (_) {
+            // 되돌리기 실패는 끼니 상세에서 다시 고칠 수 있어요.
+          }
+        },
+      );
+    } else {
+      showSnack(context, mealDoneText(state));
+    }
+    return true;
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
+}

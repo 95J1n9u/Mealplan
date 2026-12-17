@@ -30,12 +30,15 @@ val dartDefines: Map<String, String> =
 
 android {
     namespace = "com.jingu.mealplan"
-    compileSdk = flutter.compileSdkVersion
+    // 알림 플러그인(flutter_local_notifications)이 SDK 37 이상을 요구해요.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // 끼니 기록 알림(flutter_local_notifications)이 예약 알림에 써요
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -83,4 +86,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

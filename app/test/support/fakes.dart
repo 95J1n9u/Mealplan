@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/app.dart';
 import 'package:mealplan/core/ads/rewarded_ads.dart';
 import 'package:mealplan/core/billing/billing.dart';
+import 'package:mealplan/core/notify/meal_reminders.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/api/repository.dart';
 import 'package:mealplan/core/models/models.dart';
@@ -17,12 +18,19 @@ Map<String, dynamic> n(double k, double p, double c, double f) => {
   'fat_g': f,
 };
 
-Map<String, dynamic> itemJson(int id, int dishId, String name, double k) => {
+Map<String, dynamic> itemJson(
+  int id,
+  int dishId,
+  String name,
+  double k, {
+  String? amountText,
+}) => {
   'id': id,
   'dish_id': dishId,
   'name': name,
   'portion': 1.0,
   'grams': 200.0,
+  'amount_text': amountText,
   'nutrition': n(k, k / 20, k / 8, k / 40),
 };
 
@@ -54,7 +62,7 @@ Map<String, dynamic> dayJson(String date, int base) => {
   'within_tolerance': true,
   'meals': [
     mealJson(base + 1, 0, '아침', [
-      itemJson(base * 10 + 1, 1, '현미밥', 300),
+      itemJson(base * 10 + 1, 1, '현미밥', 300, amountText: '즉석밥 1개'),
       itemJson(base * 10 + 2, 2, '닭가슴살 구이', 250),
     ]),
     mealJson(base + 2, 1, '점심', [itemJson(base * 10 + 3, 3, '제육덮밥', 650)]),
@@ -171,6 +179,7 @@ Dish makeDish(int id, String name, double k) => Dish(
 /// 서버 대신 쓰는 가짜 저장소. 호출 기록을 남겨 테스트에서 확인해요.
 class FakeRepository implements Repository {
   bool loggedIn = false;
+  bool carryOnUpdate = true;
   Profile? profile;
   int tasteCount = 0;
   Map<String, dynamic> planData = planJson();
@@ -379,13 +388,19 @@ class FakeRepository implements Repository {
             ? <String, dynamic>{...m, 'state': state}
             : m,
     ];
+    planData = {
+      ...planData,
+      'days': [day, ...(planData['days'] as List).skip(1)],
+    };
     return MealUpdateResult(
       day: PlanDay.fromJson(day),
-      carryOver: CarryOver(
-        date: DateTime(2026, 12, 15),
-        proteinG: 20,
-        message: '오늘 단백질이 20g 부족해서 내일 저녁에 조금 더 넣었어요.',
-      ),
+      carryOver: !carryOnUpdate
+          ? null
+          : CarryOver(
+              date: DateTime(2026, 12, 15),
+              proteinG: 20,
+              message: '오늘 단백질이 20g 부족해서 내일 저녁에 조금 더 넣었어요.',
+            ),
       shoppingChanged: true,
     );
   }
@@ -455,6 +470,17 @@ class FakeRewardedAds implements RewardedAds {
   }
 }
 
+class FakeReminders implements MealReminders {
+  bool on = false;
+  bool allow = true;
+
+  @override
+  Future<bool> enable() async => on = allow;
+
+  @override
+  Future<void> disable() async => on = false;
+}
+
 /// 스토어 결제를 흉내 내요. 사면 서버(가짜 저장소)가 유료로 바뀌어요.
 class FakeBilling implements Billing {
   FakeBilling(this.repo);
@@ -495,6 +521,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
   int tasteCount = 3,
   FakeRewardedAds? ads,
   FakeBilling? billing,
+  FakeReminders? reminders,
 }) async {
   final r = repo ?? FakeRepository();
   final store = MemoryStore();
@@ -522,6 +549,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
         localStoreProvider.overrideWithValue(store),
         rewardedAdsProvider.overrideWithValue(ads ?? FakeRewardedAds()),
         billingProvider.overrideWithValue(billing ?? FakeBilling(r)),
+        mealRemindersProvider.overrideWithValue(reminders ?? FakeReminders()),
         // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
         clockProvider.overrideWithValue(() => DateTime(2026, 12, 14, 9)),
       ],

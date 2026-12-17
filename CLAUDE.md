@@ -42,6 +42,7 @@ backend/
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
     eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
     cook_effort.py   # 만들기 난이도(쉬움·보통·어려움) 판정. 쉬운 요리 위주 식단(기본 켜짐)에 씀, 태그 쉬운요리·어려운요리로 바로잡음
+    amount_text.py   # 먹는 양을 생활 단위로 적어요 (밥 → 즉석밥 N개, 통닭 → 반 마리, 달걀 2개, 1인분 반). 그램은 옆에 같이 보여줘요
     shelf_life.py    # 재료 보관 기간(냉장 며칠, 냉동 되는지) 규칙. 엔진이 남은 재료를 언제까지 쓸 수 있는지, 다음 식단에 넘길지,
                      # 장보기 보관 안내(keep_tip)에 써요. 다음 식단은 앞 식단에서 산다고 체크하고 남은 재료(shopping_items.bought_on)부터 써요
     familiar.py      # 낯선 메뉴(요리 대회 레시피 같은 창작 요리) 판정. 엔진이 고를 때 빼요, 태그 익숙한메뉴·낯선메뉴로 바로잡음
@@ -62,7 +63,8 @@ backend/
                 # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
-  lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기)
+  lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
+                # notify(끼니 기록 알림: 기기 안 예약 알림, 알림 글에 개인 정보 없음)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌

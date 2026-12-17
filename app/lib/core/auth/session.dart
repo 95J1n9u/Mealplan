@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/api_client.dart';
 import '../api/repository.dart';
 import '../billing/billing.dart';
+import '../notify/meal_reminders.dart';
 import '../storage/local_store.dart';
 
 /// 앱이 어느 단계에 있는지: 라우터가 이 값으로 화면을 정해요.
@@ -115,6 +116,10 @@ class SessionController extends Notifier<SessionPhase> {
     await _store.clearUserData();
     // 다음 사람이 이 폰으로 로그인해도 결제가 섞이지 않게 RevenueCat에서도 나가요.
     await ref.read(billingProvider).logOut();
+    // 다른 사람이 로그인할 수 있으니 기록 알림도 꺼요.
+    try {
+      await ref.read(mealRemindersProvider).disable();
+    } catch (_) {}
     state = SessionPhase.loggedOut;
   }
 }

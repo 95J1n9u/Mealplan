@@ -494,10 +494,23 @@ class ErrorView extends StatelessWidget {
   }
 }
 
-void showSnack(BuildContext context, String message) {
+/// 아래에 잠깐 알림. [actionLabel]을 주면 오른쪽에 되돌리기 같은 버튼이 붙어요.
+void showSnack(
+  BuildContext context,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: actionLabel == null
+            ? null
+            : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
+      ),
+    );
 }
 
 void showError(BuildContext context, Object error) =>

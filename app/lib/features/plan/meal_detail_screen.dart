@@ -7,6 +7,7 @@ import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import 'meal_actions.dart';
 import 'plan_screen.dart';
 import 'plan_state.dart';
 import 'swap_sheet.dart';
@@ -26,48 +27,15 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
 
   Future<void> _setState(PlanView view, Meal meal, String state) async {
     setState(() => _busy = true);
-    try {
-      final r = await ref
-          .read(repositoryProvider)
-          .updateMeal(view.plan.id, meal.id, state: state);
-      ref.read(currentPlanProvider.notifier).replaceDay(r.day);
-      if (!mounted) return;
-      final carry = r.carryOver;
-      if (carry == null) {
-        showSnack(context, _doneText(state));
-      } else {
-        // 다음 날로 넘긴 내용은 놓치지 않게 대화상자로 보여줘요.
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('남은 끼니를 다시 맞췄어요'),
-            content: Text(carry.message),
-            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            actions: [
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('확인'),
-              ),
-            ],
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await setMealState(
+      context,
+      ref,
+      planId: view.plan.id,
+      meal: meal,
+      state: state,
+    );
+    if (mounted) setState(() => _busy = false);
   }
-
-  String _doneText(String state) => switch (state) {
-    'eaten' => '먹은 걸로 기록하고 남은 끼니 양을 다시 맞췄어요.',
-    'skipped' => '안 먹은 걸로 기록하고 남은 끼니 양을 다시 맞췄어요.',
-    'locked' => '이 끼니 메뉴를 고정했어요. 양만 바뀔 수 있어요.',
-    _ => '계획 상태로 되돌렸어요.',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -87,20 +55,28 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
         backgroundColor: AppColors.page,
         title: Text('${mdKo(day.date)} (${weekdayKo(day.date)})'),
         actions: [
-          IconButton(
-            tooltip: meal.state == 'locked' ? '고정 풀기' : '메뉴 고정',
-            onPressed: _busy
-                ? null
-                : () => _setState(
-                    view,
-                    meal,
-                    meal.state == 'locked' ? 'planned' : 'locked',
-                  ),
-            icon: Icon(
-              meal.state == 'locked' ? Icons.lock : Icons.lock_open,
-              color: meal.state == 'locked' ? AppColors.primary : null,
+          if (editable)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: meal.state == 'locked'
+                    ? AppColors.primary
+                    : AppColors.sub,
+              ),
+              onPressed: _busy
+                  ? null
+                  : () => _setState(
+                      view,
+                      meal,
+                      meal.state == 'locked' ? 'planned' : 'locked',
+                    ),
+              icon: Icon(
+                meal.state == 'locked'
+                    ? Icons.push_pin
+                    : Icons.push_pin_outlined,
+                size: 18,
+              ),
+              label: Text(meal.state == 'locked' ? '고정됨' : '메뉴 고정'),
             ),
-          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -133,6 +109,14 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
               ],
             ),
           ),
+          if (meal.state == 'locked')
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: NoticeBox(
+                '고정한 끼니예요. 다른 끼니를 고치거나 다시 맞춰도 메뉴는 그대로고 양만 바뀌어요.',
+                icon: Icons.push_pin_outlined,
+              ),
+            ),
           if (meal.state == 'skipped')
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -158,10 +142,6 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                 ],
               ],
             ),
-          ),
-          SectionCard(
-            title: '이날 합계',
-            child: TargetBars(totals: day.totals, targets: day.targets),
           ),
         ],
       ),
@@ -192,12 +172,18 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            FilledButton(
-              onPressed: _busy || meal.state == 'eaten'
-                  ? null
-                  : () => _setState(view, meal, 'eaten'),
-              child: const Text('계획대로 먹었어요'),
-            ),
+            if (meal.state == 'eaten' || meal.state == 'skipped')
+              FilledButton.tonal(
+                onPressed: _busy
+                    ? null
+                    : () => _setState(view, meal, 'planned'),
+                child: const Text('기록 되돌리기'),
+              )
+            else
+              FilledButton(
+                onPressed: _busy ? null : () => _setState(view, meal, 'eaten'),
+                child: const Text('계획대로 먹었어요'),
+              ),
           ],
         ),
       ),
@@ -260,11 +246,13 @@ class _ItemCard extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      if (item.isCustom || item.grams != null) ...[
+                      if (item.amountLabel case final amount?) ...[
                         const SizedBox(width: 6),
-                        Text(
-                          item.isCustom ? '직접 입력' : '${fmt(item.grams!)}g',
-                          style: TossTextStyle.st11(color: AppColors.hint),
+                        Flexible(
+                          child: Text(
+                            amount,
+                            style: TossTextStyle.st11(color: AppColors.hint),
+                          ),
                         ),
                       ],
                     ],

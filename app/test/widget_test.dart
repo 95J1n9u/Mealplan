@@ -5,6 +5,7 @@ import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/ui/mascot.dart';
 import 'package:mealplan/core/ui/widgets.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
+import 'package:mealplan/features/shopping/share_text.dart';
 import 'package:mealplan/features/taste/taste_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,7 +81,7 @@ void main() {
     await tester.tap(find.text('이대로 시작하기'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('saveTaste:1,2'));
-    expect(find.text('이번 주 식단'), findsOneWidget);
+    expect(find.text('7일 식단'), findsOneWidget);
   });
 
   testWidgets('예전 계정(목표 방향 없음)도 목표 → 입맛 고르기로 가요', (tester) async {
@@ -105,7 +106,7 @@ void main() {
     // 건너뛰면 식단표로 가고, 다시 묻지 않아요.
     await tester.tap(find.text('건너뛰기'));
     await tester.pumpAndSettle();
-    expect(find.text('이번 주 식단'), findsOneWidget);
+    expect(find.text('7일 식단'), findsOneWidget);
   });
 
   testWidgets('목표와 입맛을 이미 정한 계정은 바로 식단표로 가요', (tester) async {
@@ -116,7 +117,7 @@ void main() {
 
   testWidgets('식단표: 끼니 카드와 하루 합계를 보여줘요', (tester) async {
     await pumpApp(tester);
-    expect(find.text('이번 주 식단'), findsOneWidget);
+    expect(find.text('7일 식단'), findsOneWidget);
     expect(find.text('아침'), findsOneWidget);
     expect(find.text('현미밥'), findsOneWidget);
     expect(find.text('목표 범위 안'), findsOneWidget);
@@ -145,7 +146,7 @@ void main() {
     expect(repo.calls, contains('createPlan:days3'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
-    expect(find.text('이번 주 식단'), findsOneWidget);
+    expect(find.text('7일 식단'), findsOneWidget);
   });
 
   testWidgets('무료는 광고를 끝까지 보고 식단을 만들어요', (tester) async {
@@ -175,7 +176,7 @@ void main() {
     expect(repo.calls, contains('createPlan:days3:ad=ad-1'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
-    expect(find.text('이번 주 식단'), findsOneWidget);
+    expect(find.text('7일 식단'), findsOneWidget);
   });
 
   testWidgets('밀프렙: 반복할 끼니와 며칠분을 골라 식단을 만들어요', (tester) async {
@@ -318,13 +319,17 @@ void main() {
 
   testWidgets('식단표에서 바로 지우면 빈 화면으로 돌아가요', (tester) async {
     final (repo, store) = await pumpApp(tester);
-    await tester.tap(find.byTooltip('이 식단 지우기'));
+    await tester.tap(find.byTooltip('더 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 식단 지우기'));
     await tester.pumpAndSettle();
     expect(find.text('식단을 지울까요?'), findsOneWidget);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(repo.calls, isNot(contains('deletePlan:p1')));
-    await tester.tap(find.byTooltip('이 식단 지우기'));
+    await tester.tap(find.byTooltip('더 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 식단 지우기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('지우기'));
     await tester.pumpAndSettle();
@@ -348,6 +353,66 @@ void main() {
     expect(repo.calls, contains('createPlan:days3:notEasy'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('식단표에서 동그라미를 누르면 먹은 걸로 기록하고 되돌릴 수 있어요', (tester) async {
+    final repo = FakeRepository()..carryOnUpdate = false;
+    await pumpApp(tester, repo: repo);
+    // 밥은 그램 대신 생활 단위로 보여요.
+    expect(find.text('즉석밥 1개'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('아침 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:eaten:null'));
+    expect(find.text('1/3끼 기록'), findsOneWidget);
+    expect(find.text('되돌리기'), findsOneWidget);
+    await tester.tap(find.text('되돌리기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:planned:null'));
+    expect(find.text('0/3끼 기록'), findsOneWidget);
+  });
+
+  testWidgets('하루 합계는 눌러야 자세히 펼쳐져요', (tester) async {
+    await pumpApp(tester);
+    expect(find.byType(TargetBars), findsNothing);
+    await tester.tap(find.text('0/3끼 기록'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TargetBars), findsOneWidget);
+  });
+
+  testWidgets('기록 알림 안내: 받기를 누르면 켜지고 다시 묻지 않아요', (tester) async {
+    final reminders = FakeReminders();
+    final (_, store) = await pumpApp(tester, reminders: reminders);
+    expect(find.textContaining('기록 알림을 받을까요?'), findsOneWidget);
+    await tester.tap(find.text('받기'));
+    await tester.pumpAndSettle();
+    expect(reminders.on, isTrue);
+    expect(store.getBool(Keys.mealReminders), isTrue);
+    expect(find.textContaining('기록 알림을 받을까요?'), findsNothing);
+  });
+
+  testWidgets('설정에서 기록 알림을 끄고 켤 수 있어요', (tester) async {
+    final reminders = FakeReminders();
+    await pumpApp(tester, reminders: reminders);
+    await tester.tap(find.text('설정').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('끼니 기록 알림'), 200);
+    expect(find.text('꺼짐'), findsOneWidget);
+    await tester.tap(find.text('끼니 기록 알림'));
+    await tester.pumpAndSettle();
+    expect(reminders.on, isTrue);
+    expect(find.textContaining('켜짐'), findsOneWidget);
+    await tester.tap(find.text('끼니 기록 알림'));
+    await tester.pumpAndSettle();
+    expect(reminders.on, isFalse);
+  });
+
+  test('장보기 공유 글: 안 산 것만 진열대별로', () {
+    final w = ShoppingList.fromJson(shoppingJson()).weeks.first;
+    final text = shoppingShareText(w);
+    expect(text, startsWith('잇츠플랜 장보기 목록'));
+    expect(text, contains('[정육·계란]'));
+    expect(text, contains('□ 닭가슴살'));
+    expect(text, isNot(contains('돼지고기 앞다리'))); // 이미 체크한 것
   });
 
   testWidgets('장보기 목록: 진열대 묶음, 살 단위, 집에 있는지 확인, 체크', (tester) async {

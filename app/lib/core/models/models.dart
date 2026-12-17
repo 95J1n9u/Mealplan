@@ -303,6 +303,7 @@ class PlanItem {
     required this.portion,
     required this.grams,
     required this.nutrition,
+    this.amountText,
   });
 
   factory PlanItem.fromJson(Map<String, dynamic> j) => PlanItem(
@@ -312,6 +313,7 @@ class PlanItem {
     portion: _d(j['portion']),
     grams: _dn(j['grams']),
     nutrition: Nutrition.fromJson(j['nutrition'] as Map<String, dynamic>),
+    amountText: j['amount_text'] as String?,
   );
 
   final int id;
@@ -321,7 +323,18 @@ class PlanItem {
   final double? grams;
   final Nutrition nutrition;
 
+  /// 생활 단위 양 (즉석밥 1개, 고등어 반 마리, 1인분 반)
+  final String? amountText;
+
   bool get isCustom => dishId == null;
+
+  /// 화면에 보여 줄 양: "즉석밥 1개 · 210g". 직접 입력한 메뉴는 "직접 입력".
+  String? get amountLabel {
+    if (isCustom) return '직접 입력';
+    final g = grams == null ? null : '${_fmtG(grams!)}g';
+    if (amountText == null) return g;
+    return g == null ? amountText : '$amountText · $g';
+  }
 }
 
 /// 먹음으로 표시한 끼니의 합계. 먹은 끼니가 없으면 null이에요.
@@ -839,3 +852,5 @@ class TasteSummary {
   final List<TastePreviewMeal> meals;
   final Nutrition? totals;
 }
+
+String _fmtG(double v) => v.round().toString();

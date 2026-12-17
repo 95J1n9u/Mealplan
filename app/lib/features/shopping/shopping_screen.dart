@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/api_client.dart';
@@ -11,6 +12,7 @@ import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plan/plan_state.dart';
+import 'share_text.dart';
 
 class ShoppingView {
   const ShoppingView(this.list, {this.offline = false});
@@ -107,6 +109,22 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.page,
         title: const Text('장보기 목록'),
+        actions: [
+          if (s.value case final v?)
+            if (v.list.weeks.isNotEmpty)
+              IconButton(
+                tooltip: '목록 보내기',
+                icon: const Icon(Icons.ios_share),
+                onPressed: () {
+                  final weeks = v.list.weeks;
+                  final w = weeks[_week.clamp(0, weeks.length - 1)];
+                  SharePlus.instance.share(
+                    ShareParams(text: shoppingShareText(w)),
+                  );
+                },
+              ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: switch (s) {
         AsyncData(value: final v?) => _body(v),

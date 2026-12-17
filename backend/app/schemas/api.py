@@ -224,6 +224,8 @@ class ItemOut(BaseModel):
     portion: float
     grams: float | None
     nutrition: Nutrition
+    # 생활 단위 양: 즉석밥 1개, 고등어 반 마리, 달걀 2개, 1인분 반 (직접 입력한 메뉴는 없음)
+    amount_text: str | None = None
 
 
 class MealOut(BaseModel):

@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import delete, select
 
+from app.amount_text import amount_text, load_amount_infos
 from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import (
     ERROR_RESPONSES,
@@ -227,6 +228,7 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
         )
         for item, name in rows:
             items[item.plan_meal_id].append((item, name))
+    infos = await load_amount_infos(session, [i.dish_id for its in items.values() for i, _ in its])
     prefs = svc.prefs_of(plan)
     by_date: dict[date, list[MealRow]] = defaultdict(list)
     for m in meals:
@@ -255,6 +257,11 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
                             grams=i.grams,
                             nutrition=Nutrition(
                                 kcal=i.kcal, protein_g=i.protein_g, carb_g=i.carb_g, fat_g=i.fat_g
+                            ),
+                            amount_text=(
+                                amount_text(i.portion, i.grams, infos.get(i.dish_id))
+                                if i.dish_id is not None
+                                else None
                             ),
                         )
                         for i, name in items[m.id]

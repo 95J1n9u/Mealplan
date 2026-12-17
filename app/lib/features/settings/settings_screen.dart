@@ -8,12 +8,18 @@ import '../../core/auth/session.dart';
 import '../../core/billing/billing.dart';
 import '../../core/legal.dart';
 import '../../core/models/models.dart';
+import '../../core/storage/local_store.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../plan/reminder_prompt.dart';
 import '../subscription/purchase_flow.dart';
 
 final entitlementsProvider = FutureProvider.autoDispose<Entitlements>(
   (ref) => ref.read(repositoryProvider).entitlements(),
+);
+
+final _remindersOnProvider = Provider.autoDispose<bool>(
+  (ref) => ref.read(localStoreProvider).getBool(Keys.mealReminders),
 );
 
 final _consentsProvider = FutureProvider.autoDispose<Set<String>>(
@@ -47,6 +53,7 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push('/taste'),
             ),
             _aiConsentRow(context, ref),
+            _reminderRow(context, ref),
           ]),
           _group([
             _row(
@@ -213,6 +220,20 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// 끼니 기록 알림 (아침·점심·저녁 뒤)
+  Widget _reminderRow(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(_remindersOnProvider);
+    return _row(
+      icon: Icons.notifications_none,
+      title: '끼니 기록 알림',
+      subtitle: on ? '켜짐 · 아침 9:30, 점심 13:30, 저녁 20:00' : '꺼짐',
+      onTap: () async {
+        await setMealReminders(context, ref, !on);
+        ref.invalidate(_remindersOnProvider);
+      },
     );
   }
 
