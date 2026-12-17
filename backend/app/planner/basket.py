@@ -1,0 +1,187 @@
+"""이번 주 장바구니: 적은 재료로 여러 메뉴를 만들 수 있게 재료를 먼저 정해요.
+
+메뉴를 먼저 고르고 재료를 사면 메뉴마다 다른 재료가 붙어 장보기가 길어지고, 조금 쓰고 남는
+재료가 많아요. 그래서 한 주를 짜기 전에 재료(장보기 이름) 묶음을 먼저 고르고, 그 재료만으로
+만들 수 있는 메뉴 안에서 식단을 짜요.
+
+고르는 방법 (욕심쟁이):
+- 앞 식단에서 남은 재료와 이번 주 기본 밥(BASKET_RICE_TYPES가지)은 처음부터 넣어요.
+- 역할(주반찬·반찬·국·한 그릇·간식)마다, 끼니 조건(아침·도시락·밀프렙)마다 한 주에 필요한 만큼
+  서로 다른 메뉴를 만들 수 있을 때까지, "새로 사야 할 재료는 적고 쓸모(아직 모자란 역할을 채우고,
+  덤으로 만들 수 있게 되는 메뉴)는 큰" 메뉴의 재료를 하나씩 더해요.
+- 큰 묶음(1봉 500g 등)을 사서 조금만 쓰는 재료는 비싸게 쳐요.
+- 입맛·목표·쉬운 요리 가중치(RulePicker.weight)를 곱하고, 조금 흔들어서 주마다 장바구니가 달라요.
+
+이 묶음으로 만든 식단이 하루 목표를 못 맞추면 week.plan_days_with_basket이 묶음을 넓혀 다시 짜요.
+"""
+
+import math
+import random
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from app.planner.rule_picker import RulePicker, _bought
+from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG, SlotSpec
+from app.planner.types import NEED_BREAKFAST, NEED_FREEZER, NEED_LUNCHBOX, Dish, SlotNeeds
+
+# 이번 주에 먹는 기본 밥 가짓수 (흰쌀밥 + 잡곡밥 하나)
+BASKET_RICE_TYPES = 2
+# 큰 묶음을 사서 조금 쓰는 재료의 값: 1 + 이 값 × (묶음 / 한 번에 쓰는 양이 클수록, 최대 1)
+BIG_PACK_COST = 3.0
+# 덤으로 만들 수 있게 되는 메뉴 하나의 쓸모 (모자란 역할을 채우는 메뉴는 1)
+BONUS_COVER = 0.15
+# 한 주에 산 양의 이만큼도 못 쓰는 재료는 빼고 다시 짜 봐요
+LOW_USE_SHARE = 0.25
+# 그 재료를 쓰는 메뉴가 이만큼 이하일 때만 (여러 메뉴에 쓰는 재료는 둬요)
+LOW_USE_MAX_DISHES = 2
+# 메뉴 가중치를 흔드는 폭 (주마다 장바구니가 달라지게)
+JITTER = 0.35
+
+
+@dataclass(frozen=True)
+class Need:
+    """장바구니가 채워야 할 조건: role 역할이고 need 끼니 조건에 맞는 메뉴가 count가지 이상."""
+
+    role: str
+    count: int
+    need: str | None = None  # NEED_BREAKFAST 등. None이면 조건 없음
+    tag: str | None = None  # 이 태그가 붙은 메뉴 (단백질 보충)
+
+    def ok(self, dish: Dish) -> bool:
+        if self.role != "*" and dish.slot_role != self.role:
+            return False
+        if self.tag is not None and self.tag not in dish.tags:
+            return False
+        if self.need == NEED_BREAKFAST:
+            return dish.breakfast_ok
+        if self.need == NEED_LUNCHBOX:
+            return dish.lunchbox_ok
+        if self.need == NEED_FREEZER:
+            return dish.freezable
+        return True
+
+
+def basket_needs(
+    specs: tuple[SlotSpec, ...], needs: Iterable[SlotNeeds], days: int, scale: float = 1.0
+) -> list[Need]:
+    """한 주 끼니 수로 역할별로 필요한 메뉴 가짓수를 어림해요. scale로 넉넉하게 늘려요."""
+    meals = sum(1 for s in specs if s.kind == "meal") * days
+    breakfasts = sum(1 for s in specs if s.kind == "breakfast") * days
+    snacks = sum(1 for s in specs if s.kind == "snack") * days
+
+    def n(x: float) -> int:
+        return max(1, math.ceil(x * scale))
+
+    out = [
+        Need("main", n(meals * 0.45 + breakfasts * 0.3 + 2)),
+        Need("side", n((meals + breakfasts) * 0.45 + 3)),
+        Need("soup", n(meals * 0.3 + breakfasts * 0.4 + 1)),
+        Need("one_dish", n(meals * 0.2 + 1)),
+        Need("*", 2, tag=PROTEIN_BOOST_TAG),
+    ]
+    if snacks:
+        out.append(Need("snack", n(snacks / 3 + 2)))
+    slot_needs = {need for day in needs for ns in day.values() for need in ns}
+    for need in sorted(slot_needs):
+        # 조건이 붙은 끼니(아침·도시락 점심·밀프렙 반복 끼니)를 채울 메뉴
+        out.append(Need("*", n(5), need=need))
+    return out
+
+
+def _pack_cost(dish: Dish, key: str) -> float:
+    amount = next((a for a in dish.buy_amounts if a.key == key), None)
+    if amount is None or not amount.pack_g or amount.grams <= 0:
+        return 1.0
+    return 1.0 + BIG_PACK_COST * min(1.0, amount.pack_g / (amount.grams * 4) - 0.25)
+
+
+def pick_basket(
+    candidates: list[Dish],
+    picker: RulePicker,
+    needs: list[Need],
+    rng: random.Random,
+    start_keys: Iterable[str] = (),
+) -> tuple[set[str], list[Dish]]:
+    """장바구니 재료와 그 재료로 만들 수 있는 메뉴 목록을 돌려줘요.
+
+    재료가 없는 메뉴(양념만 쓰는 메뉴)는 언제나 만들 수 있어요.
+    """
+    keys = {d.id: frozenset(d.buy_keys) for d in candidates}
+    rice_pool = [d for d in candidates if PLAIN_RICE_TAG in d.tags]
+    rice = _pick_rice(rice_pool, picker, rng)
+    rice_ids = {d.id for d in rice}
+    usable = [d for d in candidates if PLAIN_RICE_TAG not in d.tags or d.id in rice_ids]
+    basket: set[str] = set(start_keys)
+    for d in rice:
+        basket |= keys[d.id]
+    weight = {d.id: picker.weight(d) * rng.uniform(1 - JITTER, 1 + JITTER) for d in usable}
+
+    def covered() -> list[Dish]:
+        return [d for d in usable if keys[d.id] <= basket]
+
+    while True:
+        have = covered()
+        short = {
+            i: max(0, nd.count - sum(1 for d in have if nd.ok(d))) for i, nd in enumerate(needs)
+        }
+        if not any(short.values()):
+            break
+        best: tuple[float, Dish] | None = None
+        open_dishes = [d for d in usable if not keys[d.id] <= basket]
+        scored = []
+        for d in open_dishes:
+            gain = sum(1 for i, nd in enumerate(needs) if short[i] and nd.ok(d))
+            if not gain:
+                continue
+            missing = keys[d.id] - basket
+            cost = sum(_pack_cost(d, k) for k in missing)
+            scored.append((gain * weight[d.id] / cost, d, missing, cost))
+        if not scored:
+            break  # 더 채울 수 없어요 (후보가 모자란 역할)
+        scored.sort(key=lambda t: -t[0])
+        # 덤 메뉴까지 셈하는 건 앞쪽 후보만 (느려지지 않게)
+        for base, d, missing, cost in scored[:25]:
+            after = basket | missing
+            bonus = sum(weight[o.id] for o in open_dishes if o.id != d.id and keys[o.id] <= after)
+            score = base + BONUS_COVER * bonus / cost
+            if best is None or score > best[0]:
+                best = (score, d)
+        assert best is not None
+        basket |= keys[best[1].id]
+    return basket, covered()
+
+
+def _pick_rice(pool: list[Dish], picker: RulePicker, rng: random.Random) -> list[Dish]:
+    """이번 주 기본 밥: 흰쌀밥이 있으면 넣고, 나머지는 가중치대로 골라요."""
+    if len(pool) <= BASKET_RICE_TYPES:
+        return pool
+    out = [d for d in pool if d.name == "흰쌀밥"][:1]
+    rest = [d for d in pool if d not in out]
+    while len(out) < BASKET_RICE_TYPES and rest:
+        d = rng.choices(rest, weights=[picker.weight(x) for x in rest], k=1)[0]
+        out.append(d)
+        rest.remove(d)
+    return out
+
+
+def low_use_keys(dishes_and_portions: Iterable[tuple[Dish, float]]) -> set[str]:
+    """한 주 식단에서 판매 단위로 사서 조금만(LOW_USE_SHARE 미만) 쓰는 재료.
+
+    그 재료를 쓰는 메뉴가 LOW_USE_MAX_DISHES가지 이하일 때만 골라요.
+    """
+    used: dict[str, float] = {}
+    pack: dict[str, float | None] = {}
+    users: dict[str, set[int]] = {}
+    for dish, portion in dishes_and_portions:
+        for a in dish.buy_amounts:
+            used[a.key] = used.get(a.key, 0.0) + a.grams * portion
+            pack[a.key] = a.pack_g
+            users.setdefault(a.key, set()).add(dish.id)
+    return {
+        k
+        for k, g in used.items()
+        if g > 0
+        and len(users[k]) <= LOW_USE_MAX_DISHES
+        and pack[k]
+        and g < LOW_USE_SHARE * _bought(g, pack[k])
+    }

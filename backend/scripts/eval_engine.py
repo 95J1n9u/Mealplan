@@ -18,7 +18,7 @@ from app.planner.catalog import load_catalog
 from app.planner.rule_picker import seed_for
 from app.planner.templates import PLAIN_RICE_TAG, day_template
 from app.planner.types import MealPrep, Targets
-from app.planner.week import plan_days
+from app.planner.week import plan_days_with_basket
 from scripts._common import run_db
 
 # (kcal, 단백질 비율, 지방 비율, 끼니 수, 알레르기) 50개. 탄수화물은 나머지 열량.
@@ -73,7 +73,7 @@ def main() -> None:
         if args.meal_prep:
             lunch = [i for i, s in enumerate(day_template(meals)) if s.label == "점심"]
             prep = MealPrep(slots=tuple(lunch), batch_days=args.meal_prep)
-        week = plan_days(
+        week = plan_days_with_basket(
             cands,
             targets,
             meals,

@@ -32,9 +32,11 @@ from app.planner.week import (
     DAY_ATTEMPTS,
     SlotItems,
     WeekPlan,
+    basket_dishes,
     carry_prep,
     day_rice,
     plan_days,
+    plan_days_with_basket,
     slot_needs,
     solve_day_with_boost,
 )
@@ -76,11 +78,31 @@ async def plan_week_ai(
     goal: str | None = None,
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
+    use_basket: bool = False,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
-    allowed는 이 사용자가 쓸 수 있는 메뉴예요."""
+    allowed는 이 사용자가 쓸 수 있는 메뉴예요.
+
+    use_basket이면 이번 주 장바구니(planner/basket.py) 재료로 만들 수 있는 메뉴 안에서만
+    고르게 해요. 그 밖의 메뉴를 고른 끼니는 검사에서 걸려 장바구니 메뉴로 다시 채워요.
+    """
     fixed = fixed or {}
+    picks = allowed
+    if use_basket:
+        picks = basket_dishes(
+            allowed,
+            meals_per_day,
+            seed,
+            days,
+            recent_ids=recent_ids,
+            prep=prep,
+            lunchbox=lunchbox,
+            prefer_easy=prefer_easy,
+            goal=goal,
+            taste=taste,
+            start_keys=(start_stock or {}).keys(),
+        )
     slots = day_template(meals_per_day)
     dates = [start_date + timedelta(days=i) for i in range(days)]
     allowed_ids = {d.id for d in allowed}
@@ -99,10 +121,11 @@ async def plan_week_ai(
         goal=goal,
         taste_like=taste_ids(taste, liked=True),
         taste_avoid=taste_ids(taste, liked=False),
+        basket_dish_ids=[d.id for d in picks] if use_basket else [],
     )
 
     def rules(reason: str, call, validation=None) -> AiWeekResult:
-        plan = plan_days(
+        plan = (plan_days_with_basket if use_basket else plan_days)(
             allowed,
             targets,
             meals_per_day,
@@ -132,7 +155,7 @@ async def plan_week_ai(
         call.parsed,
         dates=dates,
         slots=slots,
-        allowed={d.id: d for d in allowed},
+        allowed={d.id: d for d in picks},
         banned_allergens=banned_allergens,
         fixed={k: [i.dish for i in items] for k, items in fixed.items()},
     )
@@ -141,7 +164,7 @@ async def plan_week_ai(
 
     plan = _assemble(
         validation,
-        allowed,
+        picks,
         targets,
         slots,
         dates,

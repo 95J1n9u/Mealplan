@@ -48,7 +48,7 @@ from app.planner.types import (
     fits,
     shop_keys,
 )
-from app.planner.week import WeekPlan, plan_days
+from app.planner.week import WeekPlan, plan_days_with_basket
 from app.services import usage
 from app.shelf_life import last_usable_day, shelf_life
 
@@ -258,6 +258,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         recent_ids=tuple(recent_ids),
                         leftover_foods=tuple(leftovers) if w == 0 else (),
                         start_stock=start_stock if w == 0 else None,
+                        use_basket=True,
                         request_note=plan.request_note or "",
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,
@@ -290,7 +291,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                             dict(reasons.most_common()),
                         )
                 else:
-                    week = plan_days(
+                    week = plan_days_with_basket(
                         allowed,
                         prefs.targets,
                         prefs.meals_per_day,

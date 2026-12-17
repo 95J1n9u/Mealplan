@@ -5,6 +5,9 @@
 허용 오차를 못 맞추면 단백질 보충 자리를 더해 다시 풀고, 그래도 안 되면 후보를 새로 뽑아
 몇 번 더 해 본 뒤 가장 가까운 날을 써요.
 
+재료를 적게 사도록 plan_days_with_basket은 이번 주 장바구니(planner/basket.py)를 먼저 정하고
+그 재료로 만들 수 있는 메뉴 안에서 짜요. 하루 목표를 못 맞추면 장바구니를 넓혀 다시 짜요.
+
 AI가 고른 식단(planner/ai_week.py)도 하루 풀기는 여기 `solve_day_with_boost`를 같이 써요.
 """
 
@@ -13,6 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from app.planner.basket import basket_needs, low_use_keys, pick_basket
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import RulePicker
@@ -30,6 +34,8 @@ from app.planner.types import (
 )
 
 DAY_ATTEMPTS = 3
+# 장바구니를 이만큼씩 넓혀 봐요. None은 장바구니 없이 모든 메뉴로 짜요.
+BASKET_SCALES: tuple[float | None, ...] = (1.0, 1.5, None)
 
 # (날짜 번호, 끼니 번호) → 그 끼니의 항목
 SlotItems = dict[tuple[int, int], list[PlanItem]]
@@ -104,6 +110,134 @@ def plan_days(
         carry_prep(fixed, prep, d, days, best[1])
         out.append(best[1])
     return WeekPlan(start_date=start_date, days=out)
+
+
+def basket_dishes(
+    candidates: list[Dish],
+    meals_per_day: int,
+    seed: int,
+    days: int = 7,
+    scale: float = 1.0,
+    recent_ids: tuple[int, ...] = (),
+    prep: MealPrep | None = None,
+    lunchbox: bool = False,
+    prefer_easy: bool = False,
+    goal: str | None = None,
+    taste: Taste | None = None,
+    start_keys: Iterable[str] = (),
+) -> list[Dish]:
+    """이번 주 장바구니 재료로 만들 수 있는 메뉴 (AI 식단도 이 안에서 골라요)."""
+    specs = day_template(meals_per_day)
+    picker = RulePicker(
+        by_role(candidates),
+        random.Random(seed),
+        recent_ids,
+        prefer_easy=prefer_easy,
+        goal=goal,
+        taste=taste,
+    )
+    needs = [slot_needs(specs, d, days, prep, lunchbox) for d in range(days)]
+    _, dishes = pick_basket(
+        candidates,
+        picker,
+        basket_needs(specs, needs, days, scale),
+        random.Random(seed),
+        start_keys,
+    )
+    return dishes
+
+
+def plan_days_with_basket(
+    candidates: list[Dish],
+    targets: Targets,
+    meals_per_day: int,
+    start_date: date,
+    seed: int,
+    days: int = 7,
+    recent_ids: tuple[int, ...] = (),
+    fixed: SlotItems | None = None,
+    prep: MealPrep | None = None,
+    lunchbox: bool = False,
+    prefer_easy: bool = False,
+    goal: str | None = None,
+    taste: Taste | None = None,
+    start_stock: dict[str, list[tuple[int, float]]] | None = None,
+) -> WeekPlan:
+    """장바구니를 먼저 정하고 짜요. 하루 목표를 다 맞출 때까지 장바구니를 넓혀요.
+
+    다 맞춘 식단에서 판매 단위로 사서 조금만 쓰는 재료(basket.low_use_keys)가 있으면 그 재료를
+    쓰는 메뉴를 빼고 한 번 더 짜서, 그래도 목표를 다 맞추면 그 식단을 써요.
+    """
+    best: tuple[int, WeekPlan, list[Dish]] | None = None
+    for scale in BASKET_SCALES:
+        pool = candidates
+        if scale is not None:
+            pool = basket_dishes(
+                candidates,
+                meals_per_day,
+                seed,
+                days,
+                scale,
+                recent_ids,
+                prep,
+                lunchbox,
+                prefer_easy,
+                goal,
+                taste,
+                start_keys=(start_stock or {}).keys(),
+            )
+        week = plan_days(
+            pool,
+            targets,
+            meals_per_day,
+            start_date,
+            seed,
+            days,
+            recent_ids,
+            fixed=dict(fixed or {}),
+            prep=prep,
+            lunchbox=lunchbox,
+            prefer_easy=prefer_easy,
+            goal=goal,
+            taste=taste,
+            start_stock=start_stock,
+        )
+        missed = sum(1 for d in week.days if not d.within_tolerance)
+        if best is None or missed < best[0]:
+            best = (missed, week, pool)
+        if missed == 0:
+            break
+    assert best is not None
+    missed, week, pool = best
+    if missed:
+        return week
+    # 판매 단위로 사서 조금만 쓰는 재료는 빼고 한 번 더 짜 봐요. 목표를 다 맞추면 그걸 써요.
+    stock_keys = set((start_stock or {}).keys())
+    fixed_ids = {i.dish.id for items in (fixed or {}).values() for i in items}
+    drop = (
+        low_use_keys((i.dish, i.portion) for d in week.days for m in d.meals for i in m.items)
+        - stock_keys
+    )
+    if not drop:
+        return week
+    trimmed = [d for d in pool if d.id in fixed_ids or not (d.buy_keys & drop)]
+    again = plan_days(
+        trimmed,
+        targets,
+        meals_per_day,
+        start_date,
+        seed,
+        days,
+        recent_ids,
+        fixed=dict(fixed or {}),
+        prep=prep,
+        lunchbox=lunchbox,
+        prefer_easy=prefer_easy,
+        goal=goal,
+        taste=taste,
+        start_stock=start_stock,
+    )
+    return again if all(d.within_tolerance for d in again.days) else week
 
 
 def day_rice(meals: Iterable[Iterable[PlanItem]]) -> Dish | None:

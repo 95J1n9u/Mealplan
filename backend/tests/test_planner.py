@@ -853,3 +853,71 @@ def test_picker_starts_from_leftovers_of_the_last_plan():
     assert "배추" in picker.week_foods
     spinach = dish(78, "side", 80, 3, 8, 4, buy_amounts=(BuyAmount("시금치", 300.0, pack_g=300.0),))
     assert picker.weight(_cabbage(77, 300.0)) > picker.weight(spinach) * 5
+
+
+# ── 이번 주 장바구니 ────────────────────────────────────────────────
+
+
+def _bought(i, role, keys, kcal=200, p=20):
+    return dish(
+        i,
+        role,
+        kcal,
+        p,
+        10,
+        8,
+        buy_keys=frozenset(keys),
+        buy_amounts=tuple(BuyAmount(k, 100.0, pack_g=300.0) for k in keys),
+    )
+
+
+def test_basket_prefers_dishes_sharing_ingredients():
+    """닭·양파 두 재료로 만드는 메뉴가 많으면, 저마다 다른 재료가 드는 메뉴보다 먼저 골라요."""
+    from app.planner.basket import Need, pick_basket
+
+    shared = [_bought(100 + n, "main", {"닭", "양파"}) for n in range(4)]
+    lonely = [_bought(200 + n, "main", {f"재료{n}", f"채소{n}"}) for n in range(4)]
+    picker = RulePicker({}, random.Random(1))
+    keys, dishes = pick_basket(shared + lonely, picker, [Need("main", 4)], random.Random(1))
+    assert keys == {"닭", "양파"}
+    assert {d.id for d in dishes} == {d.id for d in shared}
+
+
+def test_basket_keeps_leftovers_and_two_rice_types():
+    from app.planner.basket import Need, pick_basket
+
+    rice = [_bought(300 + n, "staple", {f"쌀{n}"}, 300, 6) for n in range(4)]
+    rice = [Dish(**{**r.__dict__, "tags": frozenset({PLAIN_RICE_TAG})}) for r in rice]
+    mains = [_bought(400, "main", {"시금치"}), _bought(401, "main", {"두부"})]
+    picker = RulePicker({}, random.Random(1))
+    keys, dishes = pick_basket(
+        rice + mains, picker, [Need("main", 1)], random.Random(1), start_keys={"시금치"}
+    )
+    assert "두부" not in keys  # 남은 시금치로 만드는 메뉴로 채워요
+    assert sum(1 for d in dishes if d.slot_role == "staple") == 2
+
+
+def test_low_use_keys_finds_big_packs_used_a_little():
+    from app.planner.basket import low_use_keys
+
+    lotus = dish(
+        500,
+        "side",
+        60,
+        2,
+        10,
+        1,
+        buy_keys=frozenset({"연근"}),
+        buy_amounts=(BuyAmount("연근", 60.0, pack_g=500.0),),
+    )
+    onion = dish(
+        501,
+        "side",
+        60,
+        2,
+        10,
+        1,
+        buy_keys=frozenset({"양파"}),
+        buy_amounts=(BuyAmount("양파", 180.0, pack_g=200.0),),
+    )
+    assert low_use_keys([(lotus, 1.0), (onion, 1.0)]) == {"연근"}

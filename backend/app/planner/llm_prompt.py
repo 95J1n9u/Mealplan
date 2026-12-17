@@ -55,7 +55,9 @@ RULES = """너는 식단 앱에서 일주일 식단의 메뉴를 고르는 역�
 
 지킬 것:
 1. 아래 카탈로그의 메뉴 번호(id)로만 답해. 카탈로그에 없는 번호와 banned_dish_ids의 번호는 \
-쓰지 마. banned_dish_ids는 사용자의 알레르기나 싫어하는 재료가 든 메뉴야.
+쓰지 마. banned_dish_ids는 사용자의 알레르기나 싫어하는 재료가 든 메뉴야. \
+basket_dish_ids가 있으면 그 번호 중에서만 골라. 이번 주에 살 적은 재료로 만들 수 있는 메뉴들이라, \
+여기서 고르면 장보기가 짧고 재료가 남지 않아. 그 안에서 날마다 다른 메뉴로 다양하게 짜.
 2. cuisines가 있으면 그 분류의 메뉴만 골라. 비어 있으면 한식(korean) 집밥 위주로 하고, \
 다른 분류는 한 주에 1~3끼만 넣어.
 3. 같은 날에는 같은 메뉴를 두 번 넣지 마. 한 주 동안 main·one_dish·soup·staple 메뉴는 한 번만, \
@@ -177,6 +179,8 @@ class WeekRequest:
     goal: str | None = None
     taste_like: list[int] = field(default_factory=list)
     taste_avoid: list[int] = field(default_factory=list)
+    # 이번 주 장바구니 재료로 만들 수 있는 메뉴 (planner/basket.py). 비어 있으면 제한 없어요.
+    basket_dish_ids: list[int] = field(default_factory=list)
 
 
 def build_user_message(req: WeekRequest) -> str:
@@ -200,6 +204,7 @@ def build_user_message(req: WeekRequest) -> str:
         "taste_like": sorted(req.taste_like),
         "taste_avoid": sorted(req.taste_avoid),
         "banned_dish_ids": sorted(req.banned_dish_ids),
+        "basket_dish_ids": sorted(req.basket_dish_ids),
         "fixed_slots": [
             {"date": d.isoformat(), "slot_index": s} for d, s in sorted(req.fixed_slots)
         ],

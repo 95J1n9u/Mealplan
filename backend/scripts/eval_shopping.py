@@ -21,12 +21,14 @@ import statistics
 from datetime import date, timedelta
 
 from app.display import buy_label
+from app.planner import basket as basket_mod
 from app.planner import rule_picker
+from app.planner import week as week_mod
 from app.planner.candidates import filter_candidates
 from app.planner.catalog import load_catalog, load_shopping_refs
 from app.planner.rule_picker import seed_for
 from app.planner.shopping import build_shopping_list, merge_needs, needs_for
-from app.planner.week import plan_days
+from app.planner.week import plan_days, plan_days_with_basket
 from app.shelf_life import shelf_life
 from scripts._common import run_db
 from scripts.eval_engine import targets_50
@@ -34,14 +36,27 @@ from scripts.eval_engine import targets_50
 LOW_USE = 0.2
 
 
-async def _evaluate(session, count: int) -> None:
+async def _evaluate(session, count: int, basket: bool = True) -> None:
     catalog = await load_catalog(session)
     start = date(2027, 1, 4)
     lines_n, waste, low_use, spoiled, within, days = [], [], [], [], 0, 0
+    variety = []
     for idx, (targets, meals, allergens) in enumerate(targets_50()[:count]):
         cands = filter_candidates(catalog, allergens=allergens, familiar_only=True)
-        week = plan_days(cands, targets, meals, start, seed_for(idx, start))
+        make = plan_days_with_basket if basket else plan_days
+        week = make(cands, targets, meals, start, seed_for(idx, start), prefer_easy=True)
         items = [(i.dish.id, i.portion) for d in week.days for m in d.meals for i in m.items]
+        variety.append(
+            len(
+                {
+                    i.dish.id
+                    for d in week.days
+                    for m in d.meals
+                    for i in m.items
+                    if i.dish.slot_role != "staple"
+                }
+            )
+        )
         refs = await load_shopping_refs(session, {d for d, _ in items})
         needs = merge_needs(needs_for(items, refs.ingredients), refs.canonical)
         lines = [
@@ -77,6 +92,7 @@ async def _evaluate(session, count: int) -> None:
         f"평균 {statistics.mean(low_use):.1f}줄"
     )
     print(f"  보관 기간이 지나서 쓰는 재료: 평균 {statistics.mean(spoiled):.1f}가지")
+    print(f"  서로 다른 메뉴(밥 빼고): 평균 {statistics.mean(variety):.1f}가지")
     print(f"  허용 오차 안인 날: {within}/{days} ({within / days:.0%})")
 
 
@@ -109,7 +125,7 @@ async def _evaluate_carry(session, count: int) -> None:
     out = {"넘김": ([], [], []), "안 넘김": ([], [], [])}
     for idx, (targets, meals, allergens) in enumerate(targets_50()[:count]):
         cands = filter_candidates(catalog, allergens=allergens, familiar_only=True)
-        week1 = plan_days(cands, targets, meals, start, seed_for(idx, start))
+        week1 = plan_days_with_basket(cands, targets, meals, start, seed_for(idx, start))
         lines1, refs1, _ = await _week_lines(session, week1)
         carried: dict[int, float] = {}
         stock: dict[str, list[tuple[int, float]]] = {}
@@ -120,7 +136,7 @@ async def _evaluate_carry(session, count: int) -> None:
                 carried[ln.food_id] = ln.leftover_g
                 stock.setdefault(buy_label(food.name), []).append((last, ln.leftover_g))
         for name, start_stock in (("넘김", stock), ("안 넘김", None)):
-            week2 = plan_days(
+            week2 = plan_days_with_basket(
                 cands, targets, meals, nxt, seed_for(idx, nxt), start_stock=start_stock
             )
             lines2, _, used = await _week_lines(session, week2, carried)
@@ -140,14 +156,31 @@ async def _evaluate_carry(session, count: int) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=12)
-    parser.add_argument("--set", action="append", default=[], help="rule_picker 상수=값")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        help="rule_picker 상수=값, basket.상수=값, week.BASKET_SCALES=0.8,1",
+    )
+    parser.add_argument("--no-basket", action="store_true", help="장바구니 없이 (비교용)")
     parser.add_argument("--carry", action="store_true", help="다음 주로 남은 재료 넘기기 비교")
     args = parser.parse_args()
     for item in args.set:
         name, value = item.split("=")
-        setattr(rule_picker, name, float(value))
-    run = _evaluate_carry if args.carry else _evaluate
-    run_db(lambda s: run(s, args.count), commit=False)
+        module = rule_picker
+        if "." in name:
+            mod, name = name.split(".")
+            module = {"basket": basket_mod, "week": week_mod}[mod]
+        old = getattr(module, name)
+        setattr(
+            module,
+            name,
+            tuple(float(v) for v in value.split(",")) if isinstance(old, tuple) else float(value),
+        )
+    if args.carry:
+        run_db(lambda s: _evaluate_carry(s, args.count), commit=False)
+    else:
+        run_db(lambda s: _evaluate(s, args.count, not args.no_basket), commit=False)
 
 
 if __name__ == "__main__":
