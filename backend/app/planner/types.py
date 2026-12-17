@@ -34,6 +34,15 @@ Targets = Macros
 
 
 @dataclass(frozen=True)
+class BuyAmount:
+    key: str  # 장보기 이름
+    grams: float  # 1인분에 드는 양
+    pack_g: float | None = None  # 가장 작은 판매 단위. None이면 무게로 사요
+    # 산 날부터 쓸 수 있는 날 (냉동해 두는 재료는 냉동 기간까지, app/shelf_life.py)
+    keep_days: int = 7
+
+
+@dataclass(frozen=True)
 class Dish:
     """검수된 메뉴 1개. 영양은 1인분 기준이에요."""
 
@@ -57,6 +66,9 @@ class Dish:
     # 장보기 이름(app.display.buy_label) 중 살 것: 양념·물을 뺀 재료.
     # 한 주 재료를 겹치게 짤 때 써요.
     buy_keys: frozenset[str] = frozenset()
+    # 살 재료마다 1인분 양·판매 단위·보관 기간. 산 재료의 남은 양을 따라가며
+    # 남은 재료를 쓰는 메뉴를 고를 때 써요 (planner/rule_picker.py).
+    buy_amounts: tuple["BuyAmount", ...] = ()
     # 냉동해 두고 먹기 좋은 메뉴 (app/freezer.py). 밀프렙 반복 끼니에는 이것만 넣어요.
     freezable: bool = True
     # 아침에 넣어도 되는 메뉴, 점심 도시락으로 싸기 좋은 메뉴 (app/meal_fit.py)

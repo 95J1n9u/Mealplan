@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cook_effort import cook_effort
@@ -24,7 +24,8 @@ from app.models import (
 )
 from app.models import Dish as DishRow
 from app.planner.shopping import SKIP_FOOD_NAMES, BuyUnit, FoodInfo
-from app.planner.types import Dish, Macros
+from app.planner.types import BuyAmount, Dish, Macros
+from app.shelf_life import shelf_life
 
 
 @dataclass
@@ -70,9 +71,18 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         allergens[dish_id].add(code)
     ingredients: dict[int, list[tuple[str, float]]] = defaultdict(list)
     buy_keys: dict[int, set[str]] = defaultdict(set)
-    for dish_id, name, grams, pantry in await session.execute(
+    buy_grams: dict[int, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    buy_pack: dict[int, dict[str, float]] = defaultdict(dict)
+    buy_keep: dict[int, dict[str, int]] = defaultdict(dict)
+    packs = await _smallest_packs(session)
+    for dish_id, food_id, name, grams, pantry, aisle in await session.execute(
         select(
-            DishIngredient.dish_id, Food.name_ko, DishIngredient.grams_per_serving, Food.is_pantry
+            DishIngredient.dish_id,
+            Food.id,
+            Food.name_ko,
+            DishIngredient.grams_per_serving,
+            Food.is_pantry,
+            Food.aisle_code,
         )
         .join(Food, Food.id == DishIngredient.food_id)
         .where(DishIngredient.dish_id.in_(ids))
@@ -81,6 +91,12 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         label = buy_label(name)
         if not pantry and label not in SKIP_FOOD_NAMES:
             buy_keys[dish_id].add(label)
+            buy_grams[dish_id][label] += grams or 0.0
+            if food_id in packs:
+                old = buy_pack[dish_id].get(label)
+                buy_pack[dish_id][label] = min(old, packs[food_id]) if old else packs[food_id]
+            keep = shelf_life(name, aisle).usable_days
+            buy_keep[dish_id][label] = min(keep, buy_keep[dish_id].get(label, keep))
     main_foods: dict[int, list[str]] = defaultdict(list)
     for dish_id, name in await session.execute(
         select(DishIngredient.dish_id, Food.name_ko)
@@ -118,6 +134,10 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             serving_g=eaten_grams(r.name_ko, r.slot_role or "", r.serving_g, ingredients[r.id]),
             liquid=is_liquid_dish(r.name_ko, r.slot_role or ""),
             buy_keys=frozenset(buy_keys[r.id]),
+            buy_amounts=tuple(
+                BuyAmount(k, g, buy_pack[r.id].get(k), buy_keep[r.id][k])
+                for k, g in sorted(buy_grams[r.id].items())
+            ),
             freezable=is_freezable(r.name_ko, ingredients[r.id], r.tags or []),
             breakfast_ok=breakfast_ok(r.name_ko, r.kcal, r.fat_g, r.tags or []),
             lunchbox_ok=lunchbox_ok(r.name_ko, r.slot_role or "", r.tags or []),
@@ -133,6 +153,21 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         for r in rows
         if r.slot_role and r.kcal
     ]
+
+
+async def _smallest_packs(session: AsyncSession) -> dict[int, float]:
+    """재료 id → 가장 작은 판매 단위(g). 판매 단위가 없으면 1개 무게, 둘 다 없으면 빠져요."""
+    packs = {
+        fid: grams
+        for fid, grams in await session.execute(
+            select(FoodUnit.food_id, FoodUnit.grams).where(FoodUnit.unit == "개")
+        )
+    }
+    for fid, grams in await session.execute(
+        select(PurchaseUnit.food_id, func.min(PurchaseUnit.grams)).group_by(PurchaseUnit.food_id)
+    ):
+        packs[fid] = grams
+    return packs
 
 
 async def load_shopping_refs(session: AsyncSession, dish_ids: Iterable[int]) -> ShoppingRefs:

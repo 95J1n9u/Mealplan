@@ -13,6 +13,12 @@
 - 최근(지난 식단)에 나온 메뉴는 가중치를 낮춰요.
 - 장보기가 편하게: 이번 주에 이미 고른 메뉴와 재료가 겹치면 가중치를 높이고,
   새로 사야 하는 재료가 많을수록 가중치를 낮춰요 (재료는 장보기 이름으로 세요).
+- 남는 재료 쓰기: 고른 메뉴마다 판매 단위(1봉 200g 등)로 산 양과 쓴 양을 따라가요(`stock`).
+  남은 재료로 만들 수 있는 양이 많은 메뉴는 가중치를 높이고, 새로 사서 많이 남길 메뉴
+  (배추 4g 쓰려고 반 포기 사기)는 낮춰요. 장은 한 주에 한 번(그 주 첫날) 본다고 보고,
+  보관 기간(app/shelf_life.py)이 지난 재료는 남은 양으로 치지 않아요. 상하기 쉬운 재료
+  (콩나물·상추 등)를 보관 기간이 지난 날에 새로 써야 하는 메뉴는 크게 낮춰요.
+  앞 식단에서 남은 재료(`start_stock`)로 시작하면 그 재료를 먼저 써요.
 - 끼니 조건(need)이 있으면 그 조건에 맞는 메뉴만 뽑아요: 밀프렙 반복 끼니는 냉동 추천,
   아침은 아침에 맞는 메뉴, 도시락 점심은 싸기 좋은 메뉴.
 - 아침은 전날 저녁에 미리 만들어 둘 수 있게: 전날 저녁 메뉴와 재료가 겹치는 메뉴의 가중치를
@@ -31,7 +37,7 @@
 import hashlib
 import math
 import random
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date
 
@@ -46,7 +52,15 @@ from app.planner.templates import (
     SlotSpec,
     patterns_for,
 )
-from app.planner.types import NEED_BREAKFAST, Dish, PlanMeal, SlotNeeds, fits, shop_keys
+from app.planner.types import (
+    NEED_BREAKFAST,
+    BuyAmount,
+    Dish,
+    PlanMeal,
+    SlotNeeds,
+    fits,
+    shop_keys,
+)
 
 # 한 주에 같은 메뉴를 넣을 수 있는 횟수의 끝 (고를 메뉴가 모자랄 때, 사용자가 직접 바꿀 때)
 MAX_PER_WEEK = 2
@@ -78,8 +92,18 @@ PLAIN_RICE_ONLY = 0.8
 ONE_DISH_PATTERN_WEIGHT = 0.4
 RECENT_WEIGHT = 0.3
 OVERLAP_BONUS = 1.0
+# 남은 재료로 채우는 비율(무게 기준)만큼 가중치에 1 + 이 값 × 비율 배
+LEFTOVER_BONUS = 15.0
+# 새로 사서 남길 양 1kg마다 가중치에 exp(-이 값) 배
+WASTE_PENALTY = 6.0
+# 판매 단위가 없는 재료(무게로 사요)는 이만큼씩 산다고 봐요
+LOOSE_STEP_G = 50.0
+# 보관 기간이 지난 날에 새로 사야 하는 재료 하나마다 곱하는 값 (한 주 장을 한 번에 봐요)
+SPOILED_WEIGHT = 0.03
+# 장 보는 간격(일)
+SHOP_EVERY_DAYS = 7
 # 새로 사야 하는 재료 1개마다 가중치에 곱하는 값의 지수 (exp(-1.0) ≈ 0.37)
-NEW_FOOD_PENALTY = 1.0
+NEW_FOOD_PENALTY = 1.5
 # 쉬운 요리 위주일 때 난이도별 가중치 (쉬움 1, 보통 0.12, 어려움 0.05)
 EFFORT_WEIGHT = {EASY: 1.0, NORMAL: 0.12}
 # 목표 방향 → 메뉴 용도 태그
@@ -123,6 +147,7 @@ class RulePicker:
         prefer_easy: bool = False,
         goal: str | None = None,
         taste: Taste | None = None,
+        start_stock: dict[str, list[tuple[int, float]]] | None = None,
     ) -> None:
         self.by_role = candidates_by_role
         self.rng = rng
@@ -130,6 +155,14 @@ class RulePicker:
         self.week_counts: Counter[int] = Counter()
         # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
         self.week_foods: set = set(week_foods)
+        # 산 재료 중 아직 안 쓴 양: 장보기 이름 → [(쓸 수 있는 마지막 날, g), ...]
+        # 날은 이 식단 첫날이 0이에요. start_stock은 앞 식단에서 남은 재료예요.
+        self.stock: dict[str, list[list[float]]] = defaultdict(list)
+        for key, batches in (start_stock or {}).items():
+            self.stock[key] = [[float(last), g] for last, g in batches if g > 0]
+        self.week_foods |= {k for k, b in self.stock.items() if b}
+        # 오늘이 이 식단의 몇째 날인지 (start_day마다 하루씩)
+        self.day = -1
         self.prefer_easy = prefer_easy
         self.goal_tag = GOAL_TAGS.get(goal or "")
         self.goal_opposite_tag = GOAL_OPPOSITE_TAGS.get(goal or "")
@@ -146,6 +179,7 @@ class RulePicker:
         rice를 주면(고정한 끼니·AI가 고른 밥) 그걸 쓰고, 없으면 쓸 수 있는 기본 밥 중에서 골라요.
         이번 주에 덜 나온 밥일수록, 흰쌀밥은 조금 더, 어제와 같은 밥은 덜 골라요.
         """
+        self.day += 1
         yesterday = self.day_rice
         if rice is None:
             pool = [d for d in self.by_role.get("staple", []) if PLAIN_RICE_TAG in d.tags]
@@ -322,13 +356,40 @@ class RulePicker:
         return out
 
     def commit_day(self, meals: list[PlanMeal]) -> None:
-        """최적화가 고른 메뉴를 이번 주 사용 횟수·재료에 반영해요."""
-        self.commit_dishes(item.dish for meal in meals for item in meal.items)
+        """최적화가 고른 메뉴를 이번 주 사용 횟수·재료·남은 양에 반영해요."""
+        for meal in meals:
+            for item in meal.items:
+                self.commit_dishes([item.dish], item.portion)
 
-    def commit_dishes(self, dishes: Iterable[Dish]) -> None:
+    def commit_dishes(self, dishes: Iterable[Dish], portion: float = 1.0) -> None:
         for dish in dishes:
             self.week_counts[dish.id] += 1
             self.week_foods |= shop_keys(dish)
+            for amount in dish.buy_amounts:
+                self._use(amount, amount.grams * portion)
+
+    @property
+    def today(self) -> int:
+        return max(self.day, 0)
+
+    def have(self, key: str) -> float:
+        """오늘 쓸 수 있는 남은 양 (보관 기간 안)."""
+        return sum(g for last, g in self.stock[key] if last >= self.today)
+
+    def _use(self, amount: BuyAmount, use: float) -> None:
+        """오래된 것부터 쓰고, 모자라면 이번 주 장 볼 때 판매 단위로 사요."""
+        batches = sorted(
+            (b for b in self.stock[amount.key] if b[0] >= self.today), key=lambda b: b[0]
+        )
+        for b in batches:
+            take = min(b[1], use)
+            b[1] -= take
+            use -= take
+        if use > 1e-9:
+            shop_day = self.today - self.today % SHOP_EVERY_DAYS
+            bought = _bought(use, amount.pack_g)
+            batches.append([float(shop_day + amount.keep_days - 1), bought - use])
+        self.stock[amount.key] = [b for b in batches if b[1] > 1e-9]
 
     # ── 메뉴 하나 ────────────────────────────────────────────────────
 
@@ -356,9 +417,33 @@ class RulePicker:
             overlap = len(keys & self.week_foods) / len(keys)
             w *= 1 + OVERLAP_BONUS * overlap
             w *= math.exp(-NEW_FOOD_PENALTY * len(keys - self.week_foods))
+        if not plain_rice:  # 기본 밥은 날마다 정해요 (start_day)
+            w *= self.leftover_weight(dish)
         if breakfast:
             w *= self.breakfast_weight(dish)
         return w
+
+    def leftover_weight(self, dish: Dish) -> float:
+        """남은 재료를 쓰면 높이고, 새로 사서 많이 남기면 낮춰요 (1인분 기준)."""
+        total = sum(a.grams for a in dish.buy_amounts)
+        if total <= 0:
+            return 1.0
+        covered = waste = 0.0
+        spoiled = 0
+        since_shop = self.today % SHOP_EVERY_DAYS
+        for a in dish.buy_amounts:
+            have = self.have(a.key)
+            covered += min(have, a.grams)
+            short = a.grams - have
+            if short > 0:
+                waste += _bought(short, a.pack_g) - short
+                if since_shop >= a.keep_days:
+                    spoiled += 1
+        return (
+            (1 + LEFTOVER_BONUS * covered / total)
+            * math.exp(-WASTE_PENALTY * waste / 1000)
+            * SPOILED_WEIGHT**spoiled
+        )
 
     def breakfast_weight(self, dish: Dish) -> float:
         """아침: 전날 저녁 재료로 미리 만들어 둘 수 있는 메뉴일수록 높게. 기본 밥은 그대로."""
@@ -370,6 +455,12 @@ class RulePicker:
         if dish.name.replace(" ", "").endswith(FRESH_COOK_ENDINGS):
             w *= FRESH_COOK_WEIGHT
         return w
+
+
+def _bought(short_g: float, pack_g: float | None) -> float:
+    """모자란 양을 채우려고 사는 양: 판매 단위로 올림."""
+    step = pack_g or LOOSE_STEP_G
+    return math.ceil(short_g / step - 1e-9) * step
 
 
 def _is_one_dish(pattern: Pattern) -> bool:

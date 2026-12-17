@@ -28,7 +28,16 @@ from app.planner.templates import (
     fits_template,
     label_needs,
 )
-from app.planner.types import Dish, Macros, MealPrep, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.types import (
+    BuyAmount,
+    Dish,
+    Macros,
+    MealPrep,
+    PlanDay,
+    PlanItem,
+    PlanMeal,
+    Targets,
+)
 from app.planner.week import plan_days
 
 
@@ -776,3 +785,71 @@ def test_cook_effort_not_easy_words_and_lunchbox_egg_steam():
     assert not lunchbox_ok("유부 달걀찜", "side")
     assert not lunchbox_ok("두부알찜", "main")
     assert lunchbox_ok("표고버섯쇠고기찜", "side")
+
+
+# ── 남은 재료 쓰기·보관 기간 ──────────────────────────────────────────
+
+
+def _cabbage(i, grams, keep=14):
+    return dish(
+        i,
+        "side",
+        80,
+        3,
+        8,
+        4,
+        buy_keys=frozenset({"배추"}),
+        buy_amounts=(BuyAmount("배추", grams, pack_g=1500.0, keep_days=keep),),
+    )
+
+
+def test_picker_avoids_buying_a_big_pack_for_a_little():
+    picker = RulePicker({}, random.Random(1))
+    little = _cabbage(70, 4.0)  # 4g 쓰려고 반 포기(1.5kg) 사기
+    plain = dish(71, "side", 80, 3, 8, 4)
+    assert picker.weight(little) < picker.weight(plain) * 0.01
+
+
+def test_picker_prefers_dishes_that_use_leftovers():
+    picker = RulePicker({}, random.Random(1))
+    picker.start_day()
+    picker.commit_dishes([_cabbage(72, 300.0)])  # 1.5kg 사서 300g 썼어요
+    assert picker.have("배추") == 1200.0
+    again = _cabbage(73, 300.0)
+    other = dish(74, "side", 80, 3, 8, 4, buy_keys=frozenset({"시금치"}))
+    assert picker.weight(again) > picker.weight(other) * 5
+
+
+def test_leftovers_past_shelf_life_do_not_count():
+    picker = RulePicker({}, random.Random(1))
+    picker.start_day()  # 0일째에 장을 봐요
+    picker.commit_dishes([_cabbage(75, 300.0, keep=3)])
+    for _ in range(3):
+        picker.start_day()
+    assert picker.today == 3 and picker.have("배추") == 0.0  # 3일까지만 쓸 수 있어요
+
+
+def test_picker_avoids_perishables_late_in_the_week():
+    picker = RulePicker({}, random.Random(1))
+    sprouts = dish(
+        76,
+        "side",
+        80,
+        3,
+        8,
+        4,
+        buy_amounts=(BuyAmount("콩나물", 50.0, pack_g=300.0, keep_days=3),),
+    )
+    early = picker.weight(sprouts)
+    for _ in range(6):
+        picker.start_day()  # 5일째 (장은 0일째에 한 번)
+    assert picker.weight(sprouts) < early * 0.1
+
+
+def test_picker_starts_from_leftovers_of_the_last_plan():
+    picker = RulePicker({}, random.Random(1), start_stock={"배추": [(5, 800.0)]})
+    picker.start_day()
+    assert picker.have("배추") == 800.0
+    assert "배추" in picker.week_foods
+    spinach = dish(78, "side", 80, 3, 8, 4, buy_amounts=(BuyAmount("시금치", 300.0, pack_g=300.0),))
+    assert picker.weight(_cabbage(77, 300.0)) > picker.weight(spinach) * 5

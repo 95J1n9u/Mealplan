@@ -42,6 +42,7 @@ backend/
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
     eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
     cook_effort.py   # 만들기 난이도(쉬움·보통·어려움) 판정. 쉬운 요리 위주 식단(기본 켜짐)에 씀, 태그 쉬운요리·어려운요리로 바로잡음
+    shelf_life.py    # 재료 보관 기간(냉장 며칠, 냉동 되는지) 규칙. 엔진이 남은 재료를 언제까지 쓸 수 있는지 볼 때 써요
     familiar.py      # 낯선 메뉴(요리 대회 레시피 같은 창작 요리) 판정. 엔진이 고를 때 빼요, 태그 익숙한메뉴·낯선메뉴로 바로잡음
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
@@ -55,7 +56,7 @@ backend/
     services/   # plans, taste, revenuecat, usage
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_llm (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스)
@@ -110,6 +111,7 @@ uv run python -m scripts.catalog_seed dump     # 메뉴·재료 표 → data/see
 uv run python -m scripts.catalog_seed load     # 빈 DB에 메뉴·재료 넣기 (클라우드 세션, 새 DB)
 uv run python -m scripts.catalog_seed sync --apply   # 운영 DB처럼 쓰던 DB에 씨앗 파일 맞추기: 새 메뉴 더하기, 검수 끝난 메뉴의 숨김·태그·재료 고침 반영 (draft로 되돌리지 않음, 여러 번 돌려도 같음)
 uv run python -m scripts.eval_engine           # M2 완료 기준: 목표 50개 × 7일 식단이 허용 오차 안인 비율 (몇 분 걸려요, --easy는 쉬운 요리 위주)
+uv run python -m scripts.eval_shopping         # 장보기 효율: 줄 수, 남는 양 비율, 거의 안 쓰는 재료, 보관 기간 지난 재료
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```
 
