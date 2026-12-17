@@ -75,6 +75,7 @@ async def plan_week_ai(
     prefer_easy: bool = False,
     goal: str | None = None,
     taste: Taste | None = None,
+    start_stock: dict[str, list[tuple[int, float]]] | None = None,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
@@ -115,6 +116,7 @@ async def plan_week_ai(
             prefer_easy=prefer_easy,
             goal=goal,
             taste=taste,
+            start_stock=start_stock,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)
@@ -151,6 +153,7 @@ async def plan_week_ai(
         prefer_easy,
         goal,
         taste,
+        start_stock,
     )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
@@ -229,6 +232,7 @@ def _assemble(
     prefer_easy: bool = False,
     goal: str | None = None,
     taste: Taste | None = None,
+    start_stock: dict[str, list[tuple[int, float]]] | None = None,
 ) -> WeekPlan:
     """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
 
@@ -244,6 +248,7 @@ def _assemble(
         prefer_easy=prefer_easy,
         goal=goal,
         taste=taste,
+        start_stock=start_stock,
     )
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
     picker.commit_dishes(d for dishes in validation.accepted.values() for d in dishes)

@@ -275,6 +275,10 @@ void main() {
     expect(find.textContaining('남는 양 200g'), findsOneWidget);
     expect(find.text('집에 있는지 확인'), findsOneWidget);
     expect(find.text('0 / 2 담음'), findsOneWidget);
+    // 지난 식단에서 남은 재료는 따로 모이고 담은 개수에서 빠져요.
+    expect(find.text('지난 식단에서 남은 재료'), findsOneWidget);
+    expect(find.text('12월 20일까지 · 이번 식단에 300g 써요'), findsOneWidget);
+    expect(find.textContaining('늦게 먹을 양은 산 날 냉동'), findsOneWidget);
     await tester.tap(find.text('닭가슴살'));
     await tester.pumpAndSettle();
     expect(repo.checked, {1: true});

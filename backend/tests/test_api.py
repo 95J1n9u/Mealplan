@@ -5,6 +5,7 @@
 """
 
 import json
+import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
@@ -15,7 +16,15 @@ from sqlalchemy import delete, func, select, text, update
 from app.db import get_session
 from app.main import create_app
 from app.models import Dish as DishRow
-from app.models import DishIngredient, Food, FoodAllergen, LlmCall, Plan, UsageCounter
+from app.models import (
+    DishIngredient,
+    Food,
+    FoodAllergen,
+    LlmCall,
+    Plan,
+    ShoppingItem,
+    UsageCounter,
+)
 from app.models import PlanMeal as MealRow
 from app.planner import llm as llm_mod
 from app.planner.catalog import load_dishes
@@ -863,3 +872,56 @@ async def test_taste_onboarding_and_learning(api, catalog, db_session):
     assert scores[new_id] == min(1.0, before.get(new_id, 0.0) + 0.3)
     old = item["dish_id"]
     assert scores[old] == max(-1.0, before.get(old, 0.0) - 0.3)
+
+
+async def test_next_plan_starts_from_leftovers_still_fresh(api, catalog, db_session):
+    """앞 식단에서 산다고 체크하고 남은 재료는 보관 기간 안이면 다음 식단으로 넘겨요."""
+    await api.login("carry-user")
+    await api.setup_profile()
+    first = await api.make_plan()
+    rows = {
+        r.food_id: r
+        for r in (
+            await db_session.execute(
+                select(ShoppingItem).where(ShoppingItem.plan_id == uuid.UUID(first["id"]))
+            )
+        ).scalars()
+    }
+    pork, spinach = catalog["food_ids"]["pork"], catalog["food_ids"]["spinach"]
+    # 돼지고기는 남았고(냉동해 두면 한 달), 시금치는 열흘 전에 사서 이미 상했어요.
+    for food_id, bought_on in ((pork, None), (spinach, today_kst() - timedelta(days=10))):
+        row = rows.get(food_id) or ShoppingItem(
+            plan_id=uuid.UUID(first["id"]), food_id=food_id, need_g=0.0, aisle_code="veg"
+        )
+        row.checked, row.leftover_g, row.bought_on = True, 400.0, bought_on
+        db_session.add(row)
+    # 체크하지 않은 줄은 넘기지 않아요
+    tofu_row = rows.get(catalog["food_ids"]["tofu"])
+    if tofu_row is not None:
+        tofu_row.checked, tofu_row.leftover_g = False, 300.0
+    await db_session.flush()
+
+    await db_session.execute(delete(UsageCounter))
+    second = await api.make_plan()
+    r = await api.c.get(f"/v1/plans/{second['id']}/shopping-list")
+    items = [i for a in r.json()["weeks"][0]["aisles"] for i in a["items"]]
+    carried = [i for i in items if i["carried_until"]]
+    assert [i["food_id"] for i in carried] == [pork]
+    pork_row = carried[0]
+    assert pork_row["checked"] is True
+    assert pork_row["carried_until"] == (today_kst() + timedelta(days=29)).isoformat()
+    assert pork_row["need_g"] > 0  # 남은 돼지고기를 이번 식단에서 먼저 써요
+    assert pork_row["keep_tip"] == "냉장 3일 · 늦게 먹을 양은 산 날 냉동"
+    tofu = [i for i in items if i["food_id"] == catalog["food_ids"]["tofu"]]
+    assert all(i["keep_tip"] == "4일 안에 먹기" for i in tofu)
+
+    # 집에 없다고 체크를 풀면 새로 살 줄이 돼요
+    r = await api.c.patch(
+        f"/v1/plans/{second['id']}/shopping-list/items/{pork_row['id']}", json={"checked": False}
+    )
+    assert r.status_code == 204
+    r = await api.c.get(f"/v1/plans/{second['id']}/shopping-list")
+    items = [i for a in r.json()["weeks"][0]["aisles"] for i in a["items"]]
+    row = next(i for i in items if i["id"] == pork_row["id"])
+    assert row["carried_until"] is None and row["checked"] is False
+    assert row["buy_label"] is not None and row["need_g"] > 0

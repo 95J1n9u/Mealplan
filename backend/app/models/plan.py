@@ -120,6 +120,8 @@ class ShoppingItem(Base):
     checked: Mapped[bool] = mapped_column(Boolean, server_default="false")
     status: Mapped[str] = mapped_column(String(16), server_default="needed")
     leftover_g: Mapped[float | None] = mapped_column(Float)
+    # 앞 식단에서 사고 남아 넘겨받은 줄이면 처음 산 날. 보관 기간을 이 날부터 세요.
+    bought_on: Mapped[date | None] = mapped_column(Date)
 
 
 class LlmCall(Base):

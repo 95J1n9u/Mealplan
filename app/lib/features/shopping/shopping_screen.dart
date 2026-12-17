@@ -52,6 +52,8 @@ class ShoppingController extends AsyncNotifier<ShoppingView?> {
       _apply(item.id, item.checked);
       rethrow;
     }
+    // 넘겨받은 재료의 체크를 풀면 서버가 새로 살 줄로 다시 계산해요.
+    if (item.carried && item.checked) ref.invalidateSelf();
   }
 
   void _apply(int id, bool checked) {
@@ -135,16 +137,22 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       return const EmptyState(emoji: '🛍️', title: '장보기 목록이 비어 있어요');
     }
     final w = weeks[_week.clamp(0, weeks.length - 1)];
+    // 지난 식단에서 남은 재료는 따로 모아요. 살 것이 아니라 개수에서 빼요.
+    final carried = [
+      for (final a in w.aisles)
+        for (final i in a.items)
+          if (i.carried) i,
+    ];
     // 이제 필요 없는 줄과 조금만 쓰는 재료는 개수에서 빼요.
     final all = [
       for (final a in w.aisles)
         for (final i in a.items)
-          if (!i.notNeeded && !i.minor) i,
+          if (!i.notNeeded && !i.minor && !i.carried) i,
     ];
     final minor = [
       for (final a in w.aisles)
         for (final i in a.items)
-          if (i.minor) i,
+          if (i.minor && !i.carried) i,
     ];
     final done = all.where((i) => i.checked).length;
     final finished = all.isNotEmpty && done == all.length;
@@ -225,15 +233,35 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                     ],
                   ),
                 ),
+                if (carried.isNotEmpty)
+                  SectionCard(
+                    title: '지난 식단에서 남은 재료',
+                    padding: const EdgeInsets.fromLTRB(20, 20, 8, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 12, bottom: 4),
+                          child: Text(
+                            '남은 재료부터 쓰도록 식단 앞쪽에 넣었어요. '
+                            '집에 없으면 체크를 풀어 주세요.',
+                            style: TossTextStyle.st11(color: AppColors.sub),
+                          ),
+                        ),
+                        for (final i in carried)
+                          _ItemTile(item: i, readOnly: v.offline),
+                      ],
+                    ),
+                  ),
                 for (final a in w.aisles)
-                  if (a.items.any((i) => !i.minor))
+                  if (a.items.any((i) => !i.minor && !i.carried))
                     SectionCard(
                       title: a.name,
                       padding: const EdgeInsets.fromLTRB(20, 20, 8, 8),
                       child: Column(
                         children: [
                           for (final i in a.items)
-                            if (!i.minor)
+                            if (!i.minor && !i.carried)
                               _ItemTile(item: i, readOnly: v.offline),
                         ],
                       ),
@@ -303,15 +331,21 @@ class _ItemTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dim = item.checked || item.notNeeded;
+    final until = item.carriedUntil;
+    // 넘겨받은 재료는 체크가 "집에 있어요"라서 흐리게 하지 않아요.
+    final dim = (item.checked && until == null) || item.notNeeded;
     final sub = <String>[
-      if (item.notNeeded)
+      if (until != null) ...[
+        '${until.month}월 ${until.day}일까지',
+        item.needG < 1 ? '이번 식단엔 안 써요' : '이번 식단에 ${item.needG.round()}g 써요',
+      ] else if (item.notNeeded)
         '이제 필요 없어요'
       else if (!pantry) ...[
         item.needG < 1 ? '필요 조금 (1g 미만)' : '필요 ${item.needG.round()}g',
         if ((item.leftoverG ?? 0) >= 1) '남는 양 ${item.leftoverG!.round()}g',
+        if (item.keepTip != null && !item.checked) item.keepTip!,
       ],
-      if (item.status == 'leftover') '산 것 중 남음',
+      if (item.status == 'leftover' && until == null) '산 것 중 남음',
     ];
     return CheckboxListTile(
       value: item.checked,
@@ -341,7 +375,7 @@ class _ItemTile extends ConsumerWidget {
               ),
             ),
           ),
-          if (!pantry && !item.notNeeded)
+          if (!pantry && !item.notNeeded && until == null)
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Text(

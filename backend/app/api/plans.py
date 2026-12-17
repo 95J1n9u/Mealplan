@@ -57,6 +57,7 @@ from app.services import plans as svc
 from app.services import taste as taste_svc
 from app.services import usage
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
+from app.shelf_life import keep_tip, last_usable_day, shelf_life
 
 router = APIRouter(prefix="/plans", tags=["plans"], responses=ERROR_RESPONSES)
 
@@ -432,13 +433,14 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
     plan = await _ready_plan(session, user, plan_id)
     aisles = await svc.aisle_names(session)
     rows = await session.execute(
-        select(ShoppingItem, Food.name_ko, Food.is_pantry)
+        select(ShoppingItem, Food.name_ko, Food.is_pantry, Food.aisle_code)
         .join(Food, Food.id == ShoppingItem.food_id)
         .where(ShoppingItem.plan_id == plan.id)
         .order_by(ShoppingItem.week_index, Food.name_ko)
     )
     weeks: dict[int, dict] = defaultdict(lambda: {"aisles": defaultdict(list), "pantry": []})
-    for row, name, pantry in rows:
+    for row, name, pantry, food_aisle in rows:
+        life = shelf_life(name, food_aisle)
         out = ShoppingItemOut(
             id=row.id,
             food_id=row.food_id,
@@ -450,6 +452,8 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
             checked=row.checked,
             status=row.status,
             minor=not pantry and row.need_g < MINOR_NEED_G,
+            carried_until=last_usable_day(row.bought_on, life) if row.bought_on else None,
+            keep_tip=None if pantry else keep_tip(life),
         )
         w = weeks[row.week_index]
         if pantry:
@@ -487,5 +491,10 @@ async def check_item(
     if row is None or row.plan_id != plan.id:
         raise not_found("장보기 항목을 찾을 수 없어요")
     row.checked = body.checked
+    if row.bought_on is not None and not body.checked:
+        # 앞 식단에서 넘겨받은 재료가 집에 없다고 하면, 새로 살 줄로 다시 계산해요.
+        row.bought_on = None
+        row.leftover_g = None
+        await svc.sync_shopping(session, plan, {row.week_index})
     await session.commit()
     return Response(status_code=204)

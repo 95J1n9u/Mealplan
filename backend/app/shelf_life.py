@@ -9,6 +9,7 @@
 """
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 # 냉동해 두면 이만큼(일) 쓴다고 봐요
 FREEZER_DAYS = 30
@@ -151,3 +152,17 @@ def shelf_life(name_ko: str, aisle_code: str | None = None) -> ShelfLife:
         if any(w in name_ko for w in words):
             return life
     return AISLE_DEFAULTS.get(aisle_code or "", ShelfLife(7))
+
+
+def keep_tip(life: ShelfLife) -> str | None:
+    """장보기 목록에 붙이는 보관 안내. 일주일 안에 상할 수 있는 재료만 알려줘요."""
+    if life.fridge_days >= 7:
+        return None
+    if life.freezable:
+        return f"냉장 {life.fridge_days}일 · 늦게 먹을 양은 산 날 냉동"
+    return f"{life.fridge_days}일 안에 먹기"
+
+
+def last_usable_day(bought_on: date, life: ShelfLife) -> date:
+    """산 날부터 세어 먹을 수 있는 마지막 날 (냉동해 두는 재료는 냉동 기간까지)."""
+    return bought_on + timedelta(days=life.usable_days - 1)

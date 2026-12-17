@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.display import buy_label
 from app.models import Aisle, Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
@@ -49,6 +50,7 @@ from app.planner.types import (
 )
 from app.planner.week import WeekPlan, plan_days
 from app.services import usage
+from app.shelf_life import last_usable_day, shelf_life
 
 log = logging.getLogger(__name__)
 
@@ -218,7 +220,9 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     allowed = allowed_dishes(catalog, prefs)
     taste = build_taste(prefs.taste, catalog)
     recent = await _recent_dish_ids(session, plan)
-    leftovers = await _leftover_names(session, plan) if prefs.premium else ()
+    carried = await carried_leftovers(session, plan)
+    start_stock = stock_of(carried, plan.start_date)
+    leftovers = sorted(start_stock)[:20]
     weeks = MONTH_WEEKS if plan.period == "month" else 1
     use_ai = env.llm_factory is not None and prefs.ai_allowed
     if not use_ai:
@@ -253,6 +257,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         cuisines=prefs.cuisines,
                         recent_ids=tuple(recent_ids),
                         leftover_foods=tuple(leftovers) if w == 0 else (),
+                        start_stock=start_stock if w == 0 else None,
                         request_note=plan.request_note or "",
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,
@@ -297,6 +302,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         prefer_easy=prefs.easy,
                         goal=prefs.goal,
                         taste=taste,
+                        start_stock=start_stock if w == 0 else None,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
@@ -314,6 +320,20 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     plan.generator = "llm" if "llm" in gens else "rules"
     if plan.generator == "llm" and env.llm_factory is not None:
         plan.llm_model = next((c.model for _, c in results if c is not None), None)
+    for c in carried:
+        session.add(
+            ShoppingItem(
+                plan_id=plan.id,
+                week_index=0,
+                food_id=c.food_id,
+                need_g=0.0,
+                leftover_g=round(c.grams, 1),
+                aisle_code=c.aisle_code,
+                checked=True,
+                status="leftover",
+                bought_on=c.bought_on,
+            )
+        )
     await session.flush()
     await sync_shopping(session, plan)
 
@@ -361,29 +381,78 @@ async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]
     return tuple({r[0] for r in rows})
 
 
-async def _leftover_names(session: AsyncSession, plan: Plan) -> list[str]:
-    """유료: 앞 식단에서 사고 남은 재료를 AI에 넘겨 먼저 쓰게 해요."""
-    prev = (
+# 이만큼보다 적게 남은 재료는 넘기지 않아요 (양념처럼 조금 남은 것)
+CARRY_MIN_G = 20.0
+
+
+@dataclass(frozen=True)
+class CarriedFood:
+    """앞 식단에서 사고 남아 이번 식단으로 넘기는 재료."""
+
+    food_id: int
+    name: str
+    aisle_code: str
+    grams: float
+    bought_on: date
+    last_day: date  # 이 날까지 먹을 수 있어요 (냉동해 두는 재료는 냉동 기간까지)
+
+
+async def _prev_plan(session: AsyncSession, plan: Plan) -> Plan | None:
+    """같은 사용자의 바로 앞 식단 (ready, 지우지 않은 것, 이 식단보다 늦게 시작하지 않는 것)."""
+    return (
         await session.execute(
-            select(Plan.id)
+            select(Plan)
             .where(
                 Plan.user_id == plan.user_id,
                 Plan.id != plan.id,
                 Plan.status == "ready",
                 Plan.deleted_at.is_(None),
+                Plan.start_date <= plan.start_date,
             )
             .order_by(Plan.created_at.desc())
             .limit(1)
         )
     ).scalar_one_or_none()
+
+
+async def carried_leftovers(session: AsyncSession, plan: Plan) -> list[CarriedFood]:
+    """앞 식단에서 산다고 체크했고 다 쓰지 못한 재료 중, 이번 식단 첫날에도 먹을 수 있는 것.
+
+    산 날(넘겨받은 줄이면 처음 산 날, 아니면 그 주 첫날)부터 보관 기간(app/shelf_life)을 세요.
+    산다고 체크한 줄만 넘겨요. 체크하지 않은 재료는 정말 샀는지 모르니까요.
+    """
+    prev = await _prev_plan(session, plan)
     if prev is None:
         return []
     rows = await session.execute(
-        select(Food.name_ko)
-        .join(ShoppingItem, ShoppingItem.food_id == Food.id)
-        .where(ShoppingItem.plan_id == prev, ShoppingItem.status == "leftover")
+        select(ShoppingItem, Food.name_ko, Food.aisle_code)
+        .join(Food, Food.id == ShoppingItem.food_id)
+        .where(
+            ShoppingItem.plan_id == prev.id,
+            ShoppingItem.checked.is_(True),
+            ShoppingItem.leftover_g > CARRY_MIN_G,
+            Food.is_pantry.is_(False),
+        )
+        .order_by(ShoppingItem.week_index, ShoppingItem.id)
     )
-    return sorted({r[0].split("_")[0] for r in rows})[:20]
+    out: list[CarriedFood] = []
+    for row, name, aisle in rows:
+        bought = row.bought_on or prev.start_date + timedelta(days=WEEK_DAYS * row.week_index)
+        last = last_usable_day(bought, shelf_life(name, aisle))
+        if last < plan.start_date:
+            continue
+        out.append(
+            CarriedFood(row.food_id, name, row.aisle_code, row.leftover_g or 0.0, bought, last)
+        )
+    return out
+
+
+def stock_of(carried: list[CarriedFood], start: date) -> dict[str, list[tuple[int, float]]]:
+    """엔진(RulePicker)에 넘길 남은 재료: 장보기 이름 → [(먹을 수 있는 마지막 날 번호, g)]."""
+    out: dict[str, list[tuple[int, float]]] = defaultdict(list)
+    for c in carried:
+        out[buy_label(c.name)].append(((c.last_day - start).days, c.grams))
+    return dict(out)
 
 
 async def _save_week(session: AsyncSession, plan: Plan, week: WeekPlan) -> None:
@@ -880,7 +949,13 @@ def _sync_food(
     if line is None:
         for r in unchecked:
             changed |= _set(
-                r, need_g=0.0, buy_label=None, buy_qty=None, leftover_g=None, status="not_needed"
+                r,
+                need_g=0.0,
+                buy_label=None,
+                buy_qty=None,
+                leftover_g=None,
+                status="not_needed",
+                bought_on=None,
             )
         return changed
     values = {
@@ -890,6 +965,7 @@ def _sync_food(
         "leftover_g": float(line.leftover_g) if line.leftover_g is not None else None,
         "status": "needed",
         "aisle_code": line.aisle_code,
+        "bought_on": None,
     }
     if unchecked:
         changed |= _set(unchecked[0], **values)

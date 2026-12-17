@@ -316,6 +316,10 @@ class ShoppingItemOut(BaseModel):
     status: str
     # 한 주에 조금만(MINOR_NEED_G 미만) 쓰는 재료: 앱에서 따로 접어 보여줘요.
     minor: bool = False
+    # 앞 식단에서 사고 남아 넘겨받은 재료면 그 재료를 먹을 수 있는 마지막 날
+    carried_until: date | None = None
+    # 일주일 안에 상할 수 있는 재료의 보관 안내 (예: "3일 안에 먹기")
+    keep_tip: str | None = None
 
 
 class AisleGroup(BaseModel):

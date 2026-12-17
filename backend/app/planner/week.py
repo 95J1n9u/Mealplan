@@ -62,6 +62,7 @@ def plan_days(
     prefer_easy: bool = False,
     goal: str | None = None,
     taste: Taste | None = None,
+    start_stock: dict[str, list[tuple[int, float]]] | None = None,
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
 
@@ -69,6 +70,7 @@ def plan_days(
     묶음의 다른 날에 고정 끼니로 넣어요. 아침에는 아침에 맞는 메뉴만, lunchbox면 점심에는
     도시락으로 싸기 좋은 메뉴만 넣어요. prefer_easy면 쉬운 메뉴를 훨씬 자주 골라요.
     goal(목표 방향)이 있으면 그 용도 메뉴를, taste(입맛)가 있으면 좋아하는 메뉴를 더 자주 골라요.
+    start_stock(앞 식단에서 남은 재료)이 있으면 그 재료를 쓰는 메뉴를 앞쪽 날에 먼저 골라요.
     """
     fixed = dict(fixed or {})
     specs = day_template(meals_per_day)
@@ -79,6 +81,7 @@ def plan_days(
         prefer_easy=prefer_easy,
         goal=goal,
         taste=taste,
+        start_stock=start_stock,
     )
     out: list[PlanDay] = []
     for d in range(days):

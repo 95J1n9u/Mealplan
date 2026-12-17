@@ -606,6 +606,8 @@ class ShoppingItem {
     required this.checked,
     required this.status,
     this.minor = false,
+    this.carriedUntil,
+    this.keepTip,
   });
 
   factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -618,6 +620,10 @@ class ShoppingItem {
     checked: j['checked'] as bool? ?? false,
     status: j['status'] as String? ?? 'needed',
     minor: j['minor'] as bool? ?? false,
+    carriedUntil: j['carried_until'] == null
+        ? null
+        : DateTime.parse(j['carried_until'] as String),
+    keepTip: j['keep_tip'] as String?,
   );
 
   final int id;
@@ -631,6 +637,14 @@ class ShoppingItem {
 
   /// 한 주에 조금만 쓰는 재료 (장식·향 내기용이 많아요). 목록에서 따로 접어 보여줘요.
   final bool minor;
+
+  /// 지난 식단에서 사고 남아 넘겨받은 재료면 먹을 수 있는 마지막 날
+  final DateTime? carriedUntil;
+
+  /// 일주일 안에 상할 수 있는 재료의 보관 안내 ("3일 안에 먹기" 등)
+  final String? keepTip;
+
+  bool get carried => carriedUntil != null;
 
   bool get notNeeded => status == 'not_needed';
 
@@ -656,6 +670,8 @@ class ShoppingItem {
     checked: checked ?? this.checked,
     status: status,
     minor: minor,
+    carriedUntil: carriedUntil,
+    keepTip: keepTip,
   );
 }
 

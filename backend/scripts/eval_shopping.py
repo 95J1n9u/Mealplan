@@ -10,18 +10,24 @@
 
     uv run python -m scripts.eval_shopping --count 12
     uv run python -m scripts.eval_shopping --set LEFTOVER_BONUS=6 --set WASTE_PENALTY=3  # 바꿔 보기
+    uv run python -m scripts.eval_shopping --carry   # 다음 주 식단으로 남은 재료 넘기기 효과
+
+--carry: 첫 주에 산 재료가 다 남은 대로 둘째 주 식단을 만들어, 남은 재료를 넘겨줄 때와
+안 넘겨줄 때 둘째 주에 새로 사는 줄 수·양과 첫 주 남은 재료를 얼마나 쓰는지 비교해요.
 """
 
 import argparse
 import statistics
-from datetime import date
+from datetime import date, timedelta
 
+from app.display import buy_label
 from app.planner import rule_picker
 from app.planner.candidates import filter_candidates
 from app.planner.catalog import load_catalog, load_shopping_refs
 from app.planner.rule_picker import seed_for
 from app.planner.shopping import build_shopping_list, merge_needs, needs_for
 from app.planner.week import plan_days
+from app.shelf_life import shelf_life
 from scripts._common import run_db
 from scripts.eval_engine import targets_50
 
@@ -74,15 +80,74 @@ async def _evaluate(session, count: int) -> None:
     print(f"  허용 오차 안인 날: {within}/{days} ({within / days:.0%})")
 
 
+async def _week_lines(session, week, carried: dict[int, float] | None = None):
+    """식단의 장보기 줄(양념 빼고). carried(재료 id → 남은 g)가 있으면 그만큼 덜 사요."""
+    items = [(i.dish.id, i.portion) for d in week.days for m in d.meals for i in m.items]
+    refs = await load_shopping_refs(session, {d for d, _ in items})
+    needs = merge_needs(needs_for(items, refs.ingredients), refs.canonical)
+    used = 0.0
+    for food_id, g in (carried or {}).items():
+        use = min(g, needs.get(food_id, 0.0))
+        used += use
+        if food_id in needs:
+            needs[food_id] -= use
+    needs = {k: v for k, v in needs.items() if v > 0.05}
+    lines = [
+        ln
+        for ln in build_shopping_list(
+            needs, refs.foods, refs.purchase_units, refs.count_units, refs.aisle_order
+        )
+        if not ln.pantry
+    ]
+    return lines, refs, used
+
+
+async def _evaluate_carry(session, count: int) -> None:
+    catalog = await load_catalog(session)
+    start = date(2027, 1, 4)
+    nxt = start + timedelta(days=7)
+    out = {"넘김": ([], [], []), "안 넘김": ([], [], [])}
+    for idx, (targets, meals, allergens) in enumerate(targets_50()[:count]):
+        cands = filter_candidates(catalog, allergens=allergens, familiar_only=True)
+        week1 = plan_days(cands, targets, meals, start, seed_for(idx, start))
+        lines1, refs1, _ = await _week_lines(session, week1)
+        carried: dict[int, float] = {}
+        stock: dict[str, list[tuple[int, float]]] = {}
+        for ln in lines1:
+            food = refs1.foods[ln.food_id]
+            last = shelf_life(food.name, food.aisle_code).usable_days - 1 - 7
+            if (ln.leftover_g or 0) > 20 and last >= 0:
+                carried[ln.food_id] = ln.leftover_g
+                stock.setdefault(buy_label(food.name), []).append((last, ln.leftover_g))
+        for name, start_stock in (("넘김", stock), ("안 넘김", None)):
+            week2 = plan_days(
+                cands, targets, meals, nxt, seed_for(idx, nxt), start_stock=start_stock
+            )
+            lines2, _, used = await _week_lines(session, week2, carried)
+            n, grams, use = out[name]
+            n.append(len(lines2))
+            grams.append(sum(ln.need_g + (ln.leftover_g or 0) for ln in lines2))
+            use.append(used / sum(carried.values()) if carried else 0)
+    print(f"식단 {count}개: 첫 주 남은 재료(보관 기간 안)로 둘째 주 식단 만들기")
+    for name, (n, grams, use) in out.items():
+        print(
+            f"  {name}: 둘째 주 새로 살 줄 {statistics.mean(n):.1f}, "
+            f"새로 살 양 {statistics.mean(grams) / 1000:.2f}kg, "
+            f"남은 재료 쓴 비율 {statistics.mean(use):.0%}"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=12)
     parser.add_argument("--set", action="append", default=[], help="rule_picker 상수=값")
+    parser.add_argument("--carry", action="store_true", help="다음 주로 남은 재료 넘기기 비교")
     args = parser.parse_args()
     for item in args.set:
         name, value = item.split("=")
         setattr(rule_picker, name, float(value))
-    run_db(lambda s: _evaluate(s, args.count), commit=False)
+    run = _evaluate_carry if args.carry else _evaluate
+    run_db(lambda s: run(s, args.count), commit=False)
 
 
 if __name__ == "__main__":
