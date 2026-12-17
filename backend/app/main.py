@@ -2,7 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api import ads, auth, catalog, dev, health, me, plans, taste, webhooks
+from app.api import ads, auth, catalog, dev, health, legal, me, plans, taste, webhooks
 from app.api.errors import install_error_handlers
 from app.auth.providers import AppleVerifier, KakaoVerifier
 from app.config import get_settings
@@ -33,6 +33,7 @@ def create_app() -> FastAPI:
 
     # /health는 배포 확인용이라 /v1 밖에 둬요. 기능 API는 /v1 아래에 붙여요.
     app.include_router(health.router)
+    app.include_router(legal.router)
     for module in (auth, me, catalog, plans, taste, webhooks, ads):
         app.include_router(module.router, prefix="/v1")
     if get_settings().app_env == "local":

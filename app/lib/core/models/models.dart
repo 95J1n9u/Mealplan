@@ -149,6 +149,7 @@ class Entitlements {
     required this.premium,
     this.aiPlanAvailable = true,
     this.adRequired = false,
+    this.appUserId,
     this.expiresAt,
     this.productId,
   });
@@ -157,6 +158,7 @@ class Entitlements {
     premium: j['premium'] as bool? ?? false,
     aiPlanAvailable: j['ai_plan_available'] as bool? ?? true,
     adRequired: j['ad_required'] as bool? ?? false,
+    appUserId: j['app_user_id'] as String?,
     expiresAt: j['expires_at'] == null
         ? null
         : DateTime.parse(j['expires_at'] as String),
@@ -170,6 +172,9 @@ class Entitlements {
 
   /// 식단을 만들기 전에 보상형 광고를 봐야 하는지 (무료).
   final bool adRequired;
+
+  /// 결제(RevenueCat)에 쓰는 내 사용자 id.
+  final String? appUserId;
   final DateTime? expiresAt;
   final String? productId;
 }

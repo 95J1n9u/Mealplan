@@ -328,6 +328,7 @@ async def test_profile_needs_consent_and_safe_target(api, catalog):
     r = await api.c.put("/v1/me/profile", json=profile)
     assert r.status_code == 403 and r.json()["error"]["code"] == "consent_required"
     await api.c.post("/v1/me/consents", json={"type": "sensitive", "version": "1", "agreed": True})
+    assert (await api.c.get("/v1/me/consents")).json() == ["sensitive"]
     r = await api.c.put("/v1/me/profile", json={**profile, "kcal": 900})
     assert r.status_code == 422 and r.json()["error"]["code"] == "target_too_low"
     r = await api.c.put("/v1/me/profile", json={**profile, "allergen_codes": ["unknown"]})

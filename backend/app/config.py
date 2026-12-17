@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # AdMob 콘솔에 SSV 주소를 넣은 뒤에 켜요. 꺼져 있으면 광고 없이 만들어요.
     ad_reward_required: bool = False
 
+    # 약관·개인정보처리방침(/legal/...)에 넣는 운영자 이름과 문의처.
+    # 저장소에 두지 않고 환경변수로 넣어요.
+    legal_operator: str = "잇츠플랜 운영자"
+    legal_contact: str = "앱 설정의 문의하기"
+    legal_effective_date: str = "2027년 1월 1일"
+
     # 가져오기 스크립트 전용 (backend/scripts/). 앱 서버는 쓰지 않아요.
     mfds_api_key: SecretStr | None = None  # 식품안전나라 Open API (조리식품 레시피 COOKRCP01)
     data_go_kr_api_key: SecretStr | None = None  # 공공데이터포털 (식품영양성분)

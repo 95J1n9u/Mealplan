@@ -5,12 +5,19 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
+import '../../core/billing/billing.dart';
+import '../../core/legal.dart';
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../subscription/purchase_flow.dart';
 
 final entitlementsProvider = FutureProvider.autoDispose<Entitlements>(
   (ref) => ref.read(repositoryProvider).entitlements(),
+);
+
+final _consentsProvider = FutureProvider.autoDispose<Set<String>>(
+  (ref) => ref.read(repositoryProvider).getConsents(),
 );
 
 /// 11. 설정: 목표 수정, 구독 관리, 구매 복원, 개인정보처리방침, 로그아웃, 회원 탈퇴
@@ -39,6 +46,7 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: '좋아하는 메뉴를 고르면 더 자주 넣어 드려요',
               onTap: () => context.push('/taste'),
             ),
+            _aiConsentRow(context, ref),
           ]),
           _group([
             _row(
@@ -57,15 +65,16 @@ class SettingsScreen extends ConsumerWidget {
               title: '구매 복원',
               onTap: () async {
                 try {
-                  final e = await ref
-                      .read(repositoryProvider)
-                      .entitlements(refresh: true);
-                  ref.invalidate(entitlementsProvider);
+                  final e = await restorePurchases(ref);
                   if (context.mounted) {
                     showSnack(
                       context,
                       e.premium ? '구독을 복원했어요.' : '복원할 구독이 없어요.',
                     );
+                  }
+                } on BillingException catch (e) {
+                  if (context.mounted && !e.cancelled) {
+                    showSnack(context, e.message);
                   }
                 } catch (e) {
                   if (context.mounted) showError(context, e);
@@ -77,12 +86,12 @@ class SettingsScreen extends ConsumerWidget {
             _row(
               icon: Icons.description_outlined,
               title: '이용약관',
-              onTap: () => _todo(context),
+              onTap: () => openLegal(context, LegalDoc.terms),
             ),
             _row(
               icon: Icons.privacy_tip_outlined,
               title: '개인정보처리방침',
-              onTap: () => _todo(context),
+              onTap: () => openLegal(context, LegalDoc.privacy),
             ),
             _row(
               icon: Icons.favorite_border,
@@ -207,8 +216,34 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _todo(BuildContext context) =>
-      showSnack(context, '문서는 출시 준비(M6) 때 연결해요.');
+  /// 선택 동의: AI 식단 추천을 위한 정보 전송 (Anthropic). 끄면 규칙 식단으로 만들어요.
+  Widget _aiConsentRow(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(_consentsProvider).value?.contains('ai_transfer');
+    return _row(
+      icon: Icons.auto_awesome_outlined,
+      title: 'AI 식단 추천 정보 전송',
+      subtitle: on == null
+          ? '확인 중'
+          : on
+          ? '켜짐 · 목표 숫자와 선호만 이름 없이 보내요'
+          : '꺼짐 · 규칙으로 식단을 만들어요',
+      onTap: on == null
+          ? () {}
+          : () async {
+              try {
+                await ref
+                    .read(repositoryProvider)
+                    .setConsent('ai_transfer', !on);
+                ref.invalidate(_consentsProvider);
+                if (context.mounted) {
+                  showSnack(context, on ? 'AI 정보 전송을 껐어요.' : 'AI 정보 전송을 켰어요.');
+                }
+              } catch (e) {
+                if (context.mounted) showError(context, e);
+              }
+            },
+    );
+  }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(

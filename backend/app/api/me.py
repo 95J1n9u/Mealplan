@@ -73,6 +73,13 @@ async def put_profile(body: ProfileIn, user: UserDep, session: SessionDep) -> Pr
     return await _profile_out(session, profile)
 
 
+@router.get("/consents", response_model=list[str])
+async def get_consents(user: UserDep, session: SessionDep) -> list[str]:
+    """동의한 항목 이름 (설정에서 선택 동의를 켜고 끌 때 써요)."""
+    rows = await session.scalars(select(Consent.kind).where(Consent.user_id == user.id))
+    return sorted(set(rows))
+
+
 @router.post("/consents", status_code=204)
 async def post_consent(body: ConsentIn, user: UserDep, session: SessionDep) -> Response:
     """agreed가 false면 그 동의를 거둬요 (기록을 지워요)."""
@@ -91,6 +98,7 @@ async def _entitlements(session, user_id) -> EntitlementsOut:
     premium = is_premium(sub)
     return EntitlementsOut(
         premium=premium,
+        app_user_id=str(user_id),
         ai_plan_available=await ai_plan_available(session, user_id, premium),
         ad_required=ad_required(premium, is_dev_account(sub)),
         expires_at=sub.expires_at if sub else None,

@@ -59,6 +59,11 @@ class Repository {
   Future<Profile> saveProfile(Profile p) async =>
       Profile.fromJson(await _api.put('/me/profile', p.toJson()));
 
+  /// 동의한 항목 이름들
+  Future<Set<String>> getConsents() async => {
+    for (final k in await _api.get('/me/consents') as List) k as String,
+  };
+
   Future<void> setConsent(String type, bool agreed, {String version = 'v1'}) =>
       _api.post('/me/consents', {
         'type': type,

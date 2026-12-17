@@ -1,21 +1,106 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
+import '../../core/api/repository.dart';
+import '../../core/billing/billing.dart';
+import '../../core/legal.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/tossface.dart';
 import '../../core/ui/widgets.dart';
+import '../settings/settings_screen.dart' show entitlementsProvider;
+import 'purchase_flow.dart';
 
-/// 12. 구독 안내. 결제(RevenueCat) 연결은 M6에서 해요.
-/// 가격은 명세의 임시값이에요 (월 4,900원, 연 39,000원, 확정 아님).
-class PaywallScreen extends StatefulWidget {
+/// 12. 구독 안내와 결제 (RevenueCat → Google Play·App Store).
+/// 가격: 월 4,900원, 연 39,000원. 스토어에서 받은 가격이 있으면 그걸 보여 줘요.
+class PaywallScreen extends ConsumerStatefulWidget {
   const PaywallScreen({super.key});
 
   @override
-  State<PaywallScreen> createState() => _PaywallScreenState();
+  ConsumerState<PaywallScreen> createState() => _PaywallScreenState();
 }
 
-class _PaywallScreenState extends State<PaywallScreen> {
+class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   bool _yearly = true;
+  bool _busy = false;
+  List<SubscriptionOffer> _offers = const [];
+  String? _appUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOffers();
+  }
+
+  Future<void> _loadOffers() async {
+    final billing = ref.read(billingProvider);
+    if (!billing.available) return;
+    try {
+      final ent = await ref.read(repositoryProvider).entitlements();
+      _appUserId = ent.appUserId;
+      if (_appUserId == null) return;
+      final offers = await billing.offers(_appUserId!);
+      if (mounted) setState(() => _offers = offers);
+    } catch (_) {
+      // 가격은 기본값으로 보여 주고, 결제를 누를 때 다시 시도해요.
+    }
+  }
+
+  SubscriptionOffer? _offer(bool yearly) {
+    for (final o in _offers) {
+      if (o.yearly == yearly) return o;
+    }
+    return null;
+  }
+
+  Future<void> _buy() async {
+    final billing = ref.read(billingProvider);
+    if (!billing.available) {
+      showSnack(context, '이 빌드에서는 결제를 쓸 수 없어요.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (_offers.isEmpty) await _loadOffers();
+      final offer = _offer(_yearly);
+      if (offer == null || _appUserId == null) {
+        throw const BillingException('상품 정보를 불러오지 못했어요. 잠시 뒤 다시 해 주세요');
+      }
+      await billing.buy(_appUserId!, offer);
+      final ent = await syncEntitlements(ref);
+      if (!mounted) return;
+      if (ent.premium) {
+        showSnack(context, '프리미엄이 열렸어요. 이제 7일 식단을 만들 수 있어요.');
+        context.pop();
+      } else {
+        // 웹훅이 늦게 오면 잠깐 무료로 보일 수 있어요.
+        showSnack(context, '결제를 확인하고 있어요. 잠시 뒤 설정에서 구매 복원을 눌러 주세요.');
+      }
+    } on BillingException catch (e) {
+      if (mounted && !e.cancelled) showSnack(context, e.message);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    setState(() => _busy = true);
+    try {
+      final ent = await restorePurchases(ref);
+      if (!mounted) return;
+      showSnack(context, ent.premium ? '구독을 복원했어요.' : '복원할 구독이 없어요.');
+      if (ent.premium) context.pop();
+    } on BillingException catch (e) {
+      if (mounted && !e.cancelled) showSnack(context, e.message);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   static const _features = [
     ('📊', '7일 식단', '일주일 장을 한 번에 봐요. 무료는 3일 식단이에요'),
@@ -74,8 +159,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
               ),
             ),
           const SizedBox(height: 8),
-          _plan('연간', '39,000원 / 년', '월 3,250원꼴', yearly: true),
-          _plan('월간', '4,900원 / 월', null, yearly: false),
+          _plan(
+            '연간',
+            '${_offer(true)?.price ?? '39,000원'} / 년',
+            '월 3,250원꼴',
+            yearly: true,
+          ),
+          _plan(
+            '월간',
+            '${_offer(false)?.price ?? '4,900원'} / 월',
+            null,
+            yearly: false,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Text(
@@ -89,12 +184,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
             children: [
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: AppColors.sub),
-                onPressed: _todo,
+                onPressed: _busy ? null : _restore,
+                child: const Text('구매 복원'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.sub),
+                onPressed: () => openLegal(context, LegalDoc.terms),
                 child: const Text('이용약관'),
               ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: AppColors.sub),
-                onPressed: _todo,
+                onPressed: () => openLegal(context, LegalDoc.privacy),
                 child: const Text('개인정보처리방침'),
               ),
             ],
@@ -103,14 +203,20 @@ class _PaywallScreenState extends State<PaywallScreen> {
       ),
       bottomNavigationBar: BottomCta(
         child: FilledButton(
-          onPressed: () => showSnack(context, '결제는 출시 준비(M6)에서 연결해요.'),
-          child: Text(_yearly ? '연간으로 시작하기' : '월간으로 시작하기'),
+          onPressed: _busy || _premium ? null : _buy,
+          child: Text(
+            _premium
+                ? '프리미엄 이용 중'
+                : _yearly
+                ? '연간으로 시작하기'
+                : '월간으로 시작하기',
+          ),
         ),
       ),
     );
   }
 
-  void _todo() => showSnack(context, '문서는 출시 준비(M6) 때 연결해요.');
+  bool get _premium => ref.watch(entitlementsProvider).value?.premium ?? false;
 
   Widget _plan(
     String name,

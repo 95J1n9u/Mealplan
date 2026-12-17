@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/app.dart';
 import 'package:mealplan/core/ads/rewarded_ads.dart';
+import 'package:mealplan/core/billing/billing.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/api/repository.dart';
 import 'package:mealplan/core/models/models.dart';
@@ -180,6 +181,7 @@ class FakeRepository implements Repository {
   final checked = <int, bool>{};
   ApiException? alternativesError;
   bool adRequired = false;
+  bool premium = false;
   // 광고 확인이 늦게 오는 걸 흉내 내요: 이만큼 ad_pending을 돌려줘요
   int adPending = 0;
 
@@ -218,6 +220,12 @@ class FakeRepository implements Repository {
   }
 
   @override
+  Future<Set<String>> getConsents() async => {
+    for (final e in consents.entries)
+      if (e.value) e.key,
+  };
+
+  @override
   Future<void> setConsent(
     String type,
     bool agreed, {
@@ -228,7 +236,11 @@ class FakeRepository implements Repository {
 
   @override
   Future<Entitlements> entitlements({bool refresh = false}) async =>
-      Entitlements(premium: false, adRequired: adRequired);
+      Entitlements(
+        premium: premium,
+        adRequired: adRequired,
+        appUserId: 'user-1',
+      );
 
   @override
   Future<String> rewardToken() async {
@@ -443,6 +455,38 @@ class FakeRewardedAds implements RewardedAds {
   }
 }
 
+/// 스토어 결제를 흉내 내요. 사면 서버(가짜 저장소)가 유료로 바뀌어요.
+class FakeBilling implements Billing {
+  FakeBilling(this.repo);
+
+  final FakeRepository repo;
+  final calls = <String>[];
+  bool cancel = false;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<List<SubscriptionOffer>> offers(String appUserId) async => const [
+    SubscriptionOffer(yearly: true, price: '₩39,000'),
+    SubscriptionOffer(yearly: false, price: '₩4,900'),
+  ];
+
+  @override
+  Future<void> buy(String appUserId, SubscriptionOffer offer) async {
+    if (cancel) throw const BillingException('결제를 취소했어요', cancelled: true);
+    calls.add('buy:$appUserId:${offer.yearly ? 'yearly' : 'monthly'}');
+    repo.premium = true;
+  }
+
+  @override
+  Future<void> restore(String appUserId) async =>
+      calls.add('restore:$appUserId');
+
+  @override
+  Future<void> logOut() async => calls.add('logOut');
+}
+
 Future<(FakeRepository, MemoryStore)> pumpApp(
   WidgetTester tester, {
   bool ready = true,
@@ -450,6 +494,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
   Profile? profile,
   int tasteCount = 3,
   FakeRewardedAds? ads,
+  FakeBilling? billing,
 }) async {
   final r = repo ?? FakeRepository();
   final store = MemoryStore();
@@ -476,6 +521,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
         repositoryProvider.overrideWithValue(r),
         localStoreProvider.overrideWithValue(store),
         rewardedAdsProvider.overrideWithValue(ads ?? FakeRewardedAds()),
+        billingProvider.overrideWithValue(billing ?? FakeBilling(r)),
         // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
         clockProvider.overrideWithValue(() => DateTime(2026, 12, 14, 9)),
       ],

@@ -79,6 +79,8 @@ class ConsentIn(BaseModel):
 
 class EntitlementsOut(BaseModel):
     premium: bool
+    # RevenueCat에 로그인할 사용자 id (본인 것만). 결제를 이 id로 묶어서 웹훅이 사용자를 찾아요.
+    app_user_id: str | None = None
     # 다음 식단을 AI로 만들 수 있는지 (무료는 첫 식단만). 아니면 규칙 식단이고 요청 메모를 안 써요.
     ai_plan_available: bool = True
     # 식단을 만들기 전에 보상형 광고를 봐야 하는지 (무료이고 서버에서 켰을 때)

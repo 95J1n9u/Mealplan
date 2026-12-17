@@ -240,6 +240,44 @@ void main() {
     expect(find.text('프리미엄'), findsOneWidget);
   });
 
+  testWidgets('구독 화면에서 결제하면 프리미엄이 열려요', (tester) async {
+    final repo = FakeRepository();
+    final billing = FakeBilling(repo)..cancel = true;
+    await pumpApp(tester, repo: repo, billing: billing);
+    await tester.tap(find.byIcon(Icons.settings_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('구독'));
+    await tester.pumpAndSettle();
+    // 스토어 가격을 보여 줘요
+    expect(find.text('₩39,000 / 년'), findsOneWidget);
+
+    // 결제 창을 닫으면 아무 알림 없이 그대로예요
+    await tester.tap(find.text('연간으로 시작하기'));
+    await tester.pumpAndSettle();
+    expect(billing.calls, isEmpty);
+    expect(repo.premium, isFalse);
+
+    billing.cancel = false;
+    await tester.tap(find.text('월간'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('월간으로 시작하기'));
+    await tester.pumpAndSettle();
+    expect(billing.calls, ['buy:user-1:monthly']);
+    expect(find.text('프리미엄 이용 중'), findsOneWidget);
+  });
+
+  testWidgets('구매 복원은 스토어 구매를 가져와 서버에 다시 확인해요', (tester) async {
+    final repo = FakeRepository();
+    final billing = FakeBilling(repo);
+    await pumpApp(tester, repo: repo, billing: billing);
+    await tester.tap(find.byIcon(Icons.settings_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('구매 복원'));
+    await tester.pumpAndSettle();
+    expect(billing.calls, ['restore:user-1']);
+    expect(find.text('복원할 구독이 없어요.'), findsOneWidget);
+  });
+
   testWidgets('먹은 걸로 고치면 다음 날로 넘긴 내용을 알려줘요', (tester) async {
     final (repo, _) = await pumpApp(tester);
     await tester.tap(find.text('현미밥'));

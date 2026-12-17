@@ -23,3 +23,23 @@ async def test_health_db_down():
     res = await _get_health(db_ok=False)
     assert res.status_code == 503
     assert res.json() == {"status": "degraded", "db": "unavailable"}
+
+
+async def test_legal_pages_fill_operator(monkeypatch):
+    import httpx
+
+    from app.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setattr(get_settings(), "legal_operator", "테스트<운영자>")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+    ) as c:
+        privacy = await c.get("/legal/privacy")
+        terms = await c.get("/legal/terms")
+        missing = await c.get("/legal/other")
+    assert privacy.status_code == 200 and "text/html" in privacy.headers["content-type"]
+    assert "테스트&lt;운영자&gt;" in privacy.text and "{operator}" not in privacy.text
+    assert "Anthropic" in privacy.text and "키, 몸무게, 나이" in privacy.text
+    assert "의학적 진단" in terms.text and "{contact}" not in terms.text
+    assert missing.status_code == 422

@@ -4,6 +4,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/auth/session.dart';
+import '../../core/legal.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 
@@ -14,6 +15,9 @@ class _Item {
   final String detail;
   final bool required;
 }
+
+// 전문을 열어 볼 수 있는 동의 항목
+const _docs = {'terms': LegalDoc.terms, 'privacy': LegalDoc.privacy};
 
 const _items = [
   _Item('terms', '이용약관 동의', '서비스 이용 조건에 동의해요.'),
@@ -141,6 +145,15 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                         ],
                       ),
                     ),
+                    if (_docs[i.type] case final doc?)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.sub,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () => openLegal(context, doc),
+                        child: const Text('보기'),
+                      ),
                   ],
                 ),
               ),
