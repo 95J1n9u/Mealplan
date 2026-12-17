@@ -33,6 +33,12 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: '열량·탄단지, 끼니 수, 알레르기, 싫어하는 재료',
               onTap: () => context.push('/goal?edit=1'),
             ),
+            _row(
+              icon: Icons.restaurant_menu,
+              title: '입맛 다시 고르기',
+              subtitle: '좋아하는 메뉴를 고르면 더 자주 넣어 드려요',
+              onTap: () => context.push('/taste'),
+            ),
           ]),
           _group([
             _row(

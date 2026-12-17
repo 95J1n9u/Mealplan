@@ -4,6 +4,7 @@ import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/ui/mascot.dart';
 import 'package:mealplan/core/ui/widgets.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
+import 'package:mealplan/features/taste/taste_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
@@ -58,6 +59,26 @@ void main() {
     // 몸 정보는 기기에만 있고 서버로 보내는 값에는 없어요.
     expect(store.getJson(Keys.bodyInfo)!['weight_kg'], 72);
     expect(repo.profile!.toJson().keys, isNot(contains('weight_kg')));
+
+    // 이어서 입맛 고르기 3단계
+    expect(find.text('입맛 고르기 1/3'), findsOneWidget);
+    expect(find.text('좋아하는 메뉴를 2개 이상 골라 주세요'), findsOneWidget);
+    await tester.tap(find.text('입맛 메뉴 1'));
+    await tester.tap(find.text('입맛 메뉴 2'));
+    await tester.tap(find.text('입맛 메뉴 3'));
+    await tester.tap(find.text('입맛 메뉴 3')); // 두 번 누르면 별로예요
+    await tester.pump();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('입맛 고르기 2/3'), findsOneWidget);
+    expect(find.text('비슷한 메뉴 11'), findsOneWidget);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('이런 입맛이시군요'), findsOneWidget);
+    expect(find.text('닭가슴살 구이'), findsOneWidget);
+    await tester.tap(find.text('이대로 시작하기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('saveTaste:1,2'));
     expect(find.text('이번 주 식단'), findsOneWidget);
   });
 
@@ -279,6 +300,12 @@ void main() {
     final back = BodyInfo.fromJson(body.toJson())!;
     expect(back.targets(Goal.maintain).kcal, body.targets(Goal.maintain).kcal);
     expect(BodyInfo.fromJson({'sex': 'x'}), isNull);
+  });
+
+  test('입맛 카드: 누를 때마다 좋아요 → 별로예요 → 안 고름', () {
+    expect(nextVote(TasteVote.none), TasteVote.like);
+    expect(nextVote(TasteVote.like), TasteVote.dislike);
+    expect(nextVote(TasteVote.dislike), TasteVote.none);
   });
 
   test('하루 합계 막대: 목표면 꽉 차고, 덜 먹으면 덜 차요', () {

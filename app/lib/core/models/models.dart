@@ -718,3 +718,79 @@ class ShoppingList {
   final String planId;
   final List<ShoppingWeek> weeks;
 }
+
+// ── 입맛 (가입할 때 선호 메뉴 고르기) ──
+
+class TasteDish {
+  const TasteDish({
+    required this.id,
+    required this.name,
+    required this.slotRole,
+    required this.hint,
+  });
+
+  factory TasteDish.fromJson(Map<String, dynamic> j) => TasteDish(
+    id: (j['id'] as num).toInt(),
+    name: j['name'] as String,
+    slotRole: j['slot_role'] as String? ?? '',
+    hint: j['hint'] as String? ?? '',
+  );
+
+  final int id;
+  final String name;
+  final String slotRole;
+
+  /// 메뉴 특징 (예: "닭고기 요리 · 볶음")
+  final String hint;
+}
+
+class TastePreviewMeal {
+  const TastePreviewMeal({required this.label, required this.items});
+
+  factory TastePreviewMeal.fromJson(Map<String, dynamic> j) => TastePreviewMeal(
+    label: j['label'] as String,
+    items: [
+      for (final i in j['items'] as List)
+        (
+          name: (i as Map<String, dynamic>)['name'] as String,
+          grams: (i['grams'] as num?)?.toDouble(),
+        ),
+    ],
+  );
+
+  final String label;
+  final List<({String name, double? grams})> items;
+}
+
+class TasteSummary {
+  const TasteSummary({
+    required this.likes,
+    required this.dislikes,
+    this.count = 0,
+    this.meals = const [],
+    this.totals,
+  });
+
+  factory TasteSummary.fromJson(Map<String, dynamic> j) => TasteSummary(
+    likes: List<String>.from(j['likes'] as List? ?? []),
+    dislikes: List<String>.from(j['dislikes'] as List? ?? []),
+    count: (j['count'] as num?)?.toInt() ?? 0,
+    meals: [
+      for (final m in j['meals'] as List? ?? [])
+        TastePreviewMeal.fromJson(m as Map<String, dynamic>),
+    ],
+    totals: j['totals'] == null
+        ? null
+        : Nutrition.fromJson(j['totals'] as Map<String, dynamic>),
+  );
+
+  final List<String> likes;
+  final List<String> dislikes;
+
+  /// 점수가 있는 메뉴 수 (0이면 아직 안 골랐어요)
+  final int count;
+
+  /// 하루 식단 예시 (미리보기에만 있어요)
+  final List<TastePreviewMeal> meals;
+  final Nutrition? totals;
+}

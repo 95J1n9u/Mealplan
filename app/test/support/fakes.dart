@@ -214,6 +214,51 @@ class FakeRepository implements Repository {
     const FoodRef(id: 7, name: '오이'),
   ];
 
+  List<int>? savedLiked;
+
+  @override
+  Future<List<TasteDish>> tasteRound1() async => [
+    for (var i = 1; i <= 6; i++)
+      TasteDish(id: i, name: '입맛 메뉴 $i', slotRole: 'main', hint: '닭고기 요리'),
+  ];
+
+  @override
+  Future<List<TasteDish>> tasteRound2({
+    required List<int> liked,
+    required List<int> disliked,
+    required List<int> shown,
+  }) async => [
+    for (var i = 11; i <= 14; i++)
+      TasteDish(id: i, name: '비슷한 메뉴 $i', slotRole: 'side', hint: '볶음'),
+  ];
+
+  @override
+  Future<TasteSummary> tastePreview({
+    required List<int> liked,
+    required List<int> disliked,
+  }) async => TasteSummary(
+    likes: const ['닭고기 요리'],
+    dislikes: const [],
+    meals: const [
+      TastePreviewMeal(label: '점심', items: [(name: '닭가슴살 구이', grams: 150)]),
+    ],
+    totals: const Nutrition(kcal: 1800, proteinG: 120, carbG: 200, fatG: 55),
+  );
+
+  @override
+  Future<TasteSummary> getTaste() async =>
+      const TasteSummary(likes: [], dislikes: []);
+
+  @override
+  Future<TasteSummary> saveTaste({
+    required List<int> liked,
+    required List<int> disliked,
+  }) async {
+    calls.add('saveTaste:${liked.join(',')}');
+    savedLiked = liked;
+    return const TasteSummary(likes: ['닭고기 요리'], dislikes: []);
+  }
+
   @override
   Future<List<Dish>> searchDishes(String q, {String? role}) async => [
     makeDish(9, '편의점 샌드위치', 420),

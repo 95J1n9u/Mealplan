@@ -15,6 +15,7 @@ import '../../features/profile/goal_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/shopping/shopping_screen.dart';
 import '../../features/subscription/paywall_screen.dart';
+import '../../features/taste/taste_screen.dart';
 import '../auth/session.dart';
 
 /// 단계마다 갈 수 있는 첫 화면
@@ -61,6 +62,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/paywall', builder: (_, _) => const PaywallScreen()),
+      GoRoute(
+        path: '/taste',
+        builder: (_, state) =>
+            TasteScreen(first: state.uri.queryParameters['first'] == '1'),
+      ),
       GoRoute(
         path: '/meal/:mealId',
         builder: (_, state) => MealDetailScreen(

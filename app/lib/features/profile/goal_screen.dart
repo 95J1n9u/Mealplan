@@ -204,7 +204,8 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
         context.pop();
       } else {
         ref.read(sessionProvider.notifier).profileSaved();
-        context.go('/plan');
+        // 처음이면 이어서 입맛을 골라요 (건너뛸 수 있어요).
+        context.go('/taste?first=1');
       }
     } on ApiException catch (e) {
       if (!mounted) return;

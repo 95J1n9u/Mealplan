@@ -90,6 +90,44 @@ class Repository {
   Future<DishDetail> dish(int id) async =>
       DishDetail.fromJson(await _api.get('/dishes/$id'));
 
+  // ── 입맛 ──
+  List<TasteDish> _tasteDishes(dynamic j) => [
+    for (final d in (j as Map<String, dynamic>)['dishes'] as List)
+      TasteDish.fromJson(d as Map<String, dynamic>),
+  ];
+
+  Future<List<TasteDish>> tasteRound1() async =>
+      _tasteDishes(await _api.get('/taste/round1'));
+
+  Future<List<TasteDish>> tasteRound2({
+    required List<int> liked,
+    required List<int> disliked,
+    required List<int> shown,
+  }) async => _tasteDishes(
+    await _api.post('/taste/round2', {
+      'liked': liked,
+      'disliked': disliked,
+      'shown': shown,
+    }),
+  );
+
+  Future<TasteSummary> tastePreview({
+    required List<int> liked,
+    required List<int> disliked,
+  }) async => TasteSummary.fromJson(
+    await _api.post('/taste/preview', {'liked': liked, 'disliked': disliked}),
+  );
+
+  Future<TasteSummary> getTaste() async =>
+      TasteSummary.fromJson(await _api.get('/me/taste'));
+
+  Future<TasteSummary> saveTaste({
+    required List<int> liked,
+    required List<int> disliked,
+  }) async => TasteSummary.fromJson(
+    await _api.put('/me/taste', {'liked': liked, 'disliked': disliked}),
+  );
+
   // ── 식단 ──
   Future<String> createPlan({
     required String period,
