@@ -7,11 +7,12 @@
   (두부알찜 + 두부조림, 시금치무침 + 시금치국).
   밥은 빼요.
 - 같은 조리 종류: 이름 끝이 같은 샐러드·구이·조림·찜·전·볶음·튀김 두 개.
-- 고기·생선 요리 두 개: 주재료가 고기·생선인 반찬은 한 끼에 하나 (두부·달걀 반찬, 국은 괜찮아요).
+- 고기·생선 요리 두 개: 주재료 두 가지 중 고기·생선이 있는 반찬은 한 끼에 하나 (국은 괜찮아요).
+- 두부·달걀 반찬 두 개: 순두부 계란찜 + 두부 구이, 계란찜 + 계란말이처럼 같은 단백질 재료.
   한 그릇 요리(덮밥 등)에도 고기·생선 반찬은 안 놓아요.
   단백질 보충 메뉴(protein_boost)는 목표를 맞추려고 더하는 거라 빼요.
 - 탄수화물 겹침: 떡·면·감자·고구마처럼 탄수화물이 많은 반찬은 한 끼에 하나이고,
-  한 그릇 요리와는 같이 안 놓아요.
+  한 그릇 요리와는 같이 안 놓아요 (떡볶이 + 감자채볶음). 영양 숫자나 주재료로 판정해요.
 - 양식과 섞기: 양식 메뉴와 한식 국·찌개, 양식 메뉴와 다른 분류의 한 그릇 요리.
 
 하루 안의 다른 끼니끼리도 봐요 (`day_clash`): 점심 닭가슴살 샐러드 + 저녁 닭가슴살 구이처럼
@@ -32,7 +33,7 @@ COOK_TYPES = ("샐러드", "구이", "조림", "찜", "전", "볶음", "튀김")
 MEAT_FISH_FOODS = (
     "닭", "돼지", "소고기", "쇠고기", "오리", "양고기", "베이컨", "햄", "소시지",
     "연어", "고등어", "갈치", "대구", "명태", "동태", "황태", "조기", "삼치", "장어", "참치",
-    "꽁치", "가자미", "병어", "민어", "아귀", "멸치",
+    "꽁치", "가자미", "북어", "병어", "민어", "아귀", "멸치",
     "오징어", "새우", "게", "꽃게", "낙지", "주꾸미", "문어", "홍합", "바지락", "굴", "전복",
     "관자",
 )  # fmt: skip
@@ -42,7 +43,7 @@ PROTEIN_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pork", ("돼지", "베이컨", "햄", "소시지")),
     ("beef", ("소고기", "쇠고기", "양고기")),
     ("fish", ("연어", "고등어", "갈치", "대구", "명태", "동태", "황태", "조기", "삼치", "장어",
-              "참치", "꽁치", "가자미", "병어", "민어", "아귀", "생선")),
+              "참치", "꽁치", "가자미", "병어", "민어", "아귀", "북어", "생선")),
     ("seafood", ("오징어", "새우", "게", "꽃게", "낙지", "주꾸미", "문어", "홍합", "바지락", "굴",
                  "전복", "관자", "어묵")),
     ("tofu", ("두부", "유부", "순두부")),
@@ -56,7 +57,20 @@ NOT_MAIN_FOODS = ("쌀밥", "현미밥", "멥쌀", "찹쌀", "보리밥")
 STARCH_RATIO = 0.55
 STARCH_MIN_CARB_G = 20.0
 STARCH_ROLES = ("side", "main", "soup")
+# 첫째 주재료가 이걸로 시작하면 탄수화물 반찬 (감자조림, 고구마맛탕, 옥수수전 등)
+STARCH_FIRST_FOODS = ("감자", "고구마", "옥수수")
+# 주재료 두 가지 중 하나가 이걸로 시작하면 탄수화물 반찬 (떡꼬치, 잡채, 볶음면 등)
+STARCH_ANY_FOODS = (
+    "떡", "가래떡", "당면", "국수", "소면", "우동", "라면", "쫄면", "스파게티", "파스타",
+    "마카로니", "냉면", "메밀",
+)  # fmt: skip
 KOREAN_SOUP_ROLES = ("soup",)
+# 고기·생선 이름으로 시작해도 고기·생선 반찬으로 치지 않는 것 (게맛살은 어묵처럼 가공품)
+NOT_MEAT_FISH_FOODS = ("게맛살",)
+# 마른 밑반찬은 고기 주반찬 옆에 흔히 놓여서 고기·생선 반찬으로 치지 않아요 (멸치볶음, 진미채 등)
+DRY_SIDE_NAMES = ("멸치", "진미채", "오징어채", "건새우", "황태채", "북어채", "쥐포")
+# 한 끼 반찬(주반찬·반찬)에 두 번 나오면 겹치는 단백질 재료 종류
+ONE_PER_MEAL_FAMILIES = ("tofu", "egg")
 
 
 def cook_type(dish: Dish) -> str | None:
@@ -72,19 +86,35 @@ def key_foods(dish: Dish) -> set[str]:
 
 
 def is_meat_fish(dish: Dish) -> bool:
-    """주재료가 고기·생선인 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴도 빼요."""
+    """주재료 두 가지 중 고기·생선이 있는 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴도 빼요.
+
+    첫째 재료만 보면 아몬드치킨볼(우유, 닭고기)이나 통삼겹맥적구이(사골육수, 돼지고기)를 놓쳐요.
+    """
     if dish.slot_role not in ("main", "side") or PROTEIN_BOOST_TAG in dish.tags:
         return False
-    food = dish.main_foods[0] if dish.main_foods else ""
-    return food.startswith(MEAT_FISH_FOODS)
+    if dish.slot_role == "side" and any(n in dish.name for n in DRY_SIDE_NAMES):
+        return False
+    return any(
+        f.startswith(MEAT_FISH_FOODS) and not f.startswith(NOT_MEAT_FISH_FOODS)
+        for f in dish.main_foods[:2]
+    )
 
 
 def is_starchy(dish: Dish) -> bool:
-    """탄수화물이 많은 반찬·국 (떡, 면, 잡채, 감자·고구마 요리 등)."""
+    """탄수화물이 많은 반찬·국 (떡, 면, 잡채, 감자·고구마 요리 등).
+
+    영양 숫자로 보거나(탄수화물 양과 비율), 주재료로 봐요. 감자고추채볶음처럼 기름이 많아
+    탄수화물 비율이 낮아도 주재료가 감자면 탄수화물 반찬이에요.
+    """
     if dish.slot_role not in STARCH_ROLES:
         return False
     n = dish.per_serving
-    return n.kcal > 0 and n.carb >= STARCH_MIN_CARB_G and n.carb * 4 / n.kcal >= STARCH_RATIO
+    if n.kcal > 0 and n.carb >= STARCH_MIN_CARB_G and n.carb * 4 / n.kcal >= STARCH_RATIO:
+        return True
+    foods = dish.main_foods
+    if foods and foods[0].startswith(STARCH_FIRST_FOODS):
+        return True
+    return any(f.startswith(STARCH_ANY_FOODS) for f in foods[:2])
 
 
 def clash(a: Dish, b: Dish) -> str | None:
@@ -98,6 +128,8 @@ def clash(a: Dish, b: Dish) -> str | None:
         return "same_cook_type"
     if is_meat_fish(a) and is_meat_fish(b):
         return "two_meat_fish"
+    if same_side_protein(a, b):
+        return "same_protein"
     for x, y in ((a, b), (b, a)):
         if x.slot_role == "one_dish" and is_meat_fish(y):
             return "two_meat_fish"
@@ -118,6 +150,15 @@ def protein_family(dish: Dish) -> str | None:
             if food.startswith(prefixes):
                 return family
     return None
+
+
+def same_side_protein(a: Dish, b: Dish) -> bool:
+    """두부 반찬 두 개, 달걀 반찬 두 개처럼 한 끼 반찬의 단백질 재료가 겹쳐요."""
+    for d in (a, b):
+        if d.slot_role not in ("main", "side") or PROTEIN_BOOST_TAG in d.tags:
+            return False
+    family = protein_family(a)
+    return family in ONE_PER_MEAL_FAMILIES and family == protein_family(b)
 
 
 def day_clash(a: Dish, b: Dish) -> bool:

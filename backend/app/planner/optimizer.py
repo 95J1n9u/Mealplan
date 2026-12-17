@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from ortools.linear_solver import pywraplp
 
 from app.planner.combo import clash, day_clash
-from app.planner.templates import MAX_ITEMS_PER_MEAL, SHARE_BAND
+from app.planner.templates import MAX_ITEMS_PER_MEAL, PLAIN_RICE_TAG, SHARE_BAND
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
 
 KCAL_TOL_RATIO = 0.05
@@ -186,14 +186,15 @@ def _solve(
                 meal_grams[choice.meal_index].append(k * (dish.serving_g / 10))
             if dish.liquid:
                 meal_liquid[choice.meal_index].append(y)
-            used_by_dish.setdefault(dish.id, []).append(y)
+            if PLAIN_RICE_TAG not in dish.tags:  # 기본 밥은 하루 여러 끼니에 같은 밥을 써요
+                used_by_dish.setdefault(dish.id, []).append(y)
             picks.append((choice.meal_index, dish, y, k))
         if ys:
             if choice.required:
                 solver.Add(solver.Sum(ys) == 1)
             else:
                 solver.Add(solver.Sum(ys) <= 1)
-    # 같은 날 같은 메뉴는 한 번만, 끼니당 메뉴는 4개까지
+    # 같은 날 같은 메뉴는 한 번만 (기본 밥 빼고), 끼니당 메뉴는 4개까지
     for ys in used_by_dish.values():
         if len(ys) > 1:
             solver.Add(solver.Sum(ys) <= 1)

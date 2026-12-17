@@ -533,6 +533,11 @@ def test_one_plain_rice_per_day_and_varies_across_days():
         rice = {i.dish.id for m in d.meals for i in m.items if PLAIN_RICE_TAG in i.dish.tags}
         assert len(rice) <= 1
         used += list(rice)
+        # 같은 밥을 여러 끼니에 써요: 주반찬이 있는 끼니에는 모두 밥이 있어요
+        for m in d.meals:
+            roles = [i.dish.slot_role for i in m.items]
+            if "main" in roles and "one_dish" not in roles:
+                assert "staple" in roles, (m.label, roles)
     assert set(used) == {white.id, beans.id}
 
 
@@ -587,6 +592,27 @@ def test_meal_combo_clashes():
     assert clash(bowl, rice_cake) == "two_starches"
     assert clash(bowl, pork) == "two_meat_fish"
     assert clash(salad, stew) == "western_with_soup"
+    # 기름이 많아 탄수화물 비율이 낮아도 주재료가 감자면 탄수화물 반찬이에요
+    oily_potato = _named(14, "감자고추채볶음", "side", 178, 2, 17, 12, ["감자", "고추"])
+    tteokbokki = _named(15, "떡볶이", "one_dish", 619, 17, 128, 5, ["떡볶이떡", "어묵"])
+    assert clash(tteokbokki, oily_potato) == "two_starches"
+    japchae = _named(16, "잡채", "side", 200, 6, 18, 10, ["돼지고기", "당면"])
+    assert clash(japchae, oily_potato) == "two_starches"
+    assert clash(chicken, oily_potato) is None  # 고기 반찬 + 감자볶음은 흔해요
+    # 고기가 둘째 주재료여도 고기 반찬 (첫째가 우유·육수)
+    ball = _named(17, "아몬드치킨볼", "main", 300, 25, 10, 15, ["우유", "닭고기"])
+    ham = _named(18, "햄 부침", "side", 150, 8, 3, 12, ["햄", "달걀"])
+    assert clash(ball, ham) == "two_meat_fish"
+    # 두부·달걀 반찬 두 개
+    soft_egg = _named(19, "순두부 계란찜", "side", 120, 10, 3, 7, ["순두부", "달걀"])
+    tofu_grill = _named(20, "두부 부침", "side", 150, 12, 3, 10, ["두부"])
+    assert clash(soft_egg, tofu_grill) == "same_protein"
+    egg_roll = _named(21, "맛살 계란말이", "side", 150, 10, 3, 10, ["달걀", "게맛살"])
+    egg_steam = _named(22, "달걀찜", "side", 100, 8, 2, 6, ["달걀", "파"])
+    assert clash(egg_roll, egg_steam) in ("same_food", "same_protein")
+    assert clash(egg_roll, ball) is None  # 게맛살은 고기·생선 반찬으로 안 쳐요
+    anchovy = _named(23, "꽈리고추 멸치볶음", "side", 120, 8, 8, 6, ["고추", "멸치"])
+    assert clash(ball, anchovy) is None  # 마른 밑반찬은 고기 반찬 옆에 흔해요
     assert clash(chicken, _named(13, "고등어구이", "side", 200, 20, 0, 12, ["고등어"])) in (
         "same_cook_type",
         "two_meat_fish",

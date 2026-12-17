@@ -16,7 +16,7 @@ from datetime import date
 from app.planner.candidates import filter_candidates
 from app.planner.catalog import load_catalog
 from app.planner.rule_picker import seed_for
-from app.planner.templates import day_template
+from app.planner.templates import PLAIN_RICE_TAG, day_template
 from app.planner.types import MealPrep, Targets
 from app.planner.week import plan_days
 from scripts._common import run_db
@@ -61,6 +61,8 @@ def main() -> None:
     total_days = within = protein_short = 0
     meal_grams: list[float] = []
     double_liquid = 0
+    # 주반찬이 있는데 밥(주식)이 빠진 끼니, 기본 밥이 두 종류 이상인 날
+    no_rice_meals = mixed_rice_days = 0
     efforts: Counter[int] = Counter()
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
@@ -85,7 +87,11 @@ def main() -> None:
         short = sum(d.macros.protein < targets.protein - 1e-6 for d in week.days)
         total_days += len(week.days)
         for day in week.days:
+            rice = {i.dish.id for m in day.meals for i in m.items if PLAIN_RICE_TAG in i.dish.tags}
+            mixed_rice_days += len(rice) > 1
             for meal in day.meals:
+                roles = {i.dish.slot_role for i in meal.items}
+                no_rice_meals += "main" in roles and "staple" not in roles
                 if meal.label in ("아침", "점심", "저녁"):
                     meal_grams.append(meal.grams)
                 double_liquid += sum(i.dish.liquid for i in meal.items) > 1
@@ -115,6 +121,10 @@ def main() -> None:
         f"한 끼 무게: 평균 {statistics.mean(meal_grams):.0f}g, 상위10% {p90:.0f}g, "
         f"최대 {meal_grams[-1]:.0f}g, 900g 넘는 끼니 {over}/{len(meal_grams)}, "
         f"국물 요리 두 개인 끼니 {double_liquid}"
+    )
+    print(
+        f"밥: 주반찬이 있는데 밥이 빠진 끼니 {no_rice_meals}, "
+        f"기본 밥이 두 종류 이상인 날 {mixed_rice_days}"
     )
     n_items = sum(efforts.values())
     print(
