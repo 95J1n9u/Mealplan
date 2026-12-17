@@ -23,7 +23,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_at_column, in_values
 
-PLAN_PERIODS = ("week", "month")
+# days3: 무료 3일, week: 유료 7일. month(4주)는 예전 식단에만 남아 있어요 (새로 만들지 않아요).
+PLAN_PERIODS = ("days3", "week", "month")
+PLAN_DAYS = {"days3": 3, "week": 7, "month": 28}
 PLAN_STATUSES = ("generating", "ready", "failed")
 PLAN_GENERATORS = ("llm", "rules")
 MEAL_STATES = ("planned", "locked", "eaten", "skipped")

@@ -373,7 +373,7 @@ async def test_full_plan_flow(api, catalog, db_session):
     await api.setup_profile()
     plan = await api.make_plan()
     assert plan["status"] == "ready" and plan["generator"] == "rules"
-    assert len(plan["days"]) == 7
+    assert plan["period"] == "days3" and len(plan["days"]) == 3  # 무료는 3일 식단
     egg_dishes = {catalog["by_name"]["테스트 계란말이"], catalog["by_name"]["테스트 계란찜"]}
     items = all_items(plan)
     assert items and not ({i["dish_id"] for i in items} & egg_dishes)  # 알레르기 메뉴 없음
@@ -461,15 +461,21 @@ async def test_full_plan_flow(api, catalog, db_session):
     )
     assert r.status_code == 429 and r.json()["error"]["code"] == "limit_reached"
 
-    # 무료 식단은 주 1회, 한 달 식단은 유료만
+    # 무료 3일 식단은 하루 2번. 7일 식단은 유료라 무료가 week로 보내면 3일로 만들어요.
     start = today_kst().isoformat()
     r = await api.c.post("/v1/plans", json={"period": "week", "start_date": start})
+    assert r.status_code == 202
+    await api.run_pending()
+    second = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert second["period"] == "days3" and len(second["days"]) == 3
+    r = await api.c.post("/v1/plans", json={"period": "days3", "start_date": start})
     assert r.status_code == 429 and r.json()["error"]["code"] == "limit_reached"
+    # 한 달 식단은 이제 없어요
     r = await api.c.post("/v1/plans", json={"period": "month", "start_date": start})
-    assert r.status_code == 403 and r.json()["error"]["code"] == "premium_required"
+    assert r.status_code == 422
 
     r = await api.c.get("/v1/plans")
-    assert [p["id"] for p in r.json()] == [plan["id"]]
+    assert {p["id"] for p in r.json()} == {plan["id"], second["id"]}
 
 
 async def test_skipped_meal_moves_protein_to_next_day(api):
@@ -606,9 +612,9 @@ async def test_meal_prep_plan_repeats_lunch(api, catalog, db_session):
     plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
     assert plan["meal_prep"] == {"slots": [0], "batch_days": 3}
     lunches = [[(i["dish_id"], i["portion"]) for i in d["meals"][0]["items"]] for d in plan["days"]]
-    assert lunches[0] and lunches[0] == lunches[1] == lunches[2]
-    assert lunches[3] == lunches[4] == lunches[5]
-    assert all(d["meals"][0]["state"] == "locked" for d in plan["days"][:6])
+    # 무료 3일 식단이라 3일 묶음 하나예요
+    assert len(lunches) == 3 and lunches[0] and lunches[0] == lunches[1] == lunches[2]
+    assert all(d["meals"][0]["state"] == "locked" for d in plan["days"])
 
 
 async def test_lunchbox_plan_skips_soup_at_lunch(api, catalog):
@@ -645,7 +651,7 @@ async def test_plan_is_easy_cooking_by_default(api, catalog, db_session):
     assert used and not (used & hard)
 
 
-async def test_webhook_turns_on_premium_and_month_plan(api):
+async def test_webhook_turns_on_premium_and_week_plan(api):
     body = await api.login()
     user_id = body["user"]["id"]
     expires = int((datetime.now(UTC) + timedelta(days=30)).timestamp() * 1000)
@@ -670,9 +676,11 @@ async def test_webhook_turns_on_premium_and_month_plan(api):
 
     await api.setup_profile()
     start = today_kst().isoformat()
-    r = await api.c.post("/v1/plans", json={"period": "month", "start_date": start})
+    r = await api.c.post("/v1/plans", json={"period": "week", "start_date": start})
     assert r.status_code == 202
-    api.pending.clear()  # 한 달(28일) 생성은 오래 걸려서 여기서는 돌리지 않아요
+    await api.run_pending()
+    plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert plan["period"] == "week" and len(plan["days"]) == 7  # 유료는 7일 식단
 
     event["event"]["type"] = "EXPIRATION"
     event["event"]["expiration_at_ms"] = int(datetime.now(UTC).timestamp() * 1000) - 1000

@@ -76,7 +76,9 @@ class _PlanTabs extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: AppColors.page,
         appBar: AppBar(
-          title: Text(plan.period == 'month' ? '한 달 식단' : '이번 주 식단'),
+          title: Text(
+            plan.period == 'week' ? '이번 주 식단' : '${periodKo(plan.period)} 식단',
+          ),
           actions: [
             IconButton(
               tooltip: '새 식단 만들기',

@@ -9,6 +9,7 @@
 
 import asyncio
 import logging
+import math
 import random
 import uuid
 from collections import Counter, defaultdict
@@ -55,7 +56,6 @@ from app.shelf_life import last_usable_day, shelf_life
 log = logging.getLogger(__name__)
 
 WEEK_DAYS = 7
-MONTH_WEEKS = 4
 ALTERNATIVES = 3
 # 메모 없이 바꿀 때 하루 합계를 직접 풀어 보고 가장 잘 맞는 3개를 골라요.
 ALT_TRIALS = 8
@@ -223,7 +223,11 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     carried = await carried_leftovers(session, plan)
     start_stock = stock_of(carried, plan.start_date)
     leftovers = sorted(start_stock)[:20]
-    weeks = MONTH_WEEKS if plan.period == "month" else 1
+    # 7일씩 나눠 짜요 (3일 식단은 한 번에 3일, 예전 한 달 식단은 7일씩 4번)
+    chunks = [
+        (w * WEEK_DAYS, min(WEEK_DAYS, plan.days - w * WEEK_DAYS))
+        for w in range(math.ceil(plan.days / WEEK_DAYS))
+    ]
     use_ai = env.llm_factory is not None and prefs.ai_allowed
     if not use_ai:
         log.warning(
@@ -240,8 +244,8 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
             llm = env.llm_factory() if use_ai else None
             out = []
             recent_ids = list(recent)
-            for w in range(weeks):
-                start = plan.start_date + timedelta(days=WEEK_DAYS * w)
+            for w, (offset, n_days) in enumerate(chunks):
+                start = plan.start_date + timedelta(days=offset)
                 # 식단 id로 섞어서, 지우고 다시 만들어도 다른 식단이 나와요.
                 seed = seed_for(plan.id, start)
                 if llm is not None:
@@ -253,6 +257,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         meals_per_day=prefs.meals_per_day,
                         start_date=start,
                         seed=seed,
+                        days=n_days,
                         banned_allergens=prefs.allergens,
                         cuisines=prefs.cuisines,
                         recent_ids=tuple(recent_ids),
@@ -297,6 +302,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         prefs.meals_per_day,
                         start,
                         seed,
+                        n_days,
                         recent_ids=tuple(recent_ids),
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,

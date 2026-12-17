@@ -22,6 +22,7 @@ from app.models import Dish as DishRow
 from app.models import Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
+from app.models.plan import PLAN_DAYS
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
 from app.planner.shopping import MINOR_NEED_G
@@ -84,8 +85,10 @@ async def create_plan(
         raise validation_error("시작 날짜를 확인해 주세요")
     sub = await get_subscription(session, user.id)
     premium = is_premium(sub)
-    if body.period == "month" and not premium:
-        raise premium_required("한 달 식단은 유료 구독에서 만들 수 있어요")
+    period = body.period
+    if period == "week" and not premium:
+        # 7일 식단은 유료예요. 예전 앱이 무료에서 week로 보내도 3일 식단으로 만들어요.
+        period = "days3"
     prep = None
     if body.meal_prep is not None:
         if usage.MEAL_PREP_PREMIUM_ONLY and not premium:
@@ -102,9 +105,9 @@ async def create_plan(
     ai_allowed = ai_plan and await has_consent(session, user.id, "ai_transfer")
     plan = Plan(
         user_id=user.id,
-        period=body.period,
+        period=period,
         start_date=body.start_date,
-        days=svc.WEEK_DAYS * (svc.MONTH_WEEKS if body.period == "month" else 1),
+        days=PLAN_DAYS[period],
         status="generating",
         targets_snapshot=svc.make_snapshot(
             profile,

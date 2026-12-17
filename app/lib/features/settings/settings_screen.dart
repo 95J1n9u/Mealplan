@@ -49,7 +49,7 @@ class SettingsScreen extends ConsumerWidget {
                   : ent.premium
                   ? '프리미엄 이용 중'
                         '${ent.expiresAt != null ? ' (${mdKo(ent.expiresAt!.toLocal())}까지)' : ''}'
-                  : '무료 (일주일 식단 주 1회, 바꾸기 하루 3번)',
+                  : '무료 (3일 식단 하루 2번, 바꾸기 하루 3번)',
               onTap: () => context.push('/paywall'),
             ),
             _row(

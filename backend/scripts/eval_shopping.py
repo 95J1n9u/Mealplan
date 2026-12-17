@@ -36,7 +36,7 @@ from scripts.eval_engine import targets_50
 LOW_USE = 0.2
 
 
-async def _evaluate(session, count: int, basket: bool = True) -> None:
+async def _evaluate(session, count: int, basket: bool = True, n_days: int = 7) -> None:
     catalog = await load_catalog(session)
     start = date(2027, 1, 4)
     lines_n, waste, low_use, spoiled, within, days = [], [], [], [], 0, 0
@@ -45,7 +45,7 @@ async def _evaluate(session, count: int, basket: bool = True) -> None:
     for idx, (targets, meals, allergens) in enumerate(targets_50()[:count]):
         cands = filter_candidates(catalog, allergens=allergens, familiar_only=True)
         make = plan_days_with_basket if basket else plan_days
-        week = make(cands, targets, meals, start, seed_for(idx, start), prefer_easy=True)
+        week = make(cands, targets, meals, start, seed_for(idx, start), n_days, prefer_easy=True)
         items = [(i.dish.id, i.portion) for d in week.days for m in d.meals for i in m.items]
         variety.append(
             len(
@@ -97,7 +97,7 @@ async def _evaluate(session, count: int, basket: bool = True) -> None:
         spoiled.append(len(late))
         days += len(week.days)
         within += sum(1 for d in week.days if d.within_tolerance)
-    print(f"식단 {count}개 (7일)")
+    print(f"식단 {count}개 ({n_days}일)")
     print(f"  재료 가짓수: 평균 {statistics.mean(lines_n):.1f}줄")
     print(f"  남는 양 비율: 평균 {statistics.mean(waste):.0%}")
     print(f"  그중 오래 못 두는 재료(버리게 될 양): 평균 {statistics.mean(waste_short):.0%}")
@@ -177,6 +177,7 @@ def main() -> None:
         help="rule_picker 상수=값, basket.상수=값, week.BASKET_SCALES=0.8,1",
     )
     parser.add_argument("--no-basket", action="store_true", help="장바구니 없이 (비교용)")
+    parser.add_argument("--days", type=int, default=7, help="식단 날 수 (무료 3일, 유료 7일)")
     parser.add_argument("--carry", action="store_true", help="다음 주로 남은 재료 넘기기 비교")
     args = parser.parse_args()
     for item in args.set:
@@ -194,7 +195,7 @@ def main() -> None:
     if args.carry:
         run_db(lambda s: _evaluate_carry(s, args.count), commit=False)
     else:
-        run_db(lambda s: _evaluate(s, args.count, not args.no_basket), commit=False)
+        run_db(lambda s: _evaluate(s, args.count, not args.no_basket, args.days), commit=False)
 
 
 if __name__ == "__main__":

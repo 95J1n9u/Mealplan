@@ -43,7 +43,6 @@ from app.planner.week import (
 
 # SDK 제한 시간(30초) × 재시도까지 기다리지 않도록 전체 호출에도 30초를 걸어요.
 CALL_TIMEOUT_S = 30.0
-WEEKS_PER_MONTH = 4
 
 
 @dataclass
@@ -179,25 +178,6 @@ async def plan_week_ai(
         start_stock,
     )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
-
-
-async def plan_month_ai(llm: LLMClient, *, start_date: date, **kwargs) -> list[AiWeekResult]:
-    """한 달은 일주일씩 4번 차례로 불러요. 앞 주에 나온 메뉴는 avoid_recent로 넘겨요."""
-    recent = list(kwargs.pop("recent_ids", ()))
-    seed = kwargs.pop("seed")
-    out: list[AiWeekResult] = []
-    for w in range(WEEKS_PER_MONTH):
-        week_start = start_date + timedelta(days=7 * w)
-        result = await plan_week_ai(
-            llm,
-            start_date=week_start,
-            seed=seed + w,
-            recent_ids=tuple(recent),
-            **kwargs,
-        )
-        out.append(result)
-        recent = [item.dish.id for day in result.plan.days for m in day.meals for item in m.items]
-    return out
 
 
 async def pick_alternatives(

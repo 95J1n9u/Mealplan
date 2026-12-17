@@ -9,9 +9,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.planner import ai_week
 from app.planner import llm as llm_mod
-from app.planner.ai_week import pick_alternatives, plan_month_ai, plan_week_ai
+from app.planner.ai_week import pick_alternatives, plan_week_ai
 from app.planner.candidates import filter_candidates
 from app.planner.llm import AnthropicLLM, LLMResult
 from app.planner.llm_prompt import (
@@ -25,9 +24,8 @@ from app.planner.llm_prompt import (
     build_user_message,
 )
 from app.planner.templates import day_template, fits_template
-from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.types import Dish, Macros, PlanItem, Targets
 from app.planner.validator import validate_week
-from app.planner.week import WeekPlan
 
 
 def dish(i, role, kcal, p, c, f, **kw):
@@ -336,28 +334,6 @@ def test_day_rice_is_unified_to_most_picked():
     staples = [d for si in range(3) for d in v.accepted[(0, si)] if d.slot_role == "staple"]
     assert staples == [brown, brown, brown]
     assert "day_rice_unified" in [i.reason for i in v.issues]
-
-
-async def test_month_passes_previous_week_as_recent(monkeypatch):
-    def fast_rules(allowed, targets, meals, start, seed, days, recent, fixed=None, prep=None, **_):
-        meal = PlanMeal(0, "점심", 0.5, [PlanItem(BY_ID[101 + seed % 5])])
-        return WeekPlan(start_date=start, days=[PlanDay(meals=[meal], targets=targets)])
-
-    monkeypatch.setattr(ai_week, "plan_days", fast_rules)
-    llm = FakeLLM(lambda user: WeekPick(days=[]))  # 모든 끼니가 빠짐 → 규칙 식단
-    weeks = await plan_month_ai(
-        llm,
-        catalog=CATALOG,
-        allowed=CATALOG,
-        targets=TARGETS,
-        meals_per_day=3,
-        start_date=START,
-        seed=1,
-    )
-    assert len(weeks) == 4 and len(llm.calls) == 4
-    assert '"avoid_recent_dish_ids": []' in llm.calls[0][1]
-    assert '"avoid_recent_dish_ids": []' not in llm.calls[1][1]
-    assert weeks[3].plan.start_date == START + timedelta(days=21)
 
 
 async def test_swap_note_picks_only_from_candidates():

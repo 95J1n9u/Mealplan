@@ -15,6 +15,13 @@ String weekdayKo(DateTime d) => _weekdays[d.weekday - 1];
 
 String mdKo(DateTime d) => '${d.month}/${d.day}';
 
+/// 식단 기간 이름: days3 → 3일, week → 7일, month(예전 식단) → 한 달
+String periodKo(String period) => switch (period) {
+  'days3' => '3일',
+  'month' => '한 달',
+  _ => '7일',
+};
+
 /// 화면 맨 위 큰 제목과 짧은 설명 (토스식 한 화면 한 가지 일)
 class PageTitle extends StatelessWidget {
   const PageTitle(

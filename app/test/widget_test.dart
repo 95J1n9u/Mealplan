@@ -123,6 +123,17 @@ void main() {
     expect(find.text('1790 / 1800kcal'), findsOneWidget);
   });
 
+  testWidgets('무료는 3일 식단이고, 7일을 누르면 구독 안내가 나와요', (tester) async {
+    final repo = FakeRepository()..hasPlan = false;
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('첫 식단 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('끝나면 이어서 다음 3일'), findsOneWidget);
+    await tester.tap(find.text('7일'));
+    await tester.pumpAndSettle();
+    expect(find.text('7일 식단은 프리미엄에서 만들 수 있어요'), findsOneWidget);
+  });
+
   testWidgets('식단이 없으면 첫 식단 만들기를 안내해요', (tester) async {
     final repo = FakeRepository()..hasPlan = false;
     await pumpApp(tester, repo: repo);
@@ -131,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.pump();
-    expect(repo.calls, contains('createPlan:week'));
+    expect(repo.calls, contains('createPlan:days3'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     expect(find.text('이번 주 식단'), findsOneWidget);
@@ -146,16 +157,21 @@ void main() {
     await tester.tap(find.text('밀프렙으로 만들기'));
     await tester.pumpAndSettle();
     expect(find.text('반복할 끼니'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilterChip, '저녁'));
-    await tester.tap(find.text('점심은 도시락으로'));
-    await tester.ensureVisible(find.text('7일분'));
+    await tester.ensureVisible(find.widgetWithText(FilterChip, '저녁'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('7일분'));
+    await tester.tap(find.widgetWithText(FilterChip, '저녁'));
+    await tester.ensureVisible(find.text('점심은 도시락으로'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('점심은 도시락으로'));
+    expect(find.text('7일분'), findsNothing); // 3일 식단이라 3일분까지
+    await tester.ensureVisible(find.text('2일분'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2일분'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.pump();
-    expect(repo.calls, contains('createPlan:week:prep=1,2x7:lunchbox'));
+    expect(repo.calls, contains('createPlan:days3:prep=1,2x2:lunchbox'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
   });
@@ -261,7 +277,7 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.tap(find.widgetWithText(FilledButton, '식단 만들기'));
     await tester.pump();
-    expect(repo.calls, contains('createPlan:week:notEasy'));
+    expect(repo.calls, contains('createPlan:days3:notEasy'));
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
   });

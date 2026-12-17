@@ -57,12 +57,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             GoalScreen(editing: state.uri.queryParameters['edit'] == '1'),
       ),
-      GoRoute(
-        path: '/create',
-        builder: (_, state) => PlanCreateScreen(
-          month: state.uri.queryParameters['period'] == 'month',
-        ),
-      ),
+      GoRoute(path: '/create', builder: (_, _) => const PlanCreateScreen()),
       GoRoute(path: '/paywall', builder: (_, _) => const PaywallScreen()),
       GoRoute(
         path: '/taste',

@@ -26,9 +26,7 @@ const pollInterval = Duration(milliseconds: 1500);
 
 /// 4. 식단 만드는 중: 요청 메모(선택) → 만들기 → 1.5초마다 상태 확인
 class PlanCreateScreen extends ConsumerStatefulWidget {
-  const PlanCreateScreen({super.key, this.month = false});
-
-  final bool month;
+  const PlanCreateScreen({super.key});
 
   @override
   ConsumerState<PlanCreateScreen> createState() => _PlanCreateScreenState();
@@ -36,8 +34,10 @@ class PlanCreateScreen extends ConsumerStatefulWidget {
 
 class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   final _note = TextEditingController();
-  late bool _month = widget.month;
-  bool _nextMonday = false;
+  // 7일 식단(유료). 무료는 3일 식단이에요. null이면 구독 여부로 정해요.
+  bool? _week;
+  // 시작일: today(오늘), next(지금 식단 다음 날, 이어서), monday(다음 월요일). null이면 알아서 골라요.
+  String? _startKind;
   bool _working = false;
   // 밀프렙: 켜면 고른 끼니를 _batchDays일분씩 같은 메뉴로 반복해요. 기본은 점심, 3일분.
   bool _prep = false;
@@ -57,12 +57,49 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     super.dispose();
   }
 
-  DateTime get _start {
+  // build에서 두 provider를 watch해서, 여기서는 read로 읽어요 (버튼 콜백에서도 불러요).
+  bool get _premium => ref.read(entitlementsProvider).value?.premium ?? false;
+
+  bool get _isWeek => _week ?? _premium;
+
+  int get _days => _isWeek ? 7 : 3;
+
+  DateTime get _today {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    if (!_nextMonday) return today;
-    final add = (DateTime.monday - today.weekday + 7) % 7;
-    return today.add(Duration(days: add == 0 ? 7 : add));
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  /// 지금 식단이 내일 이후까지 이어지면, 그 다음 날부터 이어서 만들 수 있어요.
+  DateTime? get _nextStart {
+    final plan = ref.read(currentPlanProvider).value?.plan;
+    if (plan == null) return null;
+    final s = plan.startDate;
+    final end = DateTime(
+      s.year,
+      s.month,
+      s.day,
+    ).add(Duration(days: plan.days.length));
+    return end.isAfter(_today) ? end : null;
+  }
+
+  String get _kind {
+    final k = _startKind;
+    if (k == 'next' && _nextStart != null) return k!;
+    if (k == 'monday' && _isWeek) return k!;
+    if (k == 'today') return k!;
+    return _nextStart != null ? 'next' : 'today';
+  }
+
+  DateTime get _start {
+    switch (_kind) {
+      case 'next':
+        return _nextStart!;
+      case 'monday':
+        final add = (DateTime.monday - _today.weekday + 7) % 7;
+        return _today.add(Duration(days: add == 0 ? 7 : add));
+      default:
+        return _today;
+    }
   }
 
   Future<void> _create() async {
@@ -73,7 +110,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     final repo = ref.read(repositoryProvider);
     try {
       final id = await repo.createPlan(
-        period: _month ? 'month' : 'week',
+        period: _isWeek ? 'week' : 'days3',
         startDate: _start,
         note: (ref.read(entitlementsProvider).value?.aiPlanAvailable ?? true)
             ? _note.text
@@ -81,7 +118,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         mealPrep: _prep && (_prepSlots?.isNotEmpty ?? false)
             ? MealPrep(
                 slots: (_prepSlots!.toList()..sort()),
-                batchDays: _batchDays,
+                batchDays: _batchDays.clamp(2, _days),
               )
             : null,
         lunchbox: _lunchbox,
@@ -201,7 +238,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              _month ? '한 달 식단은 1분쯤 걸릴 수 있어요.' : '보통 10~30초 걸려요.',
+              '보통 10~30초 걸려요.',
               style: TossTextStyle.t6(color: AppColors.sub),
             ),
             const SizedBox(height: 28),
@@ -291,10 +328,10 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (var n = 2; n <= 7; n++)
+            for (var n = 2; n <= _days; n++)
               ChoiceChip(
                 label: Text('$n일분'),
-                selected: _batchDays == n,
+                selected: _batchDays.clamp(2, _days) == n,
                 onSelected: (_) => setState(() => _batchDays = n),
               ),
           ],
@@ -303,7 +340,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         NoticeBox(
           '반복 끼니에는 냉동해 두기 좋은 메뉴만 넣어요. '
           '냉동해 두고 먹기 전날 냉장실로 옮겨 녹이고, 녹인 건 다시 얼리지 마세요. '
-          '일주일이면 ${(7 / _batchDays).ceil()}번 만들어요.',
+          '$_days일이면 ${(_days / _batchDays.clamp(2, _days)).ceil()}번 만들어요.',
           icon: Icons.ac_unit,
         ),
       ],
@@ -311,6 +348,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   }
 
   Widget _form() {
+    ref.watch(entitlementsProvider);
+    ref.watch(currentPlanProvider);
     final start = _start;
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -322,18 +361,38 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         ),
         SectionCard(
           title: '기간',
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('일주일')),
-              ButtonSegment(
-                value: true,
-                label: Text('한 달'),
-                icon: Icon(Icons.workspace_premium, size: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  const ButtonSegment(value: false, label: Text('3일')),
+                  ButtonSegment(
+                    value: true,
+                    label: const Text('7일'),
+                    icon: _premium
+                        ? null
+                        : const Icon(Icons.workspace_premium, size: 18),
+                  ),
+                ],
+                selected: {_isWeek},
+                onSelectionChanged: (s) {
+                  if (s.first && !_premium) {
+                    askUpgrade(context, '7일 식단은 프리미엄에서 만들 수 있어요');
+                    return;
+                  }
+                  setState(() => _week = s.first);
+                },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _isWeek
+                    ? '일주일 장을 한 번에 봐요.'
+                    : '사흘 치 장을 보고, 끝나면 이어서 다음 3일을 만들어요.',
+                style: TossTextStyle.st11(color: AppColors.sub),
               ),
             ],
-            selected: {_month},
-            onSelectionChanged: (s) => setState(() => _month = s.first),
           ),
         ),
         SectionCard(
@@ -342,14 +401,20 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             '${start.year}년 ${mdKo(start)} (${weekdayKo(start)})',
             style: TossTextStyle.st11(color: AppColors.primary),
           ),
-          child: SegmentedButton<bool>(
+          child: SegmentedButton<String>(
             showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('오늘부터')),
-              ButtonSegment(value: true, label: Text('다음 월요일부터')),
+            segments: [
+              const ButtonSegment(value: 'today', label: Text('오늘부터')),
+              if (_nextStart != null)
+                ButtonSegment(
+                  value: 'next',
+                  label: Text('이어서 ${mdKo(_nextStart!)}부터'),
+                ),
+              if (_isWeek)
+                const ButtonSegment(value: 'monday', label: Text('다음 월요일부터')),
             ],
-            selected: {_nextMonday},
-            onSelectionChanged: (s) => setState(() => _nextMonday = s.first),
+            selected: {_kind},
+            onSelectionChanged: (s) => setState(() => _startKind = s.first),
           ),
         ),
         SectionCard(

@@ -142,7 +142,7 @@ class _PlanRow extends ConsumerWidget {
                 children: [
                   Text(
                     '${mdKo(p.startDate)} ~ ${mdKo(end)} '
-                    '${p.period == 'month' ? '한 달' : '일주일'} 식단',
+                    '${periodKo(p.period)} 식단',
                     style: TossTextStyle.t6(
                       color: AppColors.title,
                       weight: TossFontWeight.semiBold,

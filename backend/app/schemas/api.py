@@ -185,7 +185,8 @@ class MealPrepIn(BaseModel):
 
 
 class PlanCreate(BaseModel):
-    period: Literal["week", "month"] = "week"
+    # days3: 3일 식단(무료), week: 7일 식단(유료)
+    period: Literal["days3", "week"] = "days3"
     start_date: date
     request_note: str | None = Field(None, max_length=500)
     meal_prep: MealPrepIn | None = None
