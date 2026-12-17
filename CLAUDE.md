@@ -51,7 +51,8 @@ backend/
                 # llm(Claude 호출, 실패는 상태로), llm_prompt(프롬프트·출력 스키마), validator(서버 검사),
                 # ai_week(AI 식단 + 대체 경로, 바꾸기 메모), llm_log(llm_calls 기록),
                 # taste(입맛: 가입할 때 선호 메뉴 3단계 고르기, 가중치, 바꾸기·먹은 메뉴로 학습. AI 안 씀)
-    services/   # kakao, apple, revenuecat, usage (예정)
+    auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
+    services/   # plans, taste, revenuecat, usage
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
                 # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_llm (`uv run python -m scripts.<이름>`)
@@ -121,6 +122,8 @@ flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000   # 실제 폰
 # Windows에서 내 폰 점검: 저장소 맨 위 phone_test.bat (서버를 0.0.0.0으로 켜고, PC 주소를 넣은 디버그 APK를 만들어 USB 폰에 설치)
 # 앱 전용 서명키: 저장소 맨 위 make_signing_key.bat (PC에서 한 번. 키는 %USERPROFILE%\mealplan-keys, android/key.properties는 git 제외)
 #   key.properties가 있으면 디버그·출시 APK 모두 이 키로 서명해서 카카오 키 해시가 바뀌지 않아요. 없으면(클라우드) 기본 디버그 키
+# 카카오 로그인: 빌드할 때 --dart-define=KAKAO_NATIVE_APP_KEY=<네이티브 앱 키> (저장소에 넣지 않아요). 서버는 Render 환경변수 KAKAO_APP_ID로 우리 앱 토큰만 받아요
+#   Apple 로그인 버튼은 iPhone에서만 보여요 (Android는 카카오만)
 flutter analyze && flutter test
 dart format lib test
 ```

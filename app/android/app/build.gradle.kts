@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -14,6 +15,18 @@ val keyProps = Properties().apply {
     if (keyPropsFile.exists()) FileInputStream(keyPropsFile).use { load(it) }
 }
 val hasUploadKey = keyPropsFile.exists()
+
+// flutter build --dart-define 값 (Flutter가 base64로 묶어 넘겨줘요). 카카오 네이티브 앱 키를 여기서 읽어요.
+val dartDefines: Map<String, String> =
+    (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.mapNotNull {
+            val pair = String(Base64.getDecoder().decode(it))
+            val i = pair.indexOf('=')
+            if (i > 0) pair.substring(0, i) to pair.substring(i + 1) else null
+        }
+        ?.toMap()
+        ?: emptyMap()
 
 android {
     namespace = "com.jingu.mealplan"
@@ -37,6 +50,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["kakaoNativeAppKey"] = dartDefines["KAKAO_NATIVE_APP_KEY"] ?: ""
     }
 
     signingConfigs {

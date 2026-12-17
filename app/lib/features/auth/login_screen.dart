@@ -1,16 +1,19 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
+import '../../core/auth/kakao.dart';
 import '../../core/auth/session.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/widgets.dart';
 
-/// 2. 로그인. 카카오·Apple SDK 연결은 앱 키를 받은 뒤 붙여요 (아침 확인 목록).
-/// 개발 빌드에서는 로컬 서버의 개발용 로그인으로 들어갈 수 있어요.
+/// 2. 로그인. 카카오는 연결돼 있고, Apple은 iPhone 앱을 만들 때 붙여요(Android에서는 숨겨요).
+/// 개발 빌드에서는 개발용 로그인으로도 들어갈 수 있어요.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -26,6 +29,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final isNew = await ref.read(repositoryProvider).loginDev();
       await ref.read(sessionProvider.notifier).loggedIn(isNew: isNew);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _kakaoLogin() async {
+    setState(() => _busy = true);
+    try {
+      final token = await kakaoAccessToken();
+      final isNew = await ref.read(repositoryProvider).loginKakao(token);
+      await ref.read(sessionProvider.notifier).loggedIn(isNew: isNew);
+    } on KakaoLoginCancelled {
+      // 사용자가 닫았으면 아무것도 안 해요.
+    } on StateError catch (e) {
+      if (mounted) showSnack(context, e.message);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -50,7 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const Center(child: Mascot(mood: MascotMood.cheer, size: 140)),
               const SizedBox(height: 24),
               Text(
-                '식단표',
+                '든든한끼',
                 textAlign: TextAlign.center,
                 style: TossTextStyle.t2(
                   color: AppColors.title,
@@ -69,20 +89,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   backgroundColor: const Color(0xFFFEE500),
                   foregroundColor: const Color(0xD9000000),
                 ),
-                onPressed: _busy ? null : () => _notReady('카카오'),
+                onPressed: _busy ? null : _kakaoLogin,
                 icon: const Icon(Icons.chat_bubble, size: 20),
                 label: const Text('카카오로 시작하기'),
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
+              // Apple 로그인은 iPhone에서만 보여줘요 (Android에는 필요 없어요).
+              if (!kIsWeb && Platform.isIOS) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _busy ? null : () => _notReady('Apple'),
+                  icon: const Icon(Icons.apple, size: 22),
+                  label: const Text('Apple로 시작하기'),
                 ),
-                onPressed: _busy ? null : () => _notReady('Apple'),
-                icon: const Icon(Icons.apple, size: 22),
-                label: const Text('Apple로 시작하기'),
-              ),
+              ],
               if (kDebugMode) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     # 로그인과 결제
     jwt_secret: SecretStr | None = None
     kakao_rest_api_key: SecretStr | None = None
+    kakao_app_id: str = ""  # 카카오 앱 ID(숫자, 비밀값 아님). 이 앱에서 받은 토큰만 받아요
     apple_bundle_id: str = ""
     revenuecat_secret_key: SecretStr | None = None
     revenuecat_webhook_auth: SecretStr | None = None
