@@ -12,6 +12,7 @@ enum SessionPhase {
   loggedOut,
   needsConsent,
   needsProfile,
+  needsTaste,
   ready,
 }
 
@@ -44,8 +45,13 @@ class SessionController extends Notifier<SessionPhase> {
       return;
     }
     try {
+      // 목표 방향을 아직 안 정했으면(가입 직후, 예전 계정) 목표 입력부터 해요.
       final profile = await _repo.getProfile();
-      state = profile == null ? SessionPhase.needsProfile : SessionPhase.ready;
+      if (profile == null || profile.goalType == null) {
+        state = SessionPhase.needsProfile;
+        return;
+      }
+      state = await _tastePhase();
     } on ApiException catch (e) {
       if (e.status == 401) {
         state = SessionPhase.loggedOut;
@@ -77,7 +83,27 @@ class SessionController extends Notifier<SessionPhase> {
     state = SessionPhase.needsConsent;
   }
 
-  void profileSaved() => state = SessionPhase.ready;
+  /// 목표를 처음 저장한 뒤: 입맛을 아직 안 골랐으면 입맛 고르기로 가요.
+  Future<void> profileSaved() async {
+    try {
+      state = await _tastePhase();
+    } on ApiException {
+      state = SessionPhase.ready;
+    }
+  }
+
+  /// 입맛 고르기를 마쳤거나 건너뛰었어요.
+  Future<void> tasteDone({bool skipped = false}) async {
+    if (skipped) await _store.setBool(Keys.tasteSkipped, true);
+    state = SessionPhase.ready;
+  }
+
+  /// 좋아요·별로가 하나도 없고 건너뛰지도 않았으면 입맛 고르기 단계예요.
+  Future<SessionPhase> _tastePhase() async {
+    if (_store.getBool(Keys.tasteSkipped)) return SessionPhase.ready;
+    final taste = await _repo.getTaste();
+    return taste.count == 0 ? SessionPhase.needsTaste : SessionPhase.ready;
+  }
 
   Future<void> logout({bool deleteAccount = false}) async {
     if (deleteAccount) {

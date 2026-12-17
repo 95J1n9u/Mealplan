@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/core/api/api_client.dart';
+import 'package:mealplan/core/models/models.dart';
 import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/ui/mascot.dart';
 import 'package:mealplan/core/ui/widgets.dart';
@@ -80,6 +81,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.calls, contains('saveTaste:1,2'));
     expect(find.text('이번 주 식단'), findsOneWidget);
+  });
+
+  testWidgets('예전 계정(목표 방향 없음)도 목표 → 입맛 고르기로 가요', (tester) async {
+    final (repo, _) = await pumpApp(
+      tester,
+      profile: const Profile(kcal: 1800, proteinG: 110, carbG: 200, fatG: 55),
+      tasteCount: 0,
+    );
+    expect(find.text('목표 입력'), findsOneWidget);
+    // 처음 설정은 몸 정보로 계산해요. 숫자 직접 입력은 없어요.
+    expect(find.widgetWithText(TextField, '몸무게'), findsOneWidget);
+    expect(find.text('숫자 직접 입력'), findsNothing);
+    await tester.tap(find.text('근육 늘리기'));
+    await tester.enterText(find.widgetWithText(TextField, '나이'), '28');
+    await tester.enterText(find.widgetWithText(TextField, '키'), '175');
+    await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');
+    await tester.pump();
+    await tester.tap(find.text('저장하고 식단 만들러 가기'));
+    await tester.pumpAndSettle();
+    expect(repo.profile!.goalType, 'muscle');
+    expect(find.text('입맛 고르기 1/3'), findsOneWidget);
+    // 건너뛰면 식단표로 가고, 다시 묻지 않아요.
+    await tester.tap(find.text('건너뛰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주 식단'), findsOneWidget);
+  });
+
+  testWidgets('목표와 입맛을 이미 정한 계정은 바로 식단표로 가요', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('목표 입력'), findsNothing);
+    expect(find.text('입맛 고르기 1/3'), findsNothing);
   });
 
   testWidgets('식단표: 끼니 카드와 하루 합계를 보여줘요', (tester) async {

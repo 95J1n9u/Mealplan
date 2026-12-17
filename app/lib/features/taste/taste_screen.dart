@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
+import '../../core/auth/session.dart';
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
@@ -110,7 +111,7 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
         disliked: _ids(TasteVote.dislike),
       );
       if (!mounted) return;
-      _leave(saved: true);
+      await _leave(saved: true);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -118,9 +119,10 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
     }
   }
 
-  void _leave({bool saved = false}) {
+  Future<void> _leave({bool saved = false}) async {
     if (widget.first) {
-      context.go('/plan');
+      await ref.read(sessionProvider.notifier).tasteDone(skipped: !saved);
+      if (mounted) context.go('/plan');
     } else {
       if (saved) showSnack(context, '입맛을 저장했어요. 다음에 만드는 식단부터 적용돼요.');
       context.pop();

@@ -76,10 +76,12 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
           _carb.text = fmt(p.carbG);
           _fat.text = fmt(p.fatG);
           // 몸 정보로 계산한 숫자와 다르면 직접 고친 숫자예요.
+          // 처음 설정이거나 몸 정보가 없으면 몸 정보로 계산하는 화면부터 보여줘요.
           final goal = _goal;
           _manual =
-              goal == null ||
-              body == null ||
+              widget.editing &&
+              goal != null &&
+              body != null &&
               !body.targets(goal).sameAs(p.kcal, p.proteinG, p.carbG, p.fatG);
           _meals = p.mealsPerDay;
           _workout = p.workoutTime;
@@ -203,9 +205,8 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
         showSnack(context, '목표를 저장했어요. 다음에 만드는 식단부터 적용돼요.');
         context.pop();
       } else {
-        ref.read(sessionProvider.notifier).profileSaved();
-        // 처음이면 이어서 입맛을 골라요 (건너뛸 수 있어요).
-        context.go('/taste?first=1');
+        // 처음이면 이어서 입맛을 골라요 (건너뛸 수 있어요). 라우터가 보내줘요.
+        await ref.read(sessionProvider.notifier).profileSaved();
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -510,7 +511,8 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
     final t = _computed;
     return SectionCard(
       title: '하루 목표',
-      trailing: switchButton,
+      // 처음 설정할 때는 몸 정보로만 계산해요. 직접 입력은 목표 수정에서.
+      trailing: widget.editing ? switchButton : null,
       child: t == null
           ? Text(
               _goal == null ? '목표를 고르면 계산해 드려요.' : '나이·키·몸무게를 넣으면 계산해 드려요.',

@@ -31,6 +31,8 @@ String? gate(SessionPhase phase, String loc) {
       return loc == '/consent' ? null : '/consent';
     case SessionPhase.needsProfile:
       return loc == '/goal' ? null : '/goal';
+    case SessionPhase.needsTaste:
+      return loc == '/taste' ? null : '/taste?first=1';
     case SessionPhase.ready:
       const setup = {'/splash', '/intro', '/login', '/consent'};
       return setup.contains(loc) ? '/plan' : null;

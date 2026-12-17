@@ -32,6 +32,8 @@ class Keys {
   static const currentPlanId = 'current_plan_id';
   // 키·몸무게·나이·성별·활동량 (목표 계산용, 기기 안에만. 로그아웃하면 지워요)
   static const bodyInfo = 'body_info';
+  // 가입할 때 입맛 고르기를 건너뛰었는지 (다시 묻지 않으려고)
+  static const tasteSkipped = 'taste_skipped';
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }

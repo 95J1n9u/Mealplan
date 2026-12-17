@@ -154,6 +154,7 @@ Dish makeDish(int id, String name, double k) => Dish(
 class FakeRepository implements Repository {
   bool loggedIn = false;
   Profile? profile;
+  int tasteCount = 0;
   Map<String, dynamic> planData = planJson();
   bool hasPlan = true;
   int planPolls = 0;
@@ -247,7 +248,7 @@ class FakeRepository implements Repository {
 
   @override
   Future<TasteSummary> getTaste() async =>
-      const TasteSummary(likes: [], dislikes: []);
+      TasteSummary(likes: const [], dislikes: const [], count: tasteCount);
 
   @override
   Future<TasteSummary> saveTaste({
@@ -255,6 +256,7 @@ class FakeRepository implements Repository {
     required List<int> disliked,
   }) async {
     calls.add('saveTaste:${liked.join(',')}');
+    tasteCount = liked.length + disliked.length;
     savedLiked = liked;
     return const TasteSummary(likes: ['닭고기 요리'], dislikes: []);
   }
@@ -399,12 +401,23 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
   WidgetTester tester, {
   bool ready = true,
   FakeRepository? repo,
+  Profile? profile,
+  int tasteCount = 3,
 }) async {
   final r = repo ?? FakeRepository();
   final store = MemoryStore();
   if (ready) {
     r.loggedIn = true;
-    r.profile = const Profile(kcal: 1800, proteinG: 110, carbG: 200, fatG: 55);
+    r.profile =
+        profile ??
+        const Profile(
+          kcal: 1800,
+          proteinG: 110,
+          carbG: 200,
+          fatG: 55,
+          goalType: 'maintain',
+        );
+    r.tasteCount = tasteCount;
     await store.setBool(Keys.introSeen, true);
     await store.setBool('consent_done', true);
   }
