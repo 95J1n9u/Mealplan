@@ -166,7 +166,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         for r in rows
         if r.slot_role and r.kcal
     ]
-    # 기본 밥은 즉석밥 한 개(210g)나 두 개로,
+    # 기본 밥은 즉석밥 한 개(210g)·큰 공기(300g)·두 개로,
     # 마리로 사는 생선·오징어가 주재료면 마리 단위로만 먹어요
     out = []
     for d in dishes:

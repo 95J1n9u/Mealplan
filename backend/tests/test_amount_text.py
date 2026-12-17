@@ -5,6 +5,7 @@ def test_rice_in_bowls():
     rice = AmountInfo(plain_rice=True)
     assert amount_text(1.0, 210, rice) == "즉석밥 1개"
     assert amount_text(2.0, 420, rice) == "즉석밥 2개"
+    assert amount_text(300 / 210, 300, rice) == "즉석밥 큰 공기 1개"
 
 
 def test_whole_fish_in_maris():

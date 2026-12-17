@@ -125,7 +125,36 @@ def test_plain_rice_only_in_bowl_sizes():
     grams = sorted(
         round(i.portion * 210) for m in day.meals for i in m.items if i.dish.portion_choices
     )
-    assert len(grams) == 2 and set(grams) <= {210, 420}
+    assert len(grams) == 2 and set(grams) <= {210, 300, 420}
+
+
+def test_two_meals_prefer_one_rice_bowl():
+    """하루 두 끼라 한 끼 양이 많아도 즉석밥 두 개 대신 큰 공기(300g)나 반찬 양으로 맞춰요."""
+    rice = dish(
+        3,
+        "staple",
+        315,
+        6,
+        69,
+        1,
+        serving_g=210.0,
+        portion_choices=rice_portion_choices(frozenset({PLAIN_RICE_TAG}), 210.0),
+        tags=frozenset({PLAIN_RICE_TAG}),
+        portion_min=0.5,
+        portion_max=2.0,
+    )
+    main = replace(CATALOG[2], portion_max=2.0)
+    side = replace(CATALOG[5], portion_max=2.0)
+    meals = [
+        PlanMeal(0, "점심", 0.5, [PlanItem(rice), PlanItem(main), PlanItem(side)]),
+        PlanMeal(1, "저녁", 0.5, [PlanItem(rice), PlanItem(replace(main, id=13)), PlanItem(side)]),
+    ]
+    # 탄수화물이 많은 목표: 예전엔 한 끼에 즉석밥 두 개(420g)였어요
+    day = PlanDay(meals=meals, targets=Targets(1800, 90, 230, 50))
+    assert solve_day(day).solved
+    grams = [round(i.portion * 210) for m in day.meals for i in m.items if i.dish.portion_choices]
+    assert 420 not in grams and set(grams) <= {210, 300}
+    assert day.within_tolerance
 
 
 def test_fixed_items_keep_their_portion():

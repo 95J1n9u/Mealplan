@@ -64,6 +64,10 @@ def main() -> None:
     # 주반찬이 있는데 밥(주식)이 빠진 끼니, 기본 밥이 두 종류 이상인 날
     no_rice_meals = mixed_rice_days = 0
     efforts: Counter[int] = Counter()
+    # 끼니 수별 (즉석밥 두 개인 끼니, 밥이 있는 끼니)
+    double_rice: Counter[int] = Counter()
+    big_rice: Counter[int] = Counter()
+    rice_meals: Counter[int] = Counter()
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
         cands = filter_candidates(
@@ -96,6 +100,12 @@ def main() -> None:
                     meal_grams.append(meal.grams)
                 double_liquid += sum(i.dish.liquid for i in meal.items) > 1
                 for item in meal.items:
+                    ch = item.dish.portion_choices
+                    if PLAIN_RICE_TAG in item.dish.tags and ch:
+                        rice_meals[meals] += 1
+                        double_rice[meals] += len(ch) > 1 and item.portion >= ch[-1] - 1e-6
+                        big_rice[meals] += len(ch) > 2 and abs(item.portion - ch[1]) < 1e-6
+                for item in meal.items:
                     efforts[item.dish.effort] += 1
         within += ok
         protein_short += short
@@ -125,6 +135,12 @@ def main() -> None:
     print(
         f"밥: 주반찬이 있는데 밥이 빠진 끼니 {no_rice_meals}, "
         f"기본 밥이 두 종류 이상인 날 {mixed_rice_days}"
+    )
+    print(
+        "즉석밥 두 개 / 큰 공기인 끼니 (하루 끼니 수별): "
+        + ", ".join(
+            f"{k}끼 {double_rice[k]}/{big_rice[k]}/{rice_meals[k]}" for k in sorted(rice_meals)
+        )
     )
     n_items = sum(efforts.values())
     print(

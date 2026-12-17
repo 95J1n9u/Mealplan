@@ -20,7 +20,12 @@ from dataclasses import dataclass, field
 from ortools.linear_solver import pywraplp
 
 from app.planner.combo import clash, day_clash
-from app.planner.templates import MAX_ITEMS_PER_MEAL, PLAIN_RICE_TAG, SHARE_BAND
+from app.planner.templates import (
+    MAX_ITEMS_PER_MEAL,
+    PLAIN_RICE_TAG,
+    RICE_BOWL_PENALTY,
+    SHARE_BAND,
+)
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
 
 KCAL_TOL_RATIO = 0.05
@@ -110,7 +115,15 @@ class _Portion:
             self.bs = [solver.BoolVar("") for _ in self.choices]
             solver.Add(solver.Sum(self.bs) == (1 if y is None else y))
             self.k = solver.Sum([b * (c * 10) for b, c in zip(self.bs, self.choices, strict=True)])
+            # 즉석밥은 큰 공기·두 개에 벌점을 줘서, 반찬 양으로 맞출 수 있으면 한 개로 해요
+            rice = PLAIN_RICE_TAG in dish.tags and len(self.bs) == len(RICE_BOWL_PENALTY)
+            self.bigger = (
+                solver.Sum([b * p for b, p in zip(self.bs, RICE_BOWL_PENALTY, strict=True)])
+                if rice
+                else None
+            )
         else:
+            self.bigger = None
             lo, hi = _bounds(dish)
             if y is None:
                 self.k = solver.IntVar(lo, hi, "")
@@ -155,6 +168,7 @@ def _solve(
     const = Macros()
     p_terms, c_terms, f_terms, dev_terms = [], [], [], []
     existing_free: list[_Portion] = []
+    bigger_terms: list = []
     used_by_dish: dict[int, list] = {}
     fixed_dish_ids: set[int] = set()
     meal_present: list[list[Dish]] = [[] for _ in range(n_meals)]
@@ -174,6 +188,8 @@ def _solve(
                 continue
             portion = _Portion(solver, item.dish)
             k = portion.k
+            if portion.bigger is not None:
+                bigger_terms.append(portion.bigger)
             existing_free.append(portion)
             if item.dish.serving_g:
                 meal_grams[m_idx].append(k * (item.dish.serving_g / 10))
@@ -194,6 +210,8 @@ def _solve(
             y = solver.BoolVar("")
             portion = _Portion(solver, dish, y)
             k = portion.k
+            if portion.bigger is not None:
+                bigger_terms.append(portion.bigger)
             _add_nutrition(
                 solver,
                 k,
@@ -284,6 +302,8 @@ def _solve(
         objective.append(solver.Sum(combo_terms) * COMBO_PENALTY)
     if day_terms:
         objective.append(solver.Sum(day_terms) * DAY_REPEAT_PENALTY)
+    if bigger_terms:
+        objective.append(solver.Sum(bigger_terms))
 
     solver.Minimize(solver.Sum(objective))
     params = pywraplp.MPSolverParameters()
