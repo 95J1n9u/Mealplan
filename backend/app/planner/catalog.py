@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,7 @@ from app.models import (
 )
 from app.models import Dish as DishRow
 from app.planner.shopping import SKIP_FOOD_NAMES, BuyUnit, FoodInfo
+from app.planner.templates import PLAIN_RICE_TAG, rice_portion_choices
 from app.planner.types import BuyAmount, Dish, Macros
 from app.shelf_life import shelf_life
 
@@ -37,6 +38,9 @@ class ShoppingRefs:
     aisle_order: dict[str, int]
     # 재료 id → 장보기 이름이 같은 재료 중 대표 id. 같은 이름의 재료는 대표 한 줄로 합쳐요.
     canonical: dict[int, int] = field(default_factory=dict)
+    # 기본 밥 메뉴 id → (즉석밥 재료 id, 1인분 g).
+    # 잡곡밥도 쌀·잡곡을 따로 사지 않고 즉석밥으로 사요.
+    whole: dict[int, tuple[int, float]] = field(default_factory=dict)
 
 
 async def load_catalog(session: AsyncSession) -> list[Dish]:
@@ -121,7 +125,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         .order_by(RecipeStep.dish_id, RecipeStep.step_no)
     ):
         steps[dish_id].append(step_text)
-    return [
+    dishes = [
         Dish(
             id=r.id,
             name=r.name_ko,
@@ -156,6 +160,13 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         for r in rows
         if r.slot_role and r.kcal
     ]
+    # 기본 밥은 즉석밥 크기(130g·210g·300g)로만 먹어요
+    return [
+        replace(d, portion_choices=rice_portion_choices(d.tags, d.serving_g))
+        if rice_portion_choices(d.tags, d.serving_g)
+        else d
+        for d in dishes
+    ]
 
 
 async def _smallest_packs(session: AsyncSession) -> dict[int, float]:
@@ -183,6 +194,7 @@ async def load_shopping_refs(session: AsyncSession, dish_ids: Iterable[int]) -> 
         ).where(DishIngredient.dish_id.in_(ids))
     ):
         ingredients[dish_id].append((food_id, grams))
+    whole = await _whole_rice(session, ids, ingredients)
     used = {fid for rows in ingredients.values() for fid, _ in rows}
     canonical = await canonical_foods(session, used)
     food_ids = used | set(canonical.values())
@@ -209,12 +221,31 @@ async def load_shopping_refs(session: AsyncSession, dish_ids: Iterable[int]) -> 
     }
     aisle_order = {a.code: a.sort for a in (await session.execute(select(Aisle))).scalars()}
     return ShoppingRefs(
-        dict(ingredients), foods, dict(purchase), count_units, aisle_order, canonical
+        dict(ingredients), foods, dict(purchase), count_units, aisle_order, canonical, whole
     )
 
 
+async def _whole_rice(
+    session: AsyncSession, ids: list[int], ingredients: dict[int, list[tuple[int, float]]]
+) -> dict[int, tuple[int, float]]:
+    """기본 밥 메뉴는 가장 많이 든 밥 재료(쌀밥·현미밥)로 통째로 사요. 1인분 g은 재료 합이에요."""
+    out: dict[int, tuple[int, float]] = {}
+    for dish_id, tags in await session.execute(
+        select(DishRow.id, DishRow.tags).where(DishRow.id.in_(ids))
+    ):
+        rows = ingredients.get(dish_id)
+        if PLAIN_RICE_TAG not in (tags or []) or not rows:
+            continue
+        food_id = max(rows, key=lambda r: r[1])[0]
+        out[dish_id] = (food_id, sum(g for _, g in rows))
+    return out
+
+
 async def canonical_foods(session: AsyncSession, food_ids: Iterable[int]) -> dict[int, int]:
-    """재료마다 장보기 이름이 같은 재료 중 대표 id (살 단위가 있는 재료 먼저, 그다음 id가 작은 것).
+    """재료마다 장보기 이름이 같은 재료 중 대표 id.
+
+    살 단위가 있는 재료 먼저, 그다음 날것(생것: 달걀은 삶은 달걀이 아니라 생달걀로 사요),
+    그다음 id가 작은 것.
 
     대표는 식단과 상관없이 DB 전체에서 정해서, 식단이 바뀌어도 같은 줄로 이어져요.
     """
@@ -223,11 +254,11 @@ async def canonical_foods(session: AsyncSession, food_ids: Iterable[int]) -> dic
         return {}
     rows = (await session.execute(select(Food.id, Food.name_ko))).all()
     with_units = set((await session.execute(select(PurchaseUnit.food_id).distinct())).scalars())
-    best: dict[str, tuple[bool, int]] = {}
+    best: dict[str, tuple[bool, bool, int]] = {}
     label_of: dict[int, str] = {}
     for fid, name in rows:
         label = label_of[fid] = buy_label(name)
-        key = (fid not in with_units, fid)
+        key = (fid not in with_units, "생것" not in name, fid)
         if label not in best or key < best[label]:
             best[label] = key
-    return {fid: best[label_of[fid]][1] for fid in food_ids if fid in label_of}
+    return {fid: best[label_of[fid]][-1] for fid in food_ids if fid in label_of}

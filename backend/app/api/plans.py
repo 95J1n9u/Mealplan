@@ -25,7 +25,7 @@ from app.models import PlanMealItem as ItemRow
 from app.models.plan import PLAN_DAYS
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
-from app.planner.shopping import MINOR_NEED_G
+from app.planner.shopping import MINOR_NEED_G, buy_text, piece_texts
 from app.planner.taste import EATEN_DELTA, SWAP_IN_DELTA, SWAP_OUT_DELTA
 from app.planner.templates import day_template
 from app.planner.types import Dish, Macros, MealPrep, PlanItem
@@ -444,10 +444,12 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
     weeks: dict[int, dict] = defaultdict(lambda: {"aisles": defaultdict(list), "pantry": []})
     for row, name, pantry, food_aisle in rows:
         life = shelf_life(name, food_aisle)
+        shown = buy_label(name)
+        need_text, leftover_text = piece_texts(shown, row.need_g, row.leftover_g)
         out = ShoppingItemOut(
             id=row.id,
             food_id=row.food_id,
-            name=buy_label(name),
+            name=shown,
             need_g=row.need_g,
             buy_label=row.buy_label,
             buy_qty=row.buy_qty,
@@ -457,6 +459,9 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
             minor=not pantry and row.need_g < MINOR_NEED_G,
             carried_until=last_usable_day(row.bought_on, life) if row.bought_on else None,
             keep_tip=None if pantry else keep_tip(life),
+            buy_text=None if pantry else buy_text(row.buy_label, row.buy_qty, row.need_g),
+            need_text=need_text,
+            leftover_text=leftover_text,
         )
         w = weeks[row.week_index]
         if pantry:

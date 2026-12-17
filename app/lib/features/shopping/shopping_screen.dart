@@ -341,8 +341,15 @@ class _ItemTile extends ConsumerWidget {
       ] else if (item.notNeeded)
         '이제 필요 없어요'
       else if (!pantry) ...[
-        item.needG < 1 ? '필요 조금 (1g 미만)' : '필요 ${item.needG.round()}g',
-        if ((item.leftoverG ?? 0) >= 1) '남는 양 ${item.leftoverG!.round()}g',
+        if (item.needText != null)
+          '필요 ${item.needText}'
+        else
+          item.needG < 1 ? '필요 조금 (1g 미만)' : '필요 ${item.needG.round()}g',
+        // 달걀처럼 개수로 보여주는 재료는 남는 양도 개수로 (한 개도 안 남으면 안 보여줘요)
+        if (item.leftoverText != null)
+          '남는 양 ${item.leftoverText}'
+        else if (item.needText == null && (item.leftoverG ?? 0) >= 1)
+          '남는 양 ${item.leftoverG!.round()}g',
         if (item.keepTip != null && !item.checked) item.keepTip!,
       ],
       if (item.status == 'leftover' && until == null) '산 것 중 남음',

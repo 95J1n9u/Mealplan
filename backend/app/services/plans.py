@@ -866,7 +866,7 @@ async def sync_shopping(session: AsyncSession, plan: Plan, weeks: set[int] | Non
     changed = False
     for w in sorted(weeks):
         needs = merge_needs(
-            needs_for(items_by_week.get(w, []), refs.ingredients, prefs.household_size),
+            needs_for(items_by_week.get(w, []), refs.ingredients, prefs.household_size, refs.whole),
             refs.canonical,
         )
         existing = list(

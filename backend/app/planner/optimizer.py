@@ -1,6 +1,7 @@
 """양 맞추기: 하루 단위 정수 최적화 (OR-Tools pywraplp, SCIP).
 
 변수는 항목마다 정수 k (양 = k/10 인분, 메뉴의 portion_min~portion_max).
+즉석밥처럼 정해진 크기로만 먹는 메뉴(Dish.portion_choices)는 그 크기 중 하나를 골라요.
 강한 조건은 단백질 합계 ≥ 목표이고, 칼로리·탄수화물·지방은 목표와의 차이를,
 1인분에서 멀어진 정도와 끼니 비율 벗어남을 벌점으로 더해 최소화해요 (명세서 "5. 양 맞추기").
 
@@ -99,6 +100,34 @@ def solve_day(
     return result
 
 
+class _Portion:
+    """항목 하나의 양: 식에 쓰는 k(=양×10)와 풀고 난 뒤의 양."""
+
+    def __init__(self, solver, dish: Dish, y=None):
+        self.choices = dish.portion_choices
+        if self.choices:
+            # 정해진 크기 중 하나 (고를 자리면 y가 1일 때만 하나)
+            self.bs = [solver.BoolVar("") for _ in self.choices]
+            solver.Add(solver.Sum(self.bs) == (1 if y is None else y))
+            self.k = solver.Sum([b * (c * 10) for b, c in zip(self.bs, self.choices, strict=True)])
+        else:
+            lo, hi = _bounds(dish)
+            if y is None:
+                self.k = solver.IntVar(lo, hi, "")
+            else:
+                self.k = solver.IntVar(0, hi, "")
+                solver.Add(self.k >= lo * y)
+                solver.Add(self.k <= hi * y)
+
+    def value(self) -> float:
+        if self.choices:
+            for b, c in zip(self.bs, self.choices, strict=True):
+                if b.solution_value() > 0.5:
+                    return c
+            return 0.0
+        return round(self.k.solution_value()) / 10
+
+
 def _bounds(dish: Dish) -> tuple[int, int]:
     lo = math.ceil(dish.portion_min * 10 - 1e-9)
     hi = math.floor(dish.portion_max * 10 + 1e-9)
@@ -125,7 +154,7 @@ def _solve(
     meal_liquid: list[list] = [[] for _ in range(n_meals)]
     const = Macros()
     p_terms, c_terms, f_terms, dev_terms = [], [], [], []
-    existing_free: list[pywraplp.Variable] = []
+    existing_free: list[_Portion] = []
     used_by_dish: dict[int, list] = {}
     fixed_dish_ids: set[int] = set()
     meal_present: list[list[Dish]] = [[] for _ in range(n_meals)]
@@ -143,9 +172,9 @@ def _solve(
                 meal_grams_const[m_idx] += (item.dish.serving_g or 0.0) * item.portion
                 meal_counts[m_idx].append(1)
                 continue
-            lo, hi = _bounds(item.dish)
-            k = solver.IntVar(lo, hi, "")
-            existing_free.append(k)
+            portion = _Portion(solver, item.dish)
+            k = portion.k
+            existing_free.append(portion)
             if item.dish.serving_g:
                 meal_grams[m_idx].append(k * (item.dish.serving_g / 10))
             _add_nutrition(solver, k, n, meal_terms[m_idx], p_terms, c_terms, f_terms)
@@ -156,17 +185,15 @@ def _solve(
             dev_terms.append(d)
 
     # 2) 고를 자리
-    picks: list[tuple[int, Dish, pywraplp.Variable, pywraplp.Variable]] = []
+    picks: list[tuple[int, Dish, pywraplp.Variable, _Portion]] = []
     for choice in choices:
         ys = []
         for dish in choice.candidates:
             if dish.id in fixed_dish_ids:
                 continue
-            lo, hi = _bounds(dish)
             y = solver.BoolVar("")
-            k = solver.IntVar(0, hi, "")
-            solver.Add(k >= lo * y)
-            solver.Add(k <= hi * y)
+            portion = _Portion(solver, dish, y)
+            k = portion.k
             _add_nutrition(
                 solver,
                 k,
@@ -188,7 +215,7 @@ def _solve(
                 meal_liquid[choice.meal_index].append(y)
             if PLAIN_RICE_TAG not in dish.tags:  # 기본 밥은 하루 여러 끼니에 같은 밥을 써요
                 used_by_dish.setdefault(dish.id, []).append(y)
-            picks.append((choice.meal_index, dish, y, k))
+            picks.append((choice.meal_index, dish, y, portion))
         if ys:
             if choice.required:
                 solver.Add(solver.Sum(ys) == 1)
@@ -269,10 +296,10 @@ def _solve(
         solved=True,
         objective=solver.Objective().Value(),
         protein_hard=protein_hard,
-        portions=[round(k.solution_value()) / 10 for k in existing_free],
+        portions=[p.value() for p in existing_free],
         chosen=[
-            (meal_index, dish, round(k.solution_value()) / 10)
-            for meal_index, dish, y, k in picks
+            (meal_index, dish, p.value())
+            for meal_index, dish, y, p in picks
             if y.solution_value() > 0.5
         ],
     )

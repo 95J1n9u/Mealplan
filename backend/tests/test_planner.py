@@ -2,6 +2,7 @@
 
 import random
 from collections import Counter
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -17,9 +18,11 @@ from app.planner.shopping import (
     BuyUnit,
     FoodInfo,
     build_shopping_list,
+    buy_text,
     choose_purchase,
     merge_needs,
     needs_for,
+    piece_texts,
 )
 from app.planner.templates import (
     MAX_ITEMS_PER_MEAL,
@@ -27,6 +30,7 @@ from app.planner.templates import (
     day_template,
     fits_template,
     label_needs,
+    rice_portion_choices,
 )
 from app.planner.types import (
     BuyAmount,
@@ -90,6 +94,36 @@ def test_solve_day_portions_only_hits_target():
             assert round(item.portion * 10) == pytest.approx(item.portion * 10)
     assert day.macros.protein >= target.protein - 1e-6
     assert abs(day.macros.kcal - target.kcal) <= 0.05 * target.kcal
+
+
+def test_plain_rice_only_in_bowl_sizes():
+    """기본 밥은 즉석밥 크기(130g·210g·300g) 중 하나로만 먹어요 (기존 항목과 고를 자리 모두)."""
+    choices_ = rice_portion_choices(frozenset({PLAIN_RICE_TAG}), 210.0)
+    rice = dish(
+        3,
+        "staple",
+        315,
+        6,
+        69,
+        1,
+        serving_g=210.0,
+        portion_choices=choices_,
+        tags=frozenset({PLAIN_RICE_TAG}),
+        portion_min=0.5,
+        portion_max=2.0,
+    )
+    rice2 = replace(rice, id=4)
+    meals = [
+        PlanMeal(0, "점심", 0.5, [PlanItem(rice), PlanItem(CATALOG[2])]),
+        PlanMeal(1, "저녁", 0.5, [PlanItem(CATALOG[4])]),
+    ]
+    day = PlanDay(meals=meals, targets=Targets(1250, 60, 150, 40))
+    result = solve_day(day, [Choice(1, [rice2])])
+    assert result.solved
+    grams = sorted(
+        round(i.portion * 210) for m in day.meals for i in m.items if i.dish.portion_choices
+    )
+    assert len(grams) == 2 and set(grams) <= {130, 210, 300}
 
 
 def test_fixed_items_keep_their_portion():
@@ -289,11 +323,46 @@ def test_shopping_needs_include_family():
 
 
 def test_choose_purchase_least_leftover_then_fewer_units():
-    units = [BuyUnit("10구", 600), BuyUnit("15구 1판", 900), BuyUnit("30구", 1800)]
-    unit, qty, left = choose_purchase(700, units)
-    assert (unit.label, qty, left) == ("15구 1판", 1, 200)
-    unit, qty, _ = choose_purchase(1800, units)
-    assert (unit.label, qty) == ("30구", 1)
+    units = [BuyUnit("10구", 500), BuyUnit("30구 한 판", 1500)]
+    picks, left = choose_purchase(420, units)
+    assert ([(u.label, q) for u, q in picks], left) == ([("10구", 1)], 80)
+    picks, _ = choose_purchase(1500, units)
+    assert [(u.label, q) for u, q in picks] == [("30구 한 판", 1)]
+    # 남는 양이 같으면 봉지 수가 적은 쪽: 40구 = 한 판 + 10구
+    picks, left = choose_purchase(1950, units)
+    assert ([(u.label, q) for u, q in picks], left) == ([("10구", 1), ("30구 한 판", 1)], 50)
+
+
+def test_rice_bowls_add_up_without_leftover():
+    """즉석밥은 끼니마다 정해진 크기로 먹으니 장보기도 남지 않게 크기를 섞어 사요."""
+    units = [
+        BuyUnit("작은 공기(130g)", 130),
+        BuyUnit("중간 공기(210g)", 210),
+        BuyUnit("큰 공기(300g)", 300),
+    ]
+    picks, left = choose_purchase(300 + 130 + 130 + 210, units)
+    assert left == 0
+    assert sum(u.grams * q for u, q in picks) == 770
+    foods = {1: FoodInfo(1, "쌀밥", "grain")}
+    line = build_shopping_list({1: 430}, foods, {1: units})[0]
+    assert line.leftover_g == 0
+    assert buy_text(line.buy_label, line.buy_qty, 430) == "작은 공기(130g) × 1 + 큰 공기(300g) × 1"
+
+
+def test_eggs_shown_in_count():
+    assert piece_texts("달걀", 420, 80) == ("9구", "1구")
+    assert piece_texts("달걀", 100, 400) == ("2구", "8구")
+    assert piece_texts("달걀", 500, 0) == ("10구", None)  # 한 개도 안 남으면 보여주지 않아요
+    assert piece_texts("양파", 420, 80) == (None, None)
+    assert buy_text("10구", 1, 420) == "10구"
+    assert buy_text("10구", 2, 820) == "10구 × 2"
+
+
+def test_plain_rice_bought_whole():
+    """잡곡밥은 쌀·잡곡을 따로 사지 않고 즉석밥 한 재료로 사요."""
+    ing = {1: [(10, 140.0), (11, 70.0)]}
+    needs = needs_for([(1, 130 / 210)], ing, whole={1: (10, 210.0)})
+    assert needs == {10: pytest.approx(130)}
 
 
 def test_build_shopping_list_groups_and_skips_water():

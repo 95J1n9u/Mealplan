@@ -321,6 +321,11 @@ class ShoppingItemOut(BaseModel):
     carried_until: date | None = None
     # 일주일 안에 상할 수 있는 재료의 보관 안내 (예: "3일 안에 먹기")
     keep_tip: str | None = None
+    # 살 양 글자 (예: "10구", "중간 공기(210g) × 3", "정육 코너 400g")
+    buy_text: str | None = None
+    # 낱개로 파는 재료(달걀)의 필요량·남는 양 글자 (예: "8구"). 없으면 g으로 보여줘요.
+    need_text: str | None = None
+    leftover_text: str | None = None
 
 
 class AisleGroup(BaseModel):

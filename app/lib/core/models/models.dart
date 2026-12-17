@@ -608,6 +608,9 @@ class ShoppingItem {
     this.minor = false,
     this.carriedUntil,
     this.keepTip,
+    this.serverBuyText,
+    this.needText,
+    this.leftoverText,
   });
 
   factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -624,6 +627,9 @@ class ShoppingItem {
         ? null
         : DateTime.parse(j['carried_until'] as String),
     keepTip: j['keep_tip'] as String?,
+    serverBuyText: j['buy_text'] as String?,
+    needText: j['need_text'] as String?,
+    leftoverText: j['leftover_text'] as String?,
   );
 
   final int id;
@@ -644,12 +650,20 @@ class ShoppingItem {
   /// 일주일 안에 상할 수 있는 재료의 보관 안내 ("3일 안에 먹기" 등)
   final String? keepTip;
 
+  /// 서버가 만든 살 양 글자 ("10구", "작은 공기(130g) × 1 + 큰 공기(300g) × 2")
+  final String? serverBuyText;
+
+  /// 낱개로 파는 재료(달걀)의 필요량·남는 양 ("8구"). 없으면 g으로 보여줘요.
+  final String? needText;
+  final String? leftoverText;
+
   bool get carried => carriedUntil != null;
 
   bool get notNeeded => status == 'not_needed';
 
-  /// 살 양: "300g", "2개", "15구 1판 × 1", "정육 코너 200g"
+  /// 살 양: "300g", "2개", "10구", "정육 코너 200g"
   String get buyText {
+    if (serverBuyText != null) return serverBuyText!;
     final q = buyQty;
     if (buyLabel == null || q == null) return '${needG.round()}g';
     final n = q == q.roundToDouble() ? '${q.round()}' : '$q';
@@ -658,7 +672,7 @@ class ShoppingItem {
       // 정육 코너에서 100g 단위로 달아 사요 (buyQty가 무게)
       '정육 코너' => '정육 코너 ${n}g',
       '개' => '$n개',
-      _ => '$buyLabel × $n',
+      _ => q == 1 ? buyLabel! : '$buyLabel × $n',
     };
   }
 
@@ -674,6 +688,9 @@ class ShoppingItem {
     minor: minor,
     carriedUntil: carriedUntil,
     keepTip: keepTip,
+    serverBuyText: serverBuyText,
+    needText: needText,
+    leftoverText: leftoverText,
   );
 }
 

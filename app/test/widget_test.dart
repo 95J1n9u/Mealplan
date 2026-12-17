@@ -287,8 +287,9 @@ void main() {
     await tester.tap(find.text('장보기'));
     await tester.pumpAndSettle();
     expect(find.text('정육·계란'), findsOneWidget);
-    expect(find.text('15구 1판 × 1'), findsOneWidget);
-    expect(find.textContaining('남는 양 200g'), findsOneWidget);
+    // 달걀은 10구·30구 한 판으로 사고, 필요량·남는 양도 개수로 보여줘요.
+    expect(find.text('10구'), findsOneWidget);
+    expect(find.text('필요 9구 · 남는 양 1구'), findsOneWidget);
     expect(find.text('집에 있는지 확인'), findsOneWidget);
     expect(find.text('0 / 2 담음'), findsOneWidget);
     // 지난 식단에서 남은 재료는 따로 모이고 담은 개수에서 빠져요.

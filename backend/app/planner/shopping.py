@@ -15,6 +15,26 @@ SKIP_FOOD_NAMES = frozenset({"물"})
 # 한 주에 이만큼(g)도 안 쓰는 재료는 "조금만 쓰는 재료"로 따로 보여줘요 (장식·향 내기용이 많아요).
 MINOR_NEED_G = 30.0
 GRAM_STEP = 50.0
+# 낱개 수로 파는 재료: 장보기 이름 → (한 개 g, 세는 말). 필요량·남는 양을 g 대신 개수로 보여줘요.
+PIECE_FOODS = {"달걀": (50.0, "구")}
+
+
+def piece_texts(
+    name: str, need_g: float, leftover_g: float | None
+) -> tuple[str | None, str | None]:
+    """낱개로 파는 재료면 필요량·남는 양을 개수로 (예: 달걀 420g, 남음 80g → "9구", "1구").
+
+    필요량은 올려서 세고, 남는 양은 산 개수 − 필요 개수예요. 낱개 재료가 아니면 (None, None),
+    남는 게 한 개도 없으면 남는 양은 None이에요.
+    """
+    piece = PIECE_FOODS.get(name)
+    if piece is None:
+        return None, None
+    per, word = piece
+    need = math.ceil(need_g / per - 1e-6) if need_g > 0 else 0
+    bought = round((need_g + (leftover_g or 0.0)) / per)
+    left = bought - need
+    return (f"{need}{word}" if need else None), (f"{left}{word}" if left >= 1 else None)
 
 
 @dataclass(frozen=True)
@@ -48,11 +68,21 @@ def needs_for(
     items: Iterable[tuple[int, float]],
     ingredients: dict[int, list[tuple[int, float]]],
     household_size: int = 1,
+    whole: dict[int, tuple[int, float]] | None = None,
 ) -> dict[int, float]:
-    """(메뉴 id, 양) 목록 → 재료별 필요 g."""
+    """(메뉴 id, 양) 목록 → 재료별 필요 g.
+
+    whole: 통째로 사는 메뉴 id → (살 재료 id, 1인분 g). 기본 밥(잡곡밥 등)은
+    쌀·잡곡을 따로 사지 않고 즉석밥 하나로 사니, 메뉴 무게 전부를 그 재료(즉석밥) 필요량으로 쳐요.
+    """
     family = max(household_size, 1) - 1
+    whole = whole or {}
     out: dict[int, float] = defaultdict(float)
     for dish_id, portion in items:
+        if dish_id in whole:
+            food_id, serving_g = whole[dish_id]
+            out[food_id] += serving_g * (portion + family)
+            continue
         for food_id, grams in ingredients.get(dish_id, []):
             out[food_id] += grams * (portion + family)
     return dict(out)
@@ -71,18 +101,90 @@ def merge_needs(needs: dict[int, float], canonical: dict[int, int]) -> dict[int,
 BY_WEIGHT_LABEL = "정육 코너"
 
 
-def choose_purchase(need_g: float, units: list[BuyUnit]) -> tuple[BuyUnit, int, float]:
-    """남는 양이 가장 적은 살 단위를, 같으면 수량이 적은 쪽을 골라요. (단위, 수량, 남는 g)"""
-    best: tuple[float, int, BuyUnit] | None = None
-    for unit in units:
+# 남는 양을 계산하는 눈금(g). 살 단위 조합은 이 눈금으로 찾아요.
+_COMBO_GRID_G = 10
+# 조합을 찾을 때 볼 수 있는 가장 큰 양 (이보다 크면 단위 하나로만 사요)
+_COMBO_MAX_G = 40000
+
+
+def choose_purchase(need_g: float, units: list[BuyUnit]) -> tuple[list[tuple[BuyUnit, int]], float]:
+    """남는 양이 가장 적게, 같으면 봉지 수가 적게 살 단위를 섞어 골라요. ([(단위, 수량)], 남는 g)
+
+    예: 즉석밥 300g + 130g, 달걀 30구 + 10구. 정육 코너(무게로 사기)는 다른 단위와 섞지 않아요.
+    """
+    by_weight = [u for u in units if u.label == BY_WEIGHT_LABEL]
+    packs = [u for u in units if u.label != BY_WEIGHT_LABEL]
+    options: list[tuple[float, int, list[tuple[BuyUnit, int]]]] = []
+    for unit in by_weight:
         qty = max(1, math.ceil(need_g / unit.grams - 1e-9))
-        leftover = qty * unit.grams - need_g
-        key = (round(leftover, 6), qty, unit)
-        if best is None or key[:2] < best[:2]:
-            best = key
-    assert best is not None, "살 단위가 비어 있어요"
-    leftover, qty, unit = best
-    return unit, qty, leftover
+        options.append((qty * unit.grams - need_g, qty, [(unit, qty)]))
+    if packs:
+        combo = _best_combo(need_g, packs)
+        if combo is not None:
+            options.append(combo)
+        else:  # 너무 많아서 조합을 못 찾으면 단위 하나로
+            for unit in packs:
+                qty = max(1, math.ceil(need_g / unit.grams - 1e-9))
+                options.append((qty * unit.grams - need_g, qty, [(unit, qty)]))
+    assert options, "살 단위가 비어 있어요"
+    leftover, _, picks = min(options, key=lambda o: (round(o[0], 6), o[1], len(o[2])))
+    return picks, leftover
+
+
+def _best_combo(
+    need_g: float, units: list[BuyUnit]
+) -> tuple[float, int, list[tuple[BuyUnit, int]]] | None:
+    """봉지 수가 가장 적은 조합을 무게마다 구해(무한 배낭), 필요량 이상 중 가장 가벼운 걸 골라요."""
+    grid = _COMBO_GRID_G
+    sizes = [max(1, round(u.grams / grid)) for u in units]
+    target = max(1, math.ceil(need_g / grid - 1e-6))
+    top = target + max(sizes)
+    if top * grid > _COMBO_MAX_G:
+        return None
+    inf = math.inf
+    count = [inf] * (top + 1)
+    last = [-1] * (top + 1)
+    count[0] = 0
+    for total in range(1, top + 1):
+        for i, size in enumerate(sizes):
+            if size <= total and count[total - size] + 1 < count[total]:
+                count[total] = count[total - size] + 1
+                last[total] = i
+    for total in range(target, top + 1):
+        if count[total] < inf:
+            qty: dict[int, int] = defaultdict(int)
+            t = total
+            while t > 0:
+                qty[last[t]] += 1
+                t -= sizes[last[t]]
+            picks = [(units[i], q) for i, q in sorted(qty.items())]
+            bought = sum(u.grams * q for u, q in picks)
+            return max(0.0, bought - need_g), int(count[total]), picks
+    return None
+
+
+def buy_label_of(picks: list[tuple[BuyUnit, int]]) -> tuple[str, float]:
+    """살 단위 조합 → (장보기 줄의 buy_label, buy_qty). 섞으면 "A × 1 + B × 2", 수량은 1이에요."""
+    if len(picks) == 1:
+        unit, qty = picks[0]
+        return unit.label, qty
+    return " + ".join(f"{u.label} × {q}" for u, q in picks), 1
+
+
+def buy_text(label: str | None, qty: float | None, need_g: float) -> str:
+    """장보기 줄에 보여 줄 살 양 (예: "10구", "즉석밥 중간 공기(210g) × 3", "정육 코너 400g")."""
+    if label is None or qty is None:
+        return f"{round(need_g)}g"
+    n = f"{qty:g}"
+    if label == "g":
+        return f"{n}g"
+    if label == BY_WEIGHT_LABEL:
+        return f"정육 코너 {n}g"
+    if label == "개":
+        return f"{n}개"
+    if " × " in label or qty == 1:
+        return label
+    return f"{label} × {n}"
 
 
 def build_shopping_list(
@@ -110,16 +212,15 @@ def build_shopping_list(
         if food.is_pantry:
             line.display = f"{food.name} (집에 있는지 확인)"
         elif purchase_units.get(food_id):
-            unit, qty, leftover = choose_purchase(need, purchase_units[food_id])
-            line.buy_label, line.buy_qty, line.leftover_g = unit.label, qty, round(leftover, 1)
-            if unit.label == BY_WEIGHT_LABEL:
+            picks, leftover = choose_purchase(need, purchase_units[food_id])
+            line.buy_label, line.buy_qty = buy_label_of(picks)
+            line.leftover_g = round(leftover, 1)
+            if line.buy_label == BY_WEIGHT_LABEL:
                 # 정육 코너에서 100g 단위로 달아 사요: 수량 대신 무게(g)를 적어요
-                line.buy_qty = qty * unit.grams
-            line.display = (
-                f"{food.name} {unit.label} × {qty} (필요 {need:.0f}g, 남음 {leftover:.0f}g)"
-            )
-            if unit.label == BY_WEIGHT_LABEL:
-                line.display = f"{food.name} 정육 코너 {line.buy_qty:.0f}g (필요 {need:.0f}g)"
+                line.buy_qty = picks[0][1] * picks[0][0].grams
+            line.display = f"{food.name} {buy_text(line.buy_label, line.buy_qty, need)}"
+            if leftover >= 1:
+                line.display += f" (필요 {need:.0f}g, 남음 {leftover:.0f}g)"
         elif count_units.get(food_id):
             per = count_units[food_id]
             qty = max(1, math.ceil(need / per - 1e-9))

@@ -54,6 +54,9 @@ class Dish:
     per_serving: Macros
     portion_min: float = 0.5
     portion_max: float = 1.5
+    # 정해진 크기로만 먹는 메뉴의 양(인분) 목록. 예: 즉석밥 130g·210g·300g.
+    # 비어 있으면 portion_min~portion_max 사이 0.1인분 단위예요.
+    portion_choices: tuple[float, ...] = ()
     cuisine: str = "korean"
     food_ids: frozenset[int] = frozenset()
     allergens: frozenset[str] = frozenset()

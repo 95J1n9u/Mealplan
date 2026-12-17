@@ -60,6 +60,17 @@ MAX_ITEMS_PER_MEAL = 4
 
 # 기본 밥(흰쌀밥·현미밥·보리밥) 태그. 식사의 주식은 이 밥 위주로 고르고, 한 주 횟수 제한이 없어요.
 PLAIN_RICE_TAG = "기본밥"
+# 기본 밥은 즉석밥 크기로만 먹어요: 작은 공기 130g, 중간 공기 210g, 큰 공기 300g.
+# 즉석밥은 나눠 먹기 어려워서 끼니마다 이 중 하나를 그대로 먹게 해요.
+RICE_BOWL_G = (130.0, 210.0, 300.0)
+
+
+def rice_portion_choices(tags, serving_g: float | None) -> tuple[float, ...]:
+    """기본 밥이면 즉석밥 크기들을 인분으로 바꿔 돌려줘요. 아니면 빈 튜플."""
+    if PLAIN_RICE_TAG not in tags or not serving_g:
+        return ()
+    return tuple(g / serving_g for g in RICE_BOWL_G)
+
 
 # 단백질 보충 메뉴 태그. 목표를 못 맞추면 간식(없으면 저녁)에 하나 넣고 다시 풀어요.
 PROTEIN_BOOST_TAG = "protein_boost"

@@ -59,7 +59,7 @@ async def _evaluate(session, count: int, basket: bool = True, n_days: int = 7) -
             )
         )
         refs = await load_shopping_refs(session, {d for d, _ in items})
-        needs = merge_needs(needs_for(items, refs.ingredients), refs.canonical)
+        needs = merge_needs(needs_for(items, refs.ingredients, whole=refs.whole), refs.canonical)
         lines = [
             ln
             for ln in build_shopping_list(
@@ -114,7 +114,7 @@ async def _week_lines(session, week, carried: dict[int, float] | None = None):
     """식단의 장보기 줄(양념 빼고). carried(재료 id → 남은 g)가 있으면 그만큼 덜 사요."""
     items = [(i.dish.id, i.portion) for d in week.days for m in d.meals for i in m.items]
     refs = await load_shopping_refs(session, {d for d, _ in items})
-    needs = merge_needs(needs_for(items, refs.ingredients), refs.canonical)
+    needs = merge_needs(needs_for(items, refs.ingredients, whole=refs.whole), refs.canonical)
     used = 0.0
     for food_id, g in (carried or {}).items():
         use = min(g, needs.get(food_id, 0.0))
