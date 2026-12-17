@@ -119,6 +119,8 @@ flutter pub get
 flutter run                                         # 기본 주소: iOS 시뮬레이터 localhost:8000, Android 에뮬레이터 10.0.2.2:8000
 flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000   # 실제 폰
 # Windows에서 내 폰 점검: 저장소 맨 위 phone_test.bat (서버를 0.0.0.0으로 켜고, PC 주소를 넣은 디버그 APK를 만들어 USB 폰에 설치)
+# 앱 전용 서명키: 저장소 맨 위 make_signing_key.bat (PC에서 한 번. 키는 %USERPROFILE%\mealplan-keys, android/key.properties는 git 제외)
+#   key.properties가 있으면 디버그·출시 APK 모두 이 키로 서명해서 카카오 키 해시가 바뀌지 않아요. 없으면(클라우드) 기본 디버그 키
 flutter analyze && flutter test
 dart format lib test
 ```
