@@ -2,12 +2,13 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api import auth, catalog, dev, health, me, plans, taste, webhooks
+from app.api import ads, auth, catalog, dev, health, me, plans, taste, webhooks
 from app.api.errors import install_error_handlers
 from app.auth.providers import AppleVerifier, KakaoVerifier
 from app.config import get_settings
 from app.db import SessionLocal
 from app.planner.llm import AnthropicLLM
+from app.services.ads import AdmobKeys
 from app.services.plans import PlanEnv
 from app.services.revenuecat import RevenueCatRest
 
@@ -32,7 +33,7 @@ def create_app() -> FastAPI:
 
     # /health는 배포 확인용이라 /v1 밖에 둬요. 기능 API는 /v1 아래에 붙여요.
     app.include_router(health.router)
-    for module in (auth, me, catalog, plans, taste, webhooks):
+    for module in (auth, me, catalog, plans, taste, webhooks, ads):
         app.include_router(module.router, prefix="/v1")
     if get_settings().app_env == "local":
         # 키 없이 앱 화면을 볼 수 있는 개발용 로그인 (운영에는 붙지 않음)
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
     app.state.plan_env = PlanEnv(session_factory=SessionLocal, llm_factory=_llm_factory())
     app.state.verifiers = {"kakao": KakaoVerifier(), "apple": AppleVerifier()}
     app.state.revenuecat = RevenueCatRest()
+    app.state.admob_keys = AdmobKeys()
     return app
 
 

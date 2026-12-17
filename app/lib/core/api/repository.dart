@@ -136,6 +136,7 @@ class Repository {
     MealPrep? mealPrep,
     bool lunchbox = false,
     bool easyCooking = true,
+    String? adToken,
   }) async {
     final data = await _api.post('/plans', {
       'period': period,
@@ -144,8 +145,16 @@ class Repository {
       if (mealPrep != null) 'meal_prep': mealPrep.toJson(),
       if (lunchbox) 'lunchbox': true,
       'easy_cooking': easyCooking,
+      'ad_token': ?adToken,
     }) as Map<String, dynamic>;
     return data['plan_id'] as String;
+  }
+
+  /// 보상형 광고에 넣을 표. 오늘 더 만들 수 없으면 limit_reached예요 (광고를 보기 전에 알려 줘요).
+  Future<String> rewardToken() async {
+    final data =
+        await _api.post('/ads/reward-token', {}) as Map<String, dynamic>;
+    return data['token'] as String;
   }
 
   Future<List<PlanSummary>> plans() async => [

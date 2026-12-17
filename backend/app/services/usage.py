@@ -15,7 +15,7 @@ from app.api.errors import limit_reached
 from app.models import UsageCounter
 
 KST = timezone(timedelta(hours=9))
-# 무료 3일 식단: 하루 이만큼까지 (나중에 보상형 광고를 보고 만들어요)
+# 무료 3일 식단: 하루 이만큼까지 (AD_REWARD_REQUIRED를 켜면 한 번마다 보상형 광고를 봐요)
 FREE_PLANS_PER_DAY = 2
 PREMIUM_PLANS_PER_DAY = 10
 FREE_SWAPS_PER_DAY = 3
@@ -40,11 +40,11 @@ async def counter(session: AsyncSession, user_id: uuid.UUID, day: date) -> Usage
     ).scalar_one()
 
 
-async def check_and_count_plan(
+async def check_plan_left(
     session: AsyncSession, user_id: uuid.UUID, premium: bool, unlimited: bool = False
-) -> None:
-    day = today_kst()
-    row = await counter(session, user_id, day)
+) -> UsageCounter:
+    """오늘 식단을 더 만들 수 있는지 보기만 해요 (세지 않아요)."""
+    row = await counter(session, user_id, today_kst())
     if unlimited:
         pass
     elif premium:
@@ -52,6 +52,13 @@ async def check_and_count_plan(
             raise limit_reached("오늘은 식단을 더 만들 수 없어요. 내일 다시 해 주세요")
     elif row.plans_generated >= FREE_PLANS_PER_DAY:
         raise limit_reached("오늘 무료 식단을 다 만들었어요. 내일 다시 만들 수 있어요")
+    return row
+
+
+async def check_and_count_plan(
+    session: AsyncSession, user_id: uuid.UUID, premium: bool, unlimited: bool = False
+) -> None:
+    row = await check_plan_left(session, user_id, premium, unlimited)
     row.plans_generated += 1
 
 

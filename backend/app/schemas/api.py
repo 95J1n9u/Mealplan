@@ -81,6 +81,8 @@ class EntitlementsOut(BaseModel):
     premium: bool
     # 다음 식단을 AI로 만들 수 있는지 (무료는 첫 식단만). 아니면 규칙 식단이고 요청 메모를 안 써요.
     ai_plan_available: bool = True
+    # 식단을 만들기 전에 보상형 광고를 봐야 하는지 (무료이고 서버에서 켰을 때)
+    ad_required: bool = False
     expires_at: datetime | None = None
     product_id: str | None = None
 
@@ -194,6 +196,8 @@ class PlanCreate(BaseModel):
     lunchbox: bool = False
     # 만들기 쉬운 요리 위주로 짜요 (튀김·베이킹·김치 담그기 같은 손 많이 가는 메뉴는 빼요).
     easy_cooking: bool = True
+    # 무료: 보상형 광고를 끝까지 보고 받은 표 (/v1/ads/reward-token, 서버 측 확인 뒤 써요)
+    ad_token: str | None = Field(None, max_length=64)
 
 
 class PlanCreated(BaseModel):

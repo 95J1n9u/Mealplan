@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
+import '../../core/ads/rewarded_ads.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
@@ -23,6 +24,8 @@ final _mealsPerDayProvider = FutureProvider.autoDispose<int>(
 
 /// 상태 확인 간격 (명세: 1.5초)
 const pollInterval = Duration(milliseconds: 1500);
+// 광고 시청 확인을 기다릴 때 다시 보내는 간격
+const adRetryDelay = Duration(seconds: 1);
 
 /// 4. 식단 만드는 중: 요청 메모(선택) → 만들기 → 1.5초마다 상태 확인
 class PlanCreateScreen extends ConsumerStatefulWidget {
@@ -109,7 +112,14 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     });
     final repo = ref.read(repositoryProvider);
     try {
-      final id = await repo.createPlan(
+      String? adToken;
+      if (ref.read(entitlementsProvider).value?.adRequired ?? false) {
+        adToken = await _watchAd(repo);
+        if (adToken == null) return;
+      }
+      final id = await _createWithAd(
+        repo,
+        adToken,
         period: _isWeek ? 'week' : 'days3',
         startDate: _start,
         note: (ref.read(entitlementsProvider).value?.aiPlanAvailable ?? true)
@@ -129,6 +139,54 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
       if (!mounted) return;
       setState(() => _working = false);
       _handleError(e);
+    }
+  }
+
+  /// 무료: 보상형 광고를 끝까지 보면 서버가 준 표를 돌려줘요. 못 봤으면 null (화면을 되돌려요).
+  Future<String?> _watchAd(Repository repo) async {
+    final token = await repo.rewardToken();
+    String? message;
+    try {
+      if (await ref.read(rewardedAdsProvider).show(customData: token)) {
+        return token;
+      }
+      message = '광고를 끝까지 보면 식단을 만들 수 있어요';
+    } on AdUnavailable {
+      message = '광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요';
+    }
+    if (mounted) {
+      setState(() => _working = false);
+      showSnack(context, message);
+    }
+    return null;
+  }
+
+  /// 광고 시청 확인(AdMob → 서버)이 조금 늦게 올 수 있어서, ad_pending이면 잠시 뒤 다시 보내요.
+  Future<String> _createWithAd(
+    Repository repo,
+    String? adToken, {
+    required String period,
+    required DateTime startDate,
+    String? note,
+    MealPrep? mealPrep,
+    required bool lunchbox,
+    required bool easyCooking,
+  }) async {
+    for (var tries = 0; ; tries++) {
+      try {
+        return await repo.createPlan(
+          period: period,
+          startDate: startDate,
+          note: note,
+          mealPrep: mealPrep,
+          lunchbox: lunchbox,
+          easyCooking: easyCooking,
+          adToken: adToken,
+        );
+      } on ApiException catch (e) {
+        if (e.code != 'ad_pending' || tries >= 10) rethrow;
+        await Future<void>.delayed(adRetryDelay);
+      }
     }
   }
 
@@ -208,7 +266,11 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             : BottomCta(
                 child: FilledButton(
                   onPressed: _create,
-                  child: const Text('식단 만들기'),
+                  child: Text(
+                    (ref.watch(entitlementsProvider).value?.adRequired ?? false)
+                        ? '광고 보고 식단 만들기'
+                        : '식단 만들기',
+                  ),
                 ),
               ),
       ),

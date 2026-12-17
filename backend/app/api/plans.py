@@ -54,9 +54,9 @@ from app.schemas.api import (
     SwapIn,
     SwapOut,
 )
+from app.services import ads, usage
 from app.services import plans as svc
 from app.services import taste as taste_svc
-from app.services import usage
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
 from app.shelf_life import keep_tip, last_usable_day, shelf_life
 
@@ -98,6 +98,8 @@ async def create_plan(
         if any(s < 0 or s >= n_slots for s in slots):
             raise validation_error("반복할 끼니를 확인해 주세요")
         prep = MealPrep(slots=tuple(slots), batch_days=body.meal_prep.batch_days)
+    if ads.ad_required(premium, is_dev_account(sub)):
+        await ads.use_token(session, user.id, body.ad_token)
     await usage.check_and_count_plan(session, user.id, premium, is_dev_account(sub))
 
     # 무료는 첫 식단만 AI로 만들어요. 요청 메모는 AI만 읽으니 규칙 식단이면 버려요.

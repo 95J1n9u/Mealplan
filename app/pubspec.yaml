@@ -45,6 +45,7 @@ dependencies:
   shared_preferences: ^2.5.6
   intl: ^0.20.3
   kakao_flutter_sdk_user: ^2.1.0
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   flutter_test:

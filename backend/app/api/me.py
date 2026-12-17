@@ -11,8 +11,9 @@ from app.auth.tokens import revoke_all
 from app.display import food_label
 from app.models import Consent, Food, Profile, User
 from app.schemas.api import ConsentIn, EntitlementsOut, FoodOut, ProfileIn, ProfileOut
+from app.services.ads import ad_required
 from app.services.plans import ai_plan_available
-from app.services.revenuecat import get_subscription, is_premium, save_state
+from app.services.revenuecat import get_subscription, is_dev_account, is_premium, save_state
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
 
@@ -91,6 +92,7 @@ async def _entitlements(session, user_id) -> EntitlementsOut:
     return EntitlementsOut(
         premium=premium,
         ai_plan_available=await ai_plan_available(session, user_id, premium),
+        ad_required=ad_required(premium, is_dev_account(sub)),
         expires_at=sub.expires_at if sub else None,
         product_id=sub.product_id if sub else None,
     )

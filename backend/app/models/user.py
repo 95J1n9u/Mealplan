@@ -157,3 +157,22 @@ class RefreshToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
+
+
+class AdReward(Base):
+    """보상형 광고 표. 앱이 광고를 보기 전에 받아 가고, AdMob 서버 측 확인(SSV)이 오면 확인돼요.
+
+    Google에는 사용자 id 대신 이 표(token)만 custom_data로 보내요. 식단 하나에 한 번만 써요.
+    """
+
+    __tablename__ = "ad_rewards"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # AdMob 거래 번호. 같은 확인이 두 번 와도 한 번만 세요.
+    transaction_id: Mapped[str | None] = mapped_column(String(128), unique=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

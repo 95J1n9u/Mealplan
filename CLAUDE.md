@@ -55,13 +55,13 @@ backend/
                 # taste(입맛: 가입할 때 선호 메뉴 3단계 고르기, 가중치, 바꾸기·먹은 메뉴로 학습. AI 안 씀)
                 # basket(이번 주 장바구니: 적은 재료로 여러 메뉴를 만들 수 있게 재료를 먼저 정하고 그 안에서 짜요. AI도 그 안에서 골라요)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
-    services/   # plans, taste, revenuecat, usage
+    services/   # plans, taste, revenuecat, usage, ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
                 # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
-  lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스)
+  lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌

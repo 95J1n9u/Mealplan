@@ -13,6 +13,7 @@ from app.models.food import (
 )
 from app.models.plan import LlmCall, Plan, PlanMeal, PlanMealItem, ShoppingItem
 from app.models.user import (
+    AdReward,
     Consent,
     DishPref,
     Profile,
@@ -23,6 +24,7 @@ from app.models.user import (
 )
 
 __all__ = [
+    "AdReward",
     "Aisle",
     "Base",
     "Consent",

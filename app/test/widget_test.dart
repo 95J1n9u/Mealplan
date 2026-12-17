@@ -148,6 +148,36 @@ void main() {
     expect(find.text('이번 주 식단'), findsOneWidget);
   });
 
+  testWidgets('무료는 광고를 끝까지 보고 식단을 만들어요', (tester) async {
+    final repo = FakeRepository()
+      ..hasPlan = false
+      ..adRequired = true
+      ..adPending = 2;
+    final ads = FakeRewardedAds()..earn = false;
+    await pumpApp(tester, repo: repo, ads: ads);
+    await tester.tap(find.text('첫 식단 만들기'));
+    await tester.pumpAndSettle();
+    final cta = find.widgetWithText(FilledButton, '광고 보고 식단 만들기');
+
+    // 광고를 중간에 닫으면 만들지 않아요
+    await tester.tap(cta);
+    await tester.pumpAndSettle();
+    expect(find.text('광고를 끝까지 보면 식단을 만들 수 있어요'), findsOneWidget);
+    expect(repo.calls.where((c) => c.startsWith('createPlan')), isEmpty);
+
+    // 끝까지 보면 서버 확인을 기다렸다가(ad_pending) 표와 함께 만들어요
+    ads.earn = true;
+    await tester.tap(cta);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(ads.shown, ['ad-1', 'ad-1']);
+    expect(repo.calls, contains('createPlan:days3:ad=ad-1'));
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주 식단'), findsOneWidget);
+  });
+
   testWidgets('밀프렙: 반복할 끼니와 며칠분을 골라 식단을 만들어요', (tester) async {
     final repo = FakeRepository()..hasPlan = false;
     await pumpApp(tester, repo: repo); // 하루 3끼: 아침 0, 점심 1, 저녁 2

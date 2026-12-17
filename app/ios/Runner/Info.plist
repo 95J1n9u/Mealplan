@@ -13,6 +13,9 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>잇츠플랜</string>
+	<!-- AdMob 앱 ID. iOS용 AdMob 앱을 아직 안 만들어서 Google 테스트 ID예요. 출시 전에 바꿔요 -->
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

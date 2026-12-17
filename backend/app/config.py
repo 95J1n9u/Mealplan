@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     apple_bundle_id: str = ""
     revenuecat_secret_key: SecretStr | None = None
     revenuecat_webhook_auth: SecretStr | None = None
+    # 무료 식단을 만들 때 보상형 광고 시청(AdMob 서버 측 확인)을 요구할지.
+    # AdMob 콘솔에 SSV 주소를 넣은 뒤에 켜요. 꺼져 있으면 광고 없이 만들어요.
+    ad_reward_required: bool = False
 
     # 가져오기 스크립트 전용 (backend/scripts/). 앱 서버는 쓰지 않아요.
     mfds_api_key: SecretStr | None = None  # 식품안전나라 Open API (조리식품 레시피 COOKRCP01)

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/app.dart';
+import 'package:mealplan/core/ads/rewarded_ads.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/api/repository.dart';
 import 'package:mealplan/core/models/models.dart';
@@ -178,6 +179,9 @@ class FakeRepository implements Repository {
   final calls = <String>[];
   final checked = <int, bool>{};
   ApiException? alternativesError;
+  bool adRequired = false;
+  // 광고 확인이 늦게 오는 걸 흉내 내요: 이만큼 ad_pending을 돌려줘요
+  int adPending = 0;
 
   @override
   set onSessionExpired(void Function()? f) {}
@@ -224,7 +228,13 @@ class FakeRepository implements Repository {
 
   @override
   Future<Entitlements> entitlements({bool refresh = false}) async =>
-      const Entitlements(premium: false);
+      Entitlements(premium: false, adRequired: adRequired);
+
+  @override
+  Future<String> rewardToken() async {
+    calls.add('rewardToken');
+    return 'ad-1';
+  }
 
   @override
   Future<List<FoodRef>> searchFoods(String q) async => [
@@ -297,9 +307,15 @@ class FakeRepository implements Repository {
     MealPrep? mealPrep,
     bool lunchbox = false,
     bool easyCooking = true,
+    String? adToken,
   }) async {
+    if (adToken != null && adPending > 0) {
+      adPending--;
+      throw const ApiException(409, 'ad_pending', '광고 확인을 기다리고 있어요');
+    }
     calls.add(
       'createPlan:$period'
+      '${adToken == null ? '' : ':ad=$adToken'}'
       '${mealPrep == null ? '' : ':prep=${mealPrep.slots.join(',')}x${mealPrep.batchDays}'}'
       '${lunchbox ? ':lunchbox' : ''}'
       '${easyCooking ? '' : ':notEasy'}',
@@ -413,12 +429,27 @@ class FakeRepository implements Repository {
 }
 
 /// 가짜 저장소로 앱 전체를 띄워요. ready=true면 로그인·동의·목표까지 끝난 상태예요.
+/// 광고를 띄우지 않고 결과만 정해요.
+class FakeRewardedAds implements RewardedAds {
+  bool earn = true;
+  bool unavailable = false;
+  final shown = <String>[];
+
+  @override
+  Future<bool> show({required String customData}) async {
+    if (unavailable) throw const AdUnavailable();
+    shown.add(customData);
+    return earn;
+  }
+}
+
 Future<(FakeRepository, MemoryStore)> pumpApp(
   WidgetTester tester, {
   bool ready = true,
   FakeRepository? repo,
   Profile? profile,
   int tasteCount = 3,
+  FakeRewardedAds? ads,
 }) async {
   final r = repo ?? FakeRepository();
   final store = MemoryStore();
@@ -444,6 +475,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
       overrides: [
         repositoryProvider.overrideWithValue(r),
         localStoreProvider.overrideWithValue(store),
+        rewardedAdsProvider.overrideWithValue(ads ?? FakeRewardedAds()),
         // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
         clockProvider.overrideWithValue(() => DateTime(2026, 12, 14, 9)),
       ],
