@@ -74,6 +74,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
     buy_grams: dict[int, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     buy_pack: dict[int, dict[str, float]] = defaultdict(dict)
     buy_keep: dict[int, dict[str, int]] = defaultdict(dict)
+    buy_long: dict[int, dict[str, bool]] = defaultdict(dict)
     packs = await _smallest_packs(session)
     for dish_id, food_id, name, grams, pantry, aisle in await session.execute(
         select(
@@ -95,8 +96,10 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             if food_id in packs:
                 old = buy_pack[dish_id].get(label)
                 buy_pack[dish_id][label] = min(old, packs[food_id]) if old else packs[food_id]
-            keep = shelf_life(name, aisle).usable_days
+            life = shelf_life(name, aisle)
+            keep = life.usable_days
             buy_keep[dish_id][label] = min(keep, buy_keep[dish_id].get(label, keep))
+            buy_long[dish_id][label] = life.long_keep and buy_long[dish_id].get(label, True)
     main_foods: dict[int, list[str]] = defaultdict(list)
     for dish_id, name in await session.execute(
         select(DishIngredient.dish_id, Food.name_ko)
@@ -135,7 +138,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             liquid=is_liquid_dish(r.name_ko, r.slot_role or ""),
             buy_keys=frozenset(buy_keys[r.id]),
             buy_amounts=tuple(
-                BuyAmount(k, g, buy_pack[r.id].get(k), buy_keep[r.id][k])
+                BuyAmount(k, g, buy_pack[r.id].get(k), buy_keep[r.id][k], buy_long[r.id][k])
                 for k, g in sorted(buy_grams[r.id].items())
             ),
             freezable=is_freezable(r.name_ko, ingredients[r.id], r.tags or []),

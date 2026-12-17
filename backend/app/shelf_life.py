@@ -13,12 +13,19 @@ from datetime import date, timedelta
 
 # 냉동해 두면 이만큼(일) 쓴다고 봐요
 FREEZER_DAYS = 30
+# 냉장으로 이만큼(일) 넘게 두는 재료는 남아도 낭비로 치지 않아요 (다진마늘·양파·감자·양념 등)
+LONG_KEEP_DAYS = 14
 
 
 @dataclass(frozen=True)
 class ShelfLife:
     fridge_days: int  # 산 날부터 냉장(또는 실온)으로 먹을 수 있는 날 수
     freezable: bool = False  # 산 날 나눠 냉동해 두기 좋은 재료
+
+    @property
+    def long_keep(self) -> bool:
+        """냉장(또는 실온)으로 2주 넘게 두는 재료. 남아도 다음 식단에서 쓰니 낭비로 치지 않아요."""
+        return self.fridge_days >= LONG_KEEP_DAYS
 
     @property
     def usable_days(self) -> int:

@@ -90,7 +90,7 @@ def basket_needs(
 
 def _pack_cost(dish: Dish, key: str) -> float:
     amount = next((a for a in dish.buy_amounts if a.key == key), None)
-    if amount is None or not amount.pack_g or amount.grams <= 0:
+    if amount is None or not amount.pack_g or amount.grams <= 0 or amount.long_keep:
         return 1.0
     return 1.0 + BIG_PACK_COST * min(1.0, amount.pack_g / (amount.grams * 4) - 0.25)
 
@@ -165,7 +165,7 @@ def _pick_rice(pool: list[Dish], picker: RulePicker, rng: random.Random) -> list
 
 
 def low_use_keys(dishes_and_portions: Iterable[tuple[Dish, float]]) -> set[str]:
-    """한 주 식단에서 판매 단위로 사서 조금만(LOW_USE_SHARE 미만) 쓰는 재료.
+    """한 주 식단에서 판매 단위로 사서 조금만(LOW_USE_SHARE 미만) 쓰는 재료 (오래 두는 재료 빼고).
 
     그 재료를 쓰는 메뉴가 LOW_USE_MAX_DISHES가지 이하일 때만 골라요.
     """
@@ -174,6 +174,8 @@ def low_use_keys(dishes_and_portions: Iterable[tuple[Dish, float]]) -> set[str]:
     users: dict[str, set[int]] = {}
     for dish, portion in dishes_and_portions:
         for a in dish.buy_amounts:
+            if a.long_keep:  # 오래 두는 재료는 남아도 다음 식단에서 써요
+                continue
             used[a.key] = used.get(a.key, 0.0) + a.grams * portion
             pack[a.key] = a.pack_g
             users.setdefault(a.key, set()).add(dish.id)

@@ -3,7 +3,7 @@
 목표 50개 중 앞 N개로 7일 식단을 만들고 장보기 목록(판매 단위)을 만들어 봐요.
 - 재료 가짓수: 장볼 줄 수 (집에 있는 양념 빼고)
 - 남는 양 비율: 남는 양 합 / 산 양 합
-- 조금만 쓰고 남는 재료: 산 양의 20%도 안 쓰는 줄 수
+- 조금만 쓰고 남는 재료: 산 양의 20%도 안 쓰는 줄 수 (오래 두는 재료 빼고)
 - 보관 기간이 지나서 쓰는 재료: 한 주 장을 첫날 한 번 본다고 할 때, 냉장 보관 기간
   (냉동해 두는 재료는 냉동 기간)이 지난 날에 쓰는 재료 수 (app/shelf_life.py)
 - 하루 목표 허용 오차 안인 날의 비율 (알뜰하게 짜다가 영양을 놓치지 않는지)
@@ -41,6 +41,7 @@ async def _evaluate(session, count: int, basket: bool = True) -> None:
     start = date(2027, 1, 4)
     lines_n, waste, low_use, spoiled, within, days = [], [], [], [], 0, 0
     variety = []
+    waste_short = []
     for idx, (targets, meals, allergens) in enumerate(targets_50()[:count]):
         cands = filter_candidates(catalog, allergens=allergens, familiar_only=True)
         make = plan_days_with_basket if basket else plan_days
@@ -68,10 +69,22 @@ async def _evaluate(session, count: int, basket: bool = True) -> None:
         ]
         bought = sum(ln.need_g + (ln.leftover_g or 0) for ln in lines)
         left = sum(ln.leftover_g or 0 for ln in lines)
+        # 오래 두는 재료(다진마늘·양파·감자 등)는 남아도 다음 식단에서 써요
+        spoil_left = sum(
+            ln.leftover_g or 0
+            for ln in lines
+            if not shelf_life(refs.foods[ln.food_id].name, ln.aisle_code).long_keep
+        )
+        waste_short.append(spoil_left / bought if bought else 0)
         lines_n.append(len(lines))
         waste.append(left / bought if bought else 0)
         low_use.append(
-            sum(1 for ln in lines if ln.need_g < LOW_USE * (ln.need_g + (ln.leftover_g or 0)))
+            sum(
+                1
+                for ln in lines
+                if ln.need_g < LOW_USE * (ln.need_g + (ln.leftover_g or 0))
+                and not shelf_life(refs.foods[ln.food_id].name, ln.aisle_code).long_keep
+            )
         )
         late = {
             a.key
@@ -87,6 +100,7 @@ async def _evaluate(session, count: int, basket: bool = True) -> None:
     print(f"식단 {count}개 (7일)")
     print(f"  재료 가짓수: 평균 {statistics.mean(lines_n):.1f}줄")
     print(f"  남는 양 비율: 평균 {statistics.mean(waste):.0%}")
+    print(f"  그중 오래 못 두는 재료(버리게 될 양): 평균 {statistics.mean(waste_short):.0%}")
     print(
         f"  조금만 쓰고 남는 재료(산 양의 {LOW_USE:.0%} 미만): "
         f"평균 {statistics.mean(low_use):.1f}줄"

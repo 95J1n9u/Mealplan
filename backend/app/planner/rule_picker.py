@@ -436,7 +436,8 @@ class RulePicker:
             covered += min(have, a.grams)
             short = a.grams - have
             if short > 0:
-                waste += _bought(short, a.pack_g) - short
+                if not a.long_keep:  # 오래 두는 재료는 남아도 다음 식단에서 써요
+                    waste += _bought(short, a.pack_g) - short
                 if since_shop >= a.keep_days:
                     spoiled += 1
         return (

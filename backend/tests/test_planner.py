@@ -921,3 +921,42 @@ def test_low_use_keys_finds_big_packs_used_a_little():
         buy_amounts=(BuyAmount("양파", 180.0, pack_g=200.0),),
     )
     assert low_use_keys([(lotus, 1.0), (onion, 1.0)]) == {"연근"}
+
+
+def test_long_keep_leftovers_are_not_waste():
+    """다진마늘처럼 냉장으로 오래 두는 재료는 한 봉을 사서 조금 써도 낭비로 치지 않아요."""
+    from app.planner.basket import low_use_keys
+
+    def garlic(i, long_keep):
+        return dish(
+            i,
+            "side",
+            60,
+            2,
+            10,
+            1,
+            buy_keys=frozenset({"마늘"}),
+            buy_amounts=(BuyAmount("마늘", 10.0, pack_g=200.0, long_keep=long_keep),),
+        )
+
+    picker = RulePicker({}, random.Random(1))
+    assert picker.weight(garlic(600, True)) > picker.weight(garlic(601, False)) * 3
+    assert low_use_keys([(garlic(600, True), 1.0)]) == set()
+
+
+def test_meat_by_half_geun_or_by_weight():
+    """생고기는 반 근(300g)·한 근(600g)으로, 맞지 않으면 정육 코너에서 100g 단위로 사요."""
+    from app.planner.shopping import BY_WEIGHT_LABEL, BuyUnit
+
+    units = [
+        BuyUnit("1팩(500g)", 500.0),
+        BuyUnit("반 근(300g)", 300.0),
+        BuyUnit("한 근(600g)", 600.0),
+        BuyUnit(BY_WEIGHT_LABEL, 100.0),
+    ]
+    foods = {1: FoodInfo(id=1, name="돼지고기_앞다리_생것", aisle_code="meat", is_pantry=False)}
+    pick = lambda g: build_shopping_list({1: g}, foods, {1: units})[0]  # noqa: E731
+    assert (pick(280).buy_label, pick(280).buy_qty) == ("반 근(300g)", 1)
+    assert (pick(590).buy_label, pick(590).buy_qty) == ("한 근(600g)", 1)
+    assert (pick(130).buy_label, pick(130).buy_qty) == (BY_WEIGHT_LABEL, 200.0)
+    assert pick(130).leftover_g == 70.0

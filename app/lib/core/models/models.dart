@@ -648,13 +648,15 @@ class ShoppingItem {
 
   bool get notNeeded => status == 'not_needed';
 
-  /// 살 양: "300g", "2개", "15구 1판 × 1"
+  /// 살 양: "300g", "2개", "15구 1판 × 1", "정육 코너 200g"
   String get buyText {
     final q = buyQty;
     if (buyLabel == null || q == null) return '${needG.round()}g';
     final n = q == q.roundToDouble() ? '${q.round()}' : '$q';
     return switch (buyLabel) {
       'g' => '${n}g',
+      // 정육 코너에서 100g 단위로 달아 사요 (buyQty가 무게)
+      '정육 코너' => '정육 코너 ${n}g',
       '개' => '$n개',
       _ => '$buyLabel × $n',
     };

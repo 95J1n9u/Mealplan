@@ -40,6 +40,8 @@ class BuyAmount:
     pack_g: float | None = None  # 가장 작은 판매 단위. None이면 무게로 사요
     # 산 날부터 쓸 수 있는 날 (냉동해 두는 재료는 냉동 기간까지, app/shelf_life.py)
     keep_days: int = 7
+    # 냉장으로 오래 두는 재료 (ShelfLife.long_keep). 남아도 낭비로 치지 않아요.
+    long_keep: bool = False
 
 
 @dataclass(frozen=True)

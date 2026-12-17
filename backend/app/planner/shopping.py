@@ -66,6 +66,11 @@ def merge_needs(needs: dict[int, float], canonical: dict[int, int]) -> dict[int,
     return dict(out)
 
 
+# 판매 단위 이름이 이것이면 그 무게(grams)씩 달아서 사요 (정육 코너 100g 단위).
+# 장보기 줄의 buy_qty에는 개수 대신 산 무게(g)를 적어요.
+BY_WEIGHT_LABEL = "정육 코너"
+
+
 def choose_purchase(need_g: float, units: list[BuyUnit]) -> tuple[BuyUnit, int, float]:
     """남는 양이 가장 적은 살 단위를, 같으면 수량이 적은 쪽을 골라요. (단위, 수량, 남는 g)"""
     best: tuple[float, int, BuyUnit] | None = None
@@ -107,9 +112,14 @@ def build_shopping_list(
         elif purchase_units.get(food_id):
             unit, qty, leftover = choose_purchase(need, purchase_units[food_id])
             line.buy_label, line.buy_qty, line.leftover_g = unit.label, qty, round(leftover, 1)
+            if unit.label == BY_WEIGHT_LABEL:
+                # 정육 코너에서 100g 단위로 달아 사요: 수량 대신 무게(g)를 적어요
+                line.buy_qty = qty * unit.grams
             line.display = (
                 f"{food.name} {unit.label} × {qty} (필요 {need:.0f}g, 남음 {leftover:.0f}g)"
             )
+            if unit.label == BY_WEIGHT_LABEL:
+                line.display = f"{food.name} 정육 코너 {line.buy_qty:.0f}g (필요 {need:.0f}g)"
         elif count_units.get(food_id):
             per = count_units[food_id]
             qty = max(1, math.ceil(need / per - 1e-9))

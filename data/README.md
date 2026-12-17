@@ -9,7 +9,7 @@
 | `food_aliases.csv` | 레시피 재료명 → foods 이름 (`alias,name_ko,nutrition`, 예: `다진마늘,"마늘, 생것"` — 쉼표가 든 이름은 따옴표로 감싸요). `nutrition`이 `제외`면 장보기·알레르기에만 쓰고 영양 계산에서 빼요 | 사람 → `parse_recipes.py` |
 | `own_foods.csv` | 원재료 데이터에 없는 재료 (두부, 간장, 고추장, 그릭요거트, 오트밀 등). 100g당 값, `source_note`(출처) 필수. 지금 값은 `build_own_foods.py`가 가공식품 표준데이터의 같은 종류 제품 중앙값으로 만든 것 | `build_own_foods.py`(또는 사람) → `import_reference.py` |
 | `food_units.csv` | 단위 환산 (`계란 1개 = 50g`). unit은 개·큰술·작은술·컵·줌·g 중 하나 | 사람 → `import_reference.py` |
-| `purchase_units.csv` | 장보기 판매 단위 (`1봉(200g)`, `10구(500g)`). 마트·온라인에서 흔한 포장 크기를 어림한 값(마트마다 달라요). 한 재료에 여러 개면 남는 양이 가장 적은 걸 골라요. 운영 DB에는 `catalog_seed sync --apply`로 반영 | 사람 → `import_reference.py` |
+| `purchase_units.csv` | 장보기 판매 단위 (`1봉(200g)`, `10구(500g)`). 마트·온라인에서 흔한 포장 크기를 어림한 값(마트마다 달라요). 한 재료에 여러 개면 남는 양이 가장 적은 걸 골라요. 생 돼지고기·소고기는 정육 코너처럼 반 근(300g)·한 근(600g)과 `정육 코너`(100g씩 달아 사기)도 있어요. 운영 DB에는 `catalog_seed sync --apply`로 반영 | 사람 → `import_reference.py` |
 | `food_allergens.csv` | 이름으로 알 수 없는 알레르기를 직접 붙임 (가공 재료: 짜장소스·쯔유·데리야끼·굴소스의 대두·밀, 어묵·또띠아의 밀, 게맛살의 게·달걀 등. 흔한 시판 제품 원재료 기준으로 넓게) | 사람 → `import_reference.py` |
 | `seed/catalog.jsonl.gz` | 메뉴·재료 표(재료, 알레르기, 단위, 메뉴, 메뉴 재료, 조리 단계)를 그대로 담은 파일. 빈 DB를 채울 때 `catalog_seed load`, 이미 쓰는 DB(운영)에 새 메뉴만 더할 때 `catalog_seed sync --apply`. **공개 저장소라 사용자·식단 데이터와 비밀값은 넣지 않아요** | `catalog_seed.py` ↔ DB |
 | `review/` | 검수 시트(`dishes_*.csv`, `dish_ingredients_*.csv`), `unmatched.csv`, `fuzzy_matches.csv` | 스크립트 ↔ 사람 |
