@@ -30,6 +30,8 @@ abstract class LocalStore {
 class Keys {
   static const introSeen = 'intro_seen';
   static const currentPlanId = 'current_plan_id';
+  // 키·몸무게·나이·성별·활동량 (목표 계산용, 기기 안에만. 로그아웃하면 지워요)
+  static const bodyInfo = 'body_info';
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }

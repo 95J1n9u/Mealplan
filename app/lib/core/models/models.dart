@@ -83,6 +83,7 @@ class Profile {
     required this.carbG,
     required this.fatG,
     this.mealsPerDay = 3,
+    this.goalType,
     this.workoutTime,
     this.householdSize = 1,
     this.allergenCodes = const [],
@@ -97,6 +98,7 @@ class Profile {
     carbG: _d(j['carb_g']),
     fatG: _d(j['fat_g']),
     mealsPerDay: (j['meals_per_day'] as num?)?.toInt() ?? 3,
+    goalType: j['goal_type'] as String?,
     workoutTime: j['workout_time'] as String?,
     householdSize: (j['household_size'] as num?)?.toInt() ?? 1,
     allergenCodes: List<String>.from(j['allergen_codes'] as List? ?? []),
@@ -115,6 +117,9 @@ class Profile {
   final double carbG;
   final double fatG;
   final int mealsPerDay;
+
+  /// 목표 방향: diet / maintain / muscle / bulk (없으면 숫자만 직접 넣은 거예요)
+  final String? goalType;
   final String? workoutTime;
   final int householdSize;
   final List<String> allergenCodes;
@@ -130,6 +135,7 @@ class Profile {
     'carb_g': carbG,
     'fat_g': fatG,
     'meals_per_day': mealsPerDay,
+    'goal_type': goalType,
     'workout_time': workoutTime,
     'household_size': householdSize,
     'allergen_codes': allergenCodes,

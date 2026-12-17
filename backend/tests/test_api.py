@@ -323,10 +323,15 @@ async def test_profile_needs_consent_and_safe_target(api, catalog):
     assert r.status_code == 422 and r.json()["error"]["code"] == "target_too_low"
     r = await api.c.put("/v1/me/profile", json={**profile, "allergen_codes": ["unknown"]})
     assert r.status_code == 422 and r.json()["error"]["code"] == "validation_error"
-    r = await api.c.put("/v1/me/profile", json={**profile, "workout_time": "evening"})
+    r = await api.c.put("/v1/me/profile", json={**profile, "goal_type": "fat_loss"})
+    assert r.status_code == 422
+    r = await api.c.put(
+        "/v1/me/profile", json={**profile, "workout_time": "evening", "goal_type": "muscle"}
+    )
     assert r.status_code == 200
     got = (await api.c.get("/v1/me/profile")).json()
     assert got["kcal"] == 2000 and got["workout_time"] == "evening"
+    assert got["goal_type"] == "muscle"
     tofu = catalog["food_ids"]["tofu"]
     r = await api.c.put("/v1/me/profile", json={**profile, "dislike_food_ids": [tofu]})
     assert r.json()["dislike_foods"] == [

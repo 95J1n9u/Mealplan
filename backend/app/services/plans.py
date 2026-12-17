@@ -104,6 +104,8 @@ class Prefs:
     lunchbox: bool = False
     # 만들기 쉬운 요리 위주 (어려운 메뉴는 빼고, 쉬운 메뉴를 훨씬 자주 골라요)
     easy: bool = False
+    # 목표 방향 (diet / maintain / muscle / bulk). 그 용도 메뉴를 더 자주 골라요.
+    goal: str | None = None
 
 
 def make_snapshot(
@@ -124,6 +126,7 @@ def make_snapshot(
         "allergen_codes": list(profile.allergen_codes or []),
         "dislike_food_ids": list(profile.dislike_food_ids or []),
         "cuisines": list(profile.cuisines or []),
+        "goal_type": profile.goal_type,
         "ai_allowed": ai_allowed,
         "premium": premium,
         "carry": {},
@@ -149,6 +152,7 @@ def prefs_of(plan: Plan) -> Prefs:
         lunchbox=bool(s.get("lunchbox")),
         # 이 옵션이 생기기 전에 만든 식단은 없음으로 봐요.
         easy=bool(s.get("easy_cooking")),
+        goal=s.get("goal_type"),
     )
 
 
@@ -246,6 +250,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,
                         prefer_easy=prefs.easy,
+                        goal=prefs.goal,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -282,6 +287,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         prep=prefs.prep,
                         lunchbox=prefs.lunchbox,
                         prefer_easy=prefs.easy,
+                        goal=prefs.goal,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
@@ -626,6 +632,7 @@ async def alternatives(
         recent_ids=(),
         week_foods=week_foods,
         prefer_easy=prefs.easy,
+        goal=prefs.goal,
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
     need = _slot_need(prefs, meal_row)

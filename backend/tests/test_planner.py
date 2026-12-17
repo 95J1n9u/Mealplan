@@ -422,6 +422,20 @@ def test_picker_prefers_easy_dishes():
     assert picker.weight(easy) > picker.weight(normal) * 3
 
 
+def test_picker_prefers_goal_dishes():
+    diet = dish(62, "main", 250, 25, 5, 12, tags=frozenset({"용도_다이어트"}))
+    bulk = dish(63, "main", 250, 25, 5, 12, tags=frozenset({"용도_벌크업"}))
+    other = dish(64, "main", 250, 25, 5, 12)
+    plain = RulePicker({}, random.Random(1))
+    assert plain.weight(diet) == plain.weight(bulk) == plain.weight(other)
+    cut = RulePicker({}, random.Random(1), goal="diet")
+    assert cut.weight(diet) > cut.weight(other) > cut.weight(bulk)
+    gain = RulePicker({}, random.Random(1), goal="bulk")
+    assert gain.weight(bulk) > gain.weight(other) > gain.weight(diet)
+    keep = RulePicker({}, random.Random(1), goal="maintain")
+    assert keep.weight(diet) == keep.weight(bulk) == keep.weight(other)  # 반대 방향이 없어요
+
+
 def test_easy_plan_mostly_uses_easy_dishes():
     # 고기 반찬 10, 반찬 20, 한 그릇 40은 보통 난이도
     catalog = _with_effort({10: NORMAL, 20: NORMAL, 40: NORMAL})

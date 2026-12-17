@@ -12,6 +12,8 @@ import '../../core/auth/session.dart';
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../../core/storage/local_store.dart';
+import '../../core/ui/tossface.dart';
 import 'macro_calculator.dart';
 
 /// 3. 목표 입력. 처음 설정(editing=false)과 설정에서 고치기(editing=true)에 같이 써요.
@@ -25,6 +27,15 @@ class GoalScreen extends ConsumerStatefulWidget {
 }
 
 class _GoalScreenState extends ConsumerState<GoalScreen> {
+  // 목표 방향과 몸 정보 (몸 정보는 기기 안에만)
+  Goal? _goal;
+  Sex _sex = Sex.male;
+  final _age = TextEditingController();
+  final _height = TextEditingController();
+  final _weight = TextEditingController();
+  Activity _activity = Activity.light;
+  // 숫자 직접 입력 (옵션)
+  bool _manual = false;
   final _kcal = TextEditingController(text: '2000');
   final _protein = TextEditingController(text: '130');
   final _carb = TextEditingController(text: '220');
@@ -45,14 +56,31 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
   }
 
   Future<void> _load() async {
+    final body = BodyInfo.fromJson(
+      ref.read(localStoreProvider).getJson(Keys.bodyInfo),
+    );
+    if (body != null) {
+      _sex = body.sex;
+      _age.text = '${body.age}';
+      _height.text = fmt(body.heightCm);
+      _weight.text = fmt(body.weightKg);
+      _activity = body.activity;
+    }
     try {
       final p = await ref.read(repositoryProvider).getProfile();
       if (p != null && mounted) {
         setState(() {
+          _goal = Goal.fromKey(p.goalType);
           _kcal.text = '${p.kcal}';
           _protein.text = fmt(p.proteinG);
           _carb.text = fmt(p.carbG);
           _fat.text = fmt(p.fatG);
+          // 몸 정보로 계산한 숫자와 다르면 직접 고친 숫자예요.
+          final goal = _goal;
+          _manual =
+              goal == null ||
+              body == null ||
+              !body.targets(goal).sameAs(p.kcal, p.proteinG, p.carbG, p.fatG);
           _meals = p.mealsPerDay;
           _workout = p.workoutTime;
           _household = p.householdSize;
@@ -70,27 +98,89 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
 
   @override
   void dispose() {
-    for (final c in [_kcal, _protein, _carb, _fat]) {
+    for (final c in [_age, _height, _weight, _kcal, _protein, _carb, _fat]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  BodyInfo? get _body {
+    final age = int.tryParse(_age.text);
+    final h = double.tryParse(_height.text);
+    final w = double.tryParse(_weight.text);
+    if (age == null || h == null || w == null) return null;
+    final b = BodyInfo(
+      sex: _sex,
+      age: age,
+      heightCm: h,
+      weightKg: w,
+      activity: _activity,
+    );
+    return b.valid ? b : null;
+  }
+
+  /// 몸 정보와 목표 방향으로 계산한 하루 목표. 아직 다 안 넣었으면 null.
+  MacroTargets? get _computed {
+    final goal = _goal;
+    final body = _body;
+    if (goal == null || body == null) return null;
+    return body.targets(goal);
+  }
+
+  void _useManual(bool manual) {
+    final t = _computed;
+    setState(() {
+      _manual = manual;
+      // 직접 입력으로 바꿀 때는 지금 계산한 숫자에서 시작해요.
+      if (manual && t != null) {
+        _kcal.text = '${t.kcal}';
+        _protein.text = '${t.proteinG}';
+        _carb.text = '${t.carbG}';
+        _fat.text = '${t.fatG}';
+      }
+    });
+  }
+
   Future<void> _save() async {
-    final kcal = int.tryParse(_kcal.text) ?? 0;
-    final p = double.tryParse(_protein.text) ?? -1;
-    final c = double.tryParse(_carb.text) ?? -1;
-    final f = double.tryParse(_fat.text) ?? -1;
-    if (kcal < minKcal) {
-      showSnack(context, '하루 열량은 안전을 위해 $minKcal kcal 이상으로 정해 주세요.');
-      return;
-    }
-    if (p < 0 || c < 0 || f < 0) {
-      showSnack(context, '탄수화물·단백질·지방을 숫자로 넣어 주세요.');
-      return;
+    int kcal;
+    double p, c, f;
+    final body = _body;
+    if (_manual) {
+      kcal = int.tryParse(_kcal.text) ?? 0;
+      p = double.tryParse(_protein.text) ?? -1;
+      c = double.tryParse(_carb.text) ?? -1;
+      f = double.tryParse(_fat.text) ?? -1;
+      if (kcal < minKcal) {
+        showSnack(context, '하루 열량은 안전을 위해 $minKcal kcal 이상으로 정해 주세요.');
+        return;
+      }
+      if (p < 0 || c < 0 || f < 0) {
+        showSnack(context, '탄수화물·단백질·지방을 숫자로 넣어 주세요.');
+        return;
+      }
+    } else {
+      if (_goal == null) {
+        showSnack(context, '목표를 골라 주세요.');
+        return;
+      }
+      final t = _computed;
+      if (t == null) {
+        showSnack(context, '나이·키·몸무게를 확인해 주세요.');
+        return;
+      }
+      kcal = t.kcal;
+      p = t.proteinG.toDouble();
+      c = t.carbG.toDouble();
+      f = t.fatG.toDouble();
     }
     setState(() => _saving = true);
     try {
+      // 몸 정보는 이 기기에만 저장해요. 서버에는 방향과 숫자만 보내요.
+      if (body != null) {
+        await ref
+            .read(localStoreProvider)
+            .setJson(Keys.bodyInfo, body.toJson());
+      }
       await ref
           .read(repositoryProvider)
           .saveProfile(
@@ -100,6 +190,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
               carbG: c,
               fatG: f,
               mealsPerDay: _meals,
+              goalType: _goal?.key,
               workoutTime: _workout,
               householdSize: _household,
               allergenCodes: _allergens.toList(),
@@ -125,22 +216,6 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-  }
-
-  Future<void> _openCalculator() async {
-    final t = await showModalBottomSheet<MacroTargets>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _CalculatorSheet(),
-    );
-    if (t == null) return;
-    setState(() {
-      _kcal.text = '${t.kcal}';
-      _protein.text = '${t.proteinG}';
-      _carb.text = '${t.carbG}';
-      _fat.text = '${t.fatG}';
-    });
   }
 
   Future<void> _addDislike() async {
@@ -171,40 +246,25 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
               children: [
                 if (!widget.editing)
                   const PageTitle(
-                    '하루 목표를 알려주세요',
-                    description: '이 숫자에 맞춰 끼니마다 메뉴와 양을 정해요.',
+                    '어떤 몸을 만들고 싶나요?',
+                    description: '목표와 몸 정보로 하루에 먹을 양을 계산해 드려요.',
                     padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
                   ),
                 SectionCard(
-                  title: '하루 목표',
-                  trailing: TextButton.icon(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: _openCalculator,
-                    icon: const Icon(Icons.calculate_outlined, size: 18),
-                    label: const Text('계산 도우미'),
-                  ),
+                  title: '목표',
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(child: _num(_kcal, '열량', 'kcal')),
-                          const SizedBox(width: 8),
-                          Expanded(child: _num(_carb, '탄수화물', 'g')),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(child: _num(_protein, '단백질', 'g')),
-                          const SizedBox(width: 8),
-                          Expanded(child: _num(_fat, '지방', 'g')),
-                        ],
-                      ),
+                      for (final g in Goal.values)
+                        GoalOption(
+                          goal: g,
+                          selected: _goal == g,
+                          onTap: () => setState(() => _goal = g),
+                        ),
                     ],
                   ),
                 ),
+                if (!_manual) _bodyCard(),
+                _targetCard(),
                 SectionCard(
                   title: '하루 끼니 수',
                   child: SegmentedButton<int>(
@@ -372,6 +432,102 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
     );
   }
 
+  Widget _bodyCard() => SectionCard(
+    title: '내 몸 정보',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '키·몸무게·나이는 이 기기 안에서만 계산하고 서버로 보내지 않아요.',
+          style: TossTextStyle.st11(color: AppColors.sub),
+        ),
+        const SizedBox(height: 12),
+        SegmentedButton<Sex>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: Sex.male, label: Text('남성')),
+            ButtonSegment(value: Sex.female, label: Text('여성')),
+          ],
+          selected: {_sex},
+          onSelectionChanged: (s) => setState(() => _sex = s.first),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _bodyField(_age, '나이', '세')),
+            const SizedBox(width: 8),
+            Expanded(child: _bodyField(_height, '키', 'cm')),
+            const SizedBox(width: 8),
+            Expanded(child: _bodyField(_weight, '몸무게', 'kg')),
+          ],
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<Activity>(
+          initialValue: _activity,
+          decoration: const InputDecoration(labelText: '활동량'),
+          items: [
+            for (final a in Activity.values)
+              DropdownMenuItem(value: a, child: Text(a.label)),
+          ],
+          onChanged: (a) => setState(() => _activity = a ?? _activity),
+        ),
+      ],
+    ),
+  );
+
+  Widget _targetCard() {
+    final switchButton = TextButton(
+      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+      onPressed: () => _useManual(!_manual),
+      child: Text(_manual ? '몸 정보로 계산하기' : '숫자 직접 입력'),
+    );
+    if (_manual) {
+      return SectionCard(
+        title: '하루 목표',
+        trailing: switchButton,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: _num(_kcal, '열량', 'kcal')),
+                const SizedBox(width: 8),
+                Expanded(child: _num(_carb, '탄수화물', 'g')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: _num(_protein, '단백질', 'g')),
+                const SizedBox(width: 8),
+                Expanded(child: _num(_fat, '지방', 'g')),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    final t = _computed;
+    return SectionCard(
+      title: '하루 목표',
+      trailing: switchButton,
+      child: t == null
+          ? Text(
+              _goal == null ? '목표를 고르면 계산해 드려요.' : '나이·키·몸무게를 넣으면 계산해 드려요.',
+              style: TossTextStyle.st11(color: AppColors.hint),
+            )
+          : TargetSummary(targets: t),
+    );
+  }
+
+  Widget _bodyField(TextEditingController c, String label, String unit) =>
+      TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: label, suffixText: unit),
+      );
+
   Widget _stepButton(IconData icon, VoidCallback? onTap) => IconButton.filled(
     style: IconButton.styleFrom(
       backgroundColor: AppColors.fill,
@@ -395,140 +551,115 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
   );
 }
 
-class _CalculatorSheet extends StatefulWidget {
-  const _CalculatorSheet();
+/// 목표 방향 하나. 고르면 파란 테두리와 연한 배경이에요.
+class GoalOption extends StatelessWidget {
+  const GoalOption({
+    super.key,
+    required this.goal,
+    required this.selected,
+    required this.onTap,
+  });
 
-  @override
-  State<_CalculatorSheet> createState() => _CalculatorSheetState();
-}
-
-class _CalculatorSheetState extends State<_CalculatorSheet> {
-  Sex _sex = Sex.male;
-  final _age = TextEditingController(text: '28');
-  final _height = TextEditingController(text: '175');
-  final _weight = TextEditingController(text: '72');
-  Activity _activity = Activity.moderate;
-  Goal _goal = Goal.maintain;
-
-  @override
-  void dispose() {
-    _age.dispose();
-    _height.dispose();
-    _weight.dispose();
-    super.dispose();
-  }
-
-  MacroTargets? get _result {
-    final age = int.tryParse(_age.text);
-    final h = double.tryParse(_height.text);
-    final w = double.tryParse(_weight.text);
-    if (age == null || h == null || w == null) return null;
-    if (age < 14 || age > 90 || h < 120 || h > 230 || w < 30 || w > 250) {
-      return null;
-    }
-    return calculateTargets(
-      sex: _sex,
-      age: age,
-      heightCm: h,
-      weightKg: w,
-      activity: _activity,
-      goal: _goal,
-    );
-  }
+  final Goal goal;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final r = _result;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '목표 계산 도우미',
-              style: TossTextStyle.t4(
-                color: AppColors.title,
-                weight: TossFontWeight.bold,
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected ? AppColors.primaryWeak : AppColors.fill,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? AppColors.primary : Colors.transparent,
+                width: 1.5,
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              '키·몸무게·나이는 이 기기 안에서만 계산하고 저장하거나 보내지 않아요.',
-              style: TossTextStyle.st11(color: AppColors.sub),
-            ),
-            const SizedBox(height: 20),
-            SegmentedButton<Sex>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: Sex.male, label: Text('남성')),
-                ButtonSegment(value: Sex.female, label: Text('여성')),
-              ],
-              selected: {_sex},
-              onSelectionChanged: (s) => setState(() => _sex = s.first),
-            ),
-            const SizedBox(height: 12),
-            Row(
+            child: Row(
               children: [
-                Expanded(child: _field(_age, '나이', '세')),
-                const SizedBox(width: 8),
-                Expanded(child: _field(_height, '키', 'cm')),
-                const SizedBox(width: 8),
-                Expanded(child: _field(_weight, '몸무게', 'kg')),
+                Tossface(goal.emoji, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        goal.label,
+                        style: TossTextStyle.t6(
+                          color: AppColors.title,
+                          weight: TossFontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        goal.description,
+                        style: TossTextStyle.st11(color: AppColors.sub),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selected)
+                  const Icon(Icons.check_circle, color: AppColors.primary),
               ],
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<Activity>(
-              initialValue: _activity,
-              decoration: const InputDecoration(labelText: '활동량'),
-              items: [
-                for (final a in Activity.values)
-                  DropdownMenuItem(value: a, child: Text(a.label)),
-              ],
-              onChanged: (a) => setState(() => _activity = a ?? _activity),
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<Goal>(
-              showSelectedIcon: false,
-              segments: [
-                for (final g in Goal.values)
-                  ButtonSegment(value: g, label: Text(g.label)),
-              ],
-              selected: {_goal},
-              onSelectionChanged: (s) => setState(() => _goal = s.first),
-            ),
-            const SizedBox(height: 20),
-            NoticeBox(
-              r != null
-                  ? '하루 ${r.kcal}kcal · 탄수화물 ${r.carbG}g · '
-                        '단백질 ${r.proteinG}g · 지방 ${r.fatG}g'
-                  : '나이·키·몸무게를 확인해 주세요.',
-              tone: r != null ? NoticeTone.info : NoticeTone.neutral,
-              icon: r != null ? Icons.check_circle : Icons.info_outline,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: r == null ? null : () => Navigator.pop(context, r),
-              child: const Text('이 목표 쓰기'),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _field(TextEditingController c, String label, String unit) =>
-      TextField(
-        controller: c,
-        keyboardType: TextInputType.number,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(labelText: label, suffixText: unit),
-      );
+/// 계산한 하루 목표: 열량을 크게, 탄단지를 아래에.
+class TargetSummary extends StatelessWidget {
+  const TargetSummary({super.key, required this.targets});
+
+  final MacroTargets targets;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = targets;
+    Widget macro(String label, int g, Color color) => Expanded(
+      child: Column(
+        children: [
+          Text(label, style: TossTextStyle.st11(color: AppColors.sub)),
+          const SizedBox(height: 2),
+          Text(
+            '${g}g',
+            style: TossTextStyle.t5(color: color, weight: TossFontWeight.bold),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '하루 ${t.kcal}kcal',
+          style: TossTextStyle.t3(
+            color: AppColors.title,
+            weight: TossFontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            macro('탄수화물', t.carbG, MacroColors.carb),
+            macro('단백질', t.proteinG, MacroColors.protein),
+            macro('지방', t.fatG, MacroColors.fat),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _FoodSearchSheet extends ConsumerStatefulWidget {

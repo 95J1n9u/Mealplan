@@ -20,6 +20,8 @@
 - 점심과 저녁 균형: 한 그릇 요리(덮밥·면 등)는 하루 한 끼까지만 되도록 골라요. 끼니끼리 단백질
   재료가 겹치지 않게 하는 건 최적화(planner/combo.day_clash)가 맡아요.
 - 쉬운 요리 위주(prefer_easy)면 보통 메뉴는 가중치를 낮춰 쉬운 메뉴가 훨씬 자주 나와요.
+- 목표 방향(goal)이 있으면 그 용도 태그(용도_다이어트 등)가 붙은 메뉴가 더 자주 나와요.
+  감량이면 벌크업 메뉴, 벌크업이면 다이어트 메뉴는 덜 나와요. 거르지는 않아요.
   어려운 메뉴는 후보 거르기(candidates.filter_candidates)에서 이미 빠져요.
 - 난수 시드는 (user_id, start_date)로 정해 같은 입력이면 같은 결과가 나와요.
 """
@@ -77,6 +79,17 @@ OVERLAP_BONUS = 1.0
 NEW_FOOD_PENALTY = 1.0
 # 쉬운 요리 위주일 때 난이도별 가중치 (쉬움 1, 보통 0.12, 어려움 0.05)
 EFFORT_WEIGHT = {EASY: 1.0, NORMAL: 0.12}
+# 목표 방향 → 메뉴 용도 태그
+GOAL_TAGS = {
+    "diet": "용도_다이어트",
+    "maintain": "용도_유지",
+    "muscle": "용도_근력",
+    "bulk": "용도_벌크업",
+}
+# 목표와 반대 방향 용도 태그
+GOAL_OPPOSITE_TAGS = {"diet": "용도_벌크업", "bulk": "용도_다이어트"}
+GOAL_WEIGHT = 1.8
+GOAL_OPPOSITE_WEIGHT = 0.5
 HARD_WEIGHT = 0.05
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
@@ -105,6 +118,7 @@ class RulePicker:
         recent_ids: Iterable[int] = (),
         week_foods: Iterable = (),
         prefer_easy: bool = False,
+        goal: str | None = None,
     ) -> None:
         self.by_role = candidates_by_role
         self.rng = rng
@@ -113,6 +127,8 @@ class RulePicker:
         # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
         self.week_foods: set = set(week_foods)
         self.prefer_easy = prefer_easy
+        self.goal_tag = GOAL_TAGS.get(goal or "")
+        self.goal_opposite_tag = GOAL_OPPOSITE_TAGS.get(goal or "")
         # 전날 저녁 메뉴의 주재료. 아침은 이 재료로 미리 만들어 둘 수 있는 메뉴를 골라요.
         self.prev_dinner_foods: frozenset[str] = frozenset()
         # 오늘 먹을 기본 밥 (start_day가 정해요). 없으면 끼니마다 기본 밥 후보에서 골라요.
@@ -324,6 +340,10 @@ class RulePicker:
             w *= UNUSUAL_WEIGHT
         if self.prefer_easy:
             w *= EFFORT_WEIGHT.get(dish.effort, HARD_WEIGHT)
+        if self.goal_tag and self.goal_tag in dish.tags:
+            w *= GOAL_WEIGHT
+        elif self.goal_opposite_tag and self.goal_opposite_tag in dish.tags:
+            w *= GOAL_OPPOSITE_WEIGHT
         keys = shop_keys(dish)
         if keys and self.week_foods:
             overlap = len(keys & self.week_foods) / len(keys)

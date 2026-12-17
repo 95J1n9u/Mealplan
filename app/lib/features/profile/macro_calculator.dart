@@ -14,15 +14,92 @@ enum Activity {
   final double factor;
 }
 
+/// 목표 방향. key는 서버 goal_type과 같아요 (메뉴 용도 태그와 짝).
 enum Goal {
-  cut('감량', -400, 2.0),
-  maintain('유지', 0, 1.8),
-  bulk('증량', 300, 1.8);
+  diet('diet', '체지방 줄이기', '열량은 조금 덜, 단백질은 넉넉히', '🥗', -400, 2.0),
+  maintain('maintain', '지금 몸 유지하기', '먹는 만큼 쓰게 균형 있게', '🧘', 0, 1.6),
+  muscle('muscle', '근육 늘리기', '살은 조금만 찌우고 단백질을 많이', '🏃', 200, 2.0),
+  bulk('bulk', '체중 늘리기', '열량을 넉넉히 먹고 크게 키워요', '📈', 450, 1.8);
 
-  const Goal(this.label, this.kcalDelta, this.proteinPerKg);
+  const Goal(
+    this.key,
+    this.label,
+    this.description,
+    this.emoji,
+    this.kcalDelta,
+    this.proteinPerKg,
+  );
+  final String key;
   final String label;
+  final String description;
+  final String emoji;
   final int kcalDelta;
   final double proteinPerKg;
+
+  static Goal? fromKey(String? key) {
+    for (final g in values) {
+      if (g.key == key) return g;
+    }
+    return null;
+  }
+}
+
+/// 기기 안에만 두는 몸 정보. 서버로 보내지 않아요.
+class BodyInfo {
+  const BodyInfo({
+    required this.sex,
+    required this.age,
+    required this.heightCm,
+    required this.weightKg,
+    required this.activity,
+  });
+
+  final Sex sex;
+  final int age;
+  final double heightCm;
+  final double weightKg;
+  final Activity activity;
+
+  /// 계산에 쓸 수 있는 범위인지
+  bool get valid =>
+      age >= 14 &&
+      age <= 90 &&
+      heightCm >= 120 &&
+      heightCm <= 230 &&
+      weightKg >= 30 &&
+      weightKg <= 250;
+
+  MacroTargets targets(Goal goal) => calculateTargets(
+    sex: sex,
+    age: age,
+    heightCm: heightCm,
+    weightKg: weightKg,
+    activity: activity,
+    goal: goal,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'sex': sex.name,
+    'age': age,
+    'height_cm': heightCm,
+    'weight_kg': weightKg,
+    'activity': activity.name,
+  };
+
+  static BodyInfo? fromJson(Map<String, dynamic>? j) {
+    if (j == null) return null;
+    try {
+      return BodyInfo(
+        sex: Sex.values.byName(j['sex'] as String),
+        age: (j['age'] as num).toInt(),
+        heightCm: (j['height_cm'] as num).toDouble(),
+        weightKg: (j['weight_kg'] as num).toDouble(),
+        activity: Activity.values.byName(j['activity'] as String),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// 앱과 서버가 같이 쓰는 최소 열량 (서버 MIN_KCAL과 같아야 해요).
@@ -34,6 +111,13 @@ class MacroTargets {
   final int proteinG;
   final int carbG;
   final int fatG;
+
+  /// 저장된 목표 숫자와 같은지 (직접 고친 숫자인지 알아볼 때 써요)
+  bool sameAs(num kcal, num protein, num carb, num fat) =>
+      this.kcal == kcal.round() &&
+      proteinG == protein.round() &&
+      carbG == carb.round() &&
+      fatG == fat.round();
 }
 
 /// Mifflin-St Jeor 기초대사량 × 활동 계수 ± 목표 조정.

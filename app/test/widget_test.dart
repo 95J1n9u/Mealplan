@@ -10,7 +10,7 @@ import 'support/fakes.dart';
 
 void main() {
   testWidgets('처음 열면 안내 → 로그인 → 동의 → 목표 입력 순서로 가요', (tester) async {
-    final (repo, _) = await pumpApp(tester, ready: false);
+    final (repo, store) = await pumpApp(tester, ready: false);
     expect(find.textContaining('의학적 조언이 아니에요'), findsOneWidget);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('다음'));
@@ -36,9 +36,28 @@ void main() {
     });
 
     expect(find.text('목표 입력'), findsOneWidget);
+    // 목표를 안 고르면 저장하지 않아요.
+    await tester.tap(find.text('저장하고 식단 만들러 가기'));
+    await tester.pump();
+    expect(repo.calls, isNot(contains(startsWith('saveProfile'))));
+    await tester.tap(find.text('지금 몸 유지하기'));
+    await tester.enterText(find.widgetWithText(TextField, '나이'), '28');
+    await tester.enterText(find.widgetWithText(TextField, '키'), '175');
+    await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('하루 2310kcal'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('하루 2310kcal'), findsOneWidget);
     await tester.tap(find.text('저장하고 식단 만들러 가기'));
     await tester.pumpAndSettle();
-    expect(repo.calls, contains('saveProfile:2000'));
+    expect(repo.calls, contains('saveProfile:2310'));
+    expect(repo.profile!.goalType, 'maintain');
+    // 몸 정보는 기기에만 있고 서버로 보내는 값에는 없어요.
+    expect(store.getJson(Keys.bodyInfo)!['weight_kg'], 72);
+    expect(repo.profile!.toJson().keys, isNot(contains('weight_kg')));
     expect(find.text('이번 주 식단'), findsOneWidget);
   });
 
@@ -222,7 +241,7 @@ void main() {
       heightCm: 175,
       weightKg: 72,
       activity: Activity.moderate,
-      goal: Goal.cut,
+      goal: Goal.diet,
     );
     expect(t.proteinG, 144);
     expect(t.kcal, inInclusiveRange(2100, 2300));
@@ -232,9 +251,34 @@ void main() {
       heightCm: 150,
       weightKg: 40,
       activity: Activity.low,
-      goal: Goal.cut,
+      goal: Goal.diet,
     );
     expect(low.kcal, greaterThanOrEqualTo(minKcal));
+    // 방향에 따라 열량이 늘어요: 감량 < 유지 < 근력 < 벌크업
+    final kcals = [
+      for (final g in Goal.values)
+        calculateTargets(
+          sex: Sex.male,
+          age: 28,
+          heightCm: 175,
+          weightKg: 72,
+          activity: Activity.moderate,
+          goal: g,
+        ).kcal,
+    ];
+    expect(kcals, [...kcals]..sort());
+    expect(Goal.fromKey('muscle'), Goal.muscle);
+    expect(Goal.fromKey(null), isNull);
+    const body = BodyInfo(
+      sex: Sex.female,
+      age: 30,
+      heightCm: 162,
+      weightKg: 55,
+      activity: Activity.light,
+    );
+    final back = BodyInfo.fromJson(body.toJson())!;
+    expect(back.targets(Goal.maintain).kcal, body.targets(Goal.maintain).kcal);
+    expect(BodyInfo.fromJson({'sex': 'x'}), isNull);
   });
 
   test('하루 합계 막대: 목표면 꽉 차고, 덜 먹으면 덜 차요', () {

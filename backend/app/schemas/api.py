@@ -8,13 +8,14 @@ from pydantic import BaseModel, Field
 
 from app.allergens import ALLERGENS
 from app.models.food import CUISINES, SLOT_ROLES
-from app.models.user import CONSENT_KINDS, WORKOUT_TIMES
+from app.models.user import CONSENT_KINDS, GOAL_TYPES, WORKOUT_TIMES
 
 AllergenCode = Literal[tuple(ALLERGENS)]  # type: ignore[valid-type]
 Cuisine = Literal[CUISINES]  # type: ignore[valid-type]
 SlotRole = Literal[SLOT_ROLES]  # type: ignore[valid-type]
 ConsentKind = Literal[CONSENT_KINDS]  # type: ignore[valid-type]
 WorkoutTime = Literal[WORKOUT_TIMES]  # type: ignore[valid-type]
+GoalType = Literal[GOAL_TYPES]  # type: ignore[valid-type]
 MealState = Literal["planned", "locked", "eaten", "skipped"]
 
 # ── 로그인 ──────────────────────────────────────────────────────────
@@ -56,6 +57,7 @@ class ProfileIn(BaseModel):
     carb_g: float = Field(ge=0, le=1000)
     fat_g: float = Field(ge=0, le=400)
     meals_per_day: int = Field(3, ge=2, le=5)
+    goal_type: GoalType | None = None
     workout_time: WorkoutTime | None = None
     household_size: int = Field(1, ge=1, le=6)
     allergen_codes: list[AllergenCode] = []
