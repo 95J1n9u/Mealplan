@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 
-from app.models import Dish, DishIngredient, Food
+from app.models import Dish, DishIngredient, Food, PurchaseUnit
 from scripts.catalog_seed import _sync
 
 
@@ -70,7 +70,7 @@ async def test_sync_adds_then_is_idempotent(db_session):
     report = await _sync(db_session, seed)
     assert report["added"] == ["시험 메뉴 a"]
     again = await _sync(db_session, seed)
-    assert again == {"added": [], "updated": [], "skipped": []}
+    assert again == {"added": [], "updated": [], "skipped": [], "units": []}
 
 
 async def test_sync_updates_reviewed_dish_status_tags_and_ingredients(db_session):
@@ -111,3 +111,25 @@ async def test_sync_never_downgrades_reviewed_to_draft(db_session):
     dish = await _get(db_session, "c")
     assert dish.status == "reviewed"
     assert dish.kcal == 100.0
+
+
+async def test_sync_replaces_purchase_units_by_food_name(db_session):
+    food_id, foods = await _setup(db_session)
+    db_session.add(PurchaseUnit(food_id=food_id, label="옛 단위", grams=50.0, sort=0))
+    await db_session.flush()
+    # 씨앗 파일의 재료 id는 DB와 달라도 이름으로 맞춰요
+    seed_foods = [{"id": 123_456, "name_ko": foods[0]["name_ko"]}]
+    seed = _seed(seed_foods, [], [])
+    seed["purchase_units"] = [
+        {"id": 1, "food_id": 123_456, "label": "1봉(200g)", "grams": 200.0, "sort": 0},
+        {"id": 2, "food_id": 123_456, "label": "1봉(400g)", "grams": 400.0, "sort": 1},
+    ]
+    report = await _sync(db_session, seed)
+    assert report["units"] == [foods[0]["name_ko"]]
+    labels = await db_session.scalars(
+        select(PurchaseUnit.label)
+        .where(PurchaseUnit.food_id == food_id)
+        .order_by(PurchaseUnit.sort)
+    )
+    assert list(labels) == ["1봉(200g)", "1봉(400g)"]
+    assert (await _sync(db_session, seed))["units"] == []

@@ -201,8 +201,36 @@ async def _sync(session, seed: dict[str, list[dict]] | None = None) -> dict[str,
         step_rows = [{**s, "dish_id": dish_id} for s in seed_steps.get(row["id"], [])]
         if step_rows:
             await session.execute(insert(steps), [_decoder(steps)(r) for r in step_rows])
+    report["units"] = await _sync_purchase_units(session, seed, db_food_names, seed_food_names)
     await session.flush()
     return report
+
+
+async def _sync_purchase_units(
+    session, seed: dict[str, list[dict]], db_food_names: dict, seed_food_names: dict
+) -> list[str]:
+    """장보기 판매 단위: 씨앗 파일에 있는 재료는 그 단위로 통째로 바꿔요 (재료는 이름으로 맞춤)."""
+    units = _table("purchase_units")
+    db_ids = {name: fid for fid, name in db_food_names.items()}
+    wanted: dict[int, list[tuple]] = {}
+    for r in seed.get("purchase_units", []):
+        food_id = db_ids.get(seed_food_names.get(r["food_id"]))
+        if food_id is not None:
+            wanted.setdefault(food_id, []).append((r["label"], float(r["grams"]), r["sort"]))
+    have: dict[int, list[tuple]] = {}
+    for r in (await session.execute(select(units))).mappings().all():
+        have.setdefault(r["food_id"], []).append((r["label"], float(r["grams"]), r["sort"]))
+    changed = []
+    for food_id, rows in wanted.items():
+        if sorted(rows) == sorted(have.get(food_id, [])):
+            continue
+        await session.execute(delete(units).where(units.c.food_id == food_id))
+        await session.execute(
+            insert(units),
+            [{"food_id": food_id, "label": lb, "grams": g, "sort": so} for lb, g, so in rows],
+        )
+        changed.append(db_food_names[food_id])
+    return changed
 
 
 def _strip(row: dict) -> dict:
@@ -235,9 +263,14 @@ def main() -> None:
         print(
             f"{'저장함' if args.apply else '미리보기(저장 안 함, --apply로 저장)'}: "
             f"새 메뉴 {len(report['added'])}, 바꾼 메뉴 {len(report['updated'])}, "
-            f"건너뜀 {len(report['skipped'])}"
+            f"건너뜀 {len(report['skipped'])}, 장보기 판매 단위 바꾼 재료 {len(report['units'])}"
         )
-        for key, title in (("added", "새 메뉴"), ("updated", "바꾼 메뉴"), ("skipped", "건너뜀")):
+        for key, title in (
+            ("added", "새 메뉴"),
+            ("updated", "바꾼 메뉴"),
+            ("skipped", "건너뜀"),
+            ("units", "판매 단위"),
+        ):
             for name in report[key][:50]:
                 print(f"  {title}: {name}")
 
