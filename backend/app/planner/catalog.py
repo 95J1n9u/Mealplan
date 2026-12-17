@@ -23,7 +23,7 @@ from app.models import (
     RecipeStep,
 )
 from app.models import Dish as DishRow
-from app.planner.shopping import SKIP_FOOD_NAMES, BuyUnit, FoodInfo
+from app.planner.shopping import SKIP_FOOD_NAMES, BuyUnit, FoodInfo, smallest_piece_g
 from app.planner.templates import PLAIN_RICE_TAG, rice_portion_choices
 from app.planner.types import BuyAmount, Dish, Macros
 from app.shelf_life import shelf_life
@@ -41,6 +41,8 @@ class ShoppingRefs:
     # 기본 밥 메뉴 id → (즉석밥 재료 id, 1인분 g).
     # 잡곡밥도 쌀·잡곡을 따로 사지 않고 즉석밥으로 사요.
     whole: dict[int, tuple[int, float]] = field(default_factory=dict)
+    # 가족 한 명 몫: 정해진 양으로만 먹는 메뉴(마리·즉석밥)는 1인분에 가장 가까운 그 양
+    family_portion: dict[int, float] = field(default_factory=dict)
 
 
 async def load_catalog(session: AsyncSession) -> list[Dish]:
@@ -80,6 +82,8 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
     buy_keep: dict[int, dict[str, int]] = defaultdict(dict)
     buy_long: dict[int, dict[str, bool]] = defaultdict(dict)
     packs = await _smallest_packs(session)
+    pieces = await _piece_sizes(session)
+    buy_piece: dict[int, dict[str, float]] = defaultdict(dict)
     for dish_id, food_id, name, grams, pantry, aisle in await session.execute(
         select(
             DishIngredient.dish_id,
@@ -97,6 +101,8 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         if not pantry and label not in SKIP_FOOD_NAMES:
             buy_keys[dish_id].add(label)
             buy_grams[dish_id][label] += grams or 0.0
+            if food_id in pieces:
+                buy_piece[dish_id][label] = pieces[food_id]
             if food_id in packs:
                 old = buy_pack[dish_id].get(label)
                 buy_pack[dish_id][label] = min(old, packs[food_id]) if old else packs[food_id]
@@ -160,13 +166,67 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         for r in rows
         if r.slot_role and r.kcal
     ]
-    # 기본 밥은 즉석밥 크기(130g·210g·300g)로만 먹어요
-    return [
-        replace(d, portion_choices=rice_portion_choices(d.tags, d.serving_g))
-        if rice_portion_choices(d.tags, d.serving_g)
-        else d
-        for d in dishes
-    ]
+    # 기본 밥은 즉석밥 한 개(210g)나 두 개로,
+    # 마리로 사는 생선·오징어가 주재료면 마리 단위로만 먹어요
+    out = []
+    for d in dishes:
+        choices = rice_portion_choices(d.tags, d.serving_g)
+        if not choices and piece_main(buy_grams[d.id], buy_piece[d.id]):
+            choices = piece_portion_choices(d, buy_grams[d.id], buy_piece[d.id])
+            if not choices:
+                d = replace(d, piece_leftover=True)
+        out.append(replace(d, portion_choices=choices) if choices else d)
+    return out
+
+
+def piece_main(grams: dict[str, float], piece: dict[str, float]) -> str | None:
+    """마리로 사는 재료 중 주재료(1인분에 한 마리의 PIECE_MAIN_SHARE 이상)인 것, 가장 많이 든 것."""
+    return max(
+        (k for k in piece if grams.get(k, 0.0) >= PIECE_MAIN_SHARE * piece[k]),
+        key=lambda k: grams[k] / piece[k],
+        default=None,
+    )
+
+
+# 마리로 사는 재료가 1인분에 한 마리(가장 작은 단위)의 이만큼 이상 들어가면 주재료로 봐요
+PIECE_MAIN_SHARE = 0.4
+
+
+def piece_portion_choices(
+    dish: Dish, grams: dict[str, float], piece: dict[str, float]
+) -> tuple[float, ...]:
+    """마리로 사는 재료(오징어·가자미 등)가 주재료인 메뉴는 그 재료를 한 마리씩 통째로 쓰게
+    양을 정해요.
+
+    예: 오징어볶음 1인분에 오징어 130g, 한 마리 200g → 양은 200/130배(1마리).
+    메뉴의 양 범위(portion_min~portion_max) 안에서만 골라요. 여러 개면 가장 많이 든 재료를 따라요.
+    맞는 양이 없으면 빈 튜플(보통처럼 0.1인분 단위, 남는 건 장바구니 단계에서 줄여요).
+    """
+    best = piece_main(grams, piece)
+    if best is None:
+        return ()
+    per = piece[best] / grams[best]
+    return tuple(
+        round(n * per, 4)
+        for n in range(1, 7)
+        if dish.portion_min - 1e-9 <= n * per <= dish.portion_max + 1e-9
+    )
+
+
+async def _piece_sizes(session: AsyncSession) -> dict[int, float]:
+    """마리로 파는 재료 id → 가장 작은 낱개 단위 무게(g).
+
+    예: 오징어 1마리 250g, 고등어 반 마리 150g.
+    """
+    units: dict[int, list[BuyUnit]] = defaultdict(list)
+    for pu in (await session.execute(select(PurchaseUnit))).scalars():
+        units[pu.food_id].append(BuyUnit(pu.label, pu.grams))
+    out = {}
+    for fid, us in units.items():
+        g = smallest_piece_g(us)
+        if g:
+            out[fid] = g
+    return out
 
 
 async def _smallest_packs(session: AsyncSession) -> dict[int, float]:
@@ -220,8 +280,20 @@ async def load_shopping_refs(session: AsyncSession, dish_ids: Iterable[int]) -> 
         ).scalars()
     }
     aisle_order = {a.code: a.sort for a in (await session.execute(select(Aisle))).scalars()}
+    family_portion = {
+        d.id: min(d.portion_choices, key=lambda c: abs(c - 1.0))
+        for d in (await load_dishes(session, ids)).values()
+        if d.portion_choices
+    }
     return ShoppingRefs(
-        dict(ingredients), foods, dict(purchase), count_units, aisle_order, canonical, whole
+        dict(ingredients),
+        foods,
+        dict(purchase),
+        count_units,
+        aisle_order,
+        canonical,
+        whole,
+        family_portion,
     )
 
 

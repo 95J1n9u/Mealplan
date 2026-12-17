@@ -22,7 +22,9 @@ from app.planner.shopping import (
     choose_purchase,
     merge_needs,
     needs_for,
+    piece_of,
     piece_texts,
+    smallest_piece_g,
 )
 from app.planner.templates import (
     MAX_ITEMS_PER_MEAL,
@@ -97,7 +99,7 @@ def test_solve_day_portions_only_hits_target():
 
 
 def test_plain_rice_only_in_bowl_sizes():
-    """기본 밥은 즉석밥 크기(130g·210g·300g) 중 하나로만 먹어요 (기존 항목과 고를 자리 모두)."""
+    """기본 밥은 즉석밥 한 개(210g)나 두 개로만 먹어요 (기존 항목과 고를 자리 모두)."""
     choices_ = rice_portion_choices(frozenset({PLAIN_RICE_TAG}), 210.0)
     rice = dish(
         3,
@@ -123,7 +125,7 @@ def test_plain_rice_only_in_bowl_sizes():
     grams = sorted(
         round(i.portion * 210) for m in day.meals for i in m.items if i.dish.portion_choices
     )
-    assert len(grams) == 2 and set(grams) <= {130, 210, 300}
+    assert len(grams) == 2 and set(grams) <= {210, 420}
 
 
 def test_fixed_items_keep_their_portion():
@@ -350,10 +352,48 @@ def test_rice_bowls_add_up_without_leftover():
 
 
 def test_eggs_shown_in_count():
-    assert piece_texts("달걀", 420, 80) == ("9구", "1구")
-    assert piece_texts("달걀", 100, 400) == ("2구", "8구")
-    assert piece_texts("달걀", 500, 0) == ("10구", None)  # 한 개도 안 남으면 보여주지 않아요
-    assert piece_texts("양파", 420, 80) == (None, None)
+    egg = piece_of([BuyUnit("10구", 500), BuyUnit("30구 한 판", 1500)])
+    assert egg == (50, "구")
+    assert piece_texts(egg, 420, 80) == ("9구", "1구")
+    assert piece_texts(egg, 100, 400) == ("2구", "8구")
+    assert piece_texts(egg, 500, 0) == ("10구", None)  # 한 개도 안 남으면 보여주지 않아요
+    assert piece_of([BuyUnit("1개(200g)", 200)]) is None
+    assert piece_texts(None, 420, 80) == (None, None)
+
+
+def test_whole_fish_counted_in_maris():
+    """오징어·고등어처럼 마리로 사는 재료는 마리(반 마리)로 세요."""
+    squid = [BuyUnit("1마리(200g)", 200), BuyUnit("냉동 2마리(400g)", 400)]
+    assert piece_of(squid) == (200, "마리")
+    assert piece_texts(piece_of(squid), 400, 0) == ("2마리", None)
+    mackerel = [BuyUnit("손질 반 마리(150g)", 150), BuyUnit("손질 1마리(300g)", 300)]
+    assert piece_of(mackerel) == (300, "마리")
+    assert smallest_piece_g(mackerel) == 150
+    assert piece_texts(piece_of(mackerel), 450, 0) == ("1.5마리", None)
+
+
+def test_piece_dishes_use_whole_fish():
+    """주재료가 마리로 사는 재료면 그 재료를 한 마리씩 통째로 쓰는 양만 골라요. 조금 쓰면 그대로."""
+    from app.planner.catalog import piece_portion_choices
+
+    stir = dish(70, "main", 200, 25, 8, 6, portion_min=0.5, portion_max=2.0)
+    # 오징어볶음 1인분 오징어 130g, 한 마리 200g → 1마리(200/130인분), 2마리는 너무 많아 빠져요
+    assert piece_portion_choices(stir, {"오징어": 130.0}, {"오징어": 200.0}) == (
+        round(200 / 130, 4),
+    )
+    # 오징어구이 1인분 80g → 한 마리면 2.5인분이라 범위(2인분)를 넘어 정하지 않아요
+    assert piece_portion_choices(stir, {"오징어": 80.0}, {"오징어": 200.0}) == ()
+    # 파전에 오징어 20g: 주재료가 아니라 정하지 않아요
+    assert piece_portion_choices(stir, {"오징어": 20.0, "부추": 50.0}, {"오징어": 200.0}) == ()
+    # 고등어 반 마리(150g) 단위: 1인분 150g → 반 마리, 한 마리
+    assert piece_portion_choices(stir, {"고등어": 150.0}, {"고등어": 150.0}) == (1.0, 2.0)
+
+
+def test_family_eats_whole_pieces_too():
+    """가족 몫도 정해진 양(1인분에 가장 가까운)으로 세서 장보기에 남는 게 없어요."""
+    ing = {1: [(10, 125.0)]}
+    needs = needs_for([(1, 2.0)], ing, household_size=2, family_portion={1: 2.0})
+    assert needs == {10: pytest.approx(500)}
     assert buy_text("10구", 1, 420) == "10구"
     assert buy_text("10구", 2, 820) == "10구 × 2"
 

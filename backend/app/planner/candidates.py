@@ -38,6 +38,8 @@ def filter_candidates(
         and not (d.food_ids & banned_foods)
         and (not wanted_cuisines or d.cuisine in wanted_cuisines)
     ]
+    # 생선·오징어를 반 마리만 쓰고 남기는 메뉴는 빼요
+    out = drop_where(out, lambda d: d.piece_leftover)
     if familiar_only:
         out = drop_where(out, lambda d: d.unusual)
     if easy_only:

@@ -19,13 +19,13 @@ from app.api.errors import (
 from app.api.me import has_consent
 from app.display import buy_label
 from app.models import Dish as DishRow
-from app.models import Food, Plan, Profile, ShoppingItem
+from app.models import Food, Plan, Profile, PurchaseUnit, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.models.plan import PLAN_DAYS
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
-from app.planner.shopping import MINOR_NEED_G, buy_text, piece_texts
+from app.planner.shopping import MINOR_NEED_G, BuyUnit, buy_text, piece_of, piece_texts
 from app.planner.taste import EATEN_DELTA, SWAP_IN_DELTA, SWAP_OUT_DELTA
 from app.planner.templates import day_template
 from app.planner.types import Dish, Macros, MealPrep, PlanItem
@@ -441,11 +441,21 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
         .where(ShoppingItem.plan_id == plan.id)
         .order_by(ShoppingItem.week_index, Food.name_ko)
     )
+    rows = rows.all()
+    units: dict[int, list[BuyUnit]] = defaultdict(list)
+    for pu in (
+        await session.execute(
+            select(PurchaseUnit).where(PurchaseUnit.food_id.in_({r.food_id for r, *_ in rows}))
+        )
+    ).scalars():
+        units[pu.food_id].append(BuyUnit(pu.label, pu.grams))
     weeks: dict[int, dict] = defaultdict(lambda: {"aisles": defaultdict(list), "pantry": []})
     for row, name, pantry, food_aisle in rows:
         life = shelf_life(name, food_aisle)
         shown = buy_label(name)
-        need_text, leftover_text = piece_texts(shown, row.need_g, row.leftover_g)
+        need_text, leftover_text = piece_texts(
+            piece_of(units[row.food_id]), row.need_g, row.leftover_g
+        )
         out = ShoppingItemOut(
             id=row.id,
             food_id=row.food_id,

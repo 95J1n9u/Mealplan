@@ -57,6 +57,9 @@ class Dish:
     # 정해진 크기로만 먹는 메뉴의 양(인분) 목록. 예: 즉석밥 130g·210g·300g.
     # 비어 있으면 portion_min~portion_max 사이 0.1인분 단위예요.
     portion_choices: tuple[float, ...] = ()
+    # 마리로 사는 재료(오징어·생선)가 주재료인데 한 마리씩 통째로 쓰는 양이 메뉴 양 범위에 없어서
+    # 반 마리 등이 남는 메뉴. 식단 후보에서 빼요 (planner/candidates.py).
+    piece_leftover: bool = False
     cuisine: str = "korean"
     food_ids: frozenset[int] = frozenset()
     allergens: frozenset[str] = frozenset()

@@ -60,13 +60,14 @@ MAX_ITEMS_PER_MEAL = 4
 
 # 기본 밥(흰쌀밥·현미밥·보리밥) 태그. 식사의 주식은 이 밥 위주로 고르고, 한 주 횟수 제한이 없어요.
 PLAIN_RICE_TAG = "기본밥"
-# 기본 밥은 즉석밥 크기로만 먹어요: 작은 공기 130g, 중간 공기 210g, 큰 공기 300g.
-# 즉석밥은 나눠 먹기 어려워서 끼니마다 이 중 하나를 그대로 먹게 해요.
-RICE_BOWL_G = (130.0, 210.0, 300.0)
+# 기본 밥은 즉석밥(햇반 210g) 한 개나 두 개로만 먹어요. 나눠 먹기 어려워서 통째로 먹게 해요.
+# 210g 하나만이면 많이 먹는 목표(2200·3200kcal)에서 30개 목표 × 3일 중 3일이 벗어났고,
+# 두 개(420g)까지 두면 모두 허용 오차 안이었어요.
+RICE_BOWL_G = (210.0, 420.0)
 
 
 def rice_portion_choices(tags, serving_g: float | None) -> tuple[float, ...]:
-    """기본 밥이면 즉석밥 크기들을 인분으로 바꿔 돌려줘요. 아니면 빈 튜플."""
+    """기본 밥이면 즉석밥 개수(한 개·두 개)를 인분으로 바꿔 돌려줘요. 아니면 빈 튜플."""
     if PLAIN_RICE_TAG not in tags or not serving_g:
         return ()
     return tuple(g / serving_g for g in RICE_BOWL_G)

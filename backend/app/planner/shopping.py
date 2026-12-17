@@ -7,6 +7,7 @@
 """
 
 import math
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -15,26 +16,62 @@ SKIP_FOOD_NAMES = frozenset({"물"})
 # 한 주에 이만큼(g)도 안 쓰는 재료는 "조금만 쓰는 재료"로 따로 보여줘요 (장식·향 내기용이 많아요).
 MINOR_NEED_G = 30.0
 GRAM_STEP = 50.0
-# 낱개 수로 파는 재료: 장보기 이름 → (한 개 g, 세는 말). 필요량·남는 양을 g 대신 개수로 보여줘요.
-PIECE_FOODS = {"달걀": (50.0, "구")}
+# 판매 단위 이름에서 낱개 수를 읽어요.
+# "10구" → 10구, "1마리(250g)" → 1마리, "손질 반 마리(150g)" → 0.5마리
+_PIECE_RE = re.compile(r"(\d+|반)\s*(구|마리)")
+
+
+def piece_of(units: Iterable["BuyUnit"]) -> tuple[float, str] | None:
+    """낱개(구·마리)로 파는 재료면 (한 개 g, 세는 말). 아니면 None.
+
+    한 개 무게는 낱개 단위 중 가장 작은 것에서 구해요 (예: 10구 500g → 1구 50g).
+    """
+    best: tuple[float, str] | None = None
+    for unit in units:
+        m = _PIECE_RE.search(unit.label)
+        if not m:
+            continue
+        count = 0.5 if m.group(1) == "반" else float(m.group(1))
+        per = unit.grams / count
+        if best is None or per < best[0]:
+            best = (per, m.group(2))
+    return best
+
+
+def smallest_piece_g(units: Iterable["BuyUnit"]) -> float | None:
+    """마리로 파는 재료의 가장 작은 낱개 단위 무게 (예: 반 마리 150g).
+
+    메뉴 양을 이 단위로 맞춰요.
+    """
+    sizes = [u.grams for u in units if (m := _PIECE_RE.search(u.label)) and m.group(2) == "마리"]
+    return min(sizes) if sizes else None
+
+
+def _count(n: float) -> str:
+    return f"{round(n * 2) / 2:g}"
 
 
 def piece_texts(
-    name: str, need_g: float, leftover_g: float | None
+    piece: tuple[float, str] | None, need_g: float, leftover_g: float | None
 ) -> tuple[str | None, str | None]:
     """낱개로 파는 재료면 필요량·남는 양을 개수로 (예: 달걀 420g, 남음 80g → "9구", "1구").
 
-    필요량은 올려서 세고, 남는 양은 산 개수 − 필요 개수예요. 낱개 재료가 아니면 (None, None),
-    남는 게 한 개도 없으면 남는 양은 None이에요.
+    달걀(구)은 필요량을 올려서 세고, 마리는 반 마리 단위로 보여줘요. 남는 양은 산 개수 − 필요 개수.
+    낱개 재료가 아니면 (None, None), 남는 게 없으면 남는 양은 None이에요.
     """
-    piece = PIECE_FOODS.get(name)
     if piece is None:
         return None, None
     per, word = piece
-    need = math.ceil(need_g / per - 1e-6) if need_g > 0 else 0
-    bought = round((need_g + (leftover_g or 0.0)) / per)
+    bought = (need_g + (leftover_g or 0.0)) / per
+    if word == "구":
+        need = float(math.ceil(need_g / per - 1e-6)) if need_g > 0 else 0.0
+        bought = float(round(bought))
+    else:
+        need = round(need_g / per * 2) / 2
+        bought = round(bought * 2) / 2
     left = bought - need
-    return (f"{need}{word}" if need else None), (f"{left}{word}" if left >= 1 else None)
+    need_text = f"{_count(need)}{word}" if need > 0 else None
+    return need_text, (f"{_count(left)}{word}" if left >= 0.5 else None)
 
 
 @dataclass(frozen=True)
@@ -69,22 +106,27 @@ def needs_for(
     ingredients: dict[int, list[tuple[int, float]]],
     household_size: int = 1,
     whole: dict[int, tuple[int, float]] | None = None,
+    family_portion: dict[int, float] | None = None,
 ) -> dict[int, float]:
     """(메뉴 id, 양) 목록 → 재료별 필요 g.
 
     whole: 통째로 사는 메뉴 id → (살 재료 id, 1인분 g). 기본 밥(잡곡밥 등)은
     쌀·잡곡을 따로 사지 않고 즉석밥 하나로 사니, 메뉴 무게 전부를 그 재료(즉석밥) 필요량으로 쳐요.
+    family_portion: 가족 한 명 몫이 1인분이 아닌 메뉴 (즉석밥·마리 단위로 먹는 메뉴는 1인분에 가장
+    가까운 정해진 양). 없으면 1인분.
     """
     family = max(household_size, 1) - 1
     whole = whole or {}
+    family_portion = family_portion or {}
     out: dict[int, float] = defaultdict(float)
     for dish_id, portion in items:
+        total = portion + family * family_portion.get(dish_id, 1.0)
         if dish_id in whole:
             food_id, serving_g = whole[dish_id]
-            out[food_id] += serving_g * (portion + family)
+            out[food_id] += serving_g * total
             continue
         for food_id, grams in ingredients.get(dish_id, []):
-            out[food_id] += grams * (portion + family)
+            out[food_id] += grams * total
     return dict(out)
 
 
@@ -137,7 +179,8 @@ def _best_combo(
     """봉지 수가 가장 적은 조합을 무게마다 구해(무한 배낭), 필요량 이상 중 가장 가벼운 걸 골라요."""
     grid = _COMBO_GRID_G
     sizes = [max(1, round(u.grams / grid)) for u in units]
-    target = max(1, math.ceil(need_g / grid - 1e-6))
+    # 양을 소수로 나눠 곱하면 0.01g쯤 넘칠 수 있어서 0.5g은 봐줘요 (3마리 300.01g → 3마리)
+    target = max(1, math.ceil((need_g - 0.5) / grid))
     top = target + max(sizes)
     if top * grid > _COMBO_MAX_G:
         return None

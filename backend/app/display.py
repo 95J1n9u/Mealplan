@@ -81,4 +81,7 @@ def buy_label(name: str) -> str:
         if base in _BUY_KEEP and base not in kept:
             kept.append(base)
     label = f"{head} ({', '.join(kept)})" if kept else head
+    if "통조림" in parts[1:]:
+        # 통조림은 날것과 따로 사요 (꽁치 통조림 ≠ 생꽁치)
+        label = f"{label} 통조림"
     return _BUY_NAMES.get(label, label)
