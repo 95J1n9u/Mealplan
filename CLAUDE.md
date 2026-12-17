@@ -37,7 +37,7 @@ backend/
   app/
     main.py, config.py (환경변수), db.py (async 엔진·세션)
     api/        # 라우터. 기능 API는 /v1 아래, /health만 밖에
-    models/     # SQLAlchemy 모델 19개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
+    models/     # SQLAlchemy 모델 20개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
     allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
     eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
@@ -49,7 +49,8 @@ backend/
                 # optimizer(메뉴·양 정수 최적화), combo(한 끼 안 어색한 조합), week(AI 없는 일주일), rebalance(재조정),
                 # shopping(장보기), catalog(DB 읽기)
                 # llm(Claude 호출, 실패는 상태로), llm_prompt(프롬프트·출력 스키마), validator(서버 검사),
-                # ai_week(AI 식단 + 대체 경로, 바꾸기 메모), llm_log(llm_calls 기록)
+                # ai_week(AI 식단 + 대체 경로, 바꾸기 메모), llm_log(llm_calls 기록),
+                # taste(입맛: 가입할 때 선호 메뉴 3단계 고르기, 가중치, 바꾸기·먹은 메뉴로 학습. AI 안 씀)
     services/   # kakao, apple, revenuecat, usage (예정)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,

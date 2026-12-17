@@ -791,3 +791,75 @@ async def test_dev_login_issues_tokens(db_session, monkeypatch):
     with pytest.raises(ApiError):
         await usage.check_swap(db_session, uid, premium=False)
     await usage.check_swap(db_session, uid, premium=False, unlimited=True)
+
+
+# ── 입맛 ────────────────────────────────────────────────────────────
+
+
+async def test_taste_onboarding_and_learning(api, catalog, db_session):
+    import uuid as uuid_mod
+
+    from sqlalchemy import select
+
+    from app.models import DishPref
+
+    await api.login()
+    await api.setup_profile()
+    egg_dishes = {catalog["by_name"]["테스트 계란말이"], catalog["by_name"]["테스트 계란찜"]}
+
+    # 1단계: 알레르기 메뉴 없이 골고루
+    r = await api.c.get("/v1/taste/round1")
+    assert r.status_code == 200, r.text
+    r1 = r.json()["dishes"]
+    assert r1 and not ({d["id"] for d in r1} & egg_dishes)
+    assert all(d["hint"] is not None for d in r1)
+
+    # 2단계: 1단계 메뉴는 다시 안 나와요
+    chicken = catalog["by_name"]["테스트 닭가슴살구이"]
+    pork = catalog["by_name"]["테스트 돼지수육"]
+    shown = [d["id"] for d in r1]
+    r = await api.c.post(
+        "/v1/taste/round2", json={"liked": [chicken], "disliked": [pork], "shown": shown}
+    )
+    assert r.status_code == 200, r.text
+    r2 = r.json()["dishes"]
+    assert not ({d["id"] for d in r2} & (set(shown) | {chicken, pork} | egg_dishes))
+
+    # 3단계: 요약과 하루 식단 예시 (저장 안 함)
+    r = await api.c.post("/v1/taste/preview", json={"liked": [chicken], "disliked": [pork]})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["likes"] == ["구이"]  # 테스트 재료 이름은 단백질 재료로 안 잡혀서 조리 종류만
+    assert len(out["meals"]) == 2 and all(m["items"] for m in out["meals"])
+    assert (await api.c.get("/v1/me/taste")).json()["count"] == 0
+
+    # 저장: 모르는 메뉴 번호는 버려요
+    r = await api.c.put("/v1/me/taste", json={"liked": [chicken, 999999], "disliked": [pork]})
+    assert r.status_code == 200, r.text
+    assert r.json()["count"] == 2 and r.json()["likes"] == ["구이"]
+
+    # 식단 스냅샷에 입맛이 남아요
+    plan = await api.make_plan()
+    from app.models import Plan
+
+    row = await db_session.get(Plan, uuid_mod.UUID(plan["id"]))
+    assert row.targets_snapshot["taste"] == {str(chicken): 1.0, str(pork): -1.0}
+
+    # 바꾸기: 뺀 메뉴는 점수가 내려가고 고른 메뉴는 올라가요
+    meal = plan["days"][1]["meals"][0]
+    item = meal["items"][0]
+    r = await api.c.get(
+        f"/v1/plans/{plan['id']}/meals/{meal['id']}/alternatives", params={"item_id": item["id"]}
+    )
+    new_id = r.json()["alternatives"][0]["dish"]["id"]
+    r = await api.c.post(
+        f"/v1/plans/{plan['id']}/meals/{meal['id']}/swap",
+        json={"item_id": item["id"], "dish_id": new_id},
+    )
+    assert r.status_code == 200, r.text
+    rows = await db_session.execute(select(DishPref.dish_id, DishPref.score))
+    scores = dict(rows.all())
+    before = {chicken: 1.0, pork: -1.0}
+    assert scores[new_id] == min(1.0, before.get(new_id, 0.0) + 0.3)
+    old = item["dish_id"]
+    assert scores[old] == max(-1.0, before.get(old, 0.0) - 0.3)

@@ -436,6 +436,19 @@ def test_picker_prefers_goal_dishes():
     assert keep.weight(diet) == keep.weight(bulk) == keep.weight(other)  # 반대 방향이 없어요
 
 
+def test_picker_uses_taste_but_not_for_plain_rice():
+    from app.planner.taste import Taste
+
+    liked = dish(65, "main", 250, 25, 5, 12)
+    disliked = dish(66, "main", 250, 25, 5, 12)
+    rice = dish(67, "staple", 300, 6, 66, 1, tags=frozenset({"기본밥"}))
+    taste = Taste({65: 1.0, 66: -1.0, 67: -1.0})
+    picker = RulePicker({}, random.Random(1), taste=taste)
+    plain = RulePicker({}, random.Random(1))
+    assert picker.weight(liked) > plain.weight(liked) > picker.weight(disliked)
+    assert picker.weight(rice) == plain.weight(rice)
+
+
 def test_easy_plan_mostly_uses_easy_dishes():
     # 고기 반찬 10, 반찬 20, 한 그릇 40은 보통 난이도
     catalog = _with_effort({10: NORMAL, 20: NORMAL, 40: NORMAL})

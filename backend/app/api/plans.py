@@ -25,6 +25,7 @@ from app.models import PlanMealItem as ItemRow
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
 from app.planner.shopping import MINOR_NEED_G
+from app.planner.taste import EATEN_DELTA, SWAP_IN_DELTA, SWAP_OUT_DELTA
 from app.planner.templates import day_template
 from app.planner.types import Dish, Macros, MealPrep, PlanItem
 from app.schemas.api import (
@@ -53,6 +54,7 @@ from app.schemas.api import (
     SwapOut,
 )
 from app.services import plans as svc
+from app.services import taste as taste_svc
 from app.services import usage
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
 
@@ -104,7 +106,13 @@ async def create_plan(
         days=svc.WEEK_DAYS * (svc.MONTH_WEEKS if body.period == "month" else 1),
         status="generating",
         targets_snapshot=svc.make_snapshot(
-            profile, ai_allowed, premium, prep, body.lunchbox, body.easy_cooking
+            profile,
+            ai_allowed,
+            premium,
+            prep,
+            body.lunchbox,
+            body.easy_cooking,
+            await taste_svc.load_scores(session, user.id),
         ),
         household_size=profile.household_size,
         request_note=(trim_note(body.request_note) or None) if ai_plan else None,
@@ -289,6 +297,21 @@ async def update_meal(
     new_items = None
     if body.items is not None:
         new_items = await _items_from(session, body.items)
+        if body.state == "eaten":
+            # 계획에 없던 메뉴를 먹었다고 직접 고르면 그 메뉴를 조금 더 좋아한다고 봐요.
+            old = await session.execute(
+                select(ItemRow.dish_id).where(ItemRow.plan_meal_id == meal.id)
+            )
+            old_ids = set(old.scalars())
+            await taste_svc.learn(
+                session,
+                user.id,
+                {
+                    i.dish.id: EATEN_DELTA
+                    for i in new_items
+                    if i.dish.id > 0 and i.dish.id not in old_ids
+                },
+            )
     result = await svc.update_meal(session, plan, meal, body.state, new_items)
     await session.commit()
     carry = (
@@ -389,7 +412,13 @@ async def swap(
     dish = await svc.check_swap_dish(env, session, plan, meal, body.dish_id)
     if dish is None:
         raise validation_error("이 메뉴로는 바꿀 수 없어요")
+    old_dish_id = item.dish_id
     _, changed = await svc.swap_item(session, plan, meal, item, dish)
+    # 바꾸기로 뺀 메뉴는 조금 덜, 고른 메뉴는 조금 더 좋아한다고 봐요.
+    deltas = {dish.id: SWAP_IN_DELTA}
+    if old_dish_id:
+        deltas[old_dish_id] = SWAP_OUT_DELTA
+    await taste_svc.learn(session, user.id, deltas)
     counter.swaps += 1
     await session.commit()
     return SwapOut(day=await _day_out(session, plan, meal.date), shopping_changed=changed)

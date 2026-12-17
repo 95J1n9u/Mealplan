@@ -33,6 +33,7 @@ from app.planner.optimizer import within_tolerance
 from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
 from app.planner.rule_picker import RulePicker, seed_for, under_week_limit
 from app.planner.shopping import ShoppingLine, build_shopping_list, merge_needs, needs_for
+from app.planner.taste import build_taste
 from app.planner.templates import day_template, label_needs
 from app.planner.types import (
     NEED_FREEZER,
@@ -106,6 +107,8 @@ class Prefs:
     easy: bool = False
     # 목표 방향 (diet / maintain / muscle / bulk). 그 용도 메뉴를 더 자주 골라요.
     goal: str | None = None
+    # 입맛: 메뉴 id → 점수(-1~1). 만들 때의 값을 남겨요 (planner/taste.py).
+    taste: dict[int, float] = field(default_factory=dict)
 
 
 def make_snapshot(
@@ -115,6 +118,7 @@ def make_snapshot(
     prep: MealPrep | None = None,
     lunchbox: bool = False,
     easy: bool = False,
+    taste: dict[int, float] | None = None,
 ) -> dict:
     return {
         "kcal": profile.kcal,
@@ -133,6 +137,7 @@ def make_snapshot(
         "meal_prep": ({"slots": list(prep.slots), "batch_days": prep.batch_days} if prep else None),
         "lunchbox": lunchbox,
         "easy_cooking": easy,
+        "taste": {str(k): round(v, 3) for k, v in (taste or {}).items()},
     }
 
 
@@ -153,6 +158,7 @@ def prefs_of(plan: Plan) -> Prefs:
         # 이 옵션이 생기기 전에 만든 식단은 없음으로 봐요.
         easy=bool(s.get("easy_cooking")),
         goal=s.get("goal_type"),
+        taste={int(k): float(v) for k, v in (s.get("taste") or {}).items()},
     )
 
 
@@ -210,6 +216,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     prefs = prefs_of(plan)
     catalog = await env.catalog_loader(session)
     allowed = allowed_dishes(catalog, prefs)
+    taste = build_taste(prefs.taste, catalog)
     recent = await _recent_dish_ids(session, plan)
     leftovers = await _leftover_names(session, plan) if prefs.premium else ()
     weeks = MONTH_WEEKS if plan.period == "month" else 1
@@ -251,6 +258,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         lunchbox=prefs.lunchbox,
                         prefer_easy=prefs.easy,
                         goal=prefs.goal,
+                        taste=taste,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -288,6 +296,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         lunchbox=prefs.lunchbox,
                         prefer_easy=prefs.easy,
                         goal=prefs.goal,
+                        taste=taste,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
@@ -633,6 +642,7 @@ async def alternatives(
         week_foods=week_foods,
         prefer_easy=prefs.easy,
         goal=prefs.goal,
+        taste=build_taste(prefs.taste, catalog),
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
     need = _slot_need(prefs, meal_row)

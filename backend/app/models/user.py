@@ -78,6 +78,27 @@ class Profile(Base):
     )
 
 
+class DishPref(Base):
+    """메뉴 입맛 점수(-1~1). 가입할 때 고른 좋아요·별로, 바꾸기·먹은 메뉴로 고쳐요.
+
+    계산은 planner/taste.py에 있어요.
+    """
+
+    __tablename__ = "dish_prefs"
+    __table_args__ = (CheckConstraint("score BETWEEN -1 AND 1", name="score"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[int] = mapped_column(
+        ForeignKey("dishes.id", ondelete="CASCADE"), primary_key=True
+    )
+    score: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class Consent(Base):
     __tablename__ = "consents"
     __table_args__ = (CheckConstraint(in_values("kind", CONSENT_KINDS), name="kind"),)

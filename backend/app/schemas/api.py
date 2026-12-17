@@ -85,6 +85,54 @@ class EntitlementsOut(BaseModel):
     product_id: str | None = None
 
 
+# ── 입맛 (가입할 때 선호 메뉴 고르기) ───────────────────────────────
+
+
+class TasteDishOut(BaseModel):
+    id: int
+    name: str
+    slot_role: str
+    cuisine: str
+    # 메뉴 특징 몇 가지 (예: "닭고기 요리 · 볶음")
+    hint: str
+
+
+class TasteRoundOut(BaseModel):
+    dishes: list[TasteDishOut]
+
+
+class TasteIn(BaseModel):
+    liked: list[int] = Field([], max_length=60)
+    disliked: list[int] = Field([], max_length=60)
+
+
+class TasteRoundIn(TasteIn):
+    # 1단계에서 보여 준 메뉴 (2단계에 다시 안 나와요)
+    shown: list[int] = Field([], max_length=60)
+
+
+class TasteSummaryOut(BaseModel):
+    likes: list[str]
+    dislikes: list[str]
+    # 점수가 있는 메뉴 수 (0이면 아직 안 고른 거예요)
+    count: int = 0
+
+
+class TastePreviewItem(BaseModel):
+    name: str
+    grams: float | None
+
+
+class TastePreviewMeal(BaseModel):
+    label: str
+    items: list[TastePreviewItem]
+
+
+class TastePreviewOut(TasteSummaryOut):
+    meals: list[TastePreviewMeal]
+    totals: "Nutrition"
+
+
 # ── 재료와 메뉴 ──────────────────────────────────────────────────────
 
 
@@ -293,3 +341,4 @@ class CheckIn(BaseModel):
 
 
 ProfileOut.model_rebuild()
+TastePreviewOut.model_rebuild()

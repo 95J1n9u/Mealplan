@@ -24,6 +24,7 @@ from app.planner.llm_prompt import (
     build_user_message,
 )
 from app.planner.rule_picker import RulePicker
+from app.planner.taste import Taste, taste_ids
 from app.planner.templates import day_template
 from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, Targets, fits
 from app.planner.validator import Issue, ValidatedWeek, validate_week
@@ -73,6 +74,7 @@ async def plan_week_ai(
     lunchbox: bool = False,
     prefer_easy: bool = False,
     goal: str | None = None,
+    taste: Taste | None = None,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
@@ -94,6 +96,8 @@ async def plan_week_ai(
         lunchbox=lunchbox,
         easy_cooking=prefer_easy,
         goal=goal,
+        taste_like=taste_ids(taste, liked=True),
+        taste_avoid=taste_ids(taste, liked=False),
     )
 
     def rules(reason: str, call, validation=None) -> AiWeekResult:
@@ -110,6 +114,7 @@ async def plan_week_ai(
             lunchbox=lunchbox,
             prefer_easy=prefer_easy,
             goal=goal,
+            taste=taste,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)
@@ -145,6 +150,7 @@ async def plan_week_ai(
         lunchbox,
         prefer_easy,
         goal,
+        taste,
     )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
@@ -222,6 +228,7 @@ def _assemble(
     lunchbox: bool = False,
     prefer_easy: bool = False,
     goal: str | None = None,
+    taste: Taste | None = None,
 ) -> WeekPlan:
     """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
 
@@ -231,7 +238,12 @@ def _assemble(
     """
     fixed = dict(fixed)
     picker = RulePicker(
-        by_role(allowed), random.Random(seed), recent_ids, prefer_easy=prefer_easy, goal=goal
+        by_role(allowed),
+        random.Random(seed),
+        recent_ids,
+        prefer_easy=prefer_easy,
+        goal=goal,
+        taste=taste,
     )
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
     picker.commit_dishes(d for dishes in validation.accepted.values() for d in dishes)

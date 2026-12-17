@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import RulePicker
+from app.planner.taste import Taste
 from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, day_template, label_needs
 from app.planner.types import (
     NEED_FREEZER,
@@ -60,13 +61,14 @@ def plan_days(
     lunchbox: bool = False,
     prefer_easy: bool = False,
     goal: str | None = None,
+    taste: Taste | None = None,
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
 
     prep(밀프렙)이 있으면 묶음 첫날의 반복 끼니를 냉동 추천 메뉴로 채우고,
     묶음의 다른 날에 고정 끼니로 넣어요. 아침에는 아침에 맞는 메뉴만, lunchbox면 점심에는
     도시락으로 싸기 좋은 메뉴만 넣어요. prefer_easy면 쉬운 메뉴를 훨씬 자주 골라요.
-    goal(목표 방향)이 있으면 그 용도 메뉴를 더 자주 골라요.
+    goal(목표 방향)이 있으면 그 용도 메뉴를, taste(입맛)가 있으면 좋아하는 메뉴를 더 자주 골라요.
     """
     fixed = dict(fixed or {})
     specs = day_template(meals_per_day)
@@ -76,6 +78,7 @@ def plan_days(
         recent_ids,
         prefer_easy=prefer_easy,
         goal=goal,
+        taste=taste,
     )
     out: list[PlanDay] = []
     for d in range(days):

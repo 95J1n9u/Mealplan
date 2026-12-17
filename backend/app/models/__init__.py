@@ -12,7 +12,15 @@ from app.models.food import (
     RecipeStep,
 )
 from app.models.plan import LlmCall, Plan, PlanMeal, PlanMealItem, ShoppingItem
-from app.models.user import Consent, Profile, RefreshToken, Subscription, UsageCounter, User
+from app.models.user import (
+    Consent,
+    DishPref,
+    Profile,
+    RefreshToken,
+    Subscription,
+    UsageCounter,
+    User,
+)
 
 __all__ = [
     "Aisle",
@@ -20,6 +28,7 @@ __all__ = [
     "Consent",
     "Dish",
     "DishIngredient",
+    "DishPref",
     "Food",
     "FoodAllergen",
     "FoodUnit",
