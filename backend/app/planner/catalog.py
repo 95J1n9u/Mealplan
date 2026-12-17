@@ -190,6 +190,9 @@ def piece_main(grams: dict[str, float], piece: dict[str, float]) -> str | None:
 
 # 마리로 사는 재료가 1인분에 한 마리(가장 작은 단위)의 이만큼 이상 들어가면 주재료로 봐요
 PIECE_MAIN_SHARE = 0.4
+# 한 마리씩 맞춘 양이 메뉴 최대 양을 이만큼(배)까지 넘어도 돼요
+# (고등어구이 반 마리 = 2.14인분, 최대 2인분)
+PIECE_OVER_MAX = 1.1
 
 
 def piece_portion_choices(
@@ -199,7 +202,8 @@ def piece_portion_choices(
     양을 정해요.
 
     예: 오징어볶음 1인분에 오징어 130g, 한 마리 200g → 양은 200/130배(1마리).
-    메뉴의 양 범위(portion_min~portion_max) 안에서만 골라요. 여러 개면 가장 많이 든 재료를 따라요.
+    메뉴의 양 범위(portion_min~portion_max, 최대는 PIECE_OVER_MAX배까지) 안에서만 골라요.
+    여러 개면 가장 많이 든 재료를 따라요.
     맞는 양이 없으면 빈 튜플(보통처럼 0.1인분 단위, 남는 건 장바구니 단계에서 줄여요).
     """
     best = piece_main(grams, piece)
@@ -209,7 +213,7 @@ def piece_portion_choices(
     return tuple(
         round(n * per, 4)
         for n in range(1, 7)
-        if dish.portion_min - 1e-9 <= n * per <= dish.portion_max + 1e-9
+        if dish.portion_min - 1e-9 <= n * per <= dish.portion_max * PIECE_OVER_MAX + 1e-9
     )
 
 
