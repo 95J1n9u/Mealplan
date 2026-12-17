@@ -198,7 +198,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             OutlinedButton(
               onPressed: () =>
-                  showLicensePage(context: ctx, applicationName: '든든한끼'),
+                  showLicensePage(context: ctx, applicationName: '잇츠플랜'),
               child: const Text('라이선스 전체 보기'),
             ),
           ],

@@ -10,7 +10,7 @@ class MealPlanApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: '든든한끼',
+      title: '잇츠플랜',
       debugShowCheckedModeBanner: false,
       theme: appTheme(),
       routerConfig: ref.watch(routerProvider),

@@ -70,7 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const Center(child: Mascot(mood: MascotMood.cheer, size: 140)),
               const SizedBox(height: 24),
               Text(
-                '든든한끼',
+                '잇츠플랜',
                 textAlign: TextAlign.center,
                 style: TossTextStyle.t2(
                   color: AppColors.title,
