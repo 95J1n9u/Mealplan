@@ -431,6 +431,11 @@ async def carried_leftovers(session: AsyncSession, plan: Plan) -> list[CarriedFo
     prev = await _prev_plan(session, plan)
     if prev is None:
         return []
+    return await leftovers_from(session, prev, plan.start_date)
+
+
+async def leftovers_from(session: AsyncSession, prev: Plan, start: date) -> list[CarriedFood]:
+    """[prev] 식단에서 산다고 체크하고 남은 재료 중 [start] 날에도 먹을 수 있는 것."""
     rows = await session.execute(
         select(ShoppingItem, Food.name_ko, Food.aisle_code)
         .join(Food, Food.id == ShoppingItem.food_id)
@@ -446,7 +451,7 @@ async def carried_leftovers(session: AsyncSession, plan: Plan) -> list[CarriedFo
     for row, name, aisle in rows:
         bought = row.bought_on or prev.start_date + timedelta(days=WEEK_DAYS * row.week_index)
         last = last_usable_day(bought, shelf_life(name, aisle))
-        if last < plan.start_date:
+        if last < start:
             continue
         out.append(
             CarriedFood(row.food_id, name, row.aisle_code, row.leftover_g or 0.0, bought, last)

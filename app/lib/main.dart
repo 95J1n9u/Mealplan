@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,11 +9,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/api/api_client.dart';
 import 'core/auth/kakao.dart';
 import 'core/storage/local_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 잠든 서버(Render 무료)를 앱 켜자마자 깨워 둬요. 로그인·식단 요청이 그만큼 빨라져요.
+  unawaited(
+    Dio(BaseOptions(receiveTimeout: const Duration(seconds: 90)))
+        .get<void>('${resolveApiBaseUrl()}/health')
+        .then((_) {}, onError: (_) {}),
+  );
   // 글꼴 라이선스(OFL)를 설정 > 만든 곳 > 라이선스 전체 보기에 같이 보여줘요.
   LicenseRegistry.addLicense(() async* {
     final text = await rootBundle.loadString('assets/fonts/Pretendard-OFL.txt');

@@ -180,6 +180,7 @@ Dish makeDish(int id, String name, double k) => Dish(
 class FakeRepository implements Repository {
   bool loggedIn = false;
   bool carryOnUpdate = true;
+  bool planOffline = false;
   Profile? profile;
   int tasteCount = 0;
   Map<String, dynamic> planData = planJson();
@@ -368,6 +369,7 @@ class FakeRepository implements Repository {
   @override
   Future<(Plan, Map<String, dynamic>)> plan(String id) async {
     planPolls++;
+    if (planOffline) throw const ApiException(0, 'offline', '인터넷 연결 없음');
     return (Plan.fromJson(planData), planData);
   }
 
@@ -450,6 +452,18 @@ class FakeRepository implements Repository {
   }
 
   @override
+  Future<NextLeftovers> nextLeftovers(String planId) async {
+    calls.add('nextLeftovers:$planId');
+    return NextLeftovers(
+      startDate: DateTime(2026, 12, 21),
+      items: [
+        Leftover(name: '돼지고기 앞다리', grams: 400, lastDay: DateTime(2027, 1, 13)),
+        Leftover(name: '양파', grams: 150, lastDay: DateTime(2026, 12, 28)),
+      ],
+    );
+  }
+
+  @override
   Future<void> checkShopping(String planId, int itemId, bool c) async {
     checked[itemId] = c;
   }
@@ -522,9 +536,11 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
   FakeRewardedAds? ads,
   FakeBilling? billing,
   FakeReminders? reminders,
+  DateTime? now,
+  MemoryStore? memory,
 }) async {
   final r = repo ?? FakeRepository();
-  final store = MemoryStore();
+  final store = memory ?? MemoryStore();
   if (ready) {
     r.loggedIn = true;
     r.profile =
@@ -551,7 +567,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
         billingProvider.overrideWithValue(billing ?? FakeBilling(r)),
         mealRemindersProvider.overrideWithValue(reminders ?? FakeReminders()),
         // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
-        clockProvider.overrideWithValue(() => DateTime(2026, 12, 14, 9)),
+        clockProvider.overrideWithValue(() => now ?? DateTime(2026, 12, 14, 9)),
       ],
       child: const MealPlanApp(),
     ),

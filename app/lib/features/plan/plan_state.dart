@@ -6,11 +6,13 @@ import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
 
 /// 화면에 보여줄 지금 식단. offline이면 기기에 저장한 사본이에요.
+/// syncing이면 저장한 사본을 먼저 보여 주고 서버에서 새로 받는 중이에요.
 class PlanView {
-  const PlanView(this.plan, {this.offline = false});
+  const PlanView(this.plan, {this.offline = false, this.syncing = false});
 
   final Plan plan;
   final bool offline;
+  final bool syncing;
 
   Meal? meal(int mealId) {
     for (final d in plan.days) {
@@ -34,9 +36,21 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
   LocalStore get _store => ref.read(localStoreProvider);
   Repository get _repo => ref.read(repositoryProvider);
 
+  // 오래된 build의 뒤늦은 응답이 새 상태를 덮지 않게 세요.
+  int _gen = 0;
+
   @override
   Future<PlanView?> build() async {
     var id = _store.getString(Keys.currentPlanId);
+    final gen = ++_gen;
+    // 서버(Render 무료)가 잠들어 있으면 첫 응답에 30초 넘게 걸려요.
+    // 기기에 저장한 식단이 있으면 바로 보여 주고, 뒤에서 새로 받아 바꿔요.
+    final cachedFirst = id == null ? null : _store.getJson(Keys.planCache(id));
+    if (cachedFirst != null) {
+      final view = PlanView(Plan.fromJson(cachedFirst), syncing: true);
+      Future.microtask(() => _refresh(id!, gen));
+      return view;
+    }
     try {
       if (id == null) {
         final ready = (await _repo.plans()).where((p) => p.status == 'ready');
@@ -57,6 +71,27 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
         return PlanView(Plan.fromJson(cached), offline: true);
       }
       rethrow;
+    }
+  }
+
+  Future<void> _refresh(String id, int gen) async {
+    bool current() => ref.mounted && gen == _gen;
+    try {
+      final (plan, raw) = await _repo.plan(id);
+      await _store.setJson(Keys.planCache(id), raw);
+      if (current()) state = AsyncData(PlanView(plan));
+    } on ApiException catch (e) {
+      if (!current()) return;
+      if (e.status == 404) {
+        await _store.setString(Keys.currentPlanId, null);
+        await _store.setJson(Keys.planCache(id), null);
+        state = const AsyncData(null);
+        return;
+      }
+      final v = state.value;
+      if (v != null) {
+        state = AsyncData(PlanView(v.plan, offline: e.isOffline));
+      }
     }
   }
 
@@ -99,9 +134,15 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
     }
   }
 
+  /// 당겨서 새로 고치기: 서버에서 다시 받을 때까지 기다려요.
   Future<void> reload() async {
-    ref.invalidateSelf();
-    await future;
+    final id = state.value?.plan.id;
+    if (id == null) {
+      ref.invalidateSelf();
+      await future;
+      return;
+    }
+    await _refresh(id, ++_gen);
   }
 }
 

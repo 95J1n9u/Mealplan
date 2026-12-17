@@ -40,10 +40,12 @@ from app.schemas.api import (
     DayOut,
     DishOut,
     ItemOut,
+    LeftoverOut,
     MealOut,
     MealPrepIn,
     MealUpdate,
     MealUpdateOut,
+    NextLeftoversOut,
     Nutrition,
     PlanCreate,
     PlanCreated,
@@ -435,6 +437,27 @@ async def swap(
     counter.swaps += 1
     await session.commit()
     return SwapOut(day=await _day_out(session, plan, meal.date), shopping_changed=changed)
+
+
+@router.get("/{plan_id}/next-leftovers", response_model=NextLeftoversOut)
+async def next_leftovers(
+    plan_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> NextLeftoversOut:
+    """이 식단 끝난 다음 날부터 이어서 만들 때 넘겨 쓸 남은 재료 ("이어서 만들기" 안내에 써요)."""
+    plan = await _ready_plan(session, user, plan_id)
+    start = plan.start_date + timedelta(days=PLAN_DAYS.get(plan.period, 7))
+    carried = await svc.leftovers_from(session, plan, start)
+    merged: dict[str, LeftoverOut] = {}
+    for c in carried:
+        name = buy_label(c.name)
+        old = merged.get(name)
+        merged[name] = LeftoverOut(
+            name=name,
+            grams=round((old.grams if old else 0.0) + c.grams, 1),
+            last_day=max(old.last_day, c.last_day) if old else c.last_day,
+        )
+    items = sorted(merged.values(), key=lambda i: -i.grams)
+    return NextLeftoversOut(start_date=start, items=items)
 
 
 # ── 장보기 ──────────────────────────────────────────────────────────

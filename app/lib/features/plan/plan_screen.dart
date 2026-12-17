@@ -12,6 +12,7 @@ import '../plans/saved_plans_screen.dart';
 import 'meal_actions.dart';
 import 'plan_state.dart';
 import 'reminder_prompt.dart';
+import 'today_cards.dart';
 
 /// 5. 일주일 식단표: 날짜 탭, 끼니 카드, 하루 합계와 목표 비교
 class PlanScreen extends ConsumerWidget {
@@ -30,7 +31,7 @@ class PlanScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(currentPlanProvider),
         ),
       ),
-      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      _ => const Scaffold(body: WakingLoader(art: MascotHop(size: 110))),
     };
   }
 }
@@ -167,7 +168,15 @@ class _PlanTabs extends ConsumerWidget {
         body: Column(
           children: [
             if (view.offline) const OfflineBanner(),
-            if (!view.offline) const ReminderPrompt(),
+            // 저장한 식단을 먼저 보여 주는 동안 새로 받는 중이라는 표시
+            if (view.syncing)
+              const LinearProgressIndicator(minHeight: 2)
+            else
+              const SizedBox(height: 2),
+            if (!view.offline && planEnding(plan, ref.watch(clockProvider)()))
+              PlanEndCard(plan: plan)
+            else if (!view.offline)
+              const ReminderPrompt(),
             Expanded(
               child: TabBarView(
                 children: [
@@ -192,7 +201,7 @@ class _PlanTabs extends ConsumerWidget {
 }
 
 /// 하루: 접히는 합계 요약 + 끼니 카드들 (메뉴가 첫 화면에 보이게 합계는 접어 둬요)
-class DayView extends StatelessWidget {
+class DayView extends ConsumerWidget {
   const DayView({
     super.key,
     required this.day,
@@ -205,10 +214,17 @@ class DayView extends StatelessWidget {
   final bool readOnly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
+    final today =
+        day.date.year == now.year &&
+        day.date.month == now.month &&
+        day.date.day == now.day;
     return ListView(
       padding: const EdgeInsets.only(top: 12, bottom: 24),
       children: [
+        if (today && planId != null && !readOnly)
+          TodayCard(day: day, planId: planId!),
         DaySummary(day: day),
         for (final m in day.meals)
           MealCard(meal: m, day: day, planId: planId, readOnly: readOnly),

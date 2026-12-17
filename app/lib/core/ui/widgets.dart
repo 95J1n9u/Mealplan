@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
@@ -604,4 +606,59 @@ Future<void> askUpgrade(
       ),
     ),
   );
+}
+
+/// 처음 불러오는 동안 보여 줘요. 서버가 잠에서 깨는 중이면(몇 초 넘게 걸리면) 기다려 달라고 알려 줘요.
+class WakingLoader extends StatefulWidget {
+  const WakingLoader({super.key, this.art});
+
+  /// 든든이 같은 그림 (없으면 빙글빙글만)
+  final Widget? art;
+
+  @override
+  State<WakingLoader> createState() => _WakingLoaderState();
+}
+
+class _WakingLoaderState extends State<WakingLoader> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            widget.art ?? const CircularProgressIndicator(),
+            const SizedBox(height: 20),
+            AnimatedOpacity(
+              opacity: _slow ? 1 : 0,
+              duration: TossDuration.normal,
+              child: Text(
+                '서버를 깨우는 중이에요.\n처음 열 때는 30초쯤 걸릴 수 있어요.',
+                textAlign: TextAlign.center,
+                style: TossTextStyle.st11(color: AppColors.sub),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

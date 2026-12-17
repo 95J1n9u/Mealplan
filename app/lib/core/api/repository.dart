@@ -225,6 +225,13 @@ class Repository {
     return (ShoppingList.fromJson(data), data);
   }
 
+  /// 이 식단 끝난 다음 날부터 이어서 만들면 넘겨 쓸 남은 재료
+  Future<NextLeftovers> nextLeftovers(String planId) async {
+    final data =
+        await _api.get('/plans/$planId/next-leftovers') as Map<String, dynamic>;
+    return NextLeftovers.fromJson(data);
+  }
+
   Future<void> checkShopping(String planId, int itemId, bool checked) =>
       _api.patch('/plans/$planId/shopping-list/items/$itemId', {
         'checked': checked,

@@ -5,6 +5,7 @@ import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/ui/mascot.dart';
 import 'package:mealplan/core/ui/widgets.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
+import 'package:mealplan/features/plan/today_cards.dart';
 import 'package:mealplan/features/shopping/share_text.dart';
 import 'package:mealplan/features/taste/taste_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -413,6 +414,66 @@ void main() {
     expect(text, contains('[정육·계란]'));
     expect(text, contains('□ 닭가슴살'));
     expect(text, isNot(contains('돼지고기 앞다리'))); // 이미 체크한 것
+  });
+
+  testWidgets('오늘 탭 맨 위 다음 끼니: 먹었어요를 누르면 다음 끼니로 넘어가요', (tester) async {
+    final repo = FakeRepository()..carryOnUpdate = false;
+    await pumpApp(tester, repo: repo);
+    expect(find.text('다음 끼니 · 아침'), findsOneWidget);
+    expect(find.text('현미밥 즉석밥 1개, 닭가슴살 구이'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '먹었어요'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:eaten:null'));
+    expect(find.text('다음 끼니 · 점심'), findsOneWidget);
+  });
+
+  testWidgets('오늘 끼니를 다 기록하면 연속 기록을 알려줘요', (tester) async {
+    final repo = FakeRepository()..carryOnUpdate = false;
+    final memory = MemoryStore();
+    await memory.setJson(Keys.recordDays, {
+      'days': ['2026-12-12', '2026-12-13'],
+    });
+    await pumpApp(tester, repo: repo, memory: memory);
+    expect(find.text('2일 연속 기록'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.widgetWithText(FilledButton, '먹었어요'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('오늘 기록 끝!'), findsOneWidget);
+    expect(find.textContaining('3일째 빠짐없이'), findsOneWidget);
+    expect(
+      memory.getJson(Keys.recordDays)!['days'],
+      containsAll(['2026-12-14']),
+    );
+  });
+
+  test('연속 기록: 오늘을 아직 안 끝냈으면 어제부터 세요', () {
+    final now = DateTime(2026, 12, 14, 9);
+    expect(streakDays({'2026-12-12', '2026-12-13'}, now), 2);
+    expect(streakDays({'2026-12-12', '2026-12-14'}, now), 1);
+    expect(streakDays({'2026-12-11'}, now), 0);
+  });
+
+  testWidgets('식단 마지막 날: 리포트와 남은 재료로 이어서 만들기', (tester) async {
+    final (repo, _) = await pumpApp(tester, now: DateTime(2026, 12, 15, 20));
+    expect(find.text('오늘이 식단 마지막 날이에요'), findsOneWidget);
+    expect(find.textContaining('돼지고기 앞다리 400g, 양파 150g'), findsOneWidget);
+    expect(repo.calls, contains('nextLeftovers:p1'));
+    await tester.tap(find.text('다음 식단 이어서 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, '식단 만들기'), findsOneWidget);
+  });
+
+  testWidgets('저장한 식단이 있으면 서버를 기다리지 않고 먼저 보여줘요', (tester) async {
+    final repo = FakeRepository()..planOffline = true;
+    final memory = MemoryStore();
+    await memory.setString(Keys.currentPlanId, 'p1');
+    await memory.setJson(Keys.planCache('p1'), planJson());
+    await pumpApp(tester, repo: repo, memory: memory);
+    expect(find.text('7일 식단'), findsOneWidget);
+    expect(repo.planPolls, 1);
+    // 서버에 못 닿으면 오프라인 표시로 바꿔요
+    expect(find.byType(OfflineBanner), findsOneWidget);
   });
 
   testWidgets('장보기 목록: 진열대 묶음, 살 단위, 집에 있는지 확인, 체크', (tester) async {

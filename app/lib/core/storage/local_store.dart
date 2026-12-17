@@ -37,6 +37,8 @@ class Keys {
   // 끼니 기록 알림을 켰는지, 켜자는 안내를 닫았는지
   static const mealReminders = 'meal_reminders';
   static const reminderAsked = 'reminder_asked';
+  // 끼니를 다 기록한 날짜들 (연속 기록 계산용, 날짜만)
+  static const recordDays = 'record_days';
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }

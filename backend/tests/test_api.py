@@ -910,6 +910,13 @@ async def test_next_plan_starts_from_leftovers_still_fresh(api, catalog, db_sess
         tofu_row.checked, tofu_row.leftover_g = False, 300.0
     await db_session.flush()
 
+    # 식단 끝 무렵 "남은 재료로 이어서 만들기"에 보여 줄 재료: 아직 먹을 수 있는 돼지고기만
+    r = await api.c.get(f"/v1/plans/{first['id']}/next-leftovers")
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["items"]) == 1 and body["items"][0]["grams"] == 400.0
+    assert body["start_date"] > first["start_date"]
+
     await db_session.execute(delete(UsageCounter))
     second = await api.make_plan()
     r = await api.c.get(f"/v1/plans/{second['id']}/shopping-list")

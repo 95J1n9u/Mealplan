@@ -354,6 +354,19 @@ class ShoppingListOut(BaseModel):
     weeks: list[ShoppingWeek]
 
 
+class LeftoverOut(BaseModel):
+    name: str
+    grams: float
+    last_day: date
+
+
+class NextLeftoversOut(BaseModel):
+    """이 식단이 끝난 다음 날 이어서 만들면 넘겨 쓸 남은 재료 (많은 순)"""
+
+    start_date: date
+    items: list[LeftoverOut]
+
+
 class CheckIn(BaseModel):
     checked: bool
 

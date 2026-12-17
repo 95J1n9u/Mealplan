@@ -854,3 +854,37 @@ class TasteSummary {
 }
 
 String _fmtG(double v) => v.round().toString();
+
+/// 식단이 끝나고 이어서 만들 때 넘겨 쓸 남은 재료
+class Leftover {
+  const Leftover({
+    required this.name,
+    required this.grams,
+    required this.lastDay,
+  });
+
+  factory Leftover.fromJson(Map<String, dynamic> j) => Leftover(
+    name: j['name'] as String,
+    grams: (j['grams'] as num).toDouble(),
+    lastDay: DateTime.parse(j['last_day'] as String),
+  );
+
+  final String name;
+  final double grams;
+  final DateTime lastDay;
+}
+
+class NextLeftovers {
+  const NextLeftovers({required this.startDate, required this.items});
+
+  factory NextLeftovers.fromJson(Map<String, dynamic> j) => NextLeftovers(
+    startDate: DateTime.parse(j['start_date'] as String),
+    items: [
+      for (final i in j['items'] as List)
+        Leftover.fromJson(i as Map<String, dynamic>),
+    ],
+  );
+
+  final DateTime startDate;
+  final List<Leftover> items;
+}
