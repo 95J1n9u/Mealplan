@@ -503,12 +503,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.checked, {1: true});
     expect(find.text('1 / 2 담음'), findsOneWidget);
-    // 담은 것은 맨 아래로 접혀요.
-    expect(find.text('닭가슴살'), findsNothing);
-    expect(find.text('담은 것 1개 · 닭가슴살'), findsOneWidget);
     // 조금만 쓰는 재료는 진열대 안에서 "집에 있나요?"로 묻고, 담은 개수에서 빠져요.
     expect(find.text('쪽파'), findsOneWidget);
     expect(find.text('집에 있나요?'), findsOneWidget);
+    // 담은 것은 맨 아래로 접혀요.
+    expect(find.text('닭가슴살'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('담은 것 1개 · 닭가슴살'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('담은 것 1개 · 닭가슴살'), findsOneWidget);
   });
 
   testWidgets('요리 탭: 지금 만들 요리와 재료를 보여줘요', (tester) async {

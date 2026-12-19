@@ -18,6 +18,7 @@ from app.planner.shopping import (
     BuyUnit,
     FoodInfo,
     build_shopping_list,
+    buy_label_of,
     buy_text,
     choose_purchase,
     merge_needs,
@@ -1098,3 +1099,17 @@ def test_meat_by_half_geun_or_by_weight():
     assert (pick(590).buy_label, pick(590).buy_qty) == ("한 근(600g)", 1)
     assert (pick(130).buy_label, pick(130).buy_qty) == (BY_WEIGHT_LABEL, 200.0)
     assert pick(130).leftover_g == 70.0
+
+
+def test_buy_label_merges_same_item_pack_sizes():
+    one = BuyUnit("즉석밥 1개(210g)", 210)
+    six = BuyUnit("즉석밥 6개(1.26kg)", 1260)
+    assert buy_label_of([(one, 2), (six, 1)]) == ("즉석밥 8개 (6개입 + 낱개 2)", 1)
+    assert buy_label_of([(BuyUnit("30구", 1500), 1), (BuyUnit("10구", 500), 1)]) == (
+        "40구 (30구 + 10구)",
+        1,
+    )
+    # 이름이 다른 단위는 그대로 이어 적어요
+    small = BuyUnit("작은 공기(130g)", 130)
+    big = BuyUnit("큰 공기(300g)", 300)
+    assert buy_label_of([(small, 1), (big, 1)])[0] == "작은 공기(130g) × 1 + 큰 공기(300g) × 1"

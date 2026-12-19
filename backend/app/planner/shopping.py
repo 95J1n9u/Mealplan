@@ -206,11 +206,50 @@ def _best_combo(
     return None
 
 
+# "즉석밥 6개(1.26kg)", "30구"처럼 개수가 든 살 단위: (이름, 개수, 셈 단위)
+_COUNT_LABEL = re.compile(
+    r"^(?P<name>.*?)\s*(?P<n>\d+)(?P<unit>개|구|마리|팩|봉|캔|병|장)(\([^)]*\))?$"
+)
+
+
+def _merge_counts(picks: list[tuple[BuyUnit, int]]) -> str | None:
+    """같은 물건을 묶음 크기만 다르게 섞으면 개수를 합쳐 적어요.
+
+    예: 즉석밥 6개 묶음 1 + 1개 2 → "즉석밥 8개 (6개입 + 낱개 2)",
+    달걀 30구 + 10구 → "40구 (30구 + 10구)".
+    """
+    parsed = [(_COUNT_LABEL.match(u.label), q) for u, q in picks]
+    if any(m is None for m, _ in parsed):
+        return None
+    names = {m["name"] for m, _ in parsed}
+    units = {m["unit"] for m, _ in parsed}
+    if len(names) != 1 or len(units) != 1:
+        return None
+    name, unit = names.pop(), units.pop()
+    total = sum(int(m["n"]) * q for m, q in parsed)
+    parts = []
+    for m, q in sorted(parsed, key=lambda p: -int(p[0]["n"])):
+        n = int(m["n"])
+        part = f"{n}구" if unit == "구" else "낱개" if n == 1 else f"{n}{unit}입"
+        if n == 1 and unit != "구":
+            parts.append(f"{part} {q}")
+        else:
+            parts.append(part if q == 1 else f"{part} × {q}")
+    head = f"{name} {total}{unit}".strip()
+    return f"{head} ({' + '.join(parts)})"
+
+
 def buy_label_of(picks: list[tuple[BuyUnit, int]]) -> tuple[str, float]:
-    """살 단위 조합 → (장보기 줄의 buy_label, buy_qty). 섞으면 "A × 1 + B × 2", 수량은 1이에요."""
+    """살 단위 조합 → (장보기 줄의 buy_label, buy_qty). 섞으면 "A × 1 + B × 2", 수량은 1이에요.
+
+    같은 물건의 묶음 크기만 다르면 "즉석밥 8개 (6개입 + 낱개 2)"처럼 개수를 합쳐요.
+    """
     if len(picks) == 1:
         unit, qty = picks[0]
         return unit.label, qty
+    merged = _merge_counts(picks)
+    if merged is not None:
+        return merged, 1
     return " + ".join(f"{u.label} × {q}" for u, q in picks), 1
 
 
