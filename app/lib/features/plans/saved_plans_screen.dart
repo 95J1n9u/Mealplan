@@ -63,7 +63,7 @@ class SavedPlansScreen extends ConsumerWidget {
       backgroundColor: AppColors.page,
       appBar: AppBar(
         backgroundColor: AppColors.page,
-        title: const Text('저장한 식단'),
+        title: const Text('지난 식단'),
       ),
       body: switch (plans) {
         AsyncData(:final value) when value.isEmpty => const EmptyState(

@@ -9,6 +9,7 @@ import '../../core/ads/rewarded_ads.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/storage/local_store.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/tossface.dart';
@@ -49,7 +50,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   // 점심은 도시락: 국물·면 없이 싸 가기 좋은 메뉴만 넣어요.
   bool _lunchbox = false;
   // 쉬운 요리 위주: 튀김·베이킹·김치 담그기처럼 손 많이 가는 메뉴는 빼요. 기본으로 켜요.
-  bool _easy = true;
+  late bool _easy = !ref.read(localStoreProvider).getBool(Keys.easyCookingOff);
   Timer? _timer;
   int _ticks = 0;
 

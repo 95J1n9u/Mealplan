@@ -5,6 +5,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/models/models.dart';
 import '../../core/time/clock.dart';
+import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
@@ -14,7 +15,8 @@ import 'plan_state.dart';
 import 'reminder_prompt.dart';
 import 'today_cards.dart';
 
-/// 5. 일주일 식단표: 날짜 탭, 끼니 카드, 하루 합계와 목표 비교
+/// 식단표: 파란 머리(날짜, 남은 열량, 탄단지) + 끼니 카드.
+/// 지금 먹을 끼니는 파란 테두리로 강조하고 바로 기록해요.
 class PlanScreen extends ConsumerWidget {
   const PlanScreen({super.key});
 
@@ -56,6 +58,9 @@ class _EmptyPlan extends StatelessWidget {
   }
 }
 
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
 class _PlanTabs extends ConsumerWidget {
   const _PlanTabs({required this.view});
 
@@ -64,119 +69,29 @@ class _PlanTabs extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = view.plan;
-    final first = plan.days.first.date;
-    final last = plan.days.last.date;
-    final tags = [
-      plan.generator == 'llm' ? 'AI 추천' : '기본 추천',
-      if (plan.mealPrep != null) '밀프렙 ${plan.mealPrep!.batchDays}일분',
-      if (plan.lunchbox) '점심 도시락',
-      if (plan.easyCooking) '쉬운 요리',
-    ];
+    final now = ref.watch(clockProvider)();
     return DefaultTabController(
       key: ValueKey(plan.id),
       length: plan.days.length,
-      initialIndex: initialDayIndex(plan, ref.watch(clockProvider)()),
+      initialIndex: initialDayIndex(plan, now),
       child: Scaffold(
         backgroundColor: AppColors.page,
-        appBar: AppBar(
-          title: Text('${periodKo(plan.period)} 식단'),
-          actions: [
-            IconButton(
-              tooltip: '새 식단 만들기',
-              onPressed: view.offline ? null : () => context.push('/create'),
-              icon: const Icon(Icons.add),
-            ),
-            // 지우기처럼 되돌릴 수 없는 일은 바로 누르지 않게 메뉴 안에 둬요.
-            PopupMenuButton<String>(
-              tooltip: '더 보기',
-              enabled: !view.offline,
-              icon: const Icon(Icons.more_vert),
-              onSelected: (v) => switch (v) {
-                'saved' => context.go('/history'),
-                _ => confirmDeletePlan(
-                  context,
-                  ref,
-                  planId: plan.id,
-                  startDate: plan.startDate,
-                ),
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'saved', child: Text('저장한 식단 보기')),
-                PopupMenuItem(value: 'delete', child: Text('이 식단 지우기')),
-              ],
-            ),
-            const SizedBox(width: 4),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(100),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: Text(
-                    '${mdKo(first)} ~ ${mdKo(last)} · ${tags.join(' · ')}',
-                    style: TossTextStyle.st11(color: AppColors.sub),
-                  ),
-                ),
-                TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 3),
-                  dividerColor: Colors.transparent,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicator: BoxDecoration(
-                    color: AppColors.title,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  labelColor: Colors.white,
-                  unselectedLabelColor: TossColors.grey600,
-                  splashBorderRadius: BorderRadius.circular(14),
-                  tabs: [
-                    for (final d in plan.days)
-                      Tab(
-                        height: 56,
-                        child: SizedBox(
-                          width: 40,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                weekdayKo(d.date),
-                                style: TossTextStyle.st12(
-                                  weight: TossFontWeight.medium,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${d.date.day}',
-                                style: TossTextStyle.t6(
-                                  weight: TossFontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
         body: Column(
           children: [
+            _PlanHeader(view: view),
             if (view.offline) const OfflineBanner(),
             // 저장한 식단을 먼저 보여 주는 동안 새로 받는 중이라는 표시
-            if (view.syncing)
-              const LinearProgressIndicator(minHeight: 2)
-            else
-              const SizedBox(height: 2),
-            if (!view.offline && planEnding(plan, ref.watch(clockProvider)()))
-              PlanEndCard(plan: plan)
-            else if (!view.offline)
-              const ReminderPrompt(),
+            Container(
+              color: AppColors.primary,
+              height: 2,
+              child: view.syncing
+                  ? const LinearProgressIndicator(
+                      minHeight: 2,
+                      color: Colors.white,
+                      backgroundColor: AppColors.primary,
+                    )
+                  : null,
+            ),
             Expanded(
               child: TabBarView(
                 children: [
@@ -186,7 +101,7 @@ class _PlanTabs extends ConsumerWidget {
                           ref.read(currentPlanProvider.notifier).reload(),
                       child: DayView(
                         day: d,
-                        planId: plan.id,
+                        plan: plan,
                         readOnly: view.offline,
                       ),
                     ),
@@ -200,40 +115,242 @@ class _PlanTabs extends ConsumerWidget {
   }
 }
 
-/// 하루: 접히는 합계 요약 + 끼니 카드들 (메뉴가 첫 화면에 보이게 합계는 접어 둬요)
-class DayView extends ConsumerWidget {
-  const DayView({
-    super.key,
-    required this.day,
-    this.planId,
-    this.readOnly = false,
-  });
+/// 파란 머리: 제목, 연속 기록, 새 식단·더 보기, 날짜 버튼
+class _PlanHeader extends ConsumerWidget {
+  const _PlanHeader({required this.view});
 
-  final PlanDay day;
-  final String? planId;
-  final bool readOnly;
+  final PlanView view;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final plan = view.plan;
+    final streak = ref.watch(streakProvider);
+    final controller = DefaultTabController.of(context);
     final now = ref.watch(clockProvider)();
-    final today =
-        day.date.year == now.year &&
-        day.date.month == now.month &&
-        day.date.day == now.day;
-    return ListView(
-      padding: const EdgeInsets.only(top: 12, bottom: 24),
+    final tags = [
+      plan.generator == 'llm' ? 'AI 추천' : '기본 추천',
+      if (plan.mealPrep != null) '밀프렙 ${plan.mealPrep!.batchDays}일분',
+      if (plan.lunchbox) '점심 도시락',
+      if (plan.easyCooking) '쉬운 요리',
+    ];
+    final first = plan.days.first.date;
+    final last = plan.days.last.date;
+    return BlueHeader(
+      title: '${periodKo(plan.period)} 식단',
+      padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+      chip: streak >= 1
+          ? HeaderChip('$streak일 연속', icon: Icons.local_fire_department)
+          : null,
+      actions: [
+        HeaderIconButton(
+          tooltip: '새 식단 만들기',
+          icon: Icons.add,
+          onPressed: view.offline ? null : () => context.push('/create'),
+        ),
+        // 지우기처럼 되돌릴 수 없는 일은 바로 누르지 않게 메뉴 안에 둬요.
+        PopupMenuButton<String>(
+          tooltip: '더 보기',
+          enabled: !view.offline,
+          icon: Icon(
+            Icons.more_vert,
+            color: view.offline ? Colors.white54 : Colors.white,
+          ),
+          onSelected: (v) => switch (v) {
+            'saved' => context.push('/history'),
+            _ => confirmDeletePlan(
+              context,
+              ref,
+              planId: plan.id,
+              startDate: plan.startDate,
+            ),
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'saved', child: Text('지난 식단 보기')),
+            PopupMenuItem(value: 'delete', child: Text('이 식단 지우기')),
+          ],
+        ),
+      ],
       children: [
-        if (today && planId != null && !readOnly)
-          TodayCard(day: day, planId: planId!),
-        DaySummary(day: day),
-        for (final m in day.meals)
-          MealCard(meal: m, day: day, planId: planId, readOnly: readOnly),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Text(
+            '${mdKo(first)} ~ ${mdKo(last)} · ${tags.join(' · ')}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TossTextStyle.st11(color: Colors.white70),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 12, bottom: 12),
+            child: Row(
+              children: [
+                for (var i = 0; i < plan.days.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _DayButton(
+                      day: plan.days[i],
+                      selected: controller.index == i,
+                      today: _sameDay(plan.days[i].date, now),
+                      onTap: () => controller.animateTo(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
-/// 하루 합계 한 줄: 열량 막대와 탄단지 숫자, 기록한 끼니 수. 누르면 자세히 펼쳐요.
+class _DayButton extends StatelessWidget {
+  const _DayButton({
+    required this.day,
+    required this.selected,
+    required this.today,
+    required this.onTap,
+  });
+
+  final PlanDay day;
+  final bool selected;
+  final bool today;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? headerDeep : Colors.white;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? Colors.white : headerDeep,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 46,
+            height: 58,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  today ? '오늘' : weekdayKo(day.date),
+                  style: TossTextStyle.st12(
+                    color: fg,
+                    weight: TossFontWeight.medium,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${day.date.day}',
+                  style: TossTextStyle.t6(
+                    color: fg,
+                    weight: TossFontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 하루: 파란 요약(남은 열량, 탄단지) + 끼니 카드들
+class DayView extends ConsumerWidget {
+  const DayView({
+    super.key,
+    required this.day,
+    required this.plan,
+    this.readOnly = false,
+  });
+
+  final PlanDay day;
+  final Plan plan;
+  final bool readOnly;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
+    final today = _sameDay(day.date, now);
+    Meal? next;
+    if (today && !readOnly) {
+      for (final m in day.meals) {
+        if (m.state == 'planned' || m.state == 'locked') {
+          next = m;
+          break;
+        }
+      }
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        DaySummary(day: day),
+        const SizedBox(height: 12),
+        if (!readOnly && planEnding(plan, now))
+          PlanEndCard(plan: plan)
+        else if (!readOnly)
+          const ReminderPrompt(),
+        if (today && !readOnly && next == null) const _TodayDone(),
+        for (final m in day.meals)
+          MealCard(
+            meal: m,
+            day: day,
+            planId: plan.id,
+            readOnly: readOnly,
+            current: m.id == next?.id,
+          ),
+      ],
+    );
+  }
+}
+
+/// 오늘 끼니를 다 기록했을 때: 칭찬과 연속 기록
+class _TodayDone extends ConsumerWidget {
+  const _TodayDone();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final streak = ref.watch(streakProvider);
+    return SectionCard(
+      child: Row(
+        children: [
+          const Mascot(mood: MascotMood.proud, size: 48),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '오늘 기록 끝!',
+                  style: TossTextStyle.t5(
+                    color: AppColors.title,
+                    weight: TossFontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  streak >= 2
+                      ? '$streak일째 빠짐없이 기록하고 있어요. 내일도 이어 가요.'
+                      : '내일도 기록하면 연속 기록이 시작돼요.',
+                  style: TossTextStyle.st11(color: AppColors.sub),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 파란 요약: 남은 열량과 탄단지 남은 양. 누르면 자세한 막대와 한마디가 펼쳐져요.
 class DaySummary extends StatefulWidget {
   const DaySummary({super.key, required this.day});
 
@@ -250,101 +367,137 @@ class _DaySummaryState extends State<DaySummary> {
   Widget build(BuildContext context) {
     final day = widget.day;
     final eaten = eatenTotals(day);
-    final done = day.meals.where(
-      (m) => m.state != 'planned' && m.state != 'locked',
-    );
+    final ate = eaten ?? Nutrition.zero;
+    final done = day.meals
+        .where((m) => m.state != 'planned' && m.state != 'locked')
+        .length;
     final t = day.totals;
     final g = day.targets;
-    final ratio = g.kcal <= 0 ? 0.0 : (t.kcal / g.kcal).clamp(0.0, 1.0);
-    return SectionCard(
-      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
-      onTap: () => setState(() => _open = !_open),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
+    final leftKcal = (g.kcal - ate.kcal).round();
+    String left(double target, double had, {bool protein = false}) {
+      final r = (target - had).round();
+      if (r > 0) return '${r}g 남음';
+      if (protein || r == 0) return '다 채웠어요';
+      return '${-r}g 넘음';
+    }
+
+    double ratio(double had, double target) =>
+        target <= 0 ? 0 : (had / target).clamp(0.0, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _open = !_open),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text.rich(
-                      TextSpan(
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextSpan(
-                            text: fmt(t.kcal),
-                            style: TossTextStyle.t5(
-                              color: AppColors.title,
+                          Text(
+                            leftKcal >= 0 ? '남은 열량' : '목표보다 더 먹은 열량',
+                            style: TossTextStyle.st11(color: Colors.white70),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${leftKcal.abs()} kcal',
+                            style: TossTextStyle.t2(
+                              color: Colors.white,
                               weight: TossFontWeight.bold,
                             ),
-                          ),
-                          TextSpan(
-                            text: ' / ${fmt(g.kcal)}kcal',
-                            style: TossTextStyle.st11(color: AppColors.hint),
                           ),
                         ],
                       ),
                     ),
-                    _ToleranceBadge(ok: day.withinTolerance),
+                    HeaderChip(
+                      '$done/${day.meals.length}끼 기록',
+                      icon: _open ? Icons.expand_less : Icons.expand_more,
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${done.length}/${day.meals.length}끼 기록',
-                style: TossTextStyle.st11(color: AppColors.sub),
-              ),
-              Icon(
-                _open ? Icons.expand_less : Icons.expand_more,
-                color: TossColors.grey400,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 6,
-              backgroundColor: AppColors.fill,
-              color: AppColors.title,
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '식단 ${fmt(t.kcal)} / 목표 ${fmt(g.kcal)}kcal',
+                        style: TossTextStyle.st12(color: Colors.white70),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      day.withinTolerance ? '목표 범위 안' : '목표와 차이 있음',
+                      style: TossTextStyle.st12(
+                        color: Colors.white,
+                        weight: TossFontWeight.semiBold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                HeaderTiles(
+                  tiles: [
+                    HeaderTile(
+                      label: '단백질',
+                      value: left(g.proteinG, ate.proteinG, protein: true),
+                      progress: ratio(ate.proteinG, g.proteinG),
+                      color: MacroColors.protein,
+                    ),
+                    HeaderTile(
+                      label: '탄수화물',
+                      value: left(g.carbG, ate.carbG),
+                      progress: ratio(ate.carbG, g.carbG),
+                      color: MacroColors.carb,
+                    ),
+                    HeaderTile(
+                      label: '지방',
+                      value: left(g.fatG, ate.fatG),
+                      progress: ratio(ate.fatG, g.fatG),
+                      color: MacroColors.fat,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            '탄 ${fmt(t.carbG)}/${fmt(g.carbG)}g · '
-            '단 ${fmt(t.proteinG)}/${fmt(g.proteinG)}g · '
-            '지 ${fmt(t.fatG)}/${fmt(g.fatG)}g',
-            style: TossTextStyle.st11(color: AppColors.sub),
-          ),
-          AnimatedSize(
-            duration: TossDuration.fast,
-            alignment: Alignment.topCenter,
-            child: !_open
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TargetBars(totals: t, targets: g, eaten: eaten),
-                        if (eaten != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            '진한 색은 먹은 양, 연한 색은 남은 계획이에요',
-                            style: TossTextStyle.st13(color: AppColors.hint),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        _DayCheer(day: day),
+        ),
+        AnimatedSize(
+          duration: TossDuration.fast,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : SectionCard(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TargetBars(totals: t, targets: g, eaten: eaten),
+                      if (eaten != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '진한 색은 먹은 양, 연한 색은 남은 계획이에요',
+                          style: TossTextStyle.st13(color: AppColors.hint),
+                        ),
                       ],
-                    ),
+                      const SizedBox(height: 14),
+                      _DayCheer(day: day),
+                    ],
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -370,31 +523,8 @@ class _DayCheer extends StatelessWidget {
   }
 }
 
-class _ToleranceBadge extends StatelessWidget {
-  const _ToleranceBadge({required this.ok});
-
-  final bool ok;
-
-  @override
-  Widget build(BuildContext context) {
-    final (fg, bg) = ok
-        ? (TossColors.blue600, AppColors.primaryWeak)
-        : (TossColors.orange700, TossColors.orange50);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        ok ? '목표 범위 안' : '목표와 차이 있음',
-        style: TossTextStyle.st12(color: fg, weight: TossFontWeight.semiBold),
-      ),
-    );
-  }
-}
-
-/// 끼니 카드. 오늘·지난 끼니는 오른쪽 동그라미를 눌러 바로 "먹었어요"로 기록해요.
+/// 끼니 카드. 왼쪽 동그라미를 눌러 바로 "먹었어요"로 기록해요.
+/// 지금 먹을 끼니(current)는 파란 테두리와 기록 버튼을 보여 줘요.
 class MealCard extends ConsumerStatefulWidget {
   const MealCard({
     super.key,
@@ -402,12 +532,14 @@ class MealCard extends ConsumerStatefulWidget {
     this.day,
     this.planId,
     this.readOnly = false,
+    this.current = false,
   });
 
   final Meal meal;
   final PlanDay? day;
   final String? planId;
   final bool readOnly;
+  final bool current;
 
   @override
   ConsumerState<MealCard> createState() => _MealCardState();
@@ -425,7 +557,7 @@ class _MealCardState extends ConsumerState<MealCard> {
     return !day.date.isAfter(today);
   }
 
-  Future<void> _toggle() async {
+  Future<void> _set(String state) async {
     final meal = widget.meal;
     setState(() => _busy = true);
     await setMealState(
@@ -433,8 +565,8 @@ class _MealCardState extends ConsumerState<MealCard> {
       ref,
       planId: widget.planId!,
       meal: meal,
-      state: meal.state == 'eaten' ? 'planned' : 'eaten',
-      undo: meal.state != 'eaten',
+      state: state,
+      undo: state == 'eaten',
     );
     if (mounted) setState(() => _busy = false);
   }
@@ -444,78 +576,235 @@ class _MealCardState extends ConsumerState<MealCard> {
     final meal = widget.meal;
     final skipped = meal.state == 'skipped';
     final eaten = meal.state == 'eaten';
-    final faded = skipped || eaten;
-    return SectionCard(
-      onTap: widget.readOnly ? null : () => context.push('/meal/${meal.id}'),
+    final custom = meal.items.any((i) => i.isCustom);
+    final status = switch (meal.state) {
+      'eaten' when custom => ' · 다르게 먹었어요',
+      'eaten' => ' · 먹었어요',
+      'skipped' => ' · 안 먹었어요',
+      'locked' => ' · 고정',
+      _ => '',
+    };
+    final current = widget.current;
+    final leading = _canCheck && !skipped
+        ? _CheckButton(
+            on: eaten,
+            busy: _busy,
+            current: current,
+            onTap: () => _set(eaten ? 'planned' : 'eaten'),
+            label: meal.label,
+          )
+        : _StaticDot(done: eaten || skipped);
+    final body = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 14, 18, 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                meal.label,
-                style: TossTextStyle.t5(
-                  color: AppColors.title,
-                  weight: TossFontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (meal.state != 'planned') MealStateChip(state: meal.state),
-              const Spacer(),
-              if (_canCheck && !skipped)
-                _CheckButton(
-                  on: eaten,
-                  busy: _busy,
-                  onTap: _toggle,
-                  label: meal.label,
-                )
-              else if (!widget.readOnly)
-                const Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: TossColors.grey400,
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Opacity(
-            opacity: faded ? 0.5 : 1,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (skipped)
-                  Text(
-                    '안 먹은 끼니예요',
-                    style: TossTextStyle.t6(color: AppColors.hint),
-                  )
-                else
-                  for (final i in meal.items)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+              leading,
+              const SizedBox(width: 4),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              i.name,
-                              style: TossTextStyle.t6(color: AppColors.body),
+                          Text(
+                            meal.label,
+                            style: TossTextStyle.t6(
+                              color: current
+                                  ? AppColors.primary
+                                  : AppColors.title,
+                              weight: TossFontWeight.bold,
                             ),
                           ),
-                          if (i.amountText ?? i.amountLabel case final a?)
-                            Text(
-                              a,
-                              style: TossTextStyle.st11(color: AppColors.hint),
+                          Expanded(
+                            child: Text(
+                              status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TossTextStyle.st11(
+                                color: eaten
+                                    ? TossColors.green600
+                                    : AppColors.sub,
+                                weight: TossFontWeight.semiBold,
+                              ),
                             ),
+                          ),
+                          Text(
+                            '${fmt(meal.totals.kcal)}kcal',
+                            style: TossTextStyle.st11(
+                              color: AppColors.sub,
+                              weight: TossFontWeight.semiBold,
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                const SizedBox(height: 10),
-                MacroLine(meal.totals),
-              ],
-            ),
+                      const SizedBox(height: 8),
+                      if (skipped)
+                        Text(
+                          '안 먹은 끼니예요',
+                          style: TossTextStyle.t6(color: AppColors.hint),
+                        )
+                      else
+                        for (final i in meal.items)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    i.name,
+                                    style: TossTextStyle.t6(
+                                      color: AppColors.body,
+                                    ),
+                                  ),
+                                ),
+                                if (i.amountText ?? i.amountLabel case final a?)
+                                  Text(
+                                    a,
+                                    style: TossTextStyle.st11(
+                                      color: AppColors.hint,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      if (current) ...[
+                        const SizedBox(height: 8),
+                        MacroLine(meal.totals),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (current) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: _CurrentActions(
+                busy: _busy,
+                onEat: () => _set('eaten'),
+                onEdit: () => context.push('/meal/${meal.id}/edit'),
+                onSwap: () => context.push('/meal/${meal.id}'),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Material(
+        color: AppColors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: current
+              ? const BorderSide(color: AppColors.primary, width: 2)
+              : BorderSide.none,
+        ),
+        child: widget.readOnly
+            ? body
+            : InkWell(
+                onTap: () => context.push('/meal/${meal.id}'),
+                child: body,
+              ),
+      ),
+    );
+  }
+}
+
+/// 지금 먹을 끼니의 기록 버튼: 먹었어요 / 다르게 먹었어요 / 바꾸기
+class _CurrentActions extends StatelessWidget {
+  const _CurrentActions({
+    required this.busy,
+    required this.onEat,
+    required this.onEdit,
+    required this.onSwap,
+  });
+
+  final bool busy;
+  final VoidCallback onEat;
+  final VoidCallback onEdit;
+  final VoidCallback onSwap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = TossTextStyle.st11(weight: TossFontWeight.semiBold);
+    const pad = EdgeInsets.symmetric(horizontal: 6);
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: pad,
+              textStyle: text,
+            ),
+            onPressed: busy ? null : onEat,
+            child: const Text('먹었어요'),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          flex: 4,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: pad,
+              textStyle: text,
+            ),
+            onPressed: busy ? null : onEdit,
+            child: const Text('다르게 먹었어요', maxLines: 1),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          flex: 2,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: pad,
+              textStyle: text,
+            ),
+            onPressed: busy ? null : onSwap,
+            child: const Text('바꾸기', maxLines: 1),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 아직 기록할 수 없는 끼니(내일 이후)의 회색 동그라미
+class _StaticDot extends StatelessWidget {
+  const _StaticDot({required this.done});
+
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 48,
+      height: 36,
+      child: Center(
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: done ? TossColors.grey300 : AppColors.fill,
+          ),
+        ),
       ),
     );
   }
@@ -526,17 +815,24 @@ class _CheckButton extends StatelessWidget {
   const _CheckButton({
     required this.on,
     required this.busy,
+    required this.current,
     required this.onTap,
     required this.label,
   });
 
   final bool on;
   final bool busy;
+  final bool current;
   final VoidCallback onTap;
   final String label;
 
   @override
   Widget build(BuildContext context) {
+    final ring = on
+        ? TossColors.green500
+        : current
+        ? AppColors.primary
+        : TossColors.grey300;
     return Semantics(
       button: true,
       label: on ? '$label 기록 되돌리기' : '$label 먹었어요',
@@ -555,18 +851,15 @@ class _CheckButton extends StatelessWidget {
                   )
                 : AnimatedContainer(
                     duration: TossDuration.fast,
-                    width: 28,
-                    height: 28,
+                    width: 26,
+                    height: 26,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: on ? TossColors.green500 : Colors.transparent,
-                      border: Border.all(
-                        color: on ? TossColors.green500 : TossColors.grey300,
-                        width: 2,
-                      ),
+                      border: Border.all(color: ring, width: 2),
                     ),
                     child: on
-                        ? const Icon(Icons.check, size: 18, color: Colors.white)
+                        ? const Icon(Icons.check, size: 17, color: Colors.white)
                         : null,
                   ),
           ),

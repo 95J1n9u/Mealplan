@@ -122,7 +122,9 @@ void main() {
     expect(find.text('아침'), findsOneWidget);
     expect(find.text('현미밥'), findsOneWidget);
     expect(find.text('목표 범위 안'), findsOneWidget);
-    expect(find.text('1790 / 1800kcal'), findsOneWidget);
+    expect(find.text('식단 1790 / 목표 1800kcal'), findsOneWidget);
+    // 아직 아무것도 안 먹었으면 남은 열량은 목표 그대로예요.
+    expect(find.text('1800 kcal'), findsOneWidget);
   });
 
   testWidgets('무료는 3일 식단이고, 7일을 누르면 구독 안내가 나와요', (tester) async {
@@ -303,7 +305,9 @@ void main() {
   testWidgets('저장한 식단: 지우면 목록과 식단표에서 사라져요', (tester) async {
     final (repo, store) = await pumpApp(tester);
     expect(store.getString(Keys.currentPlanId), 'p1');
-    await tester.tap(find.text('저장한 식단'));
+    await tester.tap(find.text('설정').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('지난 식단'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('식단 지우기'));
     await tester.pumpAndSettle();
@@ -313,6 +317,8 @@ void main() {
     expect(repo.calls, contains('deletePlan:p1'));
     expect(store.getString(Keys.currentPlanId), isNull);
     expect(find.text('아직 만든 식단이 없어요.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('식단표'));
     await tester.pumpAndSettle();
     expect(find.text('아직 식단이 없어요'), findsOneWidget);
@@ -396,13 +402,12 @@ void main() {
     await pumpApp(tester, reminders: reminders);
     await tester.tap(find.text('설정').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('끼니 기록 알림'), 200);
     expect(find.text('꺼짐'), findsOneWidget);
-    await tester.tap(find.text('끼니 기록 알림'));
+    await tester.tap(find.text('알림'));
     await tester.pumpAndSettle();
     expect(reminders.on, isTrue);
-    expect(find.textContaining('켜짐'), findsOneWidget);
-    await tester.tap(find.text('끼니 기록 알림'));
+    expect(find.text('켜짐'), findsOneWidget);
+    await tester.tap(find.text('알림'));
     await tester.pumpAndSettle();
     expect(reminders.on, isFalse);
   });
@@ -419,12 +424,15 @@ void main() {
   testWidgets('오늘 탭 맨 위 다음 끼니: 먹었어요를 누르면 다음 끼니로 넘어가요', (tester) async {
     final repo = FakeRepository()..carryOnUpdate = false;
     await pumpApp(tester, repo: repo);
-    expect(find.text('다음 끼니 · 아침'), findsOneWidget);
-    expect(find.text('현미밥 즉석밥 1개, 닭가슴살 구이'), findsOneWidget);
+    // 지금 먹을 끼니(아침)에만 기록 버튼이 있어요.
+    expect(find.widgetWithText(FilledButton, '먹었어요'), findsOneWidget);
+    expect(find.text('다르게 먹었어요'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '먹었어요'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('updateMeal:101:eaten:null'));
-    expect(find.text('다음 끼니 · 점심'), findsOneWidget);
+    expect(find.text(' · 먹었어요'), findsOneWidget);
+    // 다음 끼니로 넘어가서 버튼은 여전히 하나예요.
+    expect(find.widgetWithText(FilledButton, '먹었어요'), findsOneWidget);
   });
 
   testWidgets('오늘 끼니를 다 기록하면 연속 기록을 알려줘요', (tester) async {
@@ -434,11 +442,16 @@ void main() {
       'days': ['2026-12-12', '2026-12-13'],
     });
     await pumpApp(tester, repo: repo, memory: memory);
-    expect(find.text('2일 연속 기록'), findsOneWidget);
+    expect(find.text('2일 연속'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.widgetWithText(FilledButton, '먹었어요'));
+      final eat = find.widgetWithText(FilledButton, '먹었어요');
+      await tester.ensureVisible(eat);
+      await tester.pumpAndSettle();
+      await tester.tap(eat);
       await tester.pumpAndSettle();
     }
+    await tester.drag(find.text('남은 열량').first, const Offset(0, 600));
+    await tester.pumpAndSettle();
     expect(find.text('오늘 기록 끝!'), findsOneWidget);
     expect(find.textContaining('3일째 빠짐없이'), findsOneWidget);
     expect(
@@ -486,6 +499,7 @@ void main() {
     expect(find.text('필요 9구 · 남는 양 1구'), findsOneWidget);
     expect(find.text('집에 있는지 확인'), findsOneWidget);
     expect(find.text('0 / 2 담음'), findsOneWidget);
+    expect(find.text('2개 남았어요'), findsOneWidget);
     // 지난 식단에서 남은 재료는 따로 모이고 담은 개수에서 빠져요.
     expect(find.text('지난 식단에서 남은 재료'), findsOneWidget);
     expect(find.text('12월 20일까지 · 이번 식단에 300g 써요'), findsOneWidget);
@@ -494,12 +508,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.checked, {1: true});
     expect(find.text('1 / 2 담음'), findsOneWidget);
-    // 조금만 쓰는 재료는 접힌 칸에 따로, 담은 개수에서 빠져요.
-    expect(find.text('조금만 쓰는 재료 1가지'), findsOneWidget);
-    expect(find.text('쪽파'), findsNothing);
-    await tester.tap(find.text('조금만 쓰는 재료 1가지'));
-    await tester.pumpAndSettle();
+    // 담은 것은 맨 아래로 접혀요.
+    expect(find.text('닭가슴살'), findsNothing);
+    expect(find.text('담은 것 1개 · 닭가슴살'), findsOneWidget);
+    // 조금만 쓰는 재료는 진열대 안에서 "집에 있나요?"로 묻고, 담은 개수에서 빠져요.
     expect(find.text('쪽파'), findsOneWidget);
+    expect(find.text('집에 있나요?'), findsOneWidget);
+  });
+
+  testWidgets('요리 탭: 지금 만들 요리와 재료를 보여줘요', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('요리'));
+    await tester.pumpAndSettle();
+    expect(find.text('지금 만들 요리 · 아침'), findsOneWidget);
+    expect(find.text('요리 영상은 준비 중이에요'), findsOneWidget);
+    await tester.tap(find.text('재료 보고 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.text('재료'), findsOneWidget);
+    expect(find.text('달걀'), findsOneWidget);
+    expect(find.text('0/1 준비'), findsOneWidget);
+    await tester.tap(find.text('달걀'));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1 준비'), findsOneWidget);
   });
 
   test('계산 도우미: 열량 하한과 단백질 계산', () {

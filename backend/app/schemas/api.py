@@ -173,6 +173,9 @@ class DishIngredientOut(BaseModel):
 class DishDetail(DishOut):
     allergens: list[str]
     ingredients: list[DishIngredientOut]
+    # 요리 탭에 보여 줄 조리 시간(분, 모르면 없음)과 만들기 난이도
+    prep_minutes: int | None = None
+    effort: Literal["easy", "normal", "hard"] = "normal"
 
 
 # ── 식단 ────────────────────────────────────────────────────────────

@@ -65,7 +65,8 @@ backend/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
                 # notify(끼니 기록 알림: 기기 안 예약 알림, 알림 글에 개인 정보 없음)
-  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠
+  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 장보기(shopping) · 설정(settings), 지난 식단(plans)은 설정 안에
+                # 탭 화면 맨 위는 파란 머리(core/ui/blue_header.dart: BlueHeader, HeaderChip, HeaderTile)
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌
   tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦

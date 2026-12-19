@@ -7,9 +7,10 @@ from sqlalchemy import select
 
 from app.api.deps import SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
+from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
 from app.models import Dish as DishRow
-from app.models import DishIngredient, Food, FoodAllergen
+from app.models import DishIngredient, Food, FoodAllergen, RecipeStep
 from app.schemas.api import DishDetail, DishIngredientOut, DishOut, FoodOut, Nutrition, SlotRole
 
 router = APIRouter(tags=["catalog"], responses=ERROR_RESPONSES)
@@ -84,8 +85,21 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
         .where(DishIngredient.dish_id == dish_id)
         .distinct()
     )
+    ings = ings.all()
+    steps = await session.scalars(
+        select(RecipeStep.text).where(RecipeStep.dish_id == dish_id).order_by(RecipeStep.step_no)
+    )
+    level = cook_effort(
+        r.name_ko,
+        buy_count=len({food_label(f.name_ko) for _, f in ings if not f.is_pantry}),
+        steps=list(steps),
+        prep_minutes=r.prep_minutes,
+        tags=r.tags or [],
+    )
     base = dish_out(r)
     return DishDetail(
+        prep_minutes=r.prep_minutes,
+        effort="easy" if level == EASY else "hard" if level == HARD else "normal",
         **base.model_dump(),
         allergens=sorted(a[0] for a in allergens),
         ingredients=[

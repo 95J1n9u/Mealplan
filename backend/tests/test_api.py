@@ -363,6 +363,7 @@ async def test_search_foods_and_dishes(api, catalog):
     r = await api.c.get(f"/v1/dishes/{egg_roll}")
     assert r.status_code == 200
     assert r.json()["allergens"] == ["egg"]
+    assert r.json()["effort"] in {"easy", "normal", "hard"}
     assert (await api.c.get("/v1/dishes/999999999")).status_code == 404
 
 

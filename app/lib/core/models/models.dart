@@ -250,6 +250,8 @@ class DishDetail {
     required this.dish,
     required this.allergens,
     required this.ingredients,
+    this.prepMinutes,
+    this.effort = 'normal',
   });
 
   factory DishDetail.fromJson(Map<String, dynamic> j) => DishDetail(
@@ -259,11 +261,25 @@ class DishDetail {
       for (final i in j['ingredients'] as List? ?? [])
         DishIngredient.fromJson(i as Map<String, dynamic>),
     ],
+    prepMinutes: (j['prep_minutes'] as num?)?.toInt(),
+    effort: j['effort'] as String? ?? 'normal',
   );
 
   final Dish dish;
   final List<String> allergens;
   final List<DishIngredient> ingredients;
+
+  /// 조리 시간(분). 모르면 null
+  final int? prepMinutes;
+
+  /// 만들기 난이도: easy, normal, hard
+  final String effort;
+
+  String get effortKo => switch (effort) {
+    'easy' => '쉬운 요리',
+    'hard' => '손이 가는 요리',
+    _ => '보통 요리',
+  };
 }
 
 // ── 식단 ────────────────────────────────────────────────────────────

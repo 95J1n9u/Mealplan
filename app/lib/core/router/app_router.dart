@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/consent_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/cook/cook_detail_screen.dart';
+import '../../features/cook/cook_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/intro/intro_screen.dart';
 import '../../features/plan/meal_detail_screen.dart';
@@ -17,6 +19,7 @@ import '../../features/shopping/shopping_screen.dart';
 import '../../features/subscription/paywall_screen.dart';
 import '../../features/taste/taste_screen.dart';
 import '../auth/session.dart';
+import '../models/models.dart';
 
 /// 단계마다 갈 수 있는 첫 화면
 String? gate(SessionPhase phase, String loc) {
@@ -78,6 +81,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(path: '/history', builder: (_, _) => const SavedPlansScreen()),
+      GoRoute(
+        path: '/cook/:dishId',
+        builder: (_, state) => CookDetailScreen(
+          dishId: int.parse(state.pathParameters['dishId']!),
+          item: state.extra is PlanItem ? state.extra as PlanItem : null,
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [
@@ -88,17 +99,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/shopping',
-                builder: (_, _) => const ShoppingScreen(),
-              ),
+              GoRoute(path: '/cook', builder: (_, _) => const CookScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/history',
-                builder: (_, _) => const SavedPlansScreen(),
+                path: '/shopping',
+                builder: (_, _) => const ShoppingScreen(),
               ),
             ],
           ),

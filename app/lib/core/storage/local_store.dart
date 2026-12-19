@@ -39,6 +39,8 @@ class Keys {
   static const reminderAsked = 'reminder_asked';
   // 끼니를 다 기록한 날짜들 (연속 기록 계산용, 날짜만)
   static const recordDays = 'record_days';
+  // 쉬운 요리 위주를 껐는지 (기본은 켜짐. 새 식단 만들기의 처음 값)
+  static const easyCookingOff = 'easy_cooking_off';
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }

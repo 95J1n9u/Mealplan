@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
@@ -90,7 +91,8 @@ final shoppingProvider =
       ShoppingController.new,
     );
 
-/// 9. 장보기 목록: 진열대별 묶음, 체크, 집에 있는지 확인 칸, 남는 양 표시
+/// 9. 장보기 목록: 파란 머리(남은 개수, 진행 막대, 세 칸) + 진열대 칩 + 진열대별 카드.
+/// 담은 것은 맨 아래 "담은 것 N개"로 접어 둬요.
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -101,59 +103,83 @@ class ShoppingScreen extends ConsumerStatefulWidget {
 class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   int _week = 0;
 
+  /// 고른 진열대 (null이면 전체)
+  String? _aisle;
+  bool _showDone = false;
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(shoppingProvider);
     return Scaffold(
       backgroundColor: AppColors.page,
-      appBar: AppBar(
-        backgroundColor: AppColors.page,
-        title: const Text('장보기 목록'),
-        actions: [
-          if (s.value case final v?)
-            if (v.list.weeks.isNotEmpty)
-              IconButton(
-                tooltip: '목록 보내기',
-                icon: const Icon(Icons.ios_share),
-                onPressed: () {
-                  final weeks = v.list.weeks;
-                  final w = weeks[_week.clamp(0, weeks.length - 1)];
-                  SharePlus.instance.share(
-                    ShareParams(text: shoppingShareText(w)),
-                  );
-                },
-              ),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: switch (s) {
-        AsyncData(value: final v?) => _body(v),
-        AsyncData() => EmptyState(
-          emoji: '🛍️',
-          title: '아직 장보기 목록이 없어요',
-          description: '식단을 만들면 장보기 목록이 생겨요.',
-          action: SizedBox(
-            width: 200,
-            child: FilledButton(
-              onPressed: () => context.push('/create'),
-              child: const Text('식단 만들기'),
+        AsyncData(value: final v?) when v.list.weeks.isNotEmpty => _body(v),
+        AsyncData(value: final v?) => Column(
+          children: [
+            if (v.offline) const OfflineBanner(),
+            const BlueHeader(title: '장보기'),
+            const Expanded(
+              child: EmptyState(
+                art: Mascot(mood: MascotMood.basic, size: 110),
+                title: '장보기 목록이 비어 있어요',
+              ),
             ),
-          ),
+          ],
         ),
-        AsyncError(:final error) => ErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(shoppingProvider),
+        AsyncData() => Column(
+          children: [
+            const BlueHeader(title: '장보기'),
+            Expanded(
+              child: EmptyState(
+                art: const Mascot(mood: MascotMood.basic, size: 110),
+                title: '아직 장보기 목록이 없어요',
+                description: '식단을 만들면 장보기 목록이 생겨요.',
+                action: SizedBox(
+                  width: 200,
+                  child: FilledButton(
+                    onPressed: () => context.push('/create'),
+                    child: const Text('식단 만들기'),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        AsyncError(:final error) => Column(
+          children: [
+            const BlueHeader(title: '장보기'),
+            Expanded(
+              child: ErrorView(
+                error: error,
+                onRetry: () => ref.invalidate(shoppingProvider),
+              ),
+            ),
+          ],
+        ),
+        _ => const Column(
+          children: [
+            BlueHeader(title: '장보기'),
+            Expanded(child: Center(child: CircularProgressIndicator())),
+          ],
+        ),
       },
     );
   }
 
+  /// 이 주에 해당하는 식단 날짜 ("12월 18일 ~ 20일 식단")
+  String? _periodText(int weekIndex) {
+    final plan = ref.watch(currentPlanProvider).value?.plan;
+    if (plan == null || plan.days.isEmpty) return null;
+    final from = (weekIndex * 7).clamp(0, plan.days.length - 1);
+    final to = (from + 6).clamp(0, plan.days.length - 1);
+    final a = plan.days[from].date;
+    final b = plan.days[to].date;
+    final end = a.month == b.month ? '${b.day}일' : '${b.month}월 ${b.day}일';
+    return '${a.month}월 ${a.day}일 ~ $end 식단';
+  }
+
   Widget _body(ShoppingView v) {
     final weeks = v.list.weeks;
-    if (weeks.isEmpty) {
-      return const EmptyState(emoji: '🛍️', title: '장보기 목록이 비어 있어요');
-    }
     final w = weeks[_week.clamp(0, weeks.length - 1)];
     // 지난 식단에서 남은 재료는 따로 모아요. 살 것이 아니라 개수에서 빼요.
     final carried = [
@@ -162,96 +188,172 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           if (i.carried) i,
     ];
     // 이제 필요 없는 줄과 조금만 쓰는 재료는 개수에서 빼요.
+    bool counted(ShoppingItem i) => !i.notNeeded && !i.minor && !i.carried;
     final all = [
       for (final a in w.aisles)
         for (final i in a.items)
-          if (!i.notNeeded && !i.minor && !i.carried) i,
-    ];
-    final minor = [
-      for (final a in w.aisles)
-        for (final i in a.items)
-          if (i.minor && !i.carried) i,
+          if (counted(i)) i,
     ];
     final done = all.where((i) => i.checked).length;
-    final finished = all.isNotEmpty && done == all.length;
+    final left = all.length - done;
+    final finished = all.isNotEmpty && left == 0;
+    // 진열대 카드에는 아직 안 담은 줄만, 담은 줄은 맨 아래로
+    List<ShoppingItem> open(AisleGroup a) => [
+      for (final i in a.items)
+        if (!i.carried && !(i.checked && counted(i))) i,
+    ];
+    final aisles = [
+      for (final a in w.aisles)
+        if (open(a).isNotEmpty) a,
+    ];
+    final aisle = aisles.any((a) => a.code == _aisle) ? _aisle : null;
+    final checked = [
+      for (final a in w.aisles)
+        if (aisle == null || a.code == aisle)
+          for (final i in a.items)
+            if (i.checked && counted(i)) i,
+    ];
+    final period = _periodText(w.weekIndex);
     return Column(
       children: [
-        if (v.offline) const OfflineBanner(),
-        if (weeks.length > 1)
-          SizedBox(
-            height: 52,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                for (var i = 0; i < weeks.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6, top: 4, bottom: 8),
-                    child: ChoiceChip(
-                      label: Text('${weeks[i].weekIndex + 1}주차'),
-                      selected: i == _week,
-                      onSelected: (_) => setState(() => _week = i),
-                    ),
-                  ),
-              ],
+        BlueHeader(
+          title: '장보기',
+          actions: [
+            HeaderChip(
+              '목록 보내기',
+              icon: Icons.ios_share,
+              onTap: () => SharePlus.instance.share(
+                ShareParams(text: shoppingShareText(w)),
+              ),
             ),
-          ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () async => ref.invalidate(shoppingProvider),
-            child: ListView(
-              padding: const EdgeInsets.only(top: 4, bottom: 24),
+          ],
+          children: [
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                SectionCard(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  finished
-                                      ? '장보기 끝! 이번 주도 든든하게 먹어요'
-                                      : '진열대별로 모아 뒀어요',
-                                  style: TossTextStyle.st11(
-                                    color: AppColors.sub,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '$done / ${all.length} 담음',
-                                  style: TossTextStyle.t3(
-                                    color: AppColors.title,
-                                    weight: TossFontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Mascot(
-                            mood: finished
-                                ? MascotMood.proud
-                                : MascotMood.cheer,
-                            size: 64,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: all.isEmpty ? 0 : done / all.length,
-                          minHeight: 8,
-                          backgroundColor: AppColors.fill,
+                      if (period != null)
+                        Text(
+                          period,
+                          style: TossTextStyle.st11(color: Colors.white70),
+                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        finished ? '장보기 끝!' : '$left개 남았어요',
+                        style: TossTextStyle.t2(
+                          color: Colors.white,
+                          weight: TossFontWeight.bold,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (carried.isNotEmpty)
+                Mascot(
+                  mood: finished ? MascotMood.proud : MascotMood.cheer,
+                  size: 60,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: all.isEmpty ? 0 : done / all.length,
+                      minHeight: 8,
+                      color: Colors.white,
+                      backgroundColor: headerDeep,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '$done / ${all.length} 담음',
+                  style: TossTextStyle.st12(
+                    color: Colors.white,
+                    weight: TossFontWeight.semiBold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            HeaderTiles(
+              tiles: [
+                HeaderTile(
+                  label: '담을 것',
+                  value: '$left개',
+                  sub: '${all.length}개 중',
+                ),
+                HeaderTile(
+                  label: '집에 확인',
+                  value: '${w.pantry.length}개',
+                  sub: '있으면 안 사요',
+                ),
+                HeaderTile(
+                  label: '남은 재료',
+                  value: '${carried.length}개',
+                  sub: '지난 식단에서',
+                ),
+              ],
+            ),
+            if (weeks.length > 1) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (var i = 0; i < weeks.length; i++)
+                    _Pill(
+                      text: '${weeks[i].weekIndex + 1}주차',
+                      selected: i == _week,
+                      onBlue: true,
+                      onTap: () => setState(() {
+                        _week = i;
+                        _aisle = null;
+                      }),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+        if (v.offline) const OfflineBanner(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => ref.invalidate(shoppingProvider),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                if (aisles.length > 1)
+                  SizedBox(
+                    height: 56,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      children: [
+                        _Pill(
+                          text:
+                              '전체 ${aisles.fold(0, (n, a) => n + open(a).length)}',
+                          selected: aisle == null,
+                          onTap: () => setState(() => _aisle = null),
+                        ),
+                        for (final a in aisles)
+                          _Pill(
+                            text: '${a.name} ${open(a).length}',
+                            selected: aisle == a.code,
+                            onTap: () => setState(() => _aisle = a.code),
+                          ),
+                      ],
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+                if (aisle == null && carried.isNotEmpty)
                   SectionCard(
                     title: '지난 식단에서 남은 재료',
                     padding: const EdgeInsets.fromLTRB(20, 20, 8, 8),
@@ -271,52 +373,26 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                       ],
                     ),
                   ),
-                for (final a in w.aisles)
-                  if (a.items.any((i) => !i.minor && !i.carried))
+                for (final a in aisles)
+                  if (aisle == null || a.code == aisle)
                     SectionCard(
                       title: a.name,
+                      trailing: Text(
+                        '${open(a).where(counted).length}개 남음',
+                        style: TossTextStyle.st11(
+                          color: AppColors.primary,
+                          weight: TossFontWeight.semiBold,
+                        ),
+                      ),
                       padding: const EdgeInsets.fromLTRB(20, 20, 8, 8),
                       child: Column(
                         children: [
-                          for (final i in a.items)
-                            if (!i.minor && !i.carried)
-                              _ItemTile(item: i, readOnly: v.offline),
-                        ],
-                      ),
-                    ),
-                if (minor.isNotEmpty)
-                  SectionCard(
-                    padding: EdgeInsets.zero,
-                    child: Theme(
-                      data: Theme.of(context)
-                          .copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        tilePadding: const EdgeInsets.fromLTRB(20, 6, 16, 6),
-                        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
-                        iconColor: TossColors.grey500,
-                        collapsedIconColor: TossColors.grey500,
-                        title: Text(
-                          '조금만 쓰는 재료 ${minor.length}가지',
-                          style: TossTextStyle.t5(
-                            color: AppColors.title,
-                            weight: TossFontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            '한 주에 30g도 안 써요. 집에 있거나 작은 포장이면 충분해요.',
-                            style: TossTextStyle.st11(color: AppColors.sub),
-                          ),
-                        ),
-                        children: [
-                          for (final i in minor)
+                          for (final i in open(a))
                             _ItemTile(item: i, readOnly: v.offline),
                         ],
                       ),
                     ),
-                  ),
-                if (w.pantry.isNotEmpty)
+                if (aisle == null && w.pantry.isNotEmpty)
                   SectionCard(
                     title: '집에 있는지 확인',
                     padding: const EdgeInsets.fromLTRB(20, 20, 8, 8),
@@ -327,11 +403,107 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                       ],
                     ),
                   ),
+                if (checked.isNotEmpty)
+                  SectionCard(
+                    onTap: () => setState(() => _showDone = !_showDone),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle,
+                              color: AppColors.success,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '담은 것 ${checked.length}개 · '
+                                '${_names(checked)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TossTextStyle.t6(
+                                  color: AppColors.sub,
+                                  weight: TossFontWeight.semiBold,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              _showDone ? Icons.expand_less : Icons.expand_more,
+                              color: TossColors.grey400,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                        ),
+                        if (_showDone) ...[
+                          const SizedBox(height: 8),
+                          for (final i in checked)
+                            _ItemTile(item: i, readOnly: v.offline),
+                        ],
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+String _names(List<ShoppingItem> items) {
+  final shown = items.take(2).map((i) => i.name).join(', ');
+  return items.length > 2 ? '$shown 외 ${items.length - 2}' : shown;
+}
+
+/// 진열대·주차 고르기 칩 (고른 것은 진한 회색, 파란 머리 위에서는 흰색)
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.text,
+    required this.selected,
+    required this.onTap,
+    this.onBlue = false,
+  });
+
+  final String text;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool onBlue;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = onBlue
+        ? (
+            selected ? Colors.white : headerDeep,
+            selected ? headerDeep : Colors.white,
+          )
+        : (
+            selected ? AppColors.title : AppColors.surface,
+            selected ? Colors.white : TossColors.grey700,
+          );
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              text,
+              style: TossTextStyle.st11(
+                color: fg,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -400,6 +572,22 @@ class _ItemTile extends ConsumerWidget {
               ),
             ),
           ),
+          if (item.minor && !item.checked && until == null)
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: TossColors.orange50,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '집에 있나요?',
+                style: TossTextStyle.st12(
+                  color: TossColors.orange700,
+                  weight: TossFontWeight.semiBold,
+                ),
+              ),
+            ),
           if (!pantry && !item.notNeeded && until == null)
             Padding(
               padding: const EdgeInsets.only(right: 12),
