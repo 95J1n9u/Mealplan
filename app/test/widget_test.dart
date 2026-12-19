@@ -32,12 +32,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(go);
     await tester.pumpAndSettle();
-    expect(repo.consents, {
-      'terms': true,
-      'privacy': true,
-      'sensitive': true,
-      'ai_transfer': true,
-    });
+    expect(repo.consents, {'terms': true, 'privacy': true, 'sensitive': true});
 
     expect(find.text('목표 입력'), findsOneWidget);
     // 목표를 안 고르면 저장하지 않아요.

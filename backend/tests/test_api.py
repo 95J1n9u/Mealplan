@@ -536,18 +536,11 @@ async def test_delete_plan_hides_it_but_keeps_ai_trial_used(api, catalog, db_ses
     assert (await api.c.get("/v1/me/entitlements")).json()["ai_plan_available"] is False
 
 
-async def test_ai_plan_needs_ai_consent_and_logs_calls(api, catalog, db_session):
+async def test_ai_plan_without_separate_consent_and_logs_calls(api, catalog, db_session):
     dishes = list((await load_dishes(db_session, catalog["dish_ids"])).values())
     api.env.llm_factory = lambda: RolePickLLM(dishes)
-    await api.login()
-    await api.setup_profile()
-    plan = await api.make_plan()
-    assert plan["generator"] == "rules"  # AI 전송 동의가 없으면 AI를 안 써요
-
+    # AI 전송은 따로 동의받지 않아요 (개인정보처리방침에 알려요)
     await api.login("ai-user")
-    await api.c.post(
-        "/v1/me/consents", json={"type": "ai_transfer", "version": "1", "agreed": True}
-    )
     await api.setup_profile()
     plan = await api.make_plan()
     assert plan["generator"] == "llm"

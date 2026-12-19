@@ -9,11 +9,12 @@ import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 
 class _Item {
-  const _Item(this.type, this.title, this.detail, {this.required = true});
+  const _Item(this.type, this.title, this.detail);
   final String type;
   final String title;
   final String detail;
-  final bool required;
+  // 지금은 모두 필수예요 (AI 전송은 따로 동의받지 않고 개인정보처리방침에 알려요).
+  bool get required => true;
 }
 
 // 전문을 열어 볼 수 있는 동의 항목
@@ -26,13 +27,6 @@ const _items = [
     'sensitive',
     '건강 관련 정보(식단 목표) 처리 동의',
     '칼로리·영양 목표, 알레르기를 식단을 만드는 데만 써요. 키·몸무게는 서버에 보내지 않아요.',
-  ),
-  _Item(
-    'ai_transfer',
-    'AI 식단 추천을 위한 정보 전송 (선택)',
-    '목표 숫자와 선호만 이름 없이 AI(Anthropic)에 보내 메뉴를 고르게 해요. '
-        '동의하지 않으면 규칙 기반으로 식단을 만들어요.',
-    required: false,
   ),
 ];
 

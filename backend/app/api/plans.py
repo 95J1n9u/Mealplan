@@ -17,7 +17,6 @@ from app.api.errors import (
     premium_required,
     validation_error,
 )
-from app.api.me import has_consent
 from app.display import buy_label
 from app.models import Dish as DishRow
 from app.models import Food, Plan, Profile, PurchaseUnit, ShoppingItem
@@ -106,8 +105,8 @@ async def create_plan(
     await usage.check_and_count_plan(session, user.id, premium, is_dev_account(sub))
 
     # 무료는 첫 식단만 AI로 만들어요. 요청 메모는 AI만 읽으니 규칙 식단이면 버려요.
-    ai_plan = await svc.ai_plan_available(session, user.id, premium)
-    ai_allowed = ai_plan and await has_consent(session, user.id, "ai_transfer")
+    # AI 전송은 따로 동의받지 않고 개인정보처리방침에 알려요 (이름·식별자·키·몸무게는 안 보내요).
+    ai_allowed = await svc.ai_plan_available(session, user.id, premium)
     plan = Plan(
         user_id=user.id,
         period=period,
@@ -124,7 +123,7 @@ async def create_plan(
             await taste_svc.load_scores(session, user.id),
         ),
         household_size=profile.household_size,
-        request_note=(trim_note(body.request_note) or None) if ai_plan else None,
+        request_note=(trim_note(body.request_note) or None) if ai_allowed else None,
     )
     session.add(plan)
     await session.commit()

@@ -517,7 +517,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
                   ),
                 ),
                 Text(
-                  '메모는 AI 추천에 쓰여요. 이름·몸무게 같은 개인정보는 적지 말아 주세요.',
+                  '메뉴는 AI(Anthropic)가 골라요. 목표 숫자와 메뉴 조건만 보내고 이름·키·몸무게는 보내지 않아요. '
+                  '메모에도 개인정보는 적지 말아 주세요.',
                   style: TossTextStyle.st12(color: AppColors.hint),
                 ),
               ],
