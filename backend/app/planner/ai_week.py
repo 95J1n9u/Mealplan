@@ -254,8 +254,10 @@ def _assemble(
         start_stock=start_stock,
     )
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
-    picker.commit_dishes(d for dishes in validation.accepted.values() for d in dishes)
-    picker.commit_dishes(i.dish for items in fixed.values() for i in items)
+    for (di, _si), dishes in validation.accepted.items():
+        picker.commit_dishes(dishes, day=di)
+    for (di, _si), items in fixed.items():
+        picker.commit_dishes((i.dish for i in items), day=di)
     failed = set(validation.failed)
 
     out = []

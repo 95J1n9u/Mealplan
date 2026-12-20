@@ -102,6 +102,33 @@ def feature_foods(dish: Dish) -> set[str]:
     return {f for f in key_foods(dish) if f not in AROMATIC_FOODS}
 
 
+# 조리법: 이름 끝으로 나눠요 (앞에 있는 것부터 봐요. 볶음밥은 볶음보다 먼저)
+COOK_STYLES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("밥", ("볶음밥", "덮밥", "비빔밥", "주먹밥", "김밥", "국밥", "솥밥", "리조또")),
+    ("면", ("국수", "우동", "라면", "냉면", "파스타", "스파게티", "쫄면", "칼국수", "막국수")),
+    ("찌개", ("찌개", "전골")),
+    ("국", ("국", "탕")),
+    ("볶음", ("볶음", "잡채")),
+    ("구이", ("구이", "스테이크")),
+    ("조림", ("조림", "장조림")),
+    ("찜", ("찜",)),
+    ("전", ("전", "부침", "부침개", "말이")),
+    ("튀김", ("튀김", "가스", "강정")),
+    ("무침", ("무침", "나물", "겉절이")),
+    ("생채소", ("샐러드", "쌈", "생채")),
+    ("김치", ("김치", "깍두기", "장아찌", "피클")),
+)  # fmt: skip
+
+
+def cook_style(dish: Dish) -> str:
+    """조리법 (볶음·구이·국·무침·생채소 등). 이름으로 모르면 역할로 둬요 (국 역할은 국)."""
+    compact = dish.name.replace(" ", "")
+    for style, endings in COOK_STYLES:
+        if compact.endswith(endings):
+            return style
+    return "국" if dish.slot_role == "soup" else dish.slot_role
+
+
 def is_meat_fish(dish: Dish) -> bool:
     """주재료 두 가지 중 고기·생선이 있는 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴도 빼요.
 

@@ -117,7 +117,7 @@ uv run python -m scripts.catalog_seed dump     # 메뉴·재료 표 → data/see
 uv run python -m scripts.catalog_seed load     # 빈 DB에 메뉴·재료 넣기 (클라우드 세션, 새 DB)
 uv run python -m scripts.catalog_seed sync --apply   # 운영 DB처럼 쓰던 DB에 씨앗 파일 맞추기: 새 메뉴 더하기, 검수 끝난 메뉴의 숨김·태그·재료 고침 반영 (draft로 되돌리지 않음, 여러 번 돌려도 같음)
 uv run python -m scripts.eval_engine           # M2 완료 기준: 목표 50개 × 7일 식단이 허용 오차 안인 비율 (몇 분 걸려요, --easy는 쉬운 요리 위주)
-uv run python -m scripts.eval_shopping         # 장보기 효율: 줄 수, 남는 양 비율, 거의 안 쓰는 재료, 보관 기간 지난 재료, 메뉴 가짓수 (--no-basket은 장바구니 없이)
+uv run python -m scripts.eval_shopping         # 장보기 효율(줄 수, 남는 양, 보관 기간)과 다양성(재료당 메뉴, 조리법, 같은 날·연달아 주재료 겹침). 적은 재료로 다양하게가 앱의 강점 (--no-basket은 장바구니 없이)
 uv run python -m scripts.eval_shopping --days 3 # 무료 3일 식단으로 재기
 uv run python -m scripts.eval_shopping --carry # 다음 식단으로 남은 재료 넘기기 효과 (넘김 vs 안 넘김)
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)

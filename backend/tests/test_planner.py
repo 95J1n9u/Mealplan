@@ -1130,6 +1130,44 @@ def test_day_same_food_skips_aromatics_and_boost():
     assert not day_same_food(wrap, boost)
 
 
+def test_cook_style_by_name():
+    from app.planner.combo import cook_style
+
+    assert cook_style(_named(1, "양배추 쌈과 쌈장", "side", 60, 3, 10, 1)) == "side"
+    assert cook_style(_named(1, "양배추쌈", "side", 60, 3, 10, 1)) == "생채소"
+    assert cook_style(_named(2, "돼지고기 양배추볶음", "main", 300, 20, 9, 14)) == "볶음"
+    assert cook_style(_named(3, "김치볶음밥", "one_dish", 500, 15, 70, 15)) == "밥"
+    assert cook_style(_named(4, "감자미역국", "soup", 80, 3, 9, 3)) == "국"
+    assert cook_style(_named(5, "된장찌개", "soup", 120, 8, 9, 5)) == "찌개"
+
+
+def test_picker_reuses_food_with_other_style_on_later_day():
+    """적은 재료로 다양하게: 며칠 띄운 다른 조리법은 거의 그대로, 같은 조리법·가까운 날은 낮춰요."""
+    wrap = _named(1, "양배추쌈", "side", 60, 3, 10, 1, ["양배추"])
+    stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
+    pork_stir = _named(3, "돼지고기 양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
+    spinach = _named(4, "시금치나물", "side", 60, 3, 6, 3, ["시금치"])
+
+    def ratio(picker, dish):
+        return picker.weight(dish) / picker.weight(spinach)
+
+    fresh = RulePicker({}, random.Random(1))
+    base = ratio(fresh, stir)
+    picker = RulePicker({}, random.Random(1))
+    picker.commit_dishes([pork_stir], day=0)
+    picker.commit_dishes([wrap], day=0)
+    picker.day = 3  # 사흘 뒤
+    later_other = RulePicker({}, random.Random(1))
+    later_other.commit_dishes([wrap], day=0)
+    later_other.day = 3
+    near_other = RulePicker({}, random.Random(1))
+    near_other.commit_dishes([wrap], day=0)
+    near_other.day = 1
+    assert ratio(later_other, stir) > base * 0.8  # 며칠 뒤 다른 조리법: 거의 그대로
+    assert ratio(near_other, stir) < ratio(later_other, stir) * 0.85  # 다음 날은 낮춰요
+    assert ratio(picker, stir) < base * 0.35  # 같은 조리법(볶음)이 이미 있으면 크게 낮춰요
+
+
 def test_picker_lowers_weight_of_repeated_main_food():
     wrap = _named(1, "양배추 쌈", "side", 60, 3, 10, 1, ["양배추"])
     stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
@@ -1138,4 +1176,4 @@ def test_picker_lowers_weight_of_repeated_main_food():
     before = picker.weight(stir) / picker.weight(spinach)
     picker.commit_dishes([wrap])
     after = picker.weight(stir) / picker.weight(spinach)
-    assert after < before * 0.5
+    assert after < before * 0.8
