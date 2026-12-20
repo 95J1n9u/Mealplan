@@ -5,6 +5,9 @@
   반찬은 두 번, 간식은 세 번까지 골라요 (`fresh_this_week`). 그 안에서 고를 메뉴가 없을 때만
   2번까지(`under_week_limit`) 넓혀요. 기본 밥(흰쌀밥·현미밥·보리밥)은 횟수 제한이 없어요.
   이미 나온 메뉴는 가중치도 크게 낮춰요 (재료가 겹쳐 장보기 점수가 높아도 반복이 이기지 않게).
+- 메뉴가 달라도 눈에 띄는 주재료(combo.feature_foods: 양배추·미역·연어 등, 향신 채소 빼고)가
+  이번 식단에 이미 나온 만큼 가중치를 낮춰요 (양배추쌈 → 양배추볶음 → 양배추찜이 되지 않게).
+  남은 재료 쓰기 가중치가 커도 같은 재료가 매 끼니 나오지 않게 해요.
 - 주식(staple)은 기본 밥을 훨씬 자주 골라요 (볶음밥·주먹밥보다 "밥 + 반찬"이 집밥다워요).
 - 기본 밥은 하루에 한 종류만 써요 (`start_day`): 오늘은 흰쌀밥, 내일은 콩밥처럼 날마다 바꾸고,
   흰쌀밥은 조금 더 자주, 어제와 같은 밥은 덜 골라요.
@@ -42,7 +45,7 @@ from collections.abc import Iterable
 from datetime import date
 
 from app.cook_effort import EASY, NORMAL
-from app.planner.combo import key_foods
+from app.planner.combo import feature_foods, key_foods
 from app.planner.optimizer import Choice
 from app.planner.taste import Taste
 from app.planner.templates import (
@@ -68,6 +71,8 @@ MAX_PER_WEEK = 2
 FRESH_PER_WEEK = {"side": 2, "snack": 3}
 # 이번 주에 이미 나온 메뉴 (기본 밥 빼고)
 REPEAT_WEIGHT = 0.03
+# 이번 식단에 이미 나온 주재료(feature_foods) 한 번마다 곱하는 값
+FOOD_REPEAT_WEIGHT = 0.4
 # 아침: 주재료가 전날 저녁 메뉴와 겹치면 가중치 1 + 이 값 배
 PREV_DINNER_BONUS = 6.0
 # 아침: 먹기 직전에 부치거나 굽는 메뉴 (미리 만들어 두기 어려워요)
@@ -153,6 +158,8 @@ class RulePicker:
         self.rng = rng
         self.recent = set(recent_ids)
         self.week_counts: Counter[int] = Counter()
+        # 이번 식단에 나온 주재료(feature_foods) 횟수
+        self.food_counts: Counter[str] = Counter()
         # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
         self.week_foods: set = set(week_foods)
         # 산 재료 중 아직 안 쓴 양: 장보기 이름 → [(쓸 수 있는 마지막 날, g), ...]
@@ -364,6 +371,7 @@ class RulePicker:
     def commit_dishes(self, dishes: Iterable[Dish], portion: float = 1.0) -> None:
         for dish in dishes:
             self.week_counts[dish.id] += 1
+            self.food_counts.update(feature_foods(dish))
             self.week_foods |= shop_keys(dish)
             for amount in dish.buy_amounts:
                 self._use(amount, amount.grams * portion)
@@ -404,6 +412,9 @@ class RulePicker:
             w *= REPEAT_WEIGHT
         if dish.unusual:
             w *= UNUSUAL_WEIGHT
+        if not plain_rice:
+            repeats = sum(self.food_counts[f] for f in feature_foods(dish))
+            w *= FOOD_REPEAT_WEIGHT**repeats
         if self.prefer_easy:
             w *= EFFORT_WEIGHT.get(dish.effort, HARD_WEIGHT)
         if self.goal_tag and self.goal_tag in dish.tags:

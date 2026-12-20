@@ -28,7 +28,7 @@ from app.models import PlanMealItem as ItemRow
 from app.planner.ai_week import pick_alternatives, plan_week_ai
 from app.planner.candidates import by_role, filter_candidates
 from app.planner.catalog import ShoppingRefs, load_catalog, load_dishes, load_shopping_refs
-from app.planner.combo import clash
+from app.planner.combo import clash, feature_foods
 from app.planner.llm import LLMClient
 from app.planner.llm_log import save_llm_call
 from app.planner.optimizer import within_tolerance
@@ -726,6 +726,11 @@ async def alternatives(
         taste=build_taste(prefs.taste, catalog),
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
+    # 이번 주 다른 메뉴의 주재료(양배추·미역 등)와 겹치는 후보는 뒤로 가요.
+    for dish_id, n in others.items():
+        if dish_id in by_id:
+            for _ in range(n):
+                picker.food_counts.update(feature_foods(by_id[dish_id]))
     need = _slot_need(prefs, meal_row)
     pool = [d for d in picker.sample(role, ALT_POOL, need=need) if d.id not in used_today]
     # 같은 끼니의 다른 메뉴와 어색한 조합(planner/combo.py)이 되는 후보는 뒤로 미뤄요.

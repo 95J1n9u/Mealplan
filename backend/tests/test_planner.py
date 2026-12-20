@@ -1113,3 +1113,29 @@ def test_buy_label_merges_same_item_pack_sizes():
     small = BuyUnit("작은 공기(130g)", 130)
     big = BuyUnit("큰 공기(300g)", 300)
     assert buy_label_of([(small, 1), (big, 1)])[0] == "작은 공기(130g) × 1 + 큰 공기(300g) × 1"
+
+
+def test_day_same_food_skips_aromatics_and_boost():
+    from app.planner.combo import day_same_food, feature_foods
+
+    wrap = _named(1, "양배추 쌈", "side", 60, 3, 10, 1, ["양배추", "마늘"])
+    stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추", "양파"])
+    onion = _named(3, "양파볶음", "side", 70, 2, 10, 3, ["양파", "마늘"])
+    boost = _named(
+        4, "삶은 양배추", "side", 50, 3, 8, 0, ["양배추"], tags=frozenset({"protein_boost"})
+    )
+    assert feature_foods(wrap) == {"양배추"}
+    assert day_same_food(wrap, stir)  # 점심 양배추쌈 + 저녁 양배추볶음
+    assert not day_same_food(wrap, onion)  # 마늘·양파는 겹쳐도 괜찮아요
+    assert not day_same_food(wrap, boost)
+
+
+def test_picker_lowers_weight_of_repeated_main_food():
+    wrap = _named(1, "양배추 쌈", "side", 60, 3, 10, 1, ["양배추"])
+    stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
+    spinach = _named(3, "시금치나물", "side", 60, 3, 6, 3, ["시금치"])
+    picker = RulePicker({}, random.Random(1))
+    before = picker.weight(stir) / picker.weight(spinach)
+    picker.commit_dishes([wrap])
+    after = picker.weight(stir) / picker.weight(spinach)
+    assert after < before * 0.5

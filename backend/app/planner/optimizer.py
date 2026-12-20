@@ -8,7 +8,8 @@
 한 번에 먹을 수 있는 양이 되게, 한 끼에 국물 요리(국·탕·죽·국수 등)는 하나만 넣고(강한 조건),
 한 끼 무게가 MEAL_MAX_G를 넘으면 넘은 만큼 벌점을 줘요. 한 끼 안에 어색한 두 메뉴(planner/combo.py,
 같은 주재료·고기 요리 두 개·탄수화물 겹침 등)를 고르면 벌점을 줘요. 하루 안 다른 끼니의 주반찬끼리
-단백질 재료가 같아도(점심 닭가슴살 + 저녁 닭가슴살) 조금 약한 벌점을 줘요.
+단백질 재료가 같거나(점심 닭가슴살 + 저녁 닭가슴살), 눈에 띄는 주재료가 같아도(점심 양배추쌈 +
+저녁 양배추볶음) 조금 약한 벌점을 줘요.
 
 규칙 선택기로 만들 때는 끼니의 자리마다 후보 메뉴 몇 개(`Choice`)를 받아,
 그중 어느 메뉴를 쓸지도 같이 골라요. AI가 메뉴를 정한 식단은 양만 맞춰요.
@@ -19,7 +20,7 @@ from dataclasses import dataclass, field
 
 from ortools.linear_solver import pywraplp
 
-from app.planner.combo import clash, day_clash
+from app.planner.combo import clash, day_clash, day_same_food
 from app.planner.templates import (
     MAX_ITEMS_PER_MEAL,
     PLAIN_RICE_TAG,
@@ -44,7 +45,7 @@ MEAL_MAX_G = 900.0
 OVERWEIGHT_PENALTY_PER_100G = 1.0
 # 한 끼 안 어색한 조합 하나당 벌점 (칼로리 허용 오차 2번 쓰는 것과 같아요)
 COMBO_PENALTY = 2.0
-# 하루 안 다른 끼니에 단백질 재료가 같은 주반찬 하나당 벌점
+# 하루 안 다른 끼니에 단백질 재료가 같은 주반찬, 주재료가 같은 메뉴 하나당 벌점
 DAY_REPEAT_PENALTY = 1.0
 
 
@@ -347,7 +348,8 @@ def _is_snack(label: str) -> bool:
 
 
 def _day_terms(solver, picks, meal_present: list[list[Dish]], snack: list[bool]) -> list:
-    """하루 안 다른 두 끼니(간식 빼고)에 단백질 재료가 같은 주반찬이 놓이면 1이 되는 항."""
+    """하루 안 다른 두 끼니(간식 빼고)에 단백질 재료가 같은 주반찬, 주재료가 같은 메뉴가 놓이면
+    1이 되는 항."""
     terms = []
     seen: list[tuple[int, Dish, pywraplp.Variable]] = []
     for meal_index, dish, y, _ in picks:
@@ -356,15 +358,19 @@ def _day_terms(solver, picks, meal_present: list[list[Dish]], snack: list[bool])
         for other_meal, present in enumerate(meal_present):
             if other_meal == meal_index or snack[other_meal]:
                 continue
-            if any(day_clash(dish, p) for p in present):
+            if any(_day_repeat(dish, p) for p in present):
                 terms.append(y)
         for other_meal, other, y2 in seen:
-            if other_meal != meal_index and day_clash(dish, other):
+            if other_meal != meal_index and _day_repeat(dish, other):
                 z = solver.NumVar(0, 1, "")
                 solver.Add(z >= y + y2 - 1)
                 terms.append(z)
         seen.append((meal_index, dish, y))
     return terms
+
+
+def _day_repeat(a: Dish, b: Dish) -> bool:
+    return day_clash(a, b) or day_same_food(a, b)
 
 
 def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:

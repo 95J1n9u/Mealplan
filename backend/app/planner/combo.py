@@ -17,6 +17,8 @@
 
 하루 안의 다른 끼니끼리도 봐요 (`day_clash`): 점심 닭가슴살 샐러드 + 저녁 닭가슴살 구이처럼
 주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선·해물·두부·달걀)가 같으면 단조로워요.
+점심 양배추쌈 + 저녁 양배추볶음, 점심 미역국 + 저녁 미역초무침처럼 눈에 띄는 주재료
+(`feature_foods`, 마늘·양파 같은 향신 채소 빼고)가 같아도 단조로워요 (`day_same_food`).
 
 최적화는 어색한 조합에 벌점을 줘서 되도록 피하고(못 피하면 영양 목표가 먼저예요),
 AI가 고른 끼니도 같은 규칙으로 검사해요.
@@ -69,6 +71,11 @@ KOREAN_SOUP_ROLES = ("soup",)
 NOT_MEAT_FISH_FOODS = ("게맛살",)
 # 마른 밑반찬은 고기 주반찬 옆에 흔히 놓여서 고기·생선 반찬으로 치지 않아요 (멸치볶음, 진미채 등)
 DRY_SIDE_NAMES = ("멸치", "진미채", "오징어채", "건새우", "황태채", "북어채", "쥐포")
+# 눈에 띄는 주재료로 치지 않는 향신 채소·깨 (여러 메뉴에 조금씩 들어가 겹쳐도 티가 안 나요)
+AROMATIC_FOODS = (
+    "마늘", "양파", "파", "대파", "쪽파", "실파", "생강", "고추", "풋고추", "청양고추", "홍고추",
+    "참깨", "깨", "들깨",
+)  # fmt: skip
 # 한 끼 반찬(주반찬·반찬)에 두 번 나오면 겹치는 단백질 재료 종류
 ONE_PER_MEAL_FAMILIES = ("tofu", "egg")
 
@@ -83,6 +90,16 @@ def key_foods(dish: Dish) -> set[str]:
     if PLAIN_RICE_TAG in dish.tags:
         return set()
     return {f for f in dish.main_foods[:2] if f not in NOT_MAIN_FOODS}
+
+
+def feature_foods(dish: Dish) -> set[str]:
+    """먹을 때 눈에 띄는 주재료: 주재료 두 가지에서 향신 채소를 빼요.
+
+    기본 밥과 단백질 보충 메뉴(목표를 맞추려고 더하는 삶은 닭가슴살 등)는 없다고 봐요.
+    """
+    if PROTEIN_BOOST_TAG in dish.tags:
+        return set()
+    return {f for f in key_foods(dish) if f not in AROMATIC_FOODS}
 
 
 def is_meat_fish(dish: Dish) -> bool:
@@ -173,6 +190,11 @@ def day_clash(a: Dish, b: Dish) -> bool:
         return False
     family = protein_family(a)
     return family is not None and family == protein_family(b)
+
+
+def day_same_food(a: Dish, b: Dish) -> bool:
+    """하루 안 다른 두 끼니에 놓으면 주재료가 겹치는 두 메뉴 (양배추쌈 + 양배추볶음)."""
+    return a.id != b.id and bool(feature_foods(a) & feature_foods(b))
 
 
 def meal_clashes(dishes: list[Dish]) -> list[tuple[Dish, Dish, str]]:
