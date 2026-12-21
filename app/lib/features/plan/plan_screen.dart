@@ -48,7 +48,7 @@ class _EmptyPlan extends StatelessWidget {
       body: EmptyState(
         art: const Mascot(mood: MascotMood.cheer, size: 150),
         title: '아직 식단이 없어요',
-        description: '목표에 맞춘 일주일 식단을 만들어 볼까요?',
+        description: '목표에 맞춘 식단을 만들어 볼까요?',
         action: FilledButton(
           onPressed: () => context.push('/create'),
           child: const Text('첫 식단 만들기'),
@@ -93,24 +93,82 @@ class _PlanTabs extends ConsumerWidget {
                   : null,
             ),
             Expanded(
-              child: TabBarView(
-                children: [
-                  for (final d in plan.days)
-                    RefreshIndicator(
-                      onRefresh: () =>
-                          ref.read(currentPlanProvider.notifier).reload(),
-                      child: DayView(
-                        day: d,
-                        plan: plan,
-                        readOnly: view.offline,
+              child: _ScrollShadow(
+                child: TabBarView(
+                  children: [
+                    for (final d in plan.days)
+                      RefreshIndicator(
+                        onRefresh: () =>
+                            ref.read(currentPlanProvider.notifier).reload(),
+                        child: DayView(
+                          day: d,
+                          plan: plan,
+                          readOnly: view.offline,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 하루 목록을 내리면 파란 머리 아래에 옅은 그림자를 띄워요.
+/// 파란 요약 칸이 머리 밑으로 들어가는 게 잘린 것처럼 보이지 않게, 겹쳐 지나간다는 걸 보여줘요.
+class _ScrollShadow extends StatefulWidget {
+  const _ScrollShadow({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScrollShadow> createState() => _ScrollShadowState();
+}
+
+class _ScrollShadowState extends State<_ScrollShadow> {
+  bool _scrolled = false;
+
+  bool _onScroll(ScrollNotification n) {
+    // 세로 목록만 봐요 (날짜를 넘기는 가로 넘김은 빼요).
+    if (n.metrics.axis != Axis.vertical) return false;
+    final scrolled = n.metrics.pixels > 4;
+    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 14,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _scrolled ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x4D000000), Color(0x00000000)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

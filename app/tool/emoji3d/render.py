@@ -461,10 +461,179 @@ def folder():
     return dict(elev=0.2, dist=12, target_z=0.0)
 
 
+# ---------------------------------------------------------------- 요리 (요리 탭 메뉴 아이콘)
+
+
+def open_bowl(radius, color, band, z=0.0, depth=0.85):
+    """위가 뚫린 그릇 (아래 반구에 두께를 줘요)."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=radius, location=(0, 0, z))
+    o = bpy.context.active_object
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.05], context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    o.scale = (1, 1, depth)
+    o.modifiers.new("sol", "SOLIDIFY").thickness = 0.08
+    smooth(o, 2)
+    give(o, mat("bowl" + color, color, rough=0.3, coat=0.6))
+    if band:
+        torus((0, 0, z - radius * depth * 0.45), radius * 0.86, 0.06, mat("band" + band, band, rough=0.35, coat=0.5))
+    return o
+
+
+def prism(pts, thick, z, m, bevel=0.06):
+    """바닥 모양(pts, x·y)을 z 위로 thick만큼 세운 판."""
+    mesh = bpy.data.meshes.new("pr")
+    bm = bmesh.new()
+    f = bm.faces.new([bm.verts.new((x, y, z)) for x, y in pts])
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.z += thick
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    o = bpy.data.objects.new("pr", mesh)
+    bpy.context.scene.collection.objects.link(o)
+    b = o.modifiers.new("bev", "BEVEL")
+    b.width = bevel
+    b.segments = 5
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return give(o, m)
+
+
+def rice_bowl():
+    """🍚 밥 (밥·덮밥·죽)."""
+    open_bowl(1.2, "#3182F6", "#FFFFFF")
+    rice = mat("rice", "#E4EAF3", rough=0.5, coat=0.2, sss=0.3)
+    grain = mat("grain", "#FFFFFF", rough=0.3, coat=0.6)
+    sphere((0, 0, 0.1), (1.08, 1.08, 0.62), rice)
+    import random
+
+    rnd = random.Random(3)
+    for _ in range(60):
+        a, r = rnd.uniform(0, 2 * math.pi), math.sqrt(rnd.uniform(0, 1)) * 0.9
+        x, y = r * math.cos(a), r * math.sin(a)
+        zz = 0.1 + 0.62 * math.sqrt(max(0.0, 1 - (r / 1.08) ** 2))
+        sphere((x, y, zz), (0.13, 0.065, 0.06), grain, rot=(0.3, 0.2, rnd.uniform(0, math.pi)))
+    return dict(elev=0.3, dist=12, target_z=-0.1)
+
+
+def noodles():
+    """🍜 면 (국수·라면·파스타)."""
+    open_bowl(1.25, "#F4F8FF", "#3182F6")
+    cyl((0, 0, -0.05), 1.12, 0.06, mat("broth", "#F2A65A", rough=0.15, coat=0.8), bevel=0)
+    nood = mat("nood", "#FFE08A", rough=0.4, coat=0.3)
+    for i in range(7):
+        a = i * 0.9
+        torus((0.25 * math.cos(a) - 0.1, 0.25 * math.sin(a), 0.0), 0.45, 0.05, nood,
+              rot=(math.radians(8), math.radians(-6), a))  # fmt: skip
+    white = mat("ew", "#FFFFFF", rough=0.35, sss=0.3)
+    sphere((0.55, -0.35, 0.08), (0.32, 0.26, 0.1), white)
+    sphere((0.55, -0.35, 0.14), (0.15, 0.13, 0.07), mat("yolk", "#FFB21E", rough=0.15, coat=1.0))
+    green = mat("onion", "#5CC463", rough=0.4)
+    for x, y in ((-0.5, -0.45), (-0.3, -0.6), (-0.65, -0.2)):
+        cyl((x, y, 0.08), 0.07, 0.06, green, bevel=0.01)
+    stick = mat("stick", "#C98A4B", rough=0.5, coat=0.3)
+    for dx in (0.0, 0.16):
+        cyl((0.35 + dx, 0.55, 0.9), 0.045, 2.2, stick, rot=(math.radians(-25), math.radians(35), 0), bevel=0.01)
+    return dict(elev=0.5, dist=12.5, target_z=0.0)
+
+
+def stew_pot():
+    """🍲 찌개·국·조림·찜."""
+    pot = mat("pot", "#3182F6", rough=0.35, coat=0.6)
+    cyl((0, 0, -0.35), 1.15, 0.95, pot, bevel=0.12)
+    for x in (-1, 1):
+        torus((x * 1.2, 0, -0.05), 0.2, 0.07, pot, rot=(math.radians(90), 0, 0))
+    cyl((0, 0, 0.1), 1.02, 0.06, mat("soup", "#E8553D", rough=0.15, coat=0.8), bevel=0)
+    tofu = mat("tofu", "#FFF8EC", rough=0.5, sss=0.2)
+    for x, y, a in ((-0.35, 0.1, 10), (0.25, 0.3, -20), (0.1, -0.35, 30)):
+        box((x, y, 0.16), (0.34, 0.34, 0.2), tofu, bevel=0.04, rot=(0, 0, math.radians(a)))
+    green = mat("onion", "#5CC463", rough=0.4)
+    for x, y in ((0.5, -0.1), (-0.5, -0.35), (0.6, 0.45), (-0.2, 0.55)):
+        cyl((x, y, 0.15), 0.08, 0.06, green, bevel=0.01)
+    return dict(elev=0.45, dist=12.5, target_z=-0.05)
+
+
+def meat():
+    """🍖 고기 구이·스테이크·튀김."""
+    brown = mat("meat", "#B85A2E", rough=0.35, coat=0.6)
+    bone = mat("bone", "#FFF8EC", rough=0.4, coat=0.3)
+    rot = (0, math.radians(90), 0)
+    parts = [
+        sphere((0.4, 0, 0), (0.8, 0.66, 0.66), brown),
+        cyl((-0.3, 0, 0), 0.2, 0.9, brown, rot=rot, bevel=0, r2=0.6),  # 뼈 쪽으로 좁아지는 살
+        sphere((0.55, -0.35, 0.3), (0.3, 0.15, 0.14), mat("shine", "#D4733F", rough=0.3, coat=0.7)),
+        cyl((-1.0, 0, 0), 0.14, 0.9, bone, rot=rot, bevel=0.02),
+        sphere((-1.5, 0.0, 0.13), (0.22, 0.22, 0.22), bone),
+        sphere((-1.5, 0.0, -0.13), (0.22, 0.22, 0.22), bone),
+    ]
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for o in parts:
+        o.parent = pivot
+    pivot.rotation_euler = (0, math.radians(35), 0)
+    return dict(elev=0.3, dist=12, target_z=0.0)
+
+
+def fish():
+    """🐟 생선 구이·조림."""
+    body = mat("fish", "#5B9BEA", rough=0.3, coat=0.7)
+    belly = mat("belly", "#DCEBFF", rough=0.35, coat=0.5)
+    sphere((0, 0, 0), (1.15, 0.42, 0.68), body)
+    sphere((0.05, -0.08, -0.2), (0.95, 0.36, 0.42), belly)
+    prism([(-1.0, 0), (-1.65, 0.6), (-1.5, 0), (-1.65, -0.6)], 0.16, -0.08, body, bevel=0.05).rotation_euler = (
+        math.radians(90), 0, 0)  # fmt: skip
+    prism([(-0.4, 0.55), (0.2, 0.9), (0.4, 0.55)], 0.1, -0.05, body, bevel=0.04).rotation_euler = (
+        math.radians(90), 0, 0)  # fmt: skip
+    sphere((0.7, -0.33, 0.18), (0.16, 0.1, 0.16), mat("eye", "#FFFFFF", rough=0.3))
+    sphere((0.73, -0.41, 0.18), (0.08, 0.05, 0.08), mat("pupil", "#191F28", rough=0.2, coat=1.0))
+    return dict(elev=0.1, dist=12, target_z=0.0)
+
+
+def sandwich():
+    """🥪 샌드위치·토스트·빵."""
+    tri = [(-1.1, -0.75), (1.1, -0.75), (0.0, 1.0)]
+    big = [(-1.2, -0.82), (1.2, -0.82), (0.0, 1.1)]
+    layers = [
+        (tri, 0.28, -0.5, mat("bread", "#F3C98B", rough=0.6, coat=0.2), 0.1),
+        (big, 0.08, -0.22, mat("lettuce", "#5CC463", rough=0.5), 0.04),
+        (tri, 0.1, -0.14, mat("tomato", "#F04452", rough=0.25, coat=0.7), 0.04),
+        (big, 0.06, -0.04, mat("cheese", "#FFC83D", rough=0.35, coat=0.5), 0.03),
+        (tri, 0.28, 0.02, mat("bread2", "#F3C98B", rough=0.6, coat=0.2), 0.1),
+    ]
+    parts = [prism(p, t, z, m, bevel=b) for p, t, z, m, b in layers]
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for o in parts:
+        o.parent = pivot
+    pivot.rotation_euler = (math.radians(30), 0, math.radians(-35))
+    return dict(elev=0.35, dist=12, target_z=0.0)
+
+
+def plate():
+    """🍽️ 접시와 포크·나이프 (그 밖의 메뉴)."""
+    white = mat("plate", "#FFFFFF", rough=0.3, coat=0.6)
+    cyl((0, 0, 0), 1.1, 0.12, white, bevel=0.05)
+    torus((0, 0, 0.08), 0.95, 0.07, mat("rim", "#3182F6", rough=0.35, coat=0.5))
+    cyl((0, 0, 0.07), 0.7, 0.02, mat("in", "#F2F4F6", rough=0.4), bevel=0)
+    steel = mat("steel", "#B7C1CF", rough=0.25, metal=0.8)
+    box((-1.45, 0, 0.0), (0.16, 1.6, 0.06), steel, bevel=0.03)
+    for dx in (-0.06, 0.0, 0.06):
+        box((-1.45 + dx, 0.95, 0.0), (0.035, 0.35, 0.05), steel, bevel=0.01)
+    box((1.45, -0.15, 0.0), (0.16, 1.3, 0.06), steel, bevel=0.03)
+    box((1.45, 0.7, 0.0), (0.24, 0.6, 0.05), steel, bevel=0.06)
+    return dict(elev=0.8, dist=12.5, target_z=0.0)
+
+
 ICONS = {
     "1f957": salad, "1f373": egg, "1f4a1": bulb, "1f381": gift, "2b50": star,
     "2696": scale_icon, "1f3cb": dumbbell, "1f4c8": chart_up, "1f4ca": chart_bars,
     "1f4dd": memo, "2728": sparkles, "1f4e6": parcel, "1f5c2": folder,
+    "1f35a": rice_bowl, "1f35c": noodles, "1f372": stew_pot, "1f356": meat, "1f41f": fish,
+    "1f96a": sandwich, "1f37d": plate,
 }  # fmt: skip
 ONLY = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
 

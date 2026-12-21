@@ -10,6 +10,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/time/clock.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/emoji.dart';
@@ -69,7 +70,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   int get _days => _isWeek ? 7 : 3;
 
   DateTime get _today {
-    final now = DateTime.now();
+    // 다른 화면처럼 앱 시계를 따라요 (테스트에서 날짜를 고정할 수 있게)
+    final now = ref.read(clockProvider)();
     return DateTime(now.year, now.month, now.day);
   }
 
@@ -461,7 +463,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         SectionCard(
           title: '시작일',
           trailing: Text(
-            '${start.year}년 ${mdKo(start)} (${weekdayKo(start)})',
+            '${start.year == _today.year ? '' : '${start.year}년 '}'
+            '${mdKo(start)} (${weekdayKo(start)})',
             style: TossTextStyle.st11(color: AppColors.primary),
           ),
           child: SegmentedButton<String>(

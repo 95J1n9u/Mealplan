@@ -465,7 +465,18 @@ void main() {
   testWidgets('식단 마지막 날: 리포트와 남은 재료로 이어서 만들기', (tester) async {
     final (repo, _) = await pumpApp(tester, now: DateTime(2026, 12, 15, 20));
     expect(find.text('오늘이 식단 마지막 날이에요'), findsOneWidget);
-    expect(find.textContaining('돼지고기 앞다리 400g, 양파 150g'), findsOneWidget);
+    // 낱말 단위 줄바꿈용 보이지 않는 글자(U+2060, U+00A0)를 빼고 봐요.
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            (w.data ?? '')
+                .replaceAll('\u2060', '')
+                .replaceAll('\u00A0', ' ')
+                .contains('돼지고기 앞다리 400g, 양파 150g'),
+      ),
+      findsOneWidget,
+    );
     expect(repo.calls, contains('nextLeftovers:p1'));
     await tester.tap(find.text('다음 식단 이어서 만들기'));
     await tester.pumpAndSettle();

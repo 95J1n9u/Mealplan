@@ -12,6 +12,7 @@ import '../../core/time/clock.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_state.dart';
+import '../../core/ui/text_wrap.dart';
 
 // ── 연속 기록 ─────────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ class PlanEndCard extends ConsumerWidget {
           if (items.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              '남은 ${leftoverText(items)}부터 써서 다음 식단을 짜요.',
+              wrapByWords('남은 ${leftoverText(items)}부터 써서 다음 식단을 짜요.'),
               style: TossTextStyle.st11(color: AppColors.body),
             ),
           ],

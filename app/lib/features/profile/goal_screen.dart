@@ -15,6 +15,7 @@ import '../../core/ui/widgets.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/ui/emoji.dart';
 import 'macro_calculator.dart';
+import '../../core/ui/text_wrap.dart';
 
 /// 3. 목표 입력. 처음 설정(editing=false)과 설정에서 고치기(editing=true)에 같이 써요.
 class GoalScreen extends ConsumerStatefulWidget {
@@ -440,7 +441,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '키·몸무게·나이는 이 기기 안에서만 계산하고 서버로 보내지 않아요.',
+          wrapByWords('키·몸무게·나이는 이 기기 안에서만 계산하고 서버로 보내지 않아요.'),
           style: TossTextStyle.st11(color: AppColors.sub),
         ),
         const SizedBox(height: 12),

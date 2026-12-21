@@ -128,9 +128,7 @@ class _PlanRow extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
-                p.period == 'month'
-                    ? Icons.calendar_month
-                    : Icons.view_week_outlined,
+                Icons.calendar_month_outlined,
                 size: 22,
                 color: current ? AppColors.primary : TossColors.grey500,
               ),

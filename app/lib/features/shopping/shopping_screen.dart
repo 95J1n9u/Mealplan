@@ -292,7 +292,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                   HeaderTile(
                     label: '담을 것',
                     value: '$left개',
-                    sub: '${all.length}개 중',
+                    sub: left == 0 ? '다 담았어요' : '마트에서 살 것',
                   ),
                   HeaderTile(
                     label: '집에 확인',

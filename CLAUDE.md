@@ -70,7 +70,8 @@ app/            # Flutter
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌
   tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦
-  lib/core/ui/emoji.dart  # AppEmoji: 3D 이모지 PNG(assets/emoji/{코드포인트}.png). 토스페이스는 안 써요
+  lib/core/ui/emoji.dart  # AppEmoji: 3D 이모지 PNG(assets/emoji/{코드포인트}.png). 토스페이스는 안 써요. 요리 탭 메뉴 아이콘은 features/cook/dish_emoji.dart
+  lib/core/ui/text_wrap.dart  # wrapByWords: 한글 문장을 낱말 단위로만 줄바꿈 (Flutter는 글자마다 끊어요)
   tool/emoji3d/render.py  # 3D 이모지 모델(Blender bpy)과 렌더. 새 이모지는 여기에 모델을 더해요
 .claude/skills/toss-design/  # 화면 디자인 규칙(토스식). 화면을 만들거나 고칠 때 따라요
 data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/,

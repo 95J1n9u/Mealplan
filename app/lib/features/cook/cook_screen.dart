@@ -11,6 +11,8 @@ import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plan/plan_state.dart';
+import '../../core/ui/emoji.dart';
+import 'dish_emoji.dart';
 
 /// 메뉴 상세(조리 시간, 난이도, 재료). 같은 메뉴는 한 번만 받아요.
 final dishDetailProvider = FutureProvider.family<DishDetail, int>(
@@ -469,14 +471,11 @@ class _CookRow extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: TossColors.grey200,
+                color: AppColors.fill,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
-                Icons.restaurant,
-                color: TossColors.grey500,
-                size: 22,
-              ),
+              alignment: Alignment.center,
+              child: AppEmoji(dishEmoji(i.name), size: 36),
             ),
             const SizedBox(width: 12),
             Expanded(
