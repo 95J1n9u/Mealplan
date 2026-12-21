@@ -1188,3 +1188,14 @@ def test_short_plan_counts_same_food_and_style_as_same_dish():
     week = RulePicker({}, random.Random(1), days=7)
     week.commit_dishes([pork_stir])
     assert week.used_count(stir) == 0  # 7일 식단: 가중치로만 낮춰요
+
+
+def test_picker_prefers_beef_radish_soup():
+    """뭇국보다 소고기 뭇국이 더 자주 나와요."""
+    from dataclasses import replace
+
+    base = dish(70, "soup", 120, 10, 5, 6)
+    beef = replace(base, id=71, name="소고기 뭇국")
+    plain = replace(base, id=72, name="뭇국")
+    picker = RulePicker({}, random.Random(1))
+    assert picker.weight(beef) > picker.weight(plain) * 5

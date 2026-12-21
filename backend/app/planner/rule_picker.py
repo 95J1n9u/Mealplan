@@ -110,6 +110,14 @@ PLAIN_RICE_ONLY = 0.8
 # 한 그릇 요리 틀(덮밥·면 등)을 고르는 가중치. "밥 + 반찬" 틀은 1이에요.
 ONE_DISH_PATTERN_WEIGHT = 0.4
 RECENT_WEIGHT = 0.3
+# 이름으로 정한 메뉴별 가중치. 같은 요리의 두 가지(뭇국 / 소고기 뭇국) 중
+# 흔히 먹는 쪽을 더 자주 내요.
+# (2026-12-22 사용자 요청: 뭇국보다 소고기 뭇국이 더 자주)
+DISH_NAME_WEIGHT = {
+    "소고기 뭇국": 3.0,
+    "소고기 무국": 3.0,
+    "뭇국": 0.3,
+}
 OVERLAP_BONUS = 1.0
 # 남은 재료로 채우는 비율(무게 기준)만큼 가중치에 1 + 이 값 × 비율 배
 LEFTOVER_BONUS = 15.0
@@ -489,7 +497,7 @@ class RulePicker:
     # ── 메뉴 하나 ────────────────────────────────────────────────────
 
     def weight(self, dish: Dish, breakfast: bool = False) -> float:
-        w = 1.0
+        w = DISH_NAME_WEIGHT.get(dish.name, 1.0)
         if dish.id in self.recent:
             w *= RECENT_WEIGHT
         plain_rice = PLAIN_RICE_TAG in dish.tags
