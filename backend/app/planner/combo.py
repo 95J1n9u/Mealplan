@@ -15,10 +15,11 @@
   한 그릇 요리와는 같이 안 놓아요 (떡볶이 + 감자채볶음). 영양 숫자나 주재료로 판정해요.
 - 양식과 섞기: 양식 메뉴와 한식 국·찌개, 양식 메뉴와 다른 분류의 한 그릇 요리.
 
-하루 안의 다른 끼니끼리도 봐요 (`day_clash`): 점심 닭가슴살 샐러드 + 저녁 닭가슴살 구이처럼
-주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선·해물·두부·달걀)가 같으면 단조로워요.
-점심 양배추쌈 + 저녁 양배추볶음, 점심 미역국 + 저녁 미역초무침처럼 눈에 띄는 주재료
-(`feature_foods`, 마늘·양파 같은 향신 채소 빼고)가 같아도 단조로워요 (`day_same_food`).
+하루 안의 다른 끼니끼리도 봐요. 같은 재료는 괜찮지만 요리(조리법, `cook_style`)는 달라야 해요.
+점심 연어회 + 저녁 연어 구이, 점심 양배추쌈 + 저녁 양배추볶음은 괜찮고, 점심 닭가슴살 구이 +
+저녁 닭다리 구이(`day_clash`: 주반찬·한 그릇 요리의 단백질 재료와 조리법이 같아요), 점심
+양배추볶음 + 저녁 돼지고기 양배추볶음(`day_same_food`: 눈에 띄는 주재료 `feature_foods`와
+조리법이 같아요)은 단조로워요.
 
 최적화는 어색한 조합에 벌점을 줘서 되도록 피하고(못 피하면 영양 목표가 먼저예요),
 AI가 고른 끼니도 같은 규칙으로 검사해요.
@@ -208,7 +209,8 @@ def same_side_protein(a: Dish, b: Dish) -> bool:
 def day_clash(a: Dish, b: Dish) -> bool:
     """하루 안 다른 두 끼니에 놓으면 단조로운 두 메뉴.
 
-    주반찬·한 그릇 요리끼리 단백질 재료(닭·돼지·소·생선 등)가 같으면 단조로워요.
+    주반찬·한 그릇 요리끼리 단백질 재료(닭·돼지·소·생선 등)와 조리법이 같으면 단조로워요.
+    같은 재료라도 요리가 다르면(연어회 + 연어 구이) 괜찮아요.
     """
     for d in (a, b):
         if d.slot_role not in DAY_PROTEIN_ROLES or PROTEIN_BOOST_TAG in d.tags:
@@ -216,12 +218,19 @@ def day_clash(a: Dish, b: Dish) -> bool:
     if a.id == b.id:
         return False
     family = protein_family(a)
-    return family is not None and family == protein_family(b)
+    return family is not None and family == protein_family(b) and cook_style(a) == cook_style(b)
 
 
 def day_same_food(a: Dish, b: Dish) -> bool:
-    """하루 안 다른 두 끼니에 놓으면 주재료가 겹치는 두 메뉴 (양배추쌈 + 양배추볶음)."""
-    return a.id != b.id and bool(feature_foods(a) & feature_foods(b))
+    """하루 안 다른 두 끼니에 놓으면 주재료와 조리법이 같은 두 메뉴.
+
+    양배추볶음 + 돼지고기 양배추볶음은 단조롭고, 양배추쌈 + 양배추볶음은 괜찮아요.
+    """
+    return (
+        a.id != b.id
+        and bool(feature_foods(a) & feature_foods(b))
+        and cook_style(a) == cook_style(b)
+    )
 
 
 def meal_clashes(dishes: list[Dish]) -> list[tuple[Dish, Dish, str]]:

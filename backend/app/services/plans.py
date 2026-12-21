@@ -726,16 +726,11 @@ async def alternatives(
         taste=build_taste(prefs.taste, catalog),
     )
     picker.week_counts.update({k: v for k, v in week_counts.items() if k != current.id})
-    # 이번 주 다른 메뉴와 주재료·조리법이 같은 후보, 오늘 다른 끼니와 주재료가 같은 후보는
-    # 뒤로 가요 (적은 재료로 다양하게).
-    today_others = Counter(
-        i.dish.id for m in loaded.day.meals for i in m.items if i.dish.id != current.id
-    )
+    # 이번 주 다른 메뉴와 주재료·조리법이 같은 후보는 뒤로 가요 (적은 재료로 다양하게).
     for dish_id, n in others.items():
         if dish_id in by_id:
-            near = min(n, today_others[dish_id])
-            for k in range(n):
-                picker.note_foods(by_id[dish_id], picker.today if k < near else None)
+            for _ in range(n):
+                picker.note_foods(by_id[dish_id])
     need = _slot_need(prefs, meal_row)
     pool = [d for d in picker.sample(role, ALT_POOL, need=need) if d.id not in used_today]
     # 같은 끼니의 다른 메뉴와 어색한 조합(planner/combo.py)이 되는 후보는 뒤로 미뤄요.

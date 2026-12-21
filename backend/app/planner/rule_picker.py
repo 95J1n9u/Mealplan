@@ -2,14 +2,19 @@
 
 - 끼니 자리마다 후보를 몇 개 뽑고, 그중 무엇을 얼마나 쓸지는 최적화가 정해요.
 - 같은 날 같은 메뉴는 안 나와요(최적화 조건). 한 주에 주반찬·한 그릇 요리·국·주식은 한 번,
-  반찬은 두 번, 간식은 세 번까지 골라요 (`fresh_this_week`). 그 안에서 고를 메뉴가 없을 때만
+  반찬은 두 번(SHORT_PLAN_DAYS일 이하 짧은 식단은 한 번), 간식은 세 번까지 골라요
+  (`fresh_this_week`). 그 안에서 고를 메뉴가 없을 때만
   2번까지(`under_week_limit`) 넓혀요. 기본 밥(흰쌀밥·현미밥·보리밥)은 횟수 제한이 없어요.
   이미 나온 메뉴는 가중치도 크게 낮춰요 (재료가 겹쳐 장보기 점수가 높아도 반복이 이기지 않게).
-- 적은 재료로 다양하게: 산 재료는 다시 쓰되(남은 재료 쓰기), 질리지 않게 써요.
+- 적은 재료로 다양하게: 산 재료는 다시 쓰되(남은 재료 쓰기), 요리는 다르게 써요.
   눈에 띄는 주재료(combo.feature_foods: 양배추·미역·연어 등, 향신 채소 빼고)가 이번 식단에
-  이미 나왔으면, 같은 조리법(combo.cook_style: 양배추볶음 → 양배추볶음)은 크게, 어제·오늘처럼
-  가까운 날은 조금 크게, 며칠 띄운 다른 조리법(월 양배추쌈 → 목 양배추된장국)은 아주 조금만
-  가중치를 낮춰요. 같은 날 다른 끼니의 같은 주재료는 최적화(combo.day_same_food)가 피해요.
+  이미 나왔으면, 같은 조리법(combo.cook_style: 양배추볶음 → 돼지고기 양배추볶음)은 크게,
+  다른 조리법(양배추쌈 → 양배추된장국)은 아주 조금만 가중치를 낮춰요. 같은 날이어도 요리가
+  다르면 괜찮아요. 같은 날 같은 재료·같은 요리는 최적화(combo.day_same_food)가 피해요.
+- 짧은 식단은 재료와 조리법이 같은 메뉴(양배추볶음·돼지고기 양배추볶음)를 한 주 횟수
+  (fresh_this_week)를 셀 때 같은 메뉴로 쳐요 (`used_count`).
+- 같은 메뉴는 MIN_REPEAT_GAP_DAYS일 넘게 띄워서만 다시 골라요 (볶음우동이 저녁·다음 날 점심에
+  연달아 나오지 않게). 띄울 메뉴가 없을 때만 넓혀요.
 - 주식(staple)은 기본 밥을 훨씬 자주 골라요 (볶음밥·주먹밥보다 "밥 + 반찬"이 집밥다워요).
 - 기본 밥은 하루에 한 종류만 써요 (`start_day`): 오늘은 흰쌀밥, 내일은 콩밥처럼 날마다 바꾸고,
   흰쌀밥은 조금 더 자주, 어제와 같은 밥은 덜 골라요.
@@ -71,17 +76,17 @@ from app.planner.types import (
 MAX_PER_WEEK = 2
 # 엔진이 고를 때 역할별 한 주 횟수 (없는 역할은 1번)
 FRESH_PER_WEEK = {"side": 2, "snack": 3}
+# 이 날 수 이하 식단은 반찬도 한 번만
+SHORT_PLAN_DAYS = 3
 # 이번 주에 이미 나온 메뉴 (기본 밥 빼고)
 REPEAT_WEIGHT = 0.03
 # 이번 식단에 이미 나온 주재료(feature_foods)를 다시 쓸 때, 앞서 쓴 한 번마다 곱하는 값
-# 같은 조리법으로 또 (양배추볶음 → 양배추볶음 같은 재료 다른 메뉴)
+# 같은 조리법으로 또 (양배추볶음 → 돼지고기 양배추볶음)
 SAME_STYLE_REUSE_WEIGHT = 0.3
-# 하루 이내(오늘·어제)에 또
-NEAR_DAY_REUSE_WEIGHT = 0.7
-# 며칠 띄워서 다른 조리법으로 (적은 재료로 다양하게: 거의 낮추지 않아요)
+# 다른 조리법으로 (적은 재료로 다양하게: 거의 낮추지 않아요)
 REUSE_WEIGHT = 0.9
-# 가까운 날로 치는 간격(일)
-NEAR_DAYS = 1
+# 같은 메뉴를 다시 고를 수 있는 날 간격 (1일에 먹었으면 3일부터). 기본 밥은 빼요.
+MIN_REPEAT_GAP_DAYS = 2
 # 아침: 주재료가 전날 저녁 메뉴와 겹치면 가중치 1 + 이 값 배
 PREV_DINNER_BONUS = 6.0
 # 아침: 먹기 직전에 부치거나 굽는 메뉴 (미리 만들어 두기 어려워요)
@@ -134,6 +139,8 @@ GOAL_OPPOSITE_WEIGHT = 0.5
 HARD_WEIGHT = 0.05
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
+# 이번 주에 아직 안 나온 메뉴가 이만큼 있으면 이미 나온 메뉴는 후보에 넣지 않아요
+MIN_FRESH_CANDIDATES = 2
 
 
 def under_week_limit(dish: Dish, count: int) -> bool:
@@ -141,9 +148,18 @@ def under_week_limit(dish: Dish, count: int) -> bool:
     return count < MAX_PER_WEEK or PLAIN_RICE_TAG in dish.tags
 
 
-def fresh_this_week(dish: Dish, count: int) -> bool:
-    """엔진이 고를 때의 한 주 기준: 주반찬·한 그릇 요리·국은 한 번, 반찬은 두 번, 간식은 세 번."""
-    return count < FRESH_PER_WEEK.get(dish.slot_role, 1) or PLAIN_RICE_TAG in dish.tags
+def fresh_this_week(dish: Dish, count: int, days: int = 7) -> bool:
+    """엔진이 고를 때의 한 주 기준: 주반찬·한 그릇 요리·국은 한 번, 반찬은 두 번, 간식은 세 번.
+
+    days(식단 날 수)가 SHORT_PLAN_DAYS 이하면 반찬도 한 번이에요 (3일 식단에 같은 반찬 두 번은
+    많아요).
+    """
+    if PLAIN_RICE_TAG in dish.tags:
+        return True
+    limit = FRESH_PER_WEEK.get(dish.slot_role, 1)
+    if days <= SHORT_PLAN_DAYS and dish.slot_role == "side":
+        limit = 1
+    return count < limit
 
 
 def seed_for(user_id: object, start_date: date) -> int:
@@ -162,13 +178,21 @@ class RulePicker:
         goal: str | None = None,
         taste: Taste | None = None,
         start_stock: dict[str, list[tuple[int, float]]] | None = None,
+        days: int = 7,
     ) -> None:
         self.by_role = candidates_by_role
+        # 식단 날 수 (짧은 식단은 반찬도 한 번만, fresh_this_week)
+        self.days = days
         self.rng = rng
         self.recent = set(recent_ids)
         self.week_counts: Counter[int] = Counter()
-        # 이번 식단에 나온 주재료(feature_foods) → [(날, 조리법), ...]. 날을 모르면 None
-        self.food_uses: dict[str, list[tuple[int | None, str]]] = defaultdict(list)
+        # 이번 식단에 나온 주재료(feature_foods) → 그 재료로 만든 요리의 조리법들
+        self.food_uses: dict[str, list[str]] = defaultdict(list)
+        # (주재료, 조리법) 횟수. 양배추볶음·돼지고기 양배추볶음처럼 재료와 조리법이 같으면
+        # 이름이 달라도 같은 요리로 세요 (used_count)
+        self.food_style_counts: Counter[tuple[str, str]] = Counter()
+        # 메뉴 id → 먹은 날들 (식단 첫날이 0)
+        self.dish_days: dict[int, list[int]] = defaultdict(list)
         # 이번 주에 살 재료 (장보기 이름). 바꾸기에서는 그 주의 다른 메뉴 재료로 미리 채워요.
         self.week_foods: set = set(week_foods)
         # 산 재료 중 아직 안 쓴 양: 장보기 이름 → [(쓸 수 있는 마지막 날, g), ...]
@@ -335,16 +359,30 @@ class RulePicker:
     def sample(
         self, role: str, k: int = CANDIDATES_PER_CHOICE, need: frozenset[str] = frozenset()
     ) -> list[Dish]:
-        """후보 k개. 이번 주 기준(fresh_this_week)에 맞는 메뉴가 모자라면 넓은 기준으로 채워요."""
+        """후보 k개. 이번 주 기준(fresh_this_week)에 맞는 메뉴가 모자라면 넓은 기준으로 채워요.
+
+        새 메뉴가 MIN_FRESH_CANDIDATES개도 안 될 때만 넓혀요. 넓힐 때도 며칠 띄운 메뉴(spaced)를
+        먼저 채우고, 그래도 모자랄 때만 가까운 날 메뉴를 써요.
+        """
         dishes = [d for d in self.by_role.get(role, []) if fits(d, need)]
-        fresh = [d for d in dishes if fresh_this_week(d, self.week_counts[d.id])]
+        fresh = [
+            d
+            for d in dishes
+            if fresh_this_week(d, self.used_count(d), self.days) and self.spaced(d)
+        ]
         out = self._weighted_sample(fresh, k, need)
-        if len(out) < k:
+        for spaced_only in (True, False):
+            # 새 메뉴가 MIN_FRESH_CANDIDATES개 이상이면 이미 나온 메뉴는 후보에 섞지 않아요
+            # (k개를 채우려고 섞으면 최적화가 이미 나온 반찬을 또 골라요)
+            if len(out) >= min(k, MIN_FRESH_CANDIDATES):
+                break
             taken = {d.id for d in out}
             more = [
                 d
                 for d in dishes
-                if d.id not in taken and under_week_limit(d, self.week_counts[d.id])
+                if d.id not in taken
+                and under_week_limit(d, self.week_counts[d.id])
+                and (self.spaced(d) or not spaced_only)
             ]
             out += self._weighted_sample(more, k - len(out), need)
         return out
@@ -380,33 +418,50 @@ class RulePicker:
     def commit_dishes(
         self, dishes: Iterable[Dish], portion: float = 1.0, day: int | None = -1
     ) -> None:
-        """day: 이 메뉴를 먹는 날 (식단 첫날이 0). -1이면 오늘, None이면 모르는 날 (바꾸기)."""
+        """day: 이 메뉴를 먹는 날 (식단 첫날이 0). -1이면 오늘, None이면 모르는 날."""
         for dish in dishes:
             self.week_counts[dish.id] += 1
-            self.note_foods(dish, self.today if day == -1 else day)
+            self.note_foods(dish)
+            on = self.today if day == -1 else day
+            if on is not None:
+                self.dish_days[dish.id].append(on)
             self.week_foods |= shop_keys(dish)
             for amount in dish.buy_amounts:
                 self._use(amount, amount.grams * portion)
 
-    def note_foods(self, dish: Dish, day: int | None) -> None:
+    def note_foods(self, dish: Dish) -> None:
         """메뉴의 주재료와 조리법을 기억해요. 다음에 같은 재료를 쓸 때 가중치에 써요."""
         style = cook_style(dish)
         for f in feature_foods(dish):
-            self.food_uses[f].append((day, style))
+            self.food_uses[f].append(style)
+            self.food_style_counts[(f, style)] += 1
+
+    def used_count(self, dish: Dish) -> int:
+        """이번 식단에 이 메뉴가 나온 횟수. 짧은 식단(SHORT_PLAN_DAYS일 이하)은 재료와 조리법이
+        같은 메뉴도 같은 메뉴로 세요. 7일 식단까지 그렇게 세면 고를 메뉴가 모자라 장바구니 밖
+        재료를 사게 돼서(장보기 25 → 30줄), 7일은 가중치(SAME_STYLE_REUSE_WEIGHT)로만 낮춰요."""
+        if self.days > SHORT_PLAN_DAYS:
+            return self.week_counts[dish.id]
+        style = cook_style(dish)
+        same = (self.food_style_counts[(f, style)] for f in feature_foods(dish))
+        return max(self.week_counts[dish.id], *same, 0)
 
     def reuse_weight(self, dish: Dish) -> float:
-        """이번 식단에 이미 나온 주재료를 다시 쓰면 낮춰요: 같은 조리법·가까운 날일수록 크게."""
+        """이번 식단에 이미 나온 주재료를 다시 쓰면 낮춰요: 같은 조리법이면 크게."""
         w = 1.0
         style = cook_style(dish)
         for f in feature_foods(dish):
-            for day, used_style in self.food_uses.get(f, ()):
-                if used_style == style:
-                    w *= SAME_STYLE_REUSE_WEIGHT
-                elif day is not None and abs(self.today - day) <= NEAR_DAYS:
-                    w *= NEAR_DAY_REUSE_WEIGHT
-                else:
-                    w *= REUSE_WEIGHT
+            for used_style in self.food_uses.get(f, ()):
+                w *= SAME_STYLE_REUSE_WEIGHT if used_style == style else REUSE_WEIGHT
         return w
+
+    def spaced(self, dish: Dish) -> bool:
+        """같은 메뉴를 먹은 날에서 MIN_REPEAT_GAP_DAYS일 넘게 지났는지. 기본 밥은 언제나 돼요."""
+        if PLAIN_RICE_TAG in dish.tags:
+            return True
+        return all(
+            abs(self.today - d) >= MIN_REPEAT_GAP_DAYS for d in self.dish_days.get(dish.id, ())
+        )
 
     @property
     def today(self) -> int:

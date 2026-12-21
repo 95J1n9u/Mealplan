@@ -815,22 +815,25 @@ def test_optimizer_avoids_clashing_side():
     assert [i.dish.id for i in day.meals[0].items][-1] == 11
 
 
-def test_day_clash_same_protein_across_meals():
+def test_day_clash_same_protein_and_style_across_meals():
+    """같은 날 같은 단백질은 괜찮고, 요리(조리법)까지 같으면 단조로워요."""
     from app.planner.combo import day_clash, protein_family
 
     chicken_salad = _named(1, "닭가슴살 샐러드", "main", 250, 30, 8, 8, ["닭고기_가슴살"])
     chicken_grill = _named(2, "닭가슴살 구이", "main", 250, 35, 2, 8, ["닭고기_가슴살"])
-    pork = _named(3, "제육볶음", "main", 400, 25, 15, 25, ["돼지고기_앞다리"])
-    chicken_side = _named(4, "닭가슴살해파리무침", "side", 120, 15, 5, 3, ["닭고기"])
+    thigh_grill = _named(6, "닭다리 구이", "main", 300, 30, 2, 15, ["닭고기_다리"])
+    pork = _named(3, "제육 구이", "main", 400, 25, 15, 25, ["돼지고기_앞다리"])
+    chicken_side = _named(4, "닭가슴살 구이", "side", 120, 15, 5, 3, ["닭고기"])
     boost = _named(
         5, "닭가슴살 스테이크", "main", 200, 30, 2, 5, ["닭고기"], tags=frozenset({"protein_boost"})
     )
     assert protein_family(chicken_salad) == "chicken"
     assert protein_family(pork) == "pork"
-    assert day_clash(chicken_salad, chicken_grill)
-    assert not day_clash(chicken_salad, pork)
-    assert not day_clash(chicken_salad, chicken_side)  # 반찬은 따지지 않아요
-    assert not day_clash(chicken_salad, boost)  # 단백질 보충 메뉴도 빼요
+    assert day_clash(chicken_grill, thigh_grill)  # 닭 + 구이 두 번
+    assert not day_clash(chicken_salad, chicken_grill)  # 같은 닭이라도 샐러드와 구이는 괜찮아요
+    assert not day_clash(chicken_grill, pork)
+    assert not day_clash(chicken_grill, chicken_side)  # 반찬은 따지지 않아요
+    assert not day_clash(chicken_grill, boost)  # 단백질 보충 메뉴도 빼요
 
 
 def test_optimizer_avoids_same_protein_for_lunch_and_dinner():
@@ -1115,19 +1118,21 @@ def test_buy_label_merges_same_item_pack_sizes():
     assert buy_label_of([(small, 1), (big, 1)])[0] == "작은 공기(130g) × 1 + 큰 공기(300g) × 1"
 
 
-def test_day_same_food_skips_aromatics_and_boost():
+def test_day_same_food_needs_same_style():
     from app.planner.combo import day_same_food, feature_foods
 
-    wrap = _named(1, "양배추 쌈", "side", 60, 3, 10, 1, ["양배추", "마늘"])
+    wrap = _named(1, "양배추쌈", "side", 60, 3, 10, 1, ["양배추", "마늘"])
     stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추", "양파"])
-    onion = _named(3, "양파볶음", "side", 70, 2, 10, 3, ["양파", "마늘"])
+    pork_stir = _named(3, "돼지고기 양배추볶음", "main", 300, 20, 9, 14, ["양배추", "돼지고기"])
+    onion = _named(4, "양파볶음", "side", 70, 2, 10, 3, ["양파", "마늘"])
     boost = _named(
-        4, "삶은 양배추", "side", 50, 3, 8, 0, ["양배추"], tags=frozenset({"protein_boost"})
+        5, "양배추 볶음", "side", 50, 3, 8, 0, ["양배추"], tags=frozenset({"protein_boost"})
     )
     assert feature_foods(wrap) == {"양배추"}
-    assert day_same_food(wrap, stir)  # 점심 양배추쌈 + 저녁 양배추볶음
-    assert not day_same_food(wrap, onion)  # 마늘·양파는 겹쳐도 괜찮아요
-    assert not day_same_food(wrap, boost)
+    assert day_same_food(stir, pork_stir)  # 양배추 + 볶음 두 번
+    assert not day_same_food(wrap, stir)  # 같은 양배추라도 쌈과 볶음은 괜찮아요
+    assert not day_same_food(stir, onion)  # 마늘·양파는 겹쳐도 괜찮아요
+    assert not day_same_food(stir, boost)
 
 
 def test_cook_style_by_name():
@@ -1141,39 +1146,45 @@ def test_cook_style_by_name():
     assert cook_style(_named(5, "된장찌개", "soup", 120, 8, 9, 5)) == "찌개"
 
 
-def test_picker_reuses_food_with_other_style_on_later_day():
-    """적은 재료로 다양하게: 며칠 띄운 다른 조리법은 거의 그대로, 같은 조리법·가까운 날은 낮춰요."""
+def test_picker_reuses_food_with_other_style():
+    """적은 재료로 다양하게: 다른 조리법은 거의 그대로, 같은 조리법은 크게 낮춰요."""
     wrap = _named(1, "양배추쌈", "side", 60, 3, 10, 1, ["양배추"])
     stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
     pork_stir = _named(3, "돼지고기 양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
     spinach = _named(4, "시금치나물", "side", 60, 3, 6, 3, ["시금치"])
 
-    def ratio(picker, dish):
-        return picker.weight(dish) / picker.weight(spinach)
+    def ratio(picker):
+        return picker.weight(stir) / picker.weight(spinach)
 
-    fresh = RulePicker({}, random.Random(1))
-    base = ratio(fresh, stir)
-    picker = RulePicker({}, random.Random(1))
-    picker.commit_dishes([pork_stir], day=0)
-    picker.commit_dishes([wrap], day=0)
-    picker.day = 3  # 사흘 뒤
-    later_other = RulePicker({}, random.Random(1))
-    later_other.commit_dishes([wrap], day=0)
-    later_other.day = 3
-    near_other = RulePicker({}, random.Random(1))
-    near_other.commit_dishes([wrap], day=0)
-    near_other.day = 1
-    assert ratio(later_other, stir) > base * 0.8  # 며칠 뒤 다른 조리법: 거의 그대로
-    assert ratio(near_other, stir) < ratio(later_other, stir) * 0.85  # 다음 날은 낮춰요
-    assert ratio(picker, stir) < base * 0.35  # 같은 조리법(볶음)이 이미 있으면 크게 낮춰요
+    base = ratio(RulePicker({}, random.Random(1)))
+    other = RulePicker({}, random.Random(1))
+    other.commit_dishes([wrap])
+    same = RulePicker({}, random.Random(1))
+    same.commit_dishes([pork_stir])
+    assert ratio(other) > base * 0.8
+    assert ratio(same) < base * 0.35
 
 
-def test_picker_lowers_weight_of_repeated_main_food():
-    wrap = _named(1, "양배추 쌈", "side", 60, 3, 10, 1, ["양배추"])
-    stir = _named(2, "양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
-    spinach = _named(3, "시금치나물", "side", 60, 3, 6, 3, ["시금치"])
-    picker = RulePicker({}, random.Random(1))
-    before = picker.weight(stir) / picker.weight(spinach)
-    picker.commit_dishes([wrap])
-    after = picker.weight(stir) / picker.weight(spinach)
-    assert after < before * 0.8
+def test_picker_spaces_same_dish():
+    """같은 메뉴는 이틀 넘게 띄워서만 다시 골라요 (띄울 메뉴가 있을 때)."""
+    a = _named(1, "볶음우동", "one_dish", 500, 20, 70, 12, ["우동"])
+    b = _named(2, "짜장덮밥", "one_dish", 600, 20, 90, 15, ["돼지고기"])
+    picker = RulePicker({"one_dish": [a, b]}, random.Random(1))
+    picker.start_day()
+    picker.commit_dishes([a])  # 0일
+    picker.start_day()  # 1일
+    assert not picker.spaced(a)
+    assert [d.id for d in picker.sample("one_dish", k=1)] == [2]
+    picker.start_day()  # 2일
+    assert picker.spaced(a)
+
+
+def test_short_plan_counts_same_food_and_style_as_same_dish():
+    stir = _named(1, "양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
+    pork_stir = _named(2, "돼지고기 양배추볶음", "side", 80, 3, 9, 4, ["양배추"])
+    short = RulePicker({}, random.Random(1), days=3)
+    short.commit_dishes([pork_stir])
+    assert short.used_count(stir) == 1  # 3일 식단: 같은 요리로 세요
+    week = RulePicker({}, random.Random(1), days=7)
+    week.commit_dishes([pork_stir])
+    assert week.used_count(stir) == 0  # 7일 식단: 가중치로만 낮춰요

@@ -9,6 +9,8 @@
 - 역할(주반찬·반찬·국·한 그릇·간식)마다, 끼니 조건(아침·도시락·밀프렙)마다 한 주에 필요한 만큼
   서로 다른 메뉴를 만들 수 있을 때까지, "새로 사야 할 재료는 적고 쓸모(아직 모자란 역할을 채우고,
   덤으로 만들 수 있게 되는 메뉴)는 큰" 메뉴의 재료를 하나씩 더해요.
+- 주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선 등, combo.protein_family)가 MIN_FAMILIES가지
+  이상 되게 해요 (연어 요리만 여러 개 열려 매일 연어가 나오지 않게).
 - 큰 묶음(1봉 500g 등)을 사서 조금만 쓰는 재료는 비싸게 쳐요.
 - 입맛·목표·쉬운 요리 가중치(RulePicker.weight)를 곱하고, 조금 흔들어서 주마다 장바구니가 달라요.
 
@@ -20,6 +22,7 @@ import random
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from app.planner.combo import protein_family
 from app.planner.rule_picker import RulePicker, _bought
 from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG, SlotSpec
 from app.planner.types import NEED_BREAKFAST, NEED_FREEZER, NEED_LUNCHBOX, Dish, SlotNeeds
@@ -36,6 +39,11 @@ BONUS_COVER = 0.3
 LOW_USE_SHARE = 0.25
 # 그 재료를 쓰는 메뉴가 이만큼 이하일 때만 (여러 메뉴에 쓰는 재료는 둬요)
 LOW_USE_MAX_DISHES = 2
+# 주반찬·한 그릇 요리의 단백질 재료 종류 가짓수 (짧은 식단, LONG_DAYS일 이상 식단)
+MIN_FAMILIES = 3
+MIN_FAMILIES_LONG = 4
+LONG_DAYS = 5
+FAMILY_ROLES = ("main", "one_dish")
 # 메뉴 가중치를 흔드는 폭 (주마다 장바구니가 달라지게)
 JITTER = 0.35
 
@@ -77,8 +85,9 @@ def basket_needs(
     out = [
         Need("main", n(meals * 0.45 + breakfasts * 0.3 + 2)),
         Need("side", n((meals + breakfasts) * 0.45 + 3)),
-        Need("soup", n(meals * 0.3 + breakfasts * 0.4 + 1)),
-        Need("one_dish", n(meals * 0.2 + 1)),
+        # 국은 끼니마다 다른 국이 되게 넉넉히 (국 재료는 미역·두부·무처럼 다른 요리에도 써요)
+        Need("soup", n(meals * 0.45 + breakfasts * 0.5 + 1)),
+        Need("one_dish", n(meals * 0.2 + 2)),
         Need("*", 2, tag=PROTEIN_BOOST_TAG),
     ]
     if snacks:
@@ -103,10 +112,12 @@ def pick_basket(
     needs: list[Need],
     rng: random.Random,
     start_keys: Iterable[str] = (),
+    min_families: int = 0,
 ) -> tuple[set[str], list[Dish]]:
     """장바구니 재료와 그 재료로 만들 수 있는 메뉴 목록을 돌려줘요.
 
-    재료가 없는 메뉴(양념만 쓰는 메뉴)는 언제나 만들 수 있어요.
+    재료가 없는 메뉴(양념만 쓰는 메뉴)는 언제나 만들 수 있어요. min_families: 주반찬·한 그릇
+    요리의 단백질 재료 종류가 이만큼 될 때까지 채워요.
     """
     keys = {d.id: frozenset(d.buy_keys) for d in candidates}
     rice_pool = [d for d in candidates if PLAIN_RICE_TAG in d.tags]
@@ -126,13 +137,18 @@ def pick_basket(
         short = {
             i: max(0, nd.count - sum(1 for d in have if nd.ok(d))) for i, nd in enumerate(needs)
         }
-        if not any(short.values()):
+        families = {protein_family(d) for d in have if d.slot_role in FAMILY_ROLES} - {None}
+        family_short = len(families) < min_families
+        if not any(short.values()) and not family_short:
             break
         best: tuple[float, Dish] | None = None
         open_dishes = [d for d in usable if not keys[d.id] <= basket]
         scored = []
         for d in open_dishes:
             gain = sum(1 for i, nd in enumerate(needs) if short[i] and nd.ok(d))
+            if family_short and d.slot_role in FAMILY_ROLES:
+                fam = protein_family(d)
+                gain += fam is not None and fam not in families
             if not gain:
                 continue
             missing = keys[d.id] - basket

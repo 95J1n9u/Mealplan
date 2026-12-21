@@ -11,8 +11,10 @@
 적은 재료로 다양하게 (앱의 강점): 재료 가짓수는 적고 아래 다양성은 높아야 해요.
 - 재료 1가지당 메뉴: 서로 다른 메뉴(밥 빼고) / 재료 가짓수
 - 조리법 가짓수: 볶음·구이·국·무침·생채소 등 (planner/combo.cook_style)
-- 같은 날 주재료 겹침: 같은 날 다른 끼니에 같은 주재료(combo.feature_foods)가 나온 횟수
-- 이틀 연달아 같은 주재료: 어제 나온 주재료가 오늘 또 나온 횟수
+- 주반찬 단백질 종류: 주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선 등) 가짓수
+- 같은 날 같은 재료·같은 요리: 같은 날 다른 끼니에 재료와 조리법이 같은 메뉴가 나온 횟수
+  (같은 재료라도 요리가 다르면 괜찮아요: 연어회 + 연어 구이)
+- 같은 메뉴 다시 나옴: 밥 빼고 같은 메뉴가 또 나온 횟수, 그중 오늘·다음 날에 또 나온 횟수
 - 같은 재료·같은 조리법: 양배추볶음 + 돼지고기 양배추볶음처럼 주재료와 조리법이 같은
   다른 메뉴가 더 나온 횟수
 - 가장 많이 나온 주재료가 나온 끼니 비율
@@ -35,9 +37,10 @@ from app.planner import rule_picker
 from app.planner import week as week_mod
 from app.planner.candidates import filter_candidates
 from app.planner.catalog import load_catalog, load_shopping_refs
-from app.planner.combo import cook_style, feature_foods
+from app.planner.combo import cook_style, feature_foods, protein_family
 from app.planner.rule_picker import seed_for
 from app.planner.shopping import build_shopping_list, merge_needs, needs_for
+from app.planner.templates import PLAIN_RICE_TAG
 from app.planner.week import plan_days, plan_days_with_basket
 from app.shelf_life import shelf_life
 from scripts._common import run_db
@@ -51,7 +54,9 @@ async def _evaluate(session, count: int, basket: bool = True, n_days: int = 7) -
     start = date(2027, 1, 4)
     lines_n, waste, low_use, spoiled, within, days = [], [], [], [], 0, 0
     variety = []
-    per_food, styles, same_day, next_day, same_style, top_share = [], [], [], [], [], []
+    per_food, styles, families, same_day, repeats, near, same_style, top_share = (
+        [] for _ in range(8)
+    )
     waste_short = []
     for idx, (targets, meals, allergens) in enumerate(targets_50()[:count]):
         cands = filter_candidates(catalog, allergens=allergens, familiar_only=True)
@@ -71,8 +76,10 @@ async def _evaluate(session, count: int, basket: bool = True, n_days: int = 7) -
         )
         div = _diversity(week)
         styles.append(div["styles"])
+        families.append(div["families"])
         same_day.append(div["same_day"])
-        next_day.append(div["next_day"])
+        repeats.append(div["repeats"])
+        near.append(div["near"])
         same_style.append(div["same_style"])
         top_share.append(div["top_share"])
         refs = await load_shopping_refs(session, {d for d, _ in items})
@@ -129,43 +136,76 @@ async def _evaluate(session, count: int, basket: bool = True, n_days: int = 7) -
     print("  적은 재료로 다양하게")
     print(f"    재료 1가지당 메뉴: 평균 {statistics.mean(per_food):.2f}가지")
     print(f"    조리법 가짓수: 평균 {statistics.mean(styles):.1f}가지")
-    print(f"    같은 날 주재료 겹침: 평균 {statistics.mean(same_day):.1f}번")
-    print(f"    이틀 연달아 같은 주재료: 평균 {statistics.mean(next_day):.1f}번")
+    print(f"    주반찬 단백질 종류: 평균 {statistics.mean(families):.1f}가지")
+    print(f"    같은 날 같은 재료·같은 요리: 평균 {statistics.mean(same_day):.1f}번")
+    print(f"    같은 메뉴 다시 나옴: 평균 {statistics.mean(repeats):.1f}번")
+    print(f"    그중 하루 안에 다시 나옴(오늘·다음 날): 평균 {statistics.mean(near):.1f}번")
     print(f"    같은 재료·같은 조리법 다른 메뉴: 평균 {statistics.mean(same_style):.1f}번")
     print(f"    가장 많이 나온 주재료: 끼니의 평균 {statistics.mean(top_share):.0%}")
 
 
+def _same_food_and_style(a, b) -> bool:
+    """재료(주재료나 주반찬의 단백질 종류)와 조리법이 같은 두 메뉴 (combo.day_clash·day_same_food와
+    같은 기준이지만, 앞선 버전 엔진도 같은 잣대로 재려고 여기 따로 둬요)."""
+    if a.id == b.id or cook_style(a) != cook_style(b):
+        return False
+    if feature_foods(a) & feature_foods(b):
+        return True
+    roles = ("main", "one_dish")
+    fam = protein_family(a)
+    return (
+        a.slot_role in roles
+        and b.slot_role in roles
+        and fam is not None
+        and fam == protein_family(b)
+        and "protein_boost" not in a.tags | b.tags
+    )
+
+
 def _diversity(week) -> dict[str, float]:
-    """한 식단의 다양성 지표 (간식 끼니와 기본 밥은 빼요)."""
-    day_foods: list[set[str]] = []
+    """한 식단의 다양성 지표 (기본 밥은 빼요. 같은 날 겹침은 간식 끼니도 빼요)."""
     food_meals: dict[str, int] = {}
     style_dishes: dict[tuple[str, str], set[int]] = {}
+    dish_days: dict[int, list[int]] = {}
     styles: set[str] = set()
+    families: set[str] = set()
     same_day = meals = 0
-    for d in week.days:
-        counts: dict[str, int] = {}
-        for m in d.meals:
-            if m.label.endswith("간식"):
-                continue
-            meals += 1
+    for di, d in enumerate(week.days):
+        day_dishes: list[tuple[int, object]] = []
+        for mi, m in enumerate(d.meals):
+            snack = m.label.endswith("간식")
+            if not snack:
+                meals += 1
             foods: set[str] = set()
             for i in m.items:
-                if i.dish.slot_role == "staple":
+                if PLAIN_RICE_TAG in i.dish.tags:
                     continue
+                dish_days.setdefault(i.dish.id, []).append(di)
                 styles.add(cook_style(i.dish))
+                if i.dish.slot_role in ("main", "one_dish") and protein_family(i.dish):
+                    families.add(protein_family(i.dish))
                 for f in feature_foods(i.dish):
                     foods.add(f)
                     style_dishes.setdefault((f, cook_style(i.dish)), set()).add(i.dish.id)
-            for f in foods:
-                counts[f] = counts.get(f, 0) + 1
-                food_meals[f] = food_meals.get(f, 0) + 1
-        same_day += sum(n - 1 for n in counts.values() if n > 1)
-        day_foods.append(set(counts))
-    next_day = sum(len(a & b) for a, b in zip(day_foods, day_foods[1:], strict=False))
+                if not snack:
+                    day_dishes.append((mi, i.dish))
+            if not snack:
+                for f in foods:
+                    food_meals[f] = food_meals.get(f, 0) + 1
+        same_day += sum(
+            1
+            for x, (ma, a) in enumerate(day_dishes)
+            for mb, b in day_dishes[x + 1 :]
+            if ma != mb and _same_food_and_style(a, b)
+        )
+    repeats = sum(len(v) - 1 for v in dish_days.values())
+    near = sum(1 for v in dish_days.values() for a, b in zip(v, v[1:], strict=False) if b - a < 2)
     return {
         "styles": len(styles),
+        "families": len(families),
         "same_day": same_day,
-        "next_day": next_day,
+        "repeats": repeats,
+        "near": near,
         "same_style": sum(len(ids) - 1 for ids in style_dishes.values()),
         "top_share": max(food_meals.values(), default=0) / meals if meals else 0,
     }

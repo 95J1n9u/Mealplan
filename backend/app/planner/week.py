@@ -16,7 +16,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from app.planner.basket import basket_needs, low_use_keys, pick_basket
+from app.planner.basket import (
+    LONG_DAYS,
+    MIN_FAMILIES,
+    MIN_FAMILIES_LONG,
+    basket_needs,
+    low_use_keys,
+    pick_basket,
+)
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import RulePicker
@@ -88,6 +95,7 @@ def plan_days(
         goal=goal,
         taste=taste,
         start_stock=start_stock,
+        days=days,
     )
     out: list[PlanDay] = []
     for d in range(days):
@@ -143,6 +151,7 @@ def basket_dishes(
         basket_needs(specs, needs, days, scale),
         random.Random(seed),
         start_keys,
+        min_families=MIN_FAMILIES_LONG if days >= LONG_DAYS else MIN_FAMILIES,
     )
     return dishes
 
