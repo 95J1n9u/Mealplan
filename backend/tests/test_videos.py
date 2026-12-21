@@ -2,6 +2,7 @@
 # ruff: noqa: F811 — 픽스처(api, catalog)를 test_api에서 가져와 인자 이름으로 써요
 
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -52,16 +53,13 @@ def test_parse_duration():
     assert parse_duration("") == 0
 
 
-def test_video_key_groups_common_dishes():
-    assert video_key("유자삼치구이") == "삼치구이"
-    assert video_key("맛간장삼치구이") == "삼치구이"
-    assert video_key("해물김치찌개") == "김치찌개"
+def test_video_key_per_dish():
+    # 메뉴마다 따로 찾아요: 꾸밈말만 빼고, 제목에는 요리 이름이 있어야 해요
+    assert video_key("유자삼치구이") == "유자삼치구이"
+    assert required_words("유자삼치구이") == ["삼치구이"]
     assert video_key("저염 된장으로 맛을 낸 황태해장국") == "황태해장국"
     assert video_key("치커리샐러드와 올리브 마늘 소스") == "치커리샐러드"
-    # 넓은 갈래는 앞 낱말(재료)을 붙이거나 이름을 그대로 써요
-    assert video_key("새우 샐러드") == "새우 샐러드"
-    assert video_key("포항초사과샐러드") == "포항초사과샐러드"
-    assert video_key("닭가슴살 고구마 도시락") == "고구마"
+    assert video_key("닭가슴살 고구마 도시락") == "닭가슴살 고구마"
     assert required_words("새우 샐러드") == ["새우", "샐러드"]
     assert required_words("포항초사과샐러드") == ["샐러드"]
     assert needs_video("고등어구이") and not needs_video("사과 한 개")
@@ -142,33 +140,37 @@ async def _add_dish(db_session, like_id: int, name: str) -> int:
     """테스트 메뉴 하나를 이름만 바꿔 복사해요."""
     src = await db_session.get(Dish, like_id)
     cols = {c.key: getattr(src, c.key) for c in Dish.__table__.columns if c.key != "id"}
-    d = Dish(**{**cols, "name_ko": name, "source_ref": f"video-test-{name}"})
+    d = Dish(**{**cols, "name_ko": name, "source_ref": f"video-test-{uuid4().hex}"})
     db_session.add(d)
     await db_session.flush()
     return d.id
 
 
-async def test_fill_groups_by_key_and_reuses_for_new_dish(db_session, dishes):
+async def test_fill_searches_each_dish_and_reuses_same_name(db_session, dishes):
     base = dishes["by_name"]["테스트 두부조림"]
     a = await _add_dish(db_session, base, "유자삼치구이")
     b = await _add_dish(db_session, base, "맛간장삼치구이")
-    yt = _fake_for(dishes, 삼치구이=[vid("sam", "삼치구이 황금레시피")])
-    report = await fill_missing(db_session, yt, limit=1, now=NOW)
-    # 메뉴가 둘 묶인 삼치구이를 먼저 한 번만 찾아서 둘 다 채워요
-    assert yt.searches == ["삼치구이"] and report.found == 2
-    assert (await db_session.get(DishVideo, a)).youtube_id == "sam"
-    assert (await db_session.get(DishVideo, b)).youtube_id == "sam"
-    assert await searches_today(db_session, NOW) == 1
-    # 새 메뉴가 들어와도 같은 열쇠면 검색 없이 붙어요
-    c = await _add_dish(db_session, base, "레몬삼치구이")
+    yt = _fake_for(
+        dishes,
+        유자삼치구이=[vid("yuja", "유자 삼치구이 만들기")],
+        맛간장삼치구이=[vid("mat", "맛간장 삼치구이 레시피")],
+    )
+    report = await fill_missing(db_session, yt, limit=1000, now=NOW)
+    # 비슷한 메뉴도 따로 찾아요
+    assert {"유자삼치구이", "맛간장삼치구이"} <= set(yt.searches)
+    assert (await db_session.get(DishVideo, a)).youtube_id == "yuja"
+    assert (await db_session.get(DishVideo, b)).youtube_id == "mat"
+    assert report.searched == len(yt.searches)
+    assert await searches_today(db_session, NOW) == len(yt.searches)
+    # 이름이 똑같은 메뉴만 검색 없이 같이 써요
+    c = await _add_dish(db_session, base, "유자삼치구이")
     r = await fill_missing(db_session, yt, limit=0, now=NOW)
     assert r.searched == 0 and r.reused == 1
-    assert (await db_session.get(DishVideo, c)).youtube_id == "sam"
-    # 남은 메뉴를 다 찾으면 더는 검색하지 않아요
-    await fill_missing(db_session, yt, limit=1000, now=NOW)
-    n = len(yt.searches)
-    assert (await fill_missing(db_session, yt, limit=1000, now=NOW)).searched == 0
-    assert len(yt.searches) == n
+    assert (await db_session.get(DishVideo, c)).youtube_id == "yuja"
+    # 하루 검색 수 안에서만 찾아요
+    d = await _add_dish(db_session, base, "레몬삼치구이")
+    assert (await fill_missing(db_session, yt, limit=0, now=NOW)).searched == 0
+    assert await db_session.get(DishVideo, d) is None
     # 그냥 먹는 것은 찾지 않아요
     fruit = await _add_dish(db_session, base, "사과 한 개")
     await fill_missing(db_session, yt, limit=1000, now=NOW)
@@ -177,7 +179,7 @@ async def test_fill_groups_by_key_and_reuses_for_new_dish(db_session, dishes):
 
 async def test_none_retried_after_30_days_and_quota_stops(db_session, dishes):
     egg = dishes["by_name"]["테스트 계란말이"]
-    yt = _fake_for(dishes, 계란말이=[])
+    yt = _fake_for(dishes, **{"테스트 계란말이": []})
     await fill_missing(db_session, yt, limit=1000, now=NOW)
     row = await db_session.get(DishVideo, egg)
     assert row.status == "none" and row.youtube_id is None
@@ -202,7 +204,7 @@ async def test_recheck_marks_gone_and_refills_with_other_video(db_session, dishe
     # 첫 영상이 비공개가 되고, 새 영상이 올라왔어요
     yt.by_id[first] = vid(first, "계란말이 레시피", public=False)
     yt.by_id["new"] = vid("new", "계란말이 만들기")
-    yt.videos["계란말이"] = [yt.by_id[first], yt.by_id["new"]]
+    yt.videos["테스트 계란말이"] = [yt.by_id[first], yt.by_id["new"]]
     week = NOW + timedelta(days=8)
     report = await daily_sync(db_session, yt, daily_searches=90, now=week)
     assert report.gone == 1 and report.searched == 1
@@ -222,7 +224,7 @@ async def test_dish_detail_video_and_report(api, dishes, db_session):
 
     await fill_missing(db_session, _fake_for(dishes), limit=1000, now=NOW)
     video = (await api.c.get(f"/v1/dishes/{egg}")).json()["video"]
-    assert video["title"] == "계란말이 레시피" and video["youtube_id"]
+    assert video["title"] == "테스트 계란말이 레시피" and video["youtube_id"]
 
     # 신고하면 바로 내려가고, 다음 찾기에서 그 영상은 고르지 않아요
     r = await api.c.post(f"/v1/dishes/{egg}/video/report")
@@ -234,7 +236,7 @@ async def test_dish_detail_video_and_report(api, dishes, db_session):
     assert reports is not None
     yt = _fake_for(dishes)
     await fill_missing(db_session, yt, limit=1000, now=NOW)
-    assert yt.searches == ["계란말이"]
+    assert yt.searches == ["테스트 계란말이"]
     assert (await db_session.get(DishVideo, egg)).status == "none"
 
 
@@ -256,4 +258,4 @@ async def test_pinned_video_survives_report(api, dishes, db_session):
     assert (await api.c.get(f"/v1/dishes/{egg}")).json()["video"]["youtube_id"] == "mine"
     yt = _fake_for(dishes)
     await fill_missing(db_session, yt, limit=1000, now=NOW)
-    assert "계란말이" not in yt.searches
+    assert "테스트 계란말이" not in yt.searches

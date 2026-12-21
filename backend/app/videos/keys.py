@@ -1,14 +1,13 @@
 """메뉴 이름 → 영상 검색 열쇠 (DB 없는 순수 함수).
 
-검색은 하루 100번뿐이라 메뉴마다 따로 찾지 않고, 흔한 요리 이름으로 묶어
-한 번 찾은 결과를 같이 써요. 예: 유자삼치구이·맛간장삼치구이 → 삼치구이,
-해물김치찌개 → 김치찌개, 치커리샐러드와 올리브 마늘 소스 → 치커리샐러드.
-흔한 이름 목록(COMMON)에 없으면 이름의 마지막 낱말을 그대로 써요.
+메뉴마다 따로 찾아요 (비슷한 메뉴끼리 영상을 같이 쓰지 않아요, 2026-12-21 결정).
+검색어는 메뉴 이름에서 꾸밈말만 빼고, 영상 제목에는 요리 이름이 꼭 있어야 해요
+(유자삼치구이 → 제목에 '삼치구이'). 흔한 요리 이름 목록(COMMON)은 이 판정에 써요.
 """
 
 import re
 
-# 유튜브에 레시피 영상이 많은 흔한 요리 이름. 긴 이름이 먼저 맞아요 (김치볶음밥 > 볶음밥).
+# 흔한 요리 이름. 제목에 있어야 할 요리 이름을 찾을 때 긴 이름이 먼저 맞아요 (김치볶음밥 > 볶음밥).
 COMMON = frozenset(
     [
         "김치찌개",
@@ -343,7 +342,7 @@ COMMON = frozenset(
     ]
 )
 
-# 너무 넓은 요리 갈래. 이것만으로는 찾지 않고 앞 낱말(재료)을 붙여요: '새우 샐러드', '삼겹살 구이'.
+# 너무 넓은 요리 갈래. 제목에 앞 낱말(재료)도 있어야 해요: '새우 샐러드', '삼겹살 구이'.
 CATEGORY = frozenset(
     [
         "샐러드",
@@ -454,28 +453,34 @@ def _tail(word: str, names: frozenset[str]) -> str | None:
 
 
 def video_key(name: str) -> str:
-    """검색 열쇠. 흔한 요리 이름이면 그것으로 묶고(유자삼치구이 → 삼치구이),
-    넓은 갈래(샐러드, 구이…)면 앞 낱말을 붙이거나(새우 샐러드)
-    이름 낱말을 그대로 써요(포항초사과샐러드).
+    """메뉴 하나의 검색어 (메뉴마다 따로 찾아요). 꾸밈말만 빼요.
+
+    '저염 된장으로 맛을 낸 황태해장국' → '황태해장국',
+    '치커리샐러드와 올리브 마늘 소스' → '치커리샐러드', '닭가슴살 고구마 도시락' → '닭가슴살 고구마'. 이름이 같은 메뉴만 결과를 같이 써요.
     """
     words = _words(name)
-    word = main_word(name)
-    tail = _tail(word, COMMON)
-    if tail and tail not in CATEGORY:
-        return tail
-    if word in CATEGORY and len(words) >= 2 and words[-1] == word:
-        return f"{words[-2]} {word}"
-    return word
+    if not words:
+        return name.strip()
+    if any(len(w) > 2 and w.endswith(("와", "과")) for w in words[:-1]):
+        return main_word(name)
+    # '~로 맛을 낸 A', '~을 곁들인 A' → 꾸밈말 뒤만
+    for i in range(len(words) - 1, -1, -1):
+        if words[i].endswith(_SIDE) and i < len(words) - 1:
+            return " ".join(words[i + 1 :])
+    return " ".join(words)
 
 
 def required_words(key: str) -> list[str]:
-    """영상 제목에 꼭 있어야 하는 낱말.
+    """영상 제목에 꼭 있어야 하는 낱말: 요리 이름(마지막 낱말 뒤쪽의 흔한 요리 이름).
 
-    붙여 쓴 긴 이름은 뒤쪽 요리 이름만 봐요 (포항초사과샐러드 → 샐러드).
+    샐러드·구이 같은 넓은 갈래면 바로 앞 재료도 있어야 해요 (새우 샐러드 → 새우, 샐러드).
     """
     *front, last = key.split()
     known = COMMON | CATEGORY
-    return [*front, _tail(last, known) or last]
+    core = _tail(last, known) or last
+    if core in CATEGORY and front and core == last:
+        return [front[-1], core]
+    return [core]
 
 
 def key_variants(key: str) -> list[str]:

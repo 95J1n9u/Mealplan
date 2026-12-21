@@ -1,8 +1,7 @@
 """메뉴 요리 영상 채우기와 점검.
 
-- 유튜브 검색은 하루 100번뿐이에요. 그래서 메뉴를 검색 열쇠(keys.video_key, 예: 삼치구이)로 묶어
-  열쇠마다 한 번만 찾고, 많은 메뉴가 묶인 열쇠부터 찾아요. 같은 열쇠로 30일 안에 찾은 결과가 있으면
-  검색 없이 그대로 써요 (새로 들어온 메뉴도 마찬가지).
+- 유튜브 검색은 하루 100번뿐이라 하루 90번까지 써요. 메뉴마다 따로 찾아요(keys.video_key).
+  이름이 똑같은 메뉴만 결과를 같이 쓰고, 30일 안에 찾은 결과는 검색 없이 그대로 써요.
 - fill_missing: 영상이 없는 메뉴(새 메뉴 포함), 신고됐거나 사라진 영상,
   30일 전에 못 찾은 메뉴를 찾아요.
   '사과 한 개'처럼 그냥 먹는 것은 찾지 않아요.
@@ -83,7 +82,7 @@ async def dishes_to_search(session: AsyncSession, now: datetime) -> list[Dish]:
 
 
 def plan_groups(dishes: list[Dish]) -> list[tuple[str, list[Dish]]]:
-    """검색 열쇠로 묶고, 메뉴가 많이 묶인 열쇠부터 (검색 한 번으로 많이 채우게)."""
+    """검색어가 같은 메뉴(이름이 같은 메뉴)끼리만 묶어요."""
     groups: dict[str, list[Dish]] = {}
     for d in dishes:
         groups.setdefault(video_key(d.name_ko), []).append(d)

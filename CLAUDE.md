@@ -55,8 +55,8 @@ backend/
                 # ai_week(AI 식단 + 대체 경로, 바꾸기 메모), llm_log(llm_calls 기록),
                 # taste(입맛: 가입할 때 선호 메뉴 3단계 고르기, 가중치, 바꾸기·먹은 메뉴로 학습. AI 안 씀)
                 # basket(이번 주 장바구니: 적은 재료로 여러 메뉴를 만들 수 있게 재료를 먼저 정하고 그 안에서 짜요. AI도 그 안에서 골라요)
-    videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), keys(메뉴 이름 → 검색 열쇠, 유자삼치구이 → 삼치구이),
-                # picker(후보 거르기·점수), sync(열쇠마다 한 번 검색해 묶인 메뉴에 같이 씀, 점검·고정. 검색은 하루 100번 제한이라 90번까지)
+    videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), keys(메뉴 이름 → 검색어, 꾸밈말만 빼요),
+                # picker(후보 거르기·점수), sync(메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
     services/   # plans, taste, revenuecat, usage, ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
