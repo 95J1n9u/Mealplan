@@ -384,14 +384,20 @@ def memo():
         w = 1.2 if i < 3 else 0.7
         box((-0.05 - (1.2 - w) / 2, -0.09, z), (w, 0.02, 0.08), line, bevel=0.0,
             rot=(0, math.radians(-6), 0))  # fmt: skip
-    rot = (math.radians(0), math.radians(-40), 0)
-    body = mat("pencil", "#FFC83D", rough=0.35, coat=0.6)
-    cyl((0.75, -0.35, -0.2), 0.14, 1.7, body, rot=rot, bevel=0.02, verts=6)
-    dx, dz = math.sin(math.radians(-40)) * 0.95, math.cos(math.radians(-40)) * 0.95
-    cyl((0.75 - dx, -0.35, -0.2 - dz), 0.14, 0.32, mat("wood", "#F3D2A2", rough=0.6),
-        rot=(math.radians(180), math.radians(40), 0), bevel=0, r2=0.03)  # fmt: skip
-    cyl((0.75 + dx, -0.35, -0.2 + dz), 0.145, 0.2, mat("eraser", "#F7A1A9", rough=0.6),
-        rot=rot, bevel=0.03)  # fmt: skip
+    # 연필: 세로(z축)로 부품을 쌓아 빈 물체에 묶고 통째로 기울여요 (심은 왼쪽 아래, 지우개는 오른쪽 위)
+    parts = [
+        cyl((0, 0, 0), 0.16, 1.5, mat("pencil", "#FFC83D", rough=0.35, coat=0.6), bevel=0.02, verts=6),
+        cyl((0, 0, -0.95), 0.16, 0.4, mat("wood", "#F3D2A2", rough=0.6), bevel=0, r2=0.045),
+        cyl((0, 0, -1.2), 0.045, 0.1, mat("lead", "#4E5968", rough=0.4), bevel=0, r2=0.0),
+        cyl((0, 0, 0.83), 0.165, 0.16, mat("band", "#C9D1DB", rough=0.25, metal=0.8), bevel=0.02),
+        cyl((0, 0, 1.03), 0.16, 0.24, mat("eraser", "#F7A1A9", rough=0.6), bevel=0.05),
+    ]
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for o in parts:
+        o.parent = pivot
+    pivot.location = (0.55, -0.45, -0.05)
+    pivot.rotation_euler = (math.radians(-10), math.radians(40), 0)
     return dict(elev=0.15, dist=12, target_z=0.0)
 
 
