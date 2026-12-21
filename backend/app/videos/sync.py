@@ -13,9 +13,11 @@
 """
 
 import asyncio
+import csv
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import String, and_, cast, func, or_, select
@@ -32,6 +34,8 @@ RETRY_NONE_AFTER = timedelta(days=30)
 REUSE_WITHIN = timedelta(days=30)
 RECHECK_AFTER = timedelta(days=7)
 QUOTA_TZ = ZoneInfo("America/Los_Angeles")
+# 미리 찾아 둔 영상 후보 (scripts/prefill_videos.py가 만들어요): 메뉴 이름 → 영상 id 후보들
+SEED_FILE = Path(__file__).with_name("seed_videos.csv")
 
 
 def quota_day_start(now: datetime) -> datetime:
@@ -44,6 +48,7 @@ def quota_day_start(now: datetime) -> datetime:
 class SyncReport:
     searched: int = 0  # 실제 유튜브 검색 수
     reused: int = 0  # 같은 열쇠의 결과를 검색 없이 쓴 메뉴 수
+    seeded: int = 0  # 미리 찾아 둔 후보로 붙인 메뉴 수
     found: int = 0
     none: int = 0
     checked: int = 0
@@ -54,7 +59,7 @@ class SyncReport:
     def line(self) -> str:
         return (
             f"검색 {self.searched}번, 찾음 {self.found}개, 없음 {self.none}개"
-            f"(검색 없이 같이 쓴 메뉴 {self.reused}개), "
+            f"(검색 없이 같이 쓴 메뉴 {self.reused}개, 미리 찾은 후보 {self.seeded}개), "
             f"점검 {self.checked}개(사라짐 {self.gone})"
             + (", 할당량 다 씀" if self.quota_hit else "")
         )
@@ -118,7 +123,8 @@ def _save(
     key: str,
     rejected: set[str],
     v: VideoInfo | None,
-    searched_at: datetime,
+    searched_at: datetime | None,
+    checked_at: datetime | None = None,
 ) -> None:
     if row is None:
         row = DishVideo(dish_id=dish_id)
@@ -126,7 +132,7 @@ def _save(
     row.search_key = key
     row.rejected_ids = sorted(rejected)
     row.searched_at = searched_at
-    row.checked_at = searched_at
+    row.checked_at = checked_at or searched_at
     row.source = "auto"
     if v is None:
         row.status = "none"
@@ -297,12 +303,67 @@ async def recheck(
     return report
 
 
+def load_seed(path: Path = SEED_FILE) -> dict[str, list[str]]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as f:
+        return {r["dish"]: [i for i in r["video_ids"].split() if i] for r in csv.DictReader(f)}
+
+
+async def apply_seed(
+    session: AsyncSession,
+    yt: YouTube,
+    seed: dict[str, list[str]],
+    *,
+    now: datetime | None = None,
+    report: SyncReport | None = None,
+) -> SyncReport:
+    """미리 찾아 둔 후보를 공식 API로 확인해서 붙여요 (검색 안 씀, 50개에 1단위).
+
+    후보 중 공개·퍼가기 되는 첫 영상을 써요. 맞는 후보가 없으면 그 메뉴는 평소처럼 검색으로 찾아요.
+    """
+    now = now or datetime.now(UTC)
+    report = report or SyncReport()
+    want: list[tuple[Dish, DishVideo | None, set[str], list[str]]] = []
+    for d in await dishes_to_search(session, now):
+        row, rejected = await _row(session, d.id)
+        if row is not None and row.status == "none":
+            continue  # 후보를 이미 확인했는데 안 맞았어요
+        ids = [i for i in seed.get(d.name_ko, []) if i not in rejected]
+        if ids:
+            want.append((d, row, rejected, ids))
+    all_ids = sorted({i for *_, ids in want for i in ids})
+    infos: dict[str, VideoInfo] = {}
+    for start in range(0, len(all_ids), 50):
+        try:
+            infos.update({v.id: v for v in await yt.details(all_ids[start : start + 50])})
+        except QuotaExceeded:
+            report.quota_hit = True
+            return report
+        except YouTubeError as e:
+            log.warning("후보 영상 확인 실패: %s", e)
+            return report
+    for d, row, rejected, ids in want:
+        ok = [infos[i] for i in ids if i in infos and infos[i].embeddable and infos[i].public]
+        if not ok:
+            continue
+        _save(session, d.id, row, video_key(d.name_ko), rejected, ok[0], None, now)
+        report.seeded += 1
+        report.found += 1
+        report.picks.append((d.name_ko, video_key(d.name_ko), ok[0]))
+    await session.commit()
+    return report
+
+
 async def daily_sync(
     session: AsyncSession, yt: YouTube, *, daily_searches: int, now: datetime | None = None
 ) -> SyncReport:
     """하루 몫: 점검 먼저(싸요), 오늘 남은 검색 수만큼 채우기."""
     now = now or datetime.now(UTC)
     report = await recheck(session, yt, now=now)
+    if report.quota_hit:
+        return report
+    await apply_seed(session, yt, load_seed(), now=now, report=report)
     if report.quota_hit:
         return report
     left = max(0, daily_searches - await searches_today(session, now))
@@ -339,7 +400,7 @@ async def run_forever(session_factory, yt: YouTube, *, daily_searches: int, ever
             try:
                 async with session_factory() as session:
                     report = await daily_sync(session, yt, daily_searches=daily_searches, now=now)
-                if report.searched or report.checked or report.reused:
+                if report.searched or report.checked or report.reused or report.seeded:
                     log.warning("요리 영상: %s", report.line())
                 if report.quota_hit:
                     resume_at = quota_day_start(now) + timedelta(days=1, minutes=5)

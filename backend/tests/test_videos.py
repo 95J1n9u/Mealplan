@@ -11,7 +11,14 @@ from sqlalchemy import update
 from app.models import Dish, DishVideo, VideoReport
 from app.videos.keys import needs_video, required_words, video_key
 from app.videos.picker import pick_video, search_query
-from app.videos.sync import daily_sync, fill_missing, pin_video, recheck, searches_today
+from app.videos.sync import (
+    apply_seed,
+    daily_sync,
+    fill_missing,
+    pin_video,
+    recheck,
+    searches_today,
+)
 from app.videos.youtube import QuotaExceeded, VideoInfo, YouTubeApi, parse_duration
 from tests.test_api import api, catalog  # noqa: F401 — 픽스처
 
@@ -259,3 +266,23 @@ async def test_pinned_video_survives_report(api, dishes, db_session):
     yt = _fake_for(dishes)
     await fill_missing(db_session, yt, limit=1000, now=NOW)
     assert "테스트 계란말이" not in yt.searches
+
+
+async def test_seed_candidates_checked_with_official_api(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    tofu = dishes["by_name"]["테스트 두부조림"]
+    yt = _fake_for(dishes)
+    # 첫 후보는 퍼가기 막힘, 둘째 후보를 써요. 두부조림 후보는 모두 사라졌어요
+    yt.by_id["blocked"] = vid("blocked", "계란말이", embeddable=False)
+    yt.by_id["good"] = vid("good", "계란말이 쉽게")
+    seed = {"테스트 계란말이": ["blocked", "good"], "테스트 두부조림": ["deleted"]}
+    report = await apply_seed(db_session, yt, seed, now=NOW)
+    assert report.seeded == 1 and yt.searches == []
+    row = await db_session.get(DishVideo, egg)
+    assert row.youtube_id == "good" and row.status == "ok"
+    # 미리 찾은 후보는 하루 검색 수에 들어가지 않아요
+    assert await searches_today(db_session, NOW) == 0
+    # 후보가 안 맞은 메뉴는 평소처럼 검색해요
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    assert "테스트 두부조림" in yt.searches and "테스트 계란말이" not in yt.searches
+    assert (await db_session.get(DishVideo, tofu)).status == "ok"
