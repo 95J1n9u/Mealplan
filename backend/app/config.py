@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # AdMob 콘솔에 SSV 주소를 넣은 뒤에 켜요. 꺼져 있으면 광고 없이 만들어요.
     ad_reward_required: bool = False
 
+    # 메뉴 요리 영상(유튜브 Data API v3). 키가 있으면 서버가 매일 영상이 없는 메뉴를 찾아 붙여요.
+    # 하루 할당량 10,000단위 중 검색 1번이 100단위라 하루 검색 수를 90으로 둬요 (나머지는 점검용).
+    youtube_api_key: SecretStr | None = None
+    video_sync_enabled: bool = True
+    video_daily_searches: int = 90
+
     # 약관·개인정보처리방침(/legal/...)에 넣는 운영자 이름과 문의처.
     # 저장소에 두지 않고 환경변수로 넣어요.
     legal_operator: str = "잇츠플랜 운영자"

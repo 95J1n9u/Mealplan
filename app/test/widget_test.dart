@@ -543,6 +543,50 @@ void main() {
     expect(find.text('1/1 준비'), findsOneWidget);
   });
 
+  testWidgets('요리 탭: 요리 영상과 "영상이 이상해요" 신고', (tester) async {
+    final repo = FakeRepository()
+      ..videos = {
+        for (var id = 0; id < 200; id++)
+          id: const DishVideo(
+            youtubeId: 'abcdefghijk',
+            title: '계란말이 쉽게 만드는 법',
+            channel: '테스트 요리 채널',
+          ),
+      };
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('요리'));
+    await tester.pumpAndSettle();
+    expect(find.text('요리 영상은 준비 중이에요'), findsNothing);
+    expect(find.text('계란말이 쉽게 만드는 법'), findsOneWidget);
+    expect(find.text('테스트 요리 채널'), findsOneWidget);
+    await tester.tap(find.text('영상이 이상해요'));
+    await tester.pumpAndSettle();
+    expect(find.text('다른 영상으로 바꿀까요?'), findsOneWidget);
+    await tester.tap(find.text('바꿔 주세요'));
+    await tester.pumpAndSettle();
+    expect(repo.videoReported, hasLength(1));
+    expect(find.text('요리 영상은 준비 중이에요'), findsOneWidget);
+    expect(find.textContaining('다른 영상을 찾아 둘게요'), findsOneWidget);
+  });
+
+  test('메뉴 상세: 영상이 없으면 null, 있으면 썸네일 주소', () {
+    final base = {
+      'id': 1,
+      'name': '김치찌개',
+      'slot_role': 'soup',
+      'per_serving': {'kcal': 300, 'protein_g': 20, 'carb_g': 10, 'fat_g': 15},
+      'allergens': <String>[],
+      'ingredients': <Object>[],
+    };
+    expect(DishDetail.fromJson({...base, 'video': null}).video, isNull);
+    final v = DishDetail.fromJson({
+      ...base,
+      'video': {'youtube_id': 'abc', 'title': 't', 'channel': 'c'},
+    }).video!;
+    expect(v.thumbnailUrl, 'https://i.ytimg.com/vi/abc/hqdefault.jpg');
+    expect(v.watchUrl, 'https://www.youtube.com/watch?v=abc');
+  });
+
   test('계산 도우미: 열량 하한과 단백질 계산', () {
     final t = calculateTargets(
       sex: Sex.male,

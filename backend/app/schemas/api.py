@@ -170,12 +170,22 @@ class DishIngredientOut(BaseModel):
     eaten: bool
 
 
+class DishVideoOut(BaseModel):
+    """요리 영상 (유튜브). 앱은 youtube_id로 유튜브 플레이어를 열어요."""
+
+    youtube_id: str
+    title: str
+    channel: str
+
+
 class DishDetail(DishOut):
     allergens: list[str]
     ingredients: list[DishIngredientOut]
     # 요리 탭에 보여 줄 조리 시간(분, 모르면 없음)과 만들기 난이도
     prep_minutes: int | None = None
     effort: Literal["easy", "normal", "hard"] = "normal"
+    # 요리 영상. 아직 못 찾았으면 없음(앱은 '준비 중'을 보여줘요)
+    video: DishVideoOut | None = None
 
 
 # ── 식단 ────────────────────────────────────────────────────────────

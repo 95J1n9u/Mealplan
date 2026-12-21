@@ -22,6 +22,7 @@ from app.models.user import (
     UsageCounter,
     User,
 )
+from app.models.video import DishVideo, VideoReport
 
 __all__ = [
     "AdReward",
@@ -31,6 +32,7 @@ __all__ = [
     "Dish",
     "DishIngredient",
     "DishPref",
+    "DishVideo",
     "Food",
     "FoodAllergen",
     "FoodUnit",
@@ -46,4 +48,5 @@ __all__ = [
     "Subscription",
     "UsageCounter",
     "User",
+    "VideoReport",
 ]

@@ -6,8 +6,9 @@ import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'cook_screen.dart';
+import 'dish_video.dart';
 
-/// 요리 상세: 영상 자리, 조리 시간·난이도·단백질·열량, 오늘 먹을 양에 맞춘 재료 체크리스트.
+/// 요리 상세: 요리 영상(유튜브), 조리 시간·난이도·단백질·열량, 오늘 먹을 양에 맞춘 재료 체크리스트.
 /// 레시피 단계 글은 보여 주지 않고 메뉴마다 영상 1개를 붙일 거예요 (2026-12-14 결정).
 class CookDetailScreen extends ConsumerStatefulWidget {
   const CookDetailScreen({super.key, required this.dishId, this.item});
@@ -59,7 +60,7 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const VideoPlaceholder(),
+              DishVideoBox(dishId: widget.dishId),
               const SizedBox(height: 14),
               Text(
                 item?.amountLabel == null

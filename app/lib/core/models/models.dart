@@ -245,6 +245,28 @@ class DishIngredient {
   final bool eaten;
 }
 
+/// 메뉴 요리 영상 (유튜브). 서버가 매일 영상이 없는 메뉴를 찾아 붙여요.
+class DishVideo {
+  const DishVideo({
+    required this.youtubeId,
+    this.title = '',
+    this.channel = '',
+  });
+
+  factory DishVideo.fromJson(Map<String, dynamic> j) => DishVideo(
+    youtubeId: j['youtube_id'] as String,
+    title: j['title'] as String? ?? '',
+    channel: j['channel'] as String? ?? '',
+  );
+
+  final String youtubeId;
+  final String title;
+  final String channel;
+
+  String get thumbnailUrl => 'https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg';
+  String get watchUrl => 'https://www.youtube.com/watch?v=$youtubeId';
+}
+
 class DishDetail {
   const DishDetail({
     required this.dish,
@@ -252,6 +274,7 @@ class DishDetail {
     required this.ingredients,
     this.prepMinutes,
     this.effort = 'normal',
+    this.video,
   });
 
   factory DishDetail.fromJson(Map<String, dynamic> j) => DishDetail(
@@ -263,6 +286,10 @@ class DishDetail {
     ],
     prepMinutes: (j['prep_minutes'] as num?)?.toInt(),
     effort: j['effort'] as String? ?? 'normal',
+    video: switch (j['video']) {
+      final Map<String, dynamic> v => DishVideo.fromJson(v),
+      _ => null,
+    },
   );
 
   final Dish dish;
@@ -274,6 +301,9 @@ class DishDetail {
 
   /// 만들기 난이도: easy, normal, hard
   final String effort;
+
+  /// 요리 영상. 아직 없으면 null ('준비 중'을 보여줘요)
+  final DishVideo? video;
 
   String get effortKo => switch (effort) {
     'easy' => '쉬운 요리',

@@ -95,6 +95,11 @@ class Repository {
   Future<DishDetail> dish(int id) async =>
       DishDetail.fromJson(await _api.get('/dishes/$id'));
 
+  /// "영상이 이상해요" 신고. 서버가 바로 내리고 다음에 다른 영상을 찾아요.
+  Future<void> reportVideo(int dishId) async {
+    await _api.post('/dishes/$dishId/video/report');
+  }
+
   // ── 입맛 ──
   List<TasteDish> _tasteDishes(dynamic j) => [
     for (final d in (j as Map<String, dynamic>)['dishes'] as List)

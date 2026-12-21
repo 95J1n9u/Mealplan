@@ -1,4 +1,7 @@
+import asyncio
+import contextlib
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -11,6 +14,8 @@ from app.planner.llm import AnthropicLLM
 from app.services.ads import AdmobKeys
 from app.services.plans import PlanEnv
 from app.services.revenuecat import RevenueCatRest
+from app.videos.sync import run_forever
+from app.videos.youtube import YouTubeApi
 
 
 def _llm_factory():
@@ -27,8 +32,37 @@ def _llm_factory():
     return AnthropicLLM
 
 
+def _youtube():
+    """YOUTUBE_API_KEY가 있을 때만 요리 영상을 찾아요. 없으면 앱은 '준비 중'을 보여줘요."""
+    key = get_settings().youtube_api_key
+    if key is None or not key.get_secret_value():
+        return None
+    return YouTubeApi(key.get_secret_value())
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    settings = get_settings()
+    task = None
+    yt = app.state.youtube
+    if yt is not None and settings.video_sync_enabled:
+        logging.getLogger(__name__).warning(
+            "요리 영상 자동 채우기 켜짐: 하루 검색 %d개", settings.video_daily_searches
+        )
+        task = asyncio.create_task(
+            run_forever(
+                SessionLocal, yt, daily_searches=settings.video_daily_searches, every_s=3600
+            )
+        )
+    yield
+    if task is not None:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="식단표 API", version="0.1.0")
+    app = FastAPI(title="식단표 API", version="0.1.0", lifespan=_lifespan)
     install_error_handlers(app)
 
     # /health는 배포 확인용이라 /v1 밖에 둬요. 기능 API는 /v1 아래에 붙여요.
@@ -45,6 +79,7 @@ def create_app() -> FastAPI:
     app.state.verifiers = {"kakao": KakaoVerifier(), "apple": AppleVerifier()}
     app.state.revenuecat = RevenueCatRest()
     app.state.admob_keys = AdmobKeys()
+    app.state.youtube = _youtube()
     return app
 
 

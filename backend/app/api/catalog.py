@@ -2,16 +2,25 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
 from app.api.deps import SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
 from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
 from app.models import Dish as DishRow
-from app.models import DishIngredient, Food, FoodAllergen, RecipeStep
-from app.schemas.api import DishDetail, DishIngredientOut, DishOut, FoodOut, Nutrition, SlotRole
+from app.models import DishIngredient, DishVideo, Food, FoodAllergen, RecipeStep, VideoReport
+from app.schemas.api import (
+    DishDetail,
+    DishIngredientOut,
+    DishOut,
+    DishVideoOut,
+    FoodOut,
+    Nutrition,
+    SlotRole,
+)
 
 router = APIRouter(tags=["catalog"], responses=ERROR_RESPONSES)
 
@@ -97,7 +106,13 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
         tags=r.tags or [],
     )
     base = dish_out(r)
+    video = await session.get(DishVideo, dish_id)
     return DishDetail(
+        video=DishVideoOut(
+            youtube_id=video.youtube_id, title=video.title or "", channel=video.channel or ""
+        )
+        if video is not None and video.status == "ok" and video.youtube_id
+        else None,
         prep_minutes=r.prep_minutes,
         effort="easy" if level == EASY else "hard" if level == HARD else "normal",
         **base.model_dump(),
@@ -112,3 +127,24 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
             for i, f in ings
         ],
     )
+
+
+@router.post("/dishes/{dish_id}/video/report", status_code=204)
+async def report_video(dish_id: int, user: UserDep, session: SessionDep) -> Response:
+    """영상이 이상하다는 신고. 자동으로 고른 영상이면 바로 내리고, 다음 찾기 때 다른 영상을 골라요.
+
+    사람이 고른 영상(manual)은 신고만 남기고 그대로 둬요.
+    """
+    video = await session.get(DishVideo, dish_id)
+    if video is None or video.status != "ok" or not video.youtube_id:
+        raise not_found("영상을 찾을 수 없어요")
+    await session.execute(
+        insert(VideoReport)
+        .values(dish_id=dish_id, youtube_id=video.youtube_id, user_id=user.id)
+        .on_conflict_do_nothing()
+    )
+    if video.source == "auto":
+        video.status = "reported"
+        video.rejected_ids = sorted({*(video.rejected_ids or []), video.youtube_id})
+    await session.commit()
+    return Response(status_code=204)

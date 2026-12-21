@@ -319,7 +319,15 @@ class FakeRepository implements Repository {
     dish: makeDish(id, '메뉴 $id', 300),
     allergens: const ['egg'],
     ingredients: const [DishIngredient(name: '달걀', grams: 50, eaten: true)],
+    video: videoReported.contains(id) ? null : videos[id],
   );
+
+  /// 메뉴 id → 요리 영상 (없으면 '준비 중')
+  Map<int, DishVideo> videos = {};
+  final videoReported = <int>{};
+
+  @override
+  Future<void> reportVideo(int dishId) async => videoReported.add(dishId);
 
   @override
   Future<String> createPlan({

@@ -23,9 +23,9 @@
 2. **LLM은 메뉴 id만 골라요.** 칼로리·그램·영양 숫자는 LLM이 만들지 않고, 서버(검사기, 최적화)가 모두 계산해요. LLM 응답의 id는 카탈로그·금지 목록·끼니 틀로 다시 검사하고, 실패하면 규칙 선택기로 대체해요.
 3. **단백질은 목표 아래로 내려가지 않아요.** 최적화에서 단백질 합계 ≥ 목표는 강한 조건이에요. 다른 목표: 하루 칼로리 ±5%, 탄수화물·지방 각 ±10g.
 4. **알레르기 재료는 어떤 경로로도 식단에 들어가지 않아요.** (AI, 규칙 선택기, 바꾸기, 먹은 걸로 고치기 모두)
-5. **비밀값은 서버 환경변수에만 둬요.** `ANTHROPIC_API_KEY`, JWT 키, RevenueCat·카카오·Apple·식약처 키 모두. Flutter 코드, 앱 빌드 설정, 저장소 어디에도 넣지 않아요. `.env`는 git 제외, `backend/.env.example`에는 이름만 두고 값은 비워요. 앱은 우리 서버만 부르고, Claude는 서버만 불러요.
+5. **비밀값은 서버 환경변수에만 둬요.** `ANTHROPIC_API_KEY`, JWT 키, RevenueCat·카카오·Apple·식약처·유튜브 키 모두. Flutter 코드, 앱 빌드 설정, 저장소 어디에도 넣지 않아요. `.env`는 git 제외, `backend/.env.example`에는 이름만 두고 값은 비워요. 앱은 우리 서버만 부르고, Claude는 서버만 불러요.
 6. **개인정보를 LLM에 보내지 않아요.** 이름, 몸무게, 키, 나이, user_id 등은 프롬프트에 넣지 않아요. 키·몸무게는 서버에 저장하지도 않아요(앱 안에서만 계산). `request_note`는 100자로 자르고, 로그에 키·요청 원문·건강 관련 값을 남기지 않아요. `llm_calls`에는 모델, 토큰 수, 캐시 토큰, 시간, 성공 여부만 남겨요.
-7. **레시피는 사진 대신 메뉴마다 유튜브 영상 1개를 연결해요.** `dish_videos` 테이블로 관리하고 나중 마일스톤에서 만들어요. 레시피 DB의 조리 사진은 앱에 쓰지 않아요.
+7. **레시피는 사진 대신 메뉴마다 유튜브 영상 1개를 연결해요.** `dish_videos` 테이블로 관리해요. 서버에 `YOUTUBE_API_KEY`가 있으면 매일 영상이 없는 메뉴(새 메뉴 포함)를 찾아 붙이고(`app/videos/`), 7일마다 사라진 영상을 점검해요. 사람이 고른 영상(`source=manual`)은 자동으로 바꾸지 않아요. 앱의 "영상이 이상해요" 신고는 자동 영상을 바로 내리고 다음 찾기 때 다른 영상을 골라요. 레시피 DB의 조리 사진은 앱에 쓰지 않아요.
 
 ## 폴더 구조
 
@@ -55,12 +55,14 @@ backend/
                 # ai_week(AI 식단 + 대체 경로, 바꾸기 메모), llm_log(llm_calls 기록),
                 # taste(입맛: 가입할 때 선호 메뉴 3단계 고르기, 가중치, 바꾸기·먹은 메뉴로 학습. AI 안 씀)
                 # basket(이번 주 장바구니: 적은 재료로 여러 메뉴를 만들 수 있게 재료를 먼저 정하고 그 안에서 짜요. AI도 그 안에서 골라요)
+    videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), picker(후보 거르기·점수, 순수 함수),
+                # sync(영상 없는 메뉴 채우기·점검·고정, 서버 안 매시간 루프로 하루 90번 검색까지)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
     services/   # plans, taste, revenuecat, usage, ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·3D 이모지), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
@@ -71,6 +73,7 @@ app/            # Flutter
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌
   tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦
   lib/core/ui/emoji.dart  # AppEmoji: 3D 이모지 PNG(assets/emoji/{코드포인트}.png). 토스페이스는 안 써요. 요리 탭 메뉴 아이콘은 features/cook/dish_emoji.dart
+  lib/features/cook/dish_video.dart  # 요리 영상: 썸네일 → 누르면 그 자리에서 유튜브 플레이어(youtube_player_iframe), "영상이 이상해요" 신고
   lib/core/ui/text_wrap.dart  # wrapByWords: 한글 문장을 낱말 단위로만 줄바꿈 (Flutter는 글자마다 끊어요)
   tool/emoji3d/render.py  # 3D 이모지 모델(Blender bpy)과 렌더. 새 이모지는 여기에 모델을 더해요
 .claude/skills/toss-design/  # 화면 디자인 규칙(토스식). 화면을 만들거나 고칠 때 따라요
@@ -122,6 +125,8 @@ uv run python -m scripts.eval_engine           # M2 완료 기준: 목표 50개 
 uv run python -m scripts.eval_shopping         # 장보기 효율(줄 수, 남는 양, 보관 기간)과 다양성(재료당 메뉴, 조리법, 같은 날·연달아 주재료 겹침). 적은 재료로 다양하게가 앱의 강점 (--no-basket은 장바구니 없이)
 uv run python -m scripts.eval_shopping --days 3 # 무료 3일 식단으로 재기
 uv run python -m scripts.eval_shopping --carry # 다음 식단으로 남은 재료 넘기기 효과 (넘김 vs 안 넘김)
+uv run python -m scripts.sync_videos --status              # 요리 영상 붙은 메뉴 수 (YOUTUBE_API_KEY, 키 없이도 됨)
+uv run python -m scripts.sync_videos --dry-run --limit 5   # 영상 5개 찾아 보여주기만 (저장 안 함). --dish 이름, --recheck, --pin 이름 --video ID, --unpin 이름
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```
 

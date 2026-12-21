@@ -1,0 +1,220 @@
+"""요리 영상 자동 채우기: 가짜 유튜브로 고르기·채우기·점검·신고를 확인해요 (실제 API 안 불러요)."""
+# ruff: noqa: F811 — 픽스처(api, catalog)를 test_api에서 가져와 인자 이름으로 써요
+
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import update
+
+from app.models import Dish, DishVideo, VideoReport
+from app.videos.picker import pick_video, search_query
+from app.videos.sync import daily_sync, fill_missing, pin_video, recheck, searches_today
+from app.videos.youtube import QuotaExceeded, VideoInfo, YouTubeApi, parse_duration
+from tests.test_api import api, catalog  # noqa: F401 — 픽스처
+
+NOW = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+
+
+def vid(id, title, *, dur=300, views=50_000, embeddable=True, public=True):
+    return VideoInfo(id, title, "채널", dur, views, embeddable, public)
+
+
+class FakeYouTube:
+    """검색어의 메뉴 이름으로 영상 목록을 돌려주는 가짜 유튜브. 부른 횟수를 세요."""
+
+    def __init__(self, videos: dict[str, list[VideoInfo]], *, quota_after: int | None = None):
+        self.videos = videos
+        self.by_id = {v.id: v for vs in videos.values() for v in vs}
+        self.searches: list[str] = []
+        self.detail_calls = 0
+        self.quota_after = quota_after
+
+    async def search(self, query: str, max_results: int = 10) -> list[str]:
+        if self.quota_after is not None and len(self.searches) >= self.quota_after:
+            raise QuotaExceeded("할당량")
+        self.searches.append(query)
+        name = query.removesuffix(" 레시피")
+        return [v.id for v in self.videos.get(name, [])][:max_results]
+
+    async def details(self, ids: list[str]) -> list[VideoInfo]:
+        self.detail_calls += 1
+        return [self.by_id[i] for i in ids if i in self.by_id]
+
+
+# ── 순수 함수 ───────────────────────────────────────────────────────
+
+
+def test_parse_duration():
+    assert parse_duration("PT4M13S") == 253
+    assert parse_duration("PT1H2M") == 3720
+    assert parse_duration("PT45S") == 45
+    assert parse_duration("P0D") == 0
+    assert parse_duration("") == 0
+
+
+def test_search_query_drops_parentheses():
+    assert search_query("김치찌개") == "김치찌개 레시피"
+    assert search_query("닭가슴살 샐러드(오리엔탈)") == "닭가슴살 샐러드 레시피"
+
+
+def test_pick_video_filters_and_scores():
+    videos = [
+        vid("shorts", "김치찌개 #shorts", dur=40),
+        vid("mukbang", "김치찌개 먹방 ASMR"),
+        vid("noembed", "김치찌개 황금레시피", embeddable=False),
+        vid("long", "김치찌개 레시피 1시간 모음", dur=3600),
+        vid("fewviews", "김치찌개 레시피", views=10),
+        vid("other", "된장찌개 끓이는 법", views=5_000_000),
+        vid("ok1", "돼지고기 김치찌개 맛있게 끓이는 법", views=100_000),
+        vid("ok2", "김치찌개", views=200_000),
+    ]
+    best = pick_video("돼지고기 김치찌개", videos)
+    assert best is not None and best.id == "ok1"
+    # 신고된 영상은 다시 고르지 않아요
+    assert pick_video("돼지고기 김치찌개", videos, frozenset({"ok1"})).id == "ok2"
+    assert pick_video("돼지고기 김치찌개", videos[:6]) is None
+
+
+async def test_youtube_api_sends_key_in_header_and_reads_quota_error(monkeypatch):
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["key"] = request.headers.get("X-Goog-Api-Key")
+        seen["url"] = str(request.url)
+        if request.url.path.endswith("/search"):
+            return httpx.Response(200, json={"items": [{"id": {"videoId": "abc"}}]})
+        return httpx.Response(
+            403, json={"error": {"errors": [{"reason": "quotaExceeded"}], "code": 403}}
+        )
+
+    real = httpx.AsyncClient
+
+    def client(**kw):
+        return real(transport=httpx.MockTransport(handler), **kw)
+
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    yt = YouTubeApi("test-key")
+    assert await yt.search("김치찌개 레시피") == ["abc"]
+    assert seen["key"] == "test-key" and "test-key" not in seen["url"]
+    with pytest.raises(QuotaExceeded):
+        await yt.details(["abc"])
+
+
+# ── DB ─────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+async def dishes(db_session, catalog):
+    """로컬 DB에 실제 메뉴가 있어도 테스트 메뉴만 보이게 해요 (테스트 끝에 되돌려져요)."""
+    await db_session.execute(
+        update(Dish)
+        .where(Dish.status == "reviewed", Dish.id.not_in(catalog["dish_ids"]))
+        .values(status="hidden")
+    )
+    return catalog
+
+
+def _fake_for(catalog, **extra) -> FakeYouTube:
+    """테스트 메뉴마다 맞는 영상 하나씩 (이름 마지막 낱말을 제목에 넣어요)."""
+    videos = {name: [vid(f"v{i}", f"{name} 레시피")] for i, name in enumerate(catalog["by_name"])}
+    videos.update(extra)
+    return FakeYouTube(videos)
+
+
+async def test_fill_missing_new_dishes_then_nothing_left(db_session, dishes):
+    yt = _fake_for(dishes)
+    total = len(dishes["by_name"])
+    report = await fill_missing(db_session, yt, limit=3, now=NOW)
+    assert report.searched == 3 and report.found == 3
+    assert await searches_today(db_session, NOW) == 3
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    assert len(yt.searches) == total
+    # 다 채운 뒤에는 다시 찾지 않아요 (할당량 아끼기)
+    again = await fill_missing(db_session, yt, limit=1000, now=NOW)
+    assert again.searched == 0
+
+
+async def test_none_retried_after_30_days_and_quota_stops(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    yt = _fake_for(dishes, **{"테스트 계란말이": []})
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    row = await db_session.get(DishVideo, egg)
+    assert row.status == "none" and row.youtube_id is None
+    assert (
+        await fill_missing(db_session, yt, limit=1000, now=NOW + timedelta(days=29))
+    ).searched == 0
+    later = await fill_missing(db_session, yt, limit=1000, now=NOW + timedelta(days=31))
+    assert later.searched == 1
+
+    # 할당량에 걸리면 멈추고 표시해요
+    quota = FakeYouTube({}, quota_after=0)
+    row.status = "gone"
+    await db_session.commit()
+    r = await fill_missing(db_session, quota, limit=10, now=NOW)
+    assert r.quota_hit and r.searched == 0
+
+
+async def test_recheck_marks_gone_and_refills_with_other_video(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    yt = _fake_for(dishes)
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    first = (await db_session.get(DishVideo, egg)).youtube_id
+    # 첫 영상이 비공개가 되고, 새 영상이 올라왔어요
+    yt.by_id[first] = vid(first, "테스트 계란말이 레시피", public=False)
+    yt.videos["테스트 계란말이"] = [yt.by_id[first], vid("new", "테스트 계란말이 만들기")]
+    yt.by_id["new"] = yt.videos["테스트 계란말이"][1]
+    week = NOW + timedelta(days=8)
+    report = await daily_sync(db_session, yt, daily_searches=90, now=week)
+    assert report.gone == 1 and report.searched == 1
+    row = await db_session.get(DishVideo, egg)
+    assert row.status == "ok" and row.youtube_id == "new" and first in row.rejected_ids
+    # 하루 검색 수를 넘지 않아요
+    assert (await daily_sync(db_session, yt, daily_searches=0, now=week)).searched == 0
+    assert (await recheck(db_session, yt, now=week)).checked == 0  # 7일 안에는 다시 점검 안 해요
+
+
+async def test_dish_detail_video_and_report(api, dishes, db_session):
+    await api.login()
+    egg = dishes["by_name"]["테스트 계란말이"]
+    r = await api.c.get(f"/v1/dishes/{egg}")
+    assert r.json()["video"] is None
+    assert (await api.c.post(f"/v1/dishes/{egg}/video/report")).status_code == 404
+
+    await fill_missing(db_session, _fake_for(dishes), limit=1000, now=NOW)
+    video = (await api.c.get(f"/v1/dishes/{egg}")).json()["video"]
+    assert video["title"] == "테스트 계란말이 레시피" and video["youtube_id"]
+
+    # 신고하면 바로 내려가고, 다음 찾기에서 그 영상은 고르지 않아요
+    r = await api.c.post(f"/v1/dishes/{egg}/video/report")
+    assert r.status_code == 204
+    assert (await api.c.get(f"/v1/dishes/{egg}")).json()["video"] is None
+    row = await db_session.get(DishVideo, egg)
+    assert row.status == "reported" and video["youtube_id"] in row.rejected_ids
+    reports = await db_session.get(VideoReport, (egg, video["youtube_id"], row_user(api)))
+    assert reports is not None
+    yt = _fake_for(dishes)
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    assert yt.searches == [search_query("테스트 계란말이")]
+    assert (await db_session.get(DishVideo, egg)).status == "none"
+
+
+def row_user(api):
+    import uuid
+
+    from app.auth.tokens import read_access_token
+
+    token = api.c.headers["Authorization"].removeprefix("Bearer ")
+    return uuid.UUID(str(read_access_token(token)))
+
+
+async def test_pinned_video_survives_report(api, dishes, db_session):
+    await api.login()
+    egg = dishes["by_name"]["테스트 계란말이"]
+    await pin_video(db_session, egg, vid("mine", "테스트 계란말이 정석"))
+    await db_session.commit()
+    assert (await api.c.post(f"/v1/dishes/{egg}/video/report")).status_code == 204
+    assert (await api.c.get(f"/v1/dishes/{egg}")).json()["video"]["youtube_id"] == "mine"
+    yt = _fake_for(dishes)
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    assert search_query("테스트 계란말이") not in yt.searches

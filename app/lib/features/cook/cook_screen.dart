@@ -13,6 +13,7 @@ import '../../core/ui/widgets.dart';
 import '../plan/plan_state.dart';
 import '../../core/ui/emoji.dart';
 import 'dish_emoji.dart';
+import 'dish_video.dart';
 
 /// 메뉴 상세(조리 시간, 난이도, 재료). 같은 메뉴는 한 번만 받아요.
 final dishDetailProvider = FutureProvider.family<DishDetail, int>(
@@ -420,7 +421,7 @@ class _HeroCook extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const VideoPlaceholder(),
+          DishVideoBox(dishId: item.dishId),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
