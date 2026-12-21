@@ -384,11 +384,12 @@ def memo():
         w = 1.2 if i < 3 else 0.7
         box((-0.05 - (1.2 - w) / 2, -0.09, z), (w, 0.02, 0.08), line, bevel=0.0,
             rot=(0, math.radians(-6), 0))  # fmt: skip
+    # 원뿔은 아래 반지름(r)이 먼저, 위 반지름(r2)이 나중이에요
     # 연필: 세로(z축)로 부품을 쌓아 빈 물체에 묶고 통째로 기울여요 (심은 왼쪽 아래, 지우개는 오른쪽 위)
     parts = [
         cyl((0, 0, 0), 0.16, 1.5, mat("pencil", "#FFC83D", rough=0.35, coat=0.6), bevel=0.02, verts=6),
-        cyl((0, 0, -0.95), 0.16, 0.4, mat("wood", "#F3D2A2", rough=0.6), bevel=0, r2=0.045),
-        cyl((0, 0, -1.2), 0.045, 0.1, mat("lead", "#4E5968", rough=0.4), bevel=0, r2=0.0),
+        cyl((0, 0, -0.95), 0.05, 0.4, mat("wood", "#F3D2A2", rough=0.6), bevel=0, r2=0.16, verts=6),
+        cyl((0, 0, -1.21), 0.004, 0.12, mat("lead", "#4E5968", rough=0.4), bevel=0, r2=0.05),
         cyl((0, 0, 0.83), 0.165, 0.16, mat("band", "#C9D1DB", rough=0.25, metal=0.8), bevel=0.02),
         cyl((0, 0, 1.03), 0.16, 0.24, mat("eraser", "#F7A1A9", rough=0.6), bevel=0.05),
     ]
