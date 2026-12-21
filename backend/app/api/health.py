@@ -1,3 +1,4 @@
+import contextlib
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Response, status
@@ -13,6 +14,8 @@ router = APIRouter(tags=["health"])
 class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     db: Literal["ok", "unavailable"]
+    # 요리 영상이 붙은 메뉴 수 (배포 뒤 영상 자동 채우기가 도는지 밖에서 확인용). 표가 없으면 없음
+    videos: int | None = None
 
 
 async def check_db(session: Annotated[AsyncSession, Depends(get_session)]) -> bool:
@@ -24,9 +27,19 @@ async def check_db(session: Annotated[AsyncSession, Depends(get_session)]) -> bo
 
 
 @router.get("/health", response_model=HealthResponse)
-async def health(response: Response, db_ok: Annotated[bool, Depends(check_db)]) -> HealthResponse:
+async def health(
+    response: Response,
+    db_ok: Annotated[bool, Depends(check_db)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> HealthResponse:
     """서버와 DB 상태. DB에 못 붙으면 503을 돌려줘요."""
     if not db_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return HealthResponse(status="degraded", db="unavailable")
-    return HealthResponse(status="ok", db="ok")
+    try:
+        videos = await session.scalar(text("SELECT count(*) FROM dish_videos WHERE status = 'ok'"))
+    except Exception:  # noqa: BLE001 — 마이그레이션 전이면 표가 없어요
+        with contextlib.suppress(Exception):
+            await session.rollback()
+        videos = None
+    return HealthResponse(status="ok", db="ok", videos=videos)
