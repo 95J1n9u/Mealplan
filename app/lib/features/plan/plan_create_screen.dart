@@ -12,7 +12,7 @@ import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
-import '../../core/ui/tossface.dart';
+import '../../core/ui/emoji.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'plan_state.dart';
@@ -530,7 +530,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Tossface('💡', size: 28),
+                const AppEmoji('💡', size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

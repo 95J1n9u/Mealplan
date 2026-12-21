@@ -13,7 +13,7 @@ import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/storage/local_store.dart';
-import '../../core/ui/tossface.dart';
+import '../../core/ui/emoji.dart';
 import 'macro_calculator.dart';
 
 /// 3. 목표 입력. 처음 설정(editing=false)과 설정에서 고치기(editing=true)에 같이 써요.
@@ -589,7 +589,7 @@ class GoalOption extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Tossface(goal.emoji, size: 28),
+                AppEmoji(goal.emoji, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

@@ -63,14 +63,15 @@ backend/
                 # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
-  lib/core/     # api client, router, auth, ui(theme·공통 위젯·토스페이스), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
+  lib/core/     # api client, router, auth, ui(theme·공통 위젯·3D 이모지), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
                 # notify(끼니 기록 알림: 기기 안 예약 알림, 알림 글에 개인 정보 없음)
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 장보기(shopping) · 설정(settings), 지난 식단(plans)은 설정 안에
                 # 탭 화면 맨 위는 파란 머리(core/ui/blue_header.dart: BlueHeader, HeaderChip, HeaderTile)
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌
   tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦
-  assets/tossface/  # 토스페이스 PNG. 출처 표기 "Tossface ⓒ Viva Republica"는 설정 > 만든 곳
+  lib/core/ui/emoji.dart  # AppEmoji: 3D 이모지 PNG(assets/emoji/{코드포인트}.png). 토스페이스는 안 써요
+  tool/emoji3d/render.py  # 3D 이모지 모델(Blender bpy)과 렌더. 새 이모지는 여기에 모델을 더해요
 .claude/skills/toss-design/  # 화면 디자인 규칙(토스식). 화면을 만들거나 고칠 때 따라요
 data/           # 사람이 고치는 CSV(동의어, 자체 재료, 단위, 구매 단위, 알레르기), raw/(git 제외), review/,
                 # seed/catalog.jsonl.gz (메뉴·재료 표만, 개인 데이터 없음. 공개 저장소라 비밀값·사용자 데이터 금지)

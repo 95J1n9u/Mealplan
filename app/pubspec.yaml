@@ -92,9 +92,9 @@ flutter:
         - asset: assets/fonts/Pretendard-Bold.otf
           weight: 700
 
-  # 토스페이스 이모지 PNG (Tossface ⓒ Viva Republica, 설정 > 만든 곳에 출처 표기)
+  # 3D 이모지 PNG (tool/emoji3d/render.py로 직접 만듦)
   assets:
-    - assets/tossface/
+    - assets/emoji/
     - assets/mascot/
     - assets/fonts/Pretendard-OFL.txt
 

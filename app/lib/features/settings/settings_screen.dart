@@ -315,11 +315,6 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               link('이용약관', () => openLegal(context, LegalDoc.terms)),
               link('개인정보처리방침', () => openLegal(context, LegalDoc.privacy)),
-              label('이모지'),
-              Text(
-                'Tossface ⓒ Viva Republica\nhttps://toss.im/tossface/copyright',
-                style: TossTextStyle.t6(color: AppColors.body),
-              ),
               label('글꼴'),
               Text(
                 'Pretendard (SIL Open Font License 1.1)\nⓒ Kil Hyung-jin',

@@ -1,0 +1,477 @@
+"""잇츠플랜 3D 이모지 렌더 (든든이와 같은 빛·재질 느낌). 토스페이스 대신 앱에서 써요.
+
+app/tool/emoji3d 에서:
+    uv run --python 3.11 --with bpy --with pillow python render.py --out raw [--only 1f957,2b50]
+    uv run --with pillow python crop.py raw ../../assets/emoji
+
+파일 이름은 이모지 코드포인트(FE0F 뺀 소문자 16진수)예요: 🥗 → 1f957.png.
+새 이모지는 ICONS에 모델 함수를 더하고 위 두 줄을 다시 돌려요.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+import bpy
+
+# isort: split
+import bmesh
+from mathutils import Vector
+
+OUT = Path(sys.argv[sys.argv.index("--out") + 1])
+
+
+def hex_rgb(h, a=1.0):
+    h = h.lstrip("#")
+    srgb = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+    return (*lin, a)
+
+
+def mat(name, color, rough=0.55, coat=0.3, sss=0.0, emit=0.0, metal=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = hex_rgb(color)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Coat Weight"].default_value = coat
+    b.inputs["Coat Roughness"].default_value = 0.1
+    b.inputs["Metallic"].default_value = metal
+    if sss:
+        b.inputs["Subsurface Weight"].default_value = sss
+        b.inputs["Subsurface Radius"].default_value = (0.3, 0.25, 0.2)
+        b.inputs["Subsurface Scale"].default_value = 0.1
+    if emit:
+        b.inputs["Emission Color"].default_value = hex_rgb(color)
+        b.inputs["Emission Strength"].default_value = emit
+    return m
+
+
+def smooth(o, sub=2):
+    for p in o.data.polygons:
+        p.use_smooth = True
+    if sub:
+        m = o.modifiers.new("sub", "SUBSURF")
+        m.levels = m.render_levels = sub
+    return o
+
+
+def give(o, m):
+    o.data.materials.clear()
+    o.data.materials.append(m)
+    return o
+
+
+def sphere(loc, scale, m, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, location=loc)
+    o = bpy.context.active_object
+    o.scale = scale
+    o.rotation_euler = rot
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return give(o, m)
+
+
+def cyl(loc, r, depth, m, rot=(0, 0, 0), bevel=0.04, verts=64, r2=None):
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc)
+    else:
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=verts, radius1=r, radius2=r2, depth=depth, location=loc
+        )
+    o = bpy.context.active_object
+    o.rotation_euler = rot
+    if bevel:
+        b = o.modifiers.new("bev", "BEVEL")
+        b.width = bevel
+        b.segments = 5
+        b.limit_method = "ANGLE"
+    for p in o.data.polygons:
+        p.use_smooth = True
+    o.data.shade_auto_smooth() if hasattr(o.data, "shade_auto_smooth") else None
+    return give(o, m)
+
+
+def box(loc, size, m, bevel=0.12, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cube_add(location=loc)
+    o = bpy.context.active_object
+    o.scale = (size[0] / 2, size[1] / 2, size[2] / 2)
+    o.rotation_euler = rot
+    bpy.ops.object.transform_apply(scale=True)
+    b = o.modifiers.new("bev", "BEVEL")
+    b.width = bevel
+    b.segments = 6
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return give(o, m)
+
+
+def torus(loc, R, r, m, rot=(0, 0, 0), scale=(1, 1, 1)):
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=R, minor_radius=r, major_segments=64, minor_segments=24, location=loc
+    )
+    o = bpy.context.active_object
+    o.rotation_euler = rot
+    o.scale = scale
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return give(o, m)
+
+
+def clear():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete()
+    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.curves):
+        for x in list(block):
+            if x.users == 0:
+                block.remove(x)
+
+
+def scene_setup():
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 64
+    sc.cycles.use_denoising = True
+    sc.render.resolution_x = sc.render.resolution_y = 512
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"
+    w = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs["Color"].default_value = hex_rgb("#EEF3FB")
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+    sc.world = w
+    return sc
+
+
+def lights_camera(sc, elev=0.35, dist=11.0, lens=85, target_z=0.0):
+    for name, loc, e, size, col in (
+        ("key", (-4, -5, 6), 450, 8, "#FFFFFF"),
+        ("fill", (5, -4, 1), 140, 8, "#EAF2FF"),
+        ("rim", (2, 5, 4), 220, 6, "#FFFFFF"),
+    ):
+        d = bpy.data.lights.new(name, "AREA")
+        d.energy = e
+        d.size = size
+        d.color = hex_rgb(col)[:3]
+        o = bpy.data.objects.new(name, d)
+        o.location = loc
+        o.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(o)
+    cam = bpy.data.cameras.new("cam")
+    cam.lens = lens
+    co = bpy.data.objects.new("cam", cam)
+    co.location = (0, -dist * math.cos(elev), dist * math.sin(elev) + target_z)
+    co.rotation_euler = (
+        (Vector((0, 0, target_z)) - co.location).to_track_quat("-Z", "Y").to_euler()
+    )
+    sc.collection.objects.link(co)
+    sc.camera = co
+
+
+# ---------------------------------------------------------------- 이모지
+
+
+def salad():
+    bowl_m = mat("bowl", "#F4F8FF", rough=0.3, coat=0.6)
+    band_m = mat("band", "#3182F6", rough=0.35, coat=0.5)
+    # 그릇: 아래 반구를 두께 있게
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1.25)
+    o = bpy.context.active_object
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.05], context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    o.scale = (1, 1, 0.85)
+    sol = o.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.08
+    smooth(o, 2)
+    give(o, bowl_m)
+    torus((0, 0, -0.55), 1.05, 0.06, band_m, scale=(1, 1, 1))
+    # 잎채소
+    greens = [mat("g1", "#5CC463", rough=0.5, sss=0.2), mat("g2", "#8EDB6B", rough=0.5, sss=0.2)]
+    leaves = [
+        (-0.6, 0.15, 0.15, 20, 35), (0.55, 0.25, 0.18, -25, -35), (0.0, 0.45, 0.3, 5, -20),
+        (-0.2, -0.3, 0.25, 40, 40), (0.6, -0.35, 0.12, -50, 30), (-0.75, -0.35, 0.05, 70, 45),
+        (0.1, 0.0, 0.42, 15, 10), (-0.35, 0.35, 0.38, -30, -25),
+    ]  # fmt: skip
+    for i, (x, y, z, a, tilt) in enumerate(leaves):
+        sphere(
+            (x, y, z), (0.6, 0.36, 0.1), greens[i % 2],
+            rot=(math.radians(tilt), math.radians(a / 2), math.radians(a)),
+        )  # fmt: skip
+    red = mat("tom", "#F04452", rough=0.2, coat=0.8)
+    for x, y, z in ((0.2, -0.5, 0.45), (-0.45, -0.55, 0.38), (0.55, -0.05, 0.5)):
+        sphere((x, y, z), (0.2, 0.2, 0.2), red)
+    corn = mat("corn", "#FFC83D", rough=0.4, coat=0.4)
+    for x, y in ((-0.2, 0.05), (-0.05, 0.12), (-0.3, -0.05), (0.25, 0.35), (0.35, 0.2)):
+        sphere((x, y, 0.55), (0.08, 0.08, 0.07), corn)
+    return dict(elev=0.7, dist=12, target_z=-0.05)
+
+
+def egg():
+    pan = mat("pan", "#3B4351", rough=0.35, coat=0.6)
+    cyl((0, 0, -0.1), 1.3, 0.22, pan, bevel=0.08)
+    inner = mat("inner", "#2A303B", rough=0.5)
+    cyl((0, 0, 0.0), 1.15, 0.04, inner, bevel=0.0)
+    box((1.45, 1.25, -0.05), (1.1, 0.28, 0.16), mat("handle", "#2B6BD9", rough=0.4, coat=0.5),
+        bevel=0.07, rot=(0, 0, math.radians(45)))  # fmt: skip
+    white = mat("white", "#FFFFFF", rough=0.35, coat=0.3, sss=0.3)
+    for x, y, s in ((0.0, 0.0, (0.82, 0.72, 0.1)), (0.25, 0.3, (0.5, 0.45, 0.1)),
+                    (-0.3, -0.2, (0.55, 0.5, 0.1))):  # fmt: skip
+        sphere((x, y, 0.08), s, white)
+    sphere((0.05, 0.02, 0.2), (0.34, 0.34, 0.24), mat("yolk", "#FFB21E", rough=0.12, coat=1.0))
+    return dict(elev=0.75, dist=12, target_z=0.0)
+
+
+def bulb():
+    glass = mat("glass", "#FFD54A", rough=0.15, coat=1.0, emit=0.25)
+    sphere((0, 0, 0.45), (0.85, 0.85, 0.85), glass)
+    cyl((0, 0, -0.3), 0.42, 0.62, glass, bevel=0.0, r2=0.66)
+    metal = mat("base", "#B7C1CF", rough=0.3, metal=0.8)
+    cyl((0, 0, -0.85), 0.42, 0.5, metal, bevel=0.03)
+    for z in (-0.68, -0.85, -1.02):
+        torus((0, 0, z), 0.42, 0.045, metal)
+    cyl((0, 0, -1.17), 0.2, 0.14, mat("tip", "#4E5968", rough=0.4), bevel=0.04)
+    fil = mat("fil", "#FF9F1C", emit=3.0)
+    torus((0, -0.2, 0.3), 0.18, 0.025, fil, rot=(math.radians(80), 0, 0))
+    return dict(elev=0.2, dist=12, target_z=-0.15)
+
+
+def gift():
+    blue = mat("box", "#3182F6", rough=0.4, coat=0.5)
+    box((0, 0, -0.35), (1.7, 1.7, 1.3), blue, bevel=0.12)
+    box((0, 0, 0.42), (1.95, 1.95, 0.38), mat("lid", "#4D94F8", rough=0.4, coat=0.5),
+        bevel=0.1)  # fmt: skip
+    rib = mat("rib", "#FFD43B", rough=0.3, coat=0.6)
+    box((0, 0, -0.18), (0.36, 1.99, 1.64), rib, bevel=0.05)
+    box((0, 0, -0.18), (1.99, 0.36, 1.64), rib, bevel=0.05)
+    for a in (-1, 1):
+        torus((a * 0.38, 0, 0.82), 0.36, 0.11, rib,
+              rot=(math.radians(90), math.radians(a * 25), 0), scale=(1.0, 0.75, 1.0))  # fmt: skip
+    sphere((0, 0, 0.72), (0.2, 0.2, 0.18), rib)
+    return dict(elev=0.35, dist=12.5, target_z=0.0)
+
+
+def star():
+    pts = []
+    for i in range(10):
+        r = 1.25 if i % 2 == 0 else 0.56
+        a = math.pi / 2 + i * math.pi / 5
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    mesh = bpy.data.meshes.new("star")
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, 0, z)) for x, z in pts]
+    f = bm.faces.new(vs)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.45
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(0, -0.225, 0))
+    bm.to_mesh(mesh)
+    bm.free()
+    o = bpy.data.objects.new("star", mesh)
+    bpy.context.scene.collection.objects.link(o)
+    b = o.modifiers.new("bev", "BEVEL")
+    b.width = 0.16
+    b.segments = 8
+    for p in o.data.polygons:
+        p.use_smooth = True
+    sub = o.modifiers.new("sub", "SUBSURF")
+    sub.levels = sub.render_levels = 1
+    give(o, mat("star", "#FFC83D", rough=0.25, coat=0.8))
+    o.rotation_euler = (0, 0, math.radians(-8))
+    return dict(elev=0.15, dist=12, target_z=0.0)
+
+
+def scale_icon():
+    """⚖️ 저울 (몸 유지하기)."""
+    gold = mat("gold", "#FFC83D", rough=0.25, coat=0.8)
+    blue = mat("blue", "#3182F6", rough=0.35, coat=0.6)
+    cyl((0, 0, -1.05), 0.75, 0.2, blue, bevel=0.07)
+    cyl((0, 0, -0.2), 0.09, 1.6, gold, bevel=0.0)
+    box((0, 0, 0.6), (2.5, 0.16, 0.14), gold, bevel=0.06)
+    sphere((0, 0, 0.72), (0.18, 0.18, 0.18), gold)
+    for x in (-1.15, 1.15):
+        for dx in (-0.28, 0.28):
+            cyl((x + dx / 2, 0, 0.3), 0.025, 0.62, gold, rot=(0, math.radians(dx * 50), 0), bevel=0)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.5)
+        o = bpy.context.active_object
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.02], context="VERTS")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.location = (x, 0, 0.02)
+        o.scale = (1, 1, 0.45)
+        o.modifiers.new("sol", "SOLIDIFY").thickness = 0.05
+        smooth(o, 2)
+        give(o, blue)
+    return dict(elev=0.25, dist=12, target_z=-0.1)
+
+
+def dumbbell():
+    """🏋️ 아령 (근육 늘리기)."""
+    bar = mat("bar", "#B7C1CF", rough=0.25, metal=0.8)
+    blue = mat("plate", "#3182F6", rough=0.35, coat=0.6)
+    dark = mat("plate2", "#1B64DA", rough=0.35, coat=0.6)
+    rot = (0, math.radians(90), 0)
+    cyl((0, 0, 0), 0.13, 2.4, bar, rot=rot, bevel=0.03)
+    for x in (-1, 1):
+        cyl((x * 0.75, 0, 0), 0.62, 0.3, blue, rot=rot, bevel=0.08)
+        cyl((x * 1.05, 0, 0), 0.48, 0.26, dark, rot=rot, bevel=0.07)
+        cyl((x * 1.27, 0, 0), 0.18, 0.16, bar, rot=rot, bevel=0.04)
+    for o in bpy.context.scene.objects:
+        if o.type == "MESH":
+            o.rotation_euler.z = math.radians(-20)
+            o.location = (
+                o.location.x * math.cos(math.radians(-20)),
+                o.location.x * math.sin(math.radians(-20)),
+                o.location.z,
+            )
+            o.rotation_euler.x += math.radians(-25)
+    return dict(elev=0.3, dist=12, target_z=0.0)
+
+
+def chart_card(bars: bool):
+    card = mat("card", "#FFFFFF", rough=0.4, coat=0.4)
+    box((0, 0.1, 0), (2.4, 0.2, 2.2), card, bevel=0.18)
+    grid = mat("grid", "#E5E8EB", rough=0.6)
+    for z in (-0.45, 0.05, 0.55):
+        box((0, -0.01, z), (1.9, 0.02, 0.03), grid, bevel=0.0)
+    if bars:
+        for x, h, c in ((-0.6, 0.7, "#90C2FF"), (0.0, 1.15, "#4D94F8"), (0.6, 1.6, "#1B64DA")):
+            box((x, -0.12, -0.85 + h / 2), (0.42, 0.25, h), mat(c, c, rough=0.35, coat=0.6),
+                bevel=0.08)  # fmt: skip
+        return
+    line = mat("line", "#3182F6", rough=0.3, coat=0.6)
+    pts = [(-0.85, -0.6), (-0.3, -0.15), (0.1, -0.35), (0.75, 0.45)]
+    for (x1, z1), (x2, z2) in zip(pts, pts[1:], strict=False):
+        length = math.hypot(x2 - x1, z2 - z1)
+        ang = math.atan2(z2 - z1, x2 - x1)
+        cyl(((x1 + x2) / 2, -0.15, (z1 + z2) / 2), 0.09, length, line,
+            rot=(0, math.pi / 2 - ang, 0), bevel=0)  # fmt: skip
+        sphere((x1, -0.15, z1), (0.09, 0.09, 0.09), line)
+    tip = mat("tip", "#F04452", rough=0.3, coat=0.6)
+    ang = math.atan2(0.8, 0.65)
+    cyl((0.85, -0.15, 0.6), 0.24, 0.32, tip, rot=(0, math.pi / 2 - ang, 0), bevel=0.02, r2=0.0)
+
+
+def chart_up():
+    """📈 오르는 그래프 (체중 늘리기)."""
+    chart_card(False)
+    return dict(elev=0.12, dist=12, target_z=0.0)
+
+
+def chart_bars():
+    """📊 막대 그래프 (7일 식단)."""
+    chart_card(True)
+    return dict(elev=0.12, dist=12, target_z=0.0)
+
+
+def memo():
+    """📝 메모장과 연필 (무제한 바꾸기)."""
+    paper = mat("paper", "#FFFFFF", rough=0.45, coat=0.3)
+    box((0, 0, -0.1), (1.8, 0.16, 2.2), paper, bevel=0.14, rot=(0, math.radians(-6), 0))
+    clip = mat("clip", "#3182F6", rough=0.35, coat=0.6)
+    box((-0.1, -0.05, 1.0), (1.9, 0.26, 0.32), clip, bevel=0.1, rot=(0, math.radians(-6), 0))
+    line = mat("line", "#D1D6DB", rough=0.6)
+    for i, z in enumerate((0.5, 0.1, -0.3, -0.7)):
+        w = 1.2 if i < 3 else 0.7
+        box((-0.05 - (1.2 - w) / 2, -0.09, z), (w, 0.02, 0.08), line, bevel=0.0,
+            rot=(0, math.radians(-6), 0))  # fmt: skip
+    rot = (math.radians(0), math.radians(-40), 0)
+    body = mat("pencil", "#FFC83D", rough=0.35, coat=0.6)
+    cyl((0.75, -0.35, -0.2), 0.14, 1.7, body, rot=rot, bevel=0.02, verts=6)
+    dx, dz = math.sin(math.radians(-40)) * 0.95, math.cos(math.radians(-40)) * 0.95
+    cyl((0.75 - dx, -0.35, -0.2 - dz), 0.14, 0.32, mat("wood", "#F3D2A2", rough=0.6),
+        rot=(math.radians(180), math.radians(40), 0), bevel=0, r2=0.03)  # fmt: skip
+    cyl((0.75 + dx, -0.35, -0.2 + dz), 0.145, 0.2, mat("eraser", "#F7A1A9", rough=0.6),
+        rot=rot, bevel=0.03)  # fmt: skip
+    return dict(elev=0.15, dist=12, target_z=0.0)
+
+
+def sparkles():
+    """✨ 반짝임 (AI 식단)."""
+    def spark(loc, r, color):
+        pts = []
+        for i in range(8):
+            rr = r if i % 2 == 0 else r * 0.28
+            a = math.pi / 2 + i * math.pi / 4
+            pts.append((rr * math.cos(a), rr * math.sin(a)))
+        mesh = bpy.data.meshes.new("sp")
+        bm = bmesh.new()
+        f = bm.faces.new([bm.verts.new((x, 0, z)) for x, z in pts])
+        ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+        for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+            v.co.y += r * 0.3
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, -r * 0.15, 0))
+        bm.to_mesh(mesh)
+        bm.free()
+        o = bpy.data.objects.new("sp", mesh)
+        bpy.context.scene.collection.objects.link(o)
+        o.location = loc
+        b = o.modifiers.new("bev", "BEVEL")
+        b.width = r * 0.1
+        b.segments = 6
+        for p in o.data.polygons:
+            p.use_smooth = True
+        give(o, mat("sp" + color, color, rough=0.2, coat=0.9))
+
+    spark((-0.25, 0, -0.15), 1.15, "#FFC83D")
+    spark((0.85, 0.1, 0.8), 0.55, "#4D94F8")
+    spark((0.8, 0.1, -0.85), 0.38, "#FFC83D")
+    return dict(elev=0.1, dist=12, target_z=0.0)
+
+
+def parcel():
+    """📦 택배 상자 (오프라인)."""
+    kraft = mat("kraft", "#D9A066", rough=0.7, coat=0.1)
+    box((0, 0, -0.1), (1.9, 1.7, 1.5), kraft, bevel=0.1)
+    tape = mat("tape", "#B88049", rough=0.4, coat=0.4)
+    box((0, 0, 0.66), (0.42, 1.72, 0.03), tape, bevel=0.0)
+    box((0, -0.86, 0.45), (0.42, 0.03, 0.45), tape, bevel=0.0)
+    label = mat("label", "#FFFFFF", rough=0.5)
+    box((0.55, -0.86, -0.35), (0.55, 0.03, 0.38), label, bevel=0.03)
+    for i, z in enumerate((-0.27, -0.37, -0.45)):
+        box((0.52, -0.885, z), (0.38 if i else 0.3, 0.01, 0.04), mat("ln", "#8B95A1"), bevel=0)
+    return dict(elev=0.4, dist=12.5, target_z=-0.1)
+
+
+def folder():
+    """🗂️ 폴더 (지난 식단)."""
+    back = mat("back", "#1B64DA", rough=0.35, coat=0.5)
+    box((0, 0.15, 0), (2.3, 0.14, 1.7), back, bevel=0.12)
+    box((-0.6, 0.15, 0.85), (0.9, 0.14, 0.4), back, bevel=0.1)
+    paper = mat("paper", "#FFFFFF", rough=0.45)
+    box((0.05, 0.03, 0.2), (1.9, 0.05, 1.4), paper, bevel=0.05, rot=(0, math.radians(-3), 0))
+    front = mat("front", "#4D94F8", rough=0.35, coat=0.6)
+    box((0, -0.1, -0.2), (2.4, 0.14, 1.45), front, bevel=0.12, rot=(math.radians(8), 0, 0))
+    return dict(elev=0.2, dist=12, target_z=0.0)
+
+
+ICONS = {
+    "1f957": salad, "1f373": egg, "1f4a1": bulb, "1f381": gift, "2b50": star,
+    "2696": scale_icon, "1f3cb": dumbbell, "1f4c8": chart_up, "1f4ca": chart_bars,
+    "1f4dd": memo, "2728": sparkles, "1f4e6": parcel, "1f5c2": folder,
+}  # fmt: skip
+ONLY = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    for key, fn in ICONS.items():
+        if ONLY and key not in ONLY:
+            continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        sc = scene_setup()
+        cam = fn()
+        lights_camera(sc, **cam)
+        sc.render.filepath = str(OUT / f"{key}.png")
+        bpy.ops.render.render(write_still=True)
+        print("렌더:", key, flush=True)
+
+
+main()

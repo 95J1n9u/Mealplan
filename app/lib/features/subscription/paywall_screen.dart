@@ -7,7 +7,7 @@ import '../../core/api/repository.dart';
 import '../../core/billing/billing.dart';
 import '../../core/legal.dart';
 import '../../core/ui/theme.dart';
-import '../../core/ui/tossface.dart';
+import '../../core/ui/emoji.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'purchase_flow.dart';
@@ -105,7 +105,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   static const _features = [
     ('📊', '7일 식단', '일주일 장을 한 번에 봐요. 무료는 3일 식단이에요'),
     ('📝', '무제한 바꾸기', '무료는 하루 3번까지'),
-    ('🧠', 'AI 식단과 요청 메모', '무료는 첫 식단만 AI, 그 뒤로는 기본 식단이에요'),
+    ('✨', 'AI 식단과 요청 메모', '무료는 첫 식단만 AI, 그 뒤로는 기본 식단이에요'),
   ];
 
   @override
@@ -133,7 +133,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                       color: AppColors.fill,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Tossface(emoji, size: 26),
+                    child: AppEmoji(emoji, size: 26),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

@@ -7,7 +7,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 import '../api/api_client.dart';
 import '../models/models.dart';
 import 'theme.dart';
-import 'tossface.dart';
+import 'emoji.dart';
 
 String fmt(double v) => v.round().toString();
 
@@ -47,7 +47,7 @@ class PageTitle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (emoji != null) ...[
-            Tossface(emoji!, size: 48),
+            AppEmoji(emoji!, size: 48),
             const SizedBox(height: 16),
           ],
           Text(
@@ -220,7 +220,7 @@ class NoticeBox extends StatelessWidget {
             leading!,
             const SizedBox(width: 10),
           ] else if (emoji != null) ...[
-            Tossface(emoji!, size: 22),
+            AppEmoji(emoji!, size: 22),
             const SizedBox(width: 10),
           ] else if (icon != null) ...[
             Icon(icon, size: 20, color: fg),
@@ -270,7 +270,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            art ?? Tossface(emoji, size: 64),
+            art ?? AppEmoji(emoji, size: 64),
             const SizedBox(height: 20),
             Text(
               title,
@@ -584,7 +584,7 @@ Future<void> askUpgrade(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Tossface('🎁', size: 40),
+          const AppEmoji('🎁', size: 40),
           const SizedBox(height: 16),
           Text(
             message,
