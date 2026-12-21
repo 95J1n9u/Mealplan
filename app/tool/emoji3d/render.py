@@ -313,25 +313,27 @@ def scale_icon():
 
 
 def dumbbell():
-    """🏋️ 아령 (근육 늘리기)."""
+    """🏋️ 아령 (근육 늘리기). 부품을 빈 물체 하나에 묶어 통째로 기울여요."""
     bar = mat("bar", "#B7C1CF", rough=0.25, metal=0.8)
+    grip = mat("grip", "#8B95A1", rough=0.5, metal=0.6)
     blue = mat("plate", "#3182F6", rough=0.35, coat=0.6)
     dark = mat("plate2", "#1B64DA", rough=0.35, coat=0.6)
     rot = (0, math.radians(90), 0)
-    cyl((0, 0, 0), 0.13, 2.4, bar, rot=rot, bevel=0.03)
+    parts = [cyl((0, 0, 0), 0.12, 2.6, bar, rot=rot, bevel=0.03),
+             cyl((0, 0, 0), 0.16, 0.9, grip, rot=rot, bevel=0.04)]  # fmt: skip
     for x in (-1, 1):
-        cyl((x * 0.75, 0, 0), 0.62, 0.3, blue, rot=rot, bevel=0.08)
-        cyl((x * 1.05, 0, 0), 0.48, 0.26, dark, rot=rot, bevel=0.07)
-        cyl((x * 1.27, 0, 0), 0.18, 0.16, bar, rot=rot, bevel=0.04)
-    for o in bpy.context.scene.objects:
-        if o.type == "MESH":
-            o.rotation_euler.z = math.radians(-20)
-            o.location = (
-                o.location.x * math.cos(math.radians(-20)),
-                o.location.x * math.sin(math.radians(-20)),
-                o.location.z,
-            )
-            o.rotation_euler.x += math.radians(-25)
+        parts += [
+            cyl((x * 0.62, 0, 0), 0.24, 0.12, bar, rot=rot, bevel=0.04),  # 안쪽 고정 링
+            cyl((x * 0.82, 0, 0), 0.7, 0.28, blue, rot=rot, bevel=0.08),
+            cyl((x * 1.08, 0, 0), 0.52, 0.24, dark, rot=rot, bevel=0.07),
+            cyl((x * 1.3, 0, 0), 0.2, 0.18, bar, rot=rot, bevel=0.05),  # 끝 마개
+        ]
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for o in parts:
+        o.parent = pivot
+    # 오른쪽 끝을 위로 25° 들고, 30° 돌려 원판 앞면이 조금 보이게
+    pivot.rotation_euler = (0, math.radians(-25), math.radians(30))
     return dict(elev=0.3, dist=12, target_z=0.0)
 
 
