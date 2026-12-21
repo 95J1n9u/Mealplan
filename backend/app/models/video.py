@@ -46,6 +46,8 @@ class DishVideo(Base):
     view_count: Mapped[int | None] = mapped_column(BigInteger)
     source: Mapped[str] = mapped_column(String(8), server_default="auto")
     status: Mapped[str] = mapped_column(String(10), server_default="ok")
+    # 검색 열쇠 (app/videos/keys.video_key). 같은 열쇠의 메뉴는 한 번 찾은 결과를 같이 써요
+    search_key: Mapped[str | None] = mapped_column(String(60))
     # 신고됐거나 사라진 영상. 다시 찾을 때 고르지 않아요.
     rejected_ids: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
     searched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,7 +1,7 @@
 """메뉴 요리 영상(유튜브) 손으로 채우기·점검·고정. 키는 backend/.env의 YOUTUBE_API_KEY.
 
 uv run python -m scripts.sync_videos --status                 # 영상 붙은 메뉴 수 (키 필요 없음)
-uv run python -m scripts.sync_videos --dry-run --limit 5      # 5개 찾아 보여주기만 (저장 안 함)
+uv run python -m scripts.sync_videos --dry-run --limit 5      # 검색 5번, 보여주기만
 uv run python -m scripts.sync_videos --dish 김치찌개 --dry-run  # 한 메뉴만 찾아보기
 uv run python -m scripts.sync_videos --limit 50               # 50개 찾아서 저장
 uv run python -m scripts.sync_videos --recheck                # 붙은 영상이 아직 볼 수 있는지 점검
@@ -19,14 +19,14 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.models import Dish, DishVideo
+from app.videos.keys import video_key
 from app.videos.sync import (
     SyncReport,
-    dishes_to_search,
     fill_missing,
     pin_video,
-    quota_day_start,
     recheck,
-    search_dish,
+    search_group,
+    searches_today,
 )
 from app.videos.youtube import YouTubeApi
 from scripts._common import run_db
@@ -64,13 +64,13 @@ async def _dish(session, name: str) -> Dish:
 
 
 def _print_picks(report: SyncReport) -> None:
-    for name, v in report.picks:
+    for name, key, v in report.picks:
         if v is None:
-            print(f"  {name}: 맞는 영상 없음")
+            print(f"  {name} [{key}]: 맞는 영상 없음")
         else:
             print(
-                f"  {name}: {v.title} / {v.channel} / {v.duration_s // 60}분 {v.duration_s % 60}초"
-                f" / 조회 {v.view_count:,} / https://youtu.be/{v.id}"
+                f"  {name} [{key}]: {v.title} / {v.channel}"
+                f" / {v.duration_s // 60}분 {v.duration_s % 60}초 / 조회 {v.view_count:,} / https://youtu.be/{v.id}"
             )
 
 
@@ -84,20 +84,18 @@ async def status(session) -> None:
         )
     ).all()
     done = sum(n for st, _, n in rows if st == "ok")
-    today = await session.scalar(
-        select(func.count()).where(DishVideo.searched_at >= quota_day_start(datetime.now(UTC)))
-    )
+    today = await searches_today(session, datetime.now(UTC))
     print(f"검수된 메뉴 {reviewed}개 중 영상 {done}개")
     for st, src, n in sorted(rows):
         print(f"  {st} ({src}): {n}")
-    print(f"오늘(태평양 시간) 검색 {today}번")
+    print(f"오늘(태평양 시간) 검색 {today}번 (하루 100번까지)")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="찾기만 하고 저장하지 않아요")
-    ap.add_argument("--limit", type=int, default=5)
+    ap.add_argument("--limit", type=int, default=5, help="검색 수 (하루 100번까지)")
     ap.add_argument("--dish", help="이 메뉴만 찾아요 (영상이 있어도 다시 찾아요)")
     ap.add_argument("--recheck", action="store_true")
     ap.add_argument("--pin", help="고정할 메뉴 이름 (--video와 같이)")
@@ -149,14 +147,10 @@ def main() -> None:
             await recheck(session, yt, report=report)
         elif a.dish:
             d = await _dish(session, a.dish)
-            await search_dish(session, yt, d, datetime.now(UTC), report)
-        elif a.dry_run:
-            # 미리보기는 commit 없이 한 번에 (끝에 되돌려요)
-            now = datetime.now(UTC)
-            for d in await dishes_to_search(session, a.limit, now):
-                await search_dish(session, yt, d, now, report)
+            await search_group(session, yt, video_key(d.name_ko), [d], datetime.now(UTC), report)
         else:
-            await fill_missing(session, yt, limit=a.limit, report=report)
+            # 미리보기는 commit 없이 (끝에 되돌려요)
+            await fill_missing(session, yt, limit=a.limit, report=report, commit=not a.dry_run)
         _print_picks(report)
         print(report.line() + (" (미리보기, 저장 안 함)" if a.dry_run else ""))
 
