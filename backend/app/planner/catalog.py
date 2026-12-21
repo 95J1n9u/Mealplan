@@ -167,7 +167,8 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
         if r.slot_role and r.kcal
     ]
     # 기본 밥은 즉석밥 한 개(210g)·큰 공기(300g)·두 개로,
-    # 마리로 사는 생선·오징어가 주재료면 마리 단위로만 먹어요
+    # 마리로 사는 생선·오징어가 주재료면 마리 단위로만 먹어요.
+    # 국·반찬은 언제나 1인분이에요 (국 1인분 반·2인분은 어색해요, 2026-12-22 사용자 요청).
     out = []
     for d in dishes:
         choices = rice_portion_choices(d.tags, d.serving_g)
@@ -175,8 +176,16 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             choices = piece_portion_choices(d, buy_grams[d.id], buy_piece[d.id])
             if not choices:
                 d = replace(d, piece_leftover=True)
+        if not choices and d.slot_role in ONE_SERVING_ROLES:
+            choices = (1.0,)
         out.append(replace(d, portion_choices=choices) if choices else d)
     return out
+
+
+# 양을 바꾸지 않고 늘 1인분으로 먹는 자리 (국, 반찬). 주메뉴·한 그릇·간식은 양으로 목표를 맞춰요.
+# 주메뉴까지 1인분으로 묶으면 목표 50개 × 3일에서 허용 오차 안이 100% → 92.7%,
+# 단백질 부족 4일이 생겨서 국·반찬만 묶어요 (묶은 뒤 99.3%, 단백질 부족 0일).
+ONE_SERVING_ROLES = frozenset({"soup", "side"})
 
 
 def piece_main(grams: dict[str, float], piece: dict[str, float]) -> str | None:

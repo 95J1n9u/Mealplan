@@ -935,3 +935,12 @@ async def test_next_plan_starts_from_leftovers_still_fresh(api, catalog, db_sess
     row = next(i for i in items if i["id"] == pork_row["id"])
     assert row["carried_until"] is None and row["checked"] is False
     assert row["buy_label"] is not None and row["need_g"] > 0
+
+
+async def test_soup_and_side_are_one_serving(catalog, db_session):
+    """국·반찬은 양을 바꾸지 않고 늘 1인분이에요. 주메뉴는 양으로 목표를 맞춰요."""
+    dishes = (await load_dishes(db_session, catalog["dish_ids"])).values()
+    for d in dishes:
+        if d.slot_role in ("soup", "side") and "기본밥" not in d.tags:
+            assert d.portion_choices == (1.0,), d.name_ko
+    assert any(d.slot_role == "main" and d.portion_choices != (1.0,) for d in dishes)
