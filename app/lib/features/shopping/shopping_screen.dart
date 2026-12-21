@@ -92,7 +92,7 @@ final shoppingProvider =
     );
 
 /// 9. 장보기 목록: 파란 머리(남은 개수, 진행 막대, 세 칸) + 진열대 칩 + 진열대별 카드.
-/// 담은 것은 맨 아래 "담은 것 N개"로 접어 둬요.
+/// 담은 것은 그 자리에서 회색·줄 긋기로 바뀌고 아래로 옮기지 않아요 (2026-12-21 사용자 요청).
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -105,7 +105,6 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
   /// 고른 진열대 (null이면 전체)
   String? _aisle;
-  bool _showDone = false;
 
   @override
   Widget build(BuildContext context) {
@@ -197,22 +196,16 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final done = all.where((i) => i.checked).length;
     final left = all.length - done;
     final finished = all.isNotEmpty && left == 0;
-    // 진열대 카드에는 아직 안 담은 줄만, 담은 줄은 맨 아래로
+    // 진열대 카드에는 담은 줄도 그 자리에 둬요 (회색·줄 긋기)
     List<ShoppingItem> open(AisleGroup a) => [
       for (final i in a.items)
-        if (!i.carried && !(i.checked && counted(i))) i,
+        if (!i.carried) i,
     ];
     final aisles = [
       for (final a in w.aisles)
         if (open(a).isNotEmpty) a,
     ];
     final aisle = aisles.any((a) => a.code == _aisle) ? _aisle : null;
-    final checked = [
-      for (final a in w.aisles)
-        if (aisle == null || a.code == aisle)
-          for (final i in a.items)
-            if (i.checked && counted(i)) i,
-    ];
     final period = _periodText(w.weekIndex);
     // 파란 머리도 목록과 같이 올라가서 아래 줄이 더 많이 보여요.
     return RefreshIndicator(
@@ -402,57 +395,10 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                 ],
               ),
             ),
-          if (checked.isNotEmpty)
-            SectionCard(
-              onTap: () => setState(() => _showDone = !_showDone),
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle,
-                        color: AppColors.success,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '담은 것 ${checked.length}개 · '
-                          '${_names(checked)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TossTextStyle.t6(
-                            color: AppColors.sub,
-                            weight: TossFontWeight.semiBold,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        _showDone ? Icons.expand_less : Icons.expand_more,
-                        color: TossColors.grey400,
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ),
-                  if (_showDone) ...[
-                    const SizedBox(height: 8),
-                    for (final i in checked)
-                      _ItemTile(item: i, readOnly: v.offline),
-                  ],
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
-}
-
-String _names(List<ShoppingItem> items) {
-  final shown = items.take(2).map((i) => i.name).join(', ');
-  return items.length > 2 ? '$shown 외 ${items.length - 2}' : shown;
 }
 
 /// 진열대·주차 고르기 칩 (고른 것은 진한 회색, 파란 머리 위에서는 흰색)

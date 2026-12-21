@@ -23,7 +23,7 @@ from sqlalchemy import select
 from app.models import Dish, DishVideo
 from app.videos.keys import needs_video, video_key
 from app.videos.picker import score, search_query
-from app.videos.sync import SEED_FILE, load_seed
+from app.videos.sync import SEED_FILE, dish_foods, load_seed
 from app.videos.youtube import VideoInfo
 from scripts._common import run_db
 
@@ -77,6 +77,12 @@ async def names_to_fill(session, include_seeded: bool, seed: dict) -> list[str]:
     ]
 
 
+async def foods_by_name(session) -> dict[str, tuple[str, ...]]:
+    dishes = (await session.execute(select(Dish.id, Dish.name_ko))).all()
+    by_id = await dish_foods(session, [i for i, _ in dishes])
+    return {name: by_id[i] for i, name in dishes}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
@@ -85,6 +91,7 @@ def main() -> None:
     a = ap.parse_args()
     seed = load_seed(SEED_FILE)
     names = run_db(lambda s: names_to_fill(s, a.all, seed), commit=False)
+    foods = run_db(foods_by_name, commit=False)
     if a.limit:
         names = names[: a.limit]
     print(f"찾을 메뉴 {len(names)}개", flush=True)
@@ -104,7 +111,11 @@ def main() -> None:
             continue
         fails = 0
         scored = sorted(
-            ((s, v) for v in videos if (s := score(key, name, v)) is not None),
+            (
+                (s, v)
+                for v in videos
+                if (s := score(key, name, v, foods=foods.get(name, ()))) is not None
+            ),
             key=lambda t: -t[0],
         )
         ids = [v.id for _, v in scored[:CANDIDATES]]

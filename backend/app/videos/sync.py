@@ -23,9 +23,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Dish, DishVideo
+from app.models import Dish, DishIngredient, DishVideo, Food
 from app.videos.keys import needs_video, video_key
-from app.videos.picker import pick_video, search_query
+from app.videos.picker import pick_video, search_query, wrong_dish
 from app.videos.youtube import QuotaExceeded, VideoInfo, YouTube, YouTubeError
 
 log = logging.getLogger(__name__)
@@ -49,6 +49,7 @@ class SyncReport:
     searched: int = 0  # 실제 유튜브 검색 수
     reused: int = 0  # 같은 열쇠의 결과를 검색 없이 쓴 메뉴 수
     seeded: int = 0  # 미리 찾아 둔 후보로 붙인 메뉴 수
+    dropped: int = 0  # 지금 기준으로 다른 요리 영상이라 내린 수
     found: int = 0
     none: int = 0
     checked: int = 0
@@ -60,7 +61,7 @@ class SyncReport:
         return (
             f"검색 {self.searched}번, 찾음 {self.found}개, 없음 {self.none}개"
             f"(검색 없이 같이 쓴 메뉴 {self.reused}개, 미리 찾은 후보 {self.seeded}개), "
-            f"점검 {self.checked}개(사라짐 {self.gone})"
+            f"점검 {self.checked}개(사라짐 {self.gone}, 다른 요리라 내림 {self.dropped})"
             + (", 할당량 다 씀" if self.quota_hit else "")
         )
 
@@ -186,6 +187,43 @@ async def _reuse(
     return False  # 같은 열쇠 영상이 이 메뉴에서 신고됐어요 → 다시 찾아요
 
 
+async def dish_foods(session: AsyncSession, dish_ids: list[int]) -> dict[int, tuple[str, ...]]:
+    """메뉴마다 재료 이름 (영상 제목의 고기·해물이 메뉴에 있는지 볼 때 써요)."""
+    out: dict[int, list[str]] = {i: [] for i in dish_ids}
+    for start in range(0, len(dish_ids), 500):
+        rows = await session.execute(
+            select(DishIngredient.dish_id, Food.name_ko)
+            .join(Food, Food.id == DishIngredient.food_id)
+            .where(DishIngredient.dish_id.in_(dish_ids[start : start + 500]))
+        )
+        for dish_id, name in rows:
+            out[dish_id].append(name)
+    return {k: tuple(v) for k, v in out.items()}
+
+
+async def audit_existing(session: AsyncSession, report: SyncReport | None = None) -> SyncReport:
+    """붙은 자동 영상을 지금 기준으로 다시 봐요 (API 안 씀).
+
+    다른 요리 영상이면 내리고 다시 찾게 해요.
+    """
+    report = report or SyncReport()
+    rows = (
+        await session.execute(
+            select(DishVideo, Dish.name_ko)
+            .join(Dish, Dish.id == DishVideo.dish_id)
+            .where(DishVideo.status == "ok", DishVideo.source == "auto")
+        )
+    ).all()
+    foods = await dish_foods(session, [r.dish_id for r, _ in rows])
+    for r, name in rows:
+        if r.youtube_id and wrong_dish(video_key(name), name, r.title or "", foods[r.dish_id]):
+            r.status = "reported"
+            r.rejected_ids = sorted({*(r.rejected_ids or []), r.youtube_id})
+            report.dropped += 1
+    await session.commit()
+    return report
+
+
 async def search_group(
     session: AsyncSession,
     yt: YouTube,
@@ -198,9 +236,10 @@ async def search_group(
     ids = await yt.search(search_query(key))
     infos = await yt.details(ids) if ids else []
     report.searched += 1
+    foods = await dish_foods(session, [d.id for d in dishes])
     for d in dishes:
         row, rejected = await _row(session, d.id)
-        best = pick_video(key, d.name_ko, infos, frozenset(rejected))
+        best = pick_video(key, d.name_ko, infos, frozenset(rejected), foods[d.id])
         _save(session, d.id, row, key, rejected, best, now)
         report.picks.append((d.name_ko, key, best))
         if best is None:
@@ -343,14 +382,17 @@ async def apply_seed(
         except YouTubeError as e:
             log.warning("후보 영상 확인 실패: %s", e)
             return report
+    foods = await dish_foods(session, [d.id for d, *_ in want])
     for d, row, rejected, ids in want:
-        ok = [infos[i] for i in ids if i in infos and infos[i].embeddable and infos[i].public]
-        if not ok:
-            continue
-        _save(session, d.id, row, video_key(d.name_ko), rejected, ok[0], None, now)
+        key = video_key(d.name_ko)
+        cands = [infos[i] for i in ids if i in infos]
+        best = pick_video(key, d.name_ko, cands, frozenset(rejected), foods[d.id])
+        if best is None:
+            continue  # 후보가 안 맞으면 평소처럼 검색해요
+        _save(session, d.id, row, key, rejected, best, None, now)
         report.seeded += 1
         report.found += 1
-        report.picks.append((d.name_ko, video_key(d.name_ko), ok[0]))
+        report.picks.append((d.name_ko, key, best))
     await session.commit()
     return report
 
@@ -363,6 +405,7 @@ async def daily_sync(
     report = await recheck(session, yt, now=now)
     if report.quota_hit:
         return report
+    await audit_existing(session, report)
     await apply_seed(session, yt, load_seed(), now=now, report=report)
     if report.quota_hit:
         return report
@@ -400,7 +443,13 @@ async def run_forever(session_factory, yt: YouTube, *, daily_searches: int, ever
             try:
                 async with session_factory() as session:
                     report = await daily_sync(session, yt, daily_searches=daily_searches, now=now)
-                if report.searched or report.checked or report.reused or report.seeded:
+                if (
+                    report.searched
+                    or report.checked
+                    or report.reused
+                    or report.seeded
+                    or report.dropped
+                ):
                     log.warning("요리 영상: %s", report.line())
                 if report.quota_hit:
                     resume_at = quota_day_start(now) + timedelta(days=1, minutes=5)

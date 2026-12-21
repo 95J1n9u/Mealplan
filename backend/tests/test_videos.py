@@ -10,9 +10,10 @@ from sqlalchemy import update
 
 from app.models import Dish, DishVideo, VideoReport
 from app.videos.keys import needs_video, required_words, video_key
-from app.videos.picker import pick_video, search_query
+from app.videos.picker import pick_video, search_query, wrong_dish
 from app.videos.sync import (
     apply_seed,
+    audit_existing,
     daily_sync,
     fill_missing,
     pin_video,
@@ -286,3 +287,35 @@ async def test_seed_candidates_checked_with_official_api(db_session, dishes):
     await fill_missing(db_session, yt, limit=1000, now=NOW)
     assert "테스트 두부조림" in yt.searches and "테스트 계란말이" not in yt.searches
     assert (await db_session.get(DishVideo, tofu)).status == "ok"
+
+
+def test_wrong_dish_by_meat_and_plain_rice():
+    seaweed = ("미역류_미역_전체_말린것", "참기름", "국간장")
+    assert wrong_dish("미역국", "미역국", "[소고기 미역국] 끓이는 비법", seaweed)
+    assert not wrong_dish("미역국", "미역국", "가장 맛있는 미역국 끓이는 법", seaweed)
+    # 재료에 있으면 괜찮아요 (쇠고기 = 소고기)
+    beef = (*seaweed, "쇠고기_양지")
+    assert not wrong_dish("미역국", "미역국", "소고기미역국 1등 레시피", beef)
+    assert not wrong_dish("소고기 미역국", "소고기 미역국", "소고기미역국 레시피", seaweed)
+    # 맨밥은 밥 짓는 법만
+    assert wrong_dish("흰쌀밥", "흰쌀밥", "'흰쌀밥' 드시지 마시고 한스푼 넣어보세요", ("쌀밥",))
+    assert not wrong_dish("흰쌀밥", "흰쌀밥", "실패없이 흰쌀밥 짓는 법", ("쌀밥",))
+    # 굴소스, 오리지널 같은 말은 해물·고기로 보지 않아요
+    assert not wrong_dish("청경채볶음", "청경채볶음", "굴소스 청경채볶음 오리지널", ())
+
+
+async def test_audit_drops_wrong_dish_video(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    yt = _fake_for(
+        dishes, **{"테스트 계란말이": [vid("ham", "햄 계란말이"), vid("bacon", "베이컨 계란말이")]}
+    )
+    await fill_missing(db_session, yt, limit=1000, now=NOW)
+    row = await db_session.get(DishVideo, egg)
+    assert row.youtube_id == "ham"  # 햄은 다른 뜻도 있어 거르지 않아요
+    # 예전 기준으로 붙은 '베이컨 계란말이'는 다시 보면 내려요
+    row.youtube_id, row.title = "bacon", "베이컨 계란말이"
+    await db_session.commit()
+    report = await audit_existing(db_session)
+    assert report.dropped == 1
+    row = await db_session.get(DishVideo, egg)
+    assert row.status == "reported" and "bacon" in row.rejected_ids
