@@ -36,6 +36,8 @@ RECHECK_AFTER = timedelta(days=7)
 QUOTA_TZ = ZoneInfo("America/Los_Angeles")
 # 미리 찾아 둔 영상 후보 (scripts/prefill_videos.py가 만들어요): 메뉴 이름 → 영상 id 후보들
 SEED_FILE = Path(__file__).with_name("seed_videos.csv")
+# 레시피 재료를 이 영상 설명란에 맞춰 썼어요. 메뉴에 이 영상을 고정해요 (source=manual)
+PIN_FILE = Path(__file__).with_name("pinned_videos.csv")
 
 
 def quota_day_start(now: datetime) -> datetime:
@@ -50,6 +52,7 @@ class SyncReport:
     reused: int = 0  # 같은 열쇠의 결과를 검색 없이 쓴 메뉴 수
     seeded: int = 0  # 미리 찾아 둔 후보로 붙인 메뉴 수
     dropped: int = 0  # 지금 기준으로 다른 요리 영상이라 내린 수
+    pinned: int = 0  # 레시피 기준 영상(pinned_videos.csv)으로 고정한 수
     found: int = 0
     none: int = 0
     checked: int = 0
@@ -62,6 +65,7 @@ class SyncReport:
             f"검색 {self.searched}번, 찾음 {self.found}개, 없음 {self.none}개"
             f"(검색 없이 같이 쓴 메뉴 {self.reused}개, 미리 찾은 후보 {self.seeded}개), "
             f"점검 {self.checked}개(사라짐 {self.gone}, 다른 요리라 내림 {self.dropped})"
+            + (f", 레시피 기준 영상 고정 {self.pinned}개" if self.pinned else "")
             + (", 할당량 다 씀" if self.quota_hit else "")
         )
 
@@ -353,6 +357,63 @@ def load_seed(path: Path = SEED_FILE) -> dict[str, list[str]]:
         return {r["dish"]: [i for i in r["video_ids"].split() if i] for r in csv.DictReader(f)}
 
 
+def load_pins(path: Path = PIN_FILE) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as f:
+        return {r["dish"]: r["video_id"].strip() for r in csv.DictReader(f) if r["video_id"]}
+
+
+async def apply_pins(
+    session: AsyncSession, yt: YouTube, pins: dict[str, str], *, report: SyncReport
+) -> SyncReport:
+    """레시피를 쓴 기준 영상으로 고정해요. 이미 그 영상이면 API를 안 불러요.
+
+    볼 수 없는 영상(비공개·퍼가기 막힘)이면 고정하지 않고 평소처럼 자동으로 찾아요.
+    """
+    if not pins:
+        return report
+    dishes = (
+        (
+            await session.execute(
+                select(Dish).where(Dish.name_ko.in_(list(pins)), Dish.status == "reviewed")
+            )
+        )
+        .scalars()
+        .all()
+    )
+    want: list[tuple[Dish, str]] = []
+    for d in dishes:
+        row = await session.get(DishVideo, d.id)
+        vid = pins[d.name_ko]
+        if row is None or not (
+            row.source == "manual" and row.youtube_id == vid and row.status == "ok"
+        ):
+            want.append((d, vid))
+    if not want:
+        return report
+    ids = sorted({v for _, v in want})
+    infos: dict[str, VideoInfo] = {}
+    try:
+        for start in range(0, len(ids), 50):
+            infos.update({v.id: v for v in await yt.details(ids[start : start + 50])})
+    except QuotaExceeded:
+        report.quota_hit = True
+        return report
+    except YouTubeError as e:
+        log.warning("기준 영상 확인 실패: %s", e)
+        return report
+    for d, vid in want:
+        info = infos.get(vid)
+        if info is None or not info.embeddable or not info.public or info.live:
+            log.warning("기준 영상을 볼 수 없어요: %s %s", d.name_ko, vid)
+            continue
+        await pin_video(session, d.id, info)
+        report.pinned += 1
+    await session.commit()
+    return report
+
+
 async def apply_seed(
     session: AsyncSession,
     yt: YouTube,
@@ -410,6 +471,9 @@ async def daily_sync(
     if report.quota_hit:
         return report
     await audit_existing(session, report)
+    await apply_pins(session, yt, load_pins(), report=report)
+    if report.quota_hit:
+        return report
     await apply_seed(session, yt, load_seed(), now=now, report=report)
     if report.quota_hit:
         return report
@@ -453,6 +517,7 @@ async def run_forever(session_factory, yt: YouTube, *, daily_searches: int, ever
                     or report.reused
                     or report.seeded
                     or report.dropped
+                    or report.pinned
                 ):
                     log.warning("요리 영상: %s", report.line())
                 if report.quota_hit:

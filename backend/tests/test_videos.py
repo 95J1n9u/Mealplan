@@ -12,6 +12,8 @@ from app.models import Dish, DishVideo, VideoReport
 from app.videos.keys import needs_video, required_words, video_key
 from app.videos.picker import pick_video, search_query, wrong_dish
 from app.videos.sync import (
+    SyncReport,
+    apply_pins,
     apply_seed,
     audit_existing,
     daily_sync,
@@ -339,3 +341,20 @@ def test_ingredient_lines_from_description():
         "구독 좋아요 1개 부탁\nhttps://x.y/1개"
     )
     assert ingredient_lines(desc) == ["닭다리살 300g", "땅콩 1줌", "간장 2큰술", "소금 약간"]
+
+
+async def test_pin_recipe_source_video(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    yt = FakeYouTube({"x": [vid("src", "아무 제목"), vid("priv", "비공개", public=False)]})
+    report = await apply_pins(
+        db_session, yt, {"테스트 계란말이": "src", "없는 메뉴": "src"}, report=SyncReport()
+    )
+    assert report.pinned == 1
+    row = await db_session.get(DishVideo, egg)
+    assert row.source == "manual" and row.youtube_id == "src"
+    # 이미 고정돼 있으면 다시 고치지 않고, 볼 수 없는 영상은 고정하지 않아요
+    again = await apply_pins(db_session, yt, {"테스트 계란말이": "src"}, report=SyncReport())
+    assert again.pinned == 0
+    bad = await apply_pins(db_session, yt, {"테스트 계란말이": "priv"}, report=SyncReport())
+    assert bad.pinned == 0
+    assert (await db_session.get(DishVideo, egg)).youtube_id == "src"
