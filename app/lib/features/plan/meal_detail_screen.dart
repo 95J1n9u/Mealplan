@@ -5,6 +5,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'meal_actions.dart';
@@ -105,6 +106,13 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                 MacroLine(
                   meal.totals,
                   style: TossTextStyle.st10(color: AppColors.sub),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  wrapByWords(
+                    '열량은 재료마다 식약처 열량값을 더한 값이라, 탄·단·지에 4·4·9를 곱한 값과 몇 % 다를 수 있어요.',
+                  ),
+                  style: TossTextStyle.st11(color: AppColors.hint),
                 ),
               ],
             ),

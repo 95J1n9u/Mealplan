@@ -69,6 +69,10 @@ class DishVideoBox extends ConsumerWidget {
             ),
           ],
         ),
+        Text(
+          wrapByWords('영상은 참고용이에요. 재료와 양은 앱의 레시피와 다를 수 있어요.'),
+          style: TossTextStyle.st11(color: AppColors.hint),
+        ),
       ],
     );
   }

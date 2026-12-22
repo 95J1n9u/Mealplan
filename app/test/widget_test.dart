@@ -360,8 +360,8 @@ void main() {
   testWidgets('식단표에서 동그라미를 누르면 먹은 걸로 기록하고 되돌릴 수 있어요', (tester) async {
     final repo = FakeRepository()..carryOnUpdate = false;
     await pumpApp(tester, repo: repo);
-    // 밥은 그램 대신 생활 단위로 보여요.
-    expect(find.text('즉석밥 1개'), findsOneWidget);
+    // 밥은 생활 단위에 그램을 곁들여 보여요.
+    expect(find.textContaining('즉석밥 1개'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('아침 먹었어요'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('updateMeal:101:eaten:null'));

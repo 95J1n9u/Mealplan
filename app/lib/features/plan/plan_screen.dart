@@ -723,7 +723,7 @@ class _MealCardState extends ConsumerState<MealCard> {
                                     ),
                                   ),
                                 ),
-                                if (i.amountText ?? i.amountLabel case final a?)
+                                if (i.amountLabel case final a?)
                                   Text(
                                     a,
                                     style: TossTextStyle.st11(
