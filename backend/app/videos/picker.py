@@ -123,6 +123,9 @@ def _same_protein(title: str, word: str) -> bool:
     return False
 
 
+MATCH_WEIGHT = 4.0  # 설명란 재료가 다 맞으면 +4, 우리 레시피에 없는 고기가 있으면 묶음마다 -2
+
+
 def score(
     key: str,
     dish_name: str,
@@ -157,6 +160,13 @@ def score(
     s += 0.5 * math.log10(v.view_count + 1)
     if 180 <= v.duration_s <= 600:
         s += 0.5
+    # 설명란 재료가 우리 레시피와 맞을수록 앞에 둬요 (제목만 같은 다른 레시피를 피해요)
+    if v.description:
+        from app.videos.recipe_match import recipe_match
+
+        m = recipe_match(v.description, foods)
+        if m is not None:
+            s += MATCH_WEIGHT * m
     return s
 
 

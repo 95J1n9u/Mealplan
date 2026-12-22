@@ -14,31 +14,16 @@ DB는 쓰지 않아요. 결과는 data/raw/video_descriptions.csv (git 제외)�
 import argparse
 import asyncio
 import csv
-import re
 import sys
 from pathlib import Path
 
 from app.config import get_settings
+from app.videos.recipe_match import ingredient_lines
 from app.videos.sync import load_seed
 from app.videos.youtube import YouTubeApi
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "raw" / "video_descriptions.csv"
 MAX_DESC = 3000
-# 재료 줄: 숫자와 단위가 있거나 "약간·조금·적당량"
-AMOUNT = re.compile(
-    r"\d+(?:[./]\d+)?\s*(?:g|kg|ml|mL|L|T|t|큰술|작은술|스푼|숟가락|컵|개|알|장|쪽|줌|대|모|마리|봉|팩|공기|인분|cm)"
-    r"|약간|조금|적당량|한\s?(?:꼬집|줌|스푼)"
-)
-SKIP = re.compile(r"http|구독|좋아요|알림|협찬|광고|문의|instagram|인스타|#", re.I)
-
-
-def ingredient_lines(desc: str) -> list[str]:
-    out = []
-    for line in desc.splitlines():
-        line = line.strip(" -•·*\t")
-        if 2 <= len(line) <= 80 and AMOUNT.search(line) and not SKIP.search(line):
-            out.append(line)
-    return out
 
 
 async def main(dishes: list[str]) -> None:

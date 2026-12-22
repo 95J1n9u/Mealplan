@@ -28,6 +28,7 @@ class VideoInfo:
     embeddable: bool
     public: bool
     live: bool = False
+    description: str = ""  # 설명란 (재료 목록이 있으면 레시피와 맞춰 봐요)
 
 
 class YouTubeError(Exception):
@@ -73,6 +74,7 @@ def video_info(item: dict) -> VideoInfo:
         embeddable=bool(status.get("embeddable", False)),
         public=status.get("privacyStatus") == "public",
         live=snippet.get("liveBroadcastContent", "none") != "none",
+        description=snippet.get("description", ""),
     )
 
 

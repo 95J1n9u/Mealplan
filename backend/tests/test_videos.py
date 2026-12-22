@@ -20,6 +20,7 @@ from app.videos.sync import (
     fill_missing,
     pin_video,
     recheck,
+    rematch,
     searches_today,
 )
 from app.videos.youtube import QuotaExceeded, VideoInfo, YouTubeApi, parse_duration
@@ -334,7 +335,7 @@ async def test_audit_drops_wrong_dish_video(db_session, dishes):
 
 
 def test_ingredient_lines_from_description():
-    from scripts.video_descriptions import ingredient_lines
+    from app.videos.recipe_match import ingredient_lines
 
     desc = (
         "오늘은 궁보계정!\n[재료]\n닭다리살 300g\n- 땅콩 1줌\n간장 2큰술\n소금 약간\n"
@@ -358,3 +359,42 @@ async def test_pin_recipe_source_video(db_session, dishes):
     bad = await apply_pins(db_session, yt, {"테스트 계란말이": "priv"}, report=SyncReport())
     assert bad.pinned == 0
     assert (await db_session.get(DishVideo, egg)).youtube_id == "src"
+
+
+def test_recipe_match_by_description():
+    from app.videos.recipe_match import recipe_match
+
+    foods = ("돼지고기_앞다리_생것", "배추김치", "두부")
+    good = "[재료]\n삼겹살 200g\n김치 1/4포기\n두부 반 모"
+    beef = "소고기 200g\n배추김치 300g\n두부 1모"
+    assert recipe_match(good, foods) == 1.0  # 삼겹살은 돼지고기와 같은 묶음
+    assert recipe_match(beef, foods) == 2 / 3 - 0.5 - 0.5 * 0  # 돼지고기 빠짐, 소고기 더함
+    assert recipe_match("맛있게 만들어 봐요", foods) is None  # 재료 목록 없음
+
+
+async def test_rematch_moves_to_video_with_matching_ingredients(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    db_session.add(
+        DishVideo(
+            dish_id=egg,
+            source="auto",
+            status="ok",
+            youtube_id="cur",
+            title="계란말이 레시피",
+            search_key="계란말이",
+            rejected_ids=[],
+        )
+    )
+    await db_session.commit()
+    cur = vid("cur", "계란말이 레시피")
+    other = vid("new", "계란말이 만들기")
+    cur = VideoInfo(**{**cur.__dict__, "description": "베이컨 3장\n대파 1대"})
+    other = VideoInfo(**{**other.__dict__, "description": "테스트달걀 4개\n대파 약간"})
+    yt = FakeYouTube({"x": [cur, other]})
+    seed = {"테스트 계란말이": ["new"]}
+    report = await rematch(db_session, yt, seed, report=SyncReport())
+    assert report.rematched == 1
+    assert (await db_session.get(DishVideo, egg)).youtube_id == "new"
+    # 한 번 바꾼 뒤엔 그대로예요
+    again = await rematch(db_session, yt, seed, report=SyncReport())
+    assert again.rematched == 0

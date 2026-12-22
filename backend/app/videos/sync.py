@@ -53,6 +53,7 @@ class SyncReport:
     seeded: int = 0  # 미리 찾아 둔 후보로 붙인 메뉴 수
     dropped: int = 0  # 지금 기준으로 다른 요리 영상이라 내린 수
     pinned: int = 0  # 레시피 기준 영상(pinned_videos.csv)으로 고정한 수
+    rematched: int = 0  # 설명란 재료가 더 맞는 후보로 바꾼 수
     found: int = 0
     none: int = 0
     checked: int = 0
@@ -66,6 +67,7 @@ class SyncReport:
             f"(검색 없이 같이 쓴 메뉴 {self.reused}개, 미리 찾은 후보 {self.seeded}개), "
             f"점검 {self.checked}개(사라짐 {self.gone}, 다른 요리라 내림 {self.dropped})"
             + (f", 레시피 기준 영상 고정 {self.pinned}개" if self.pinned else "")
+            + (f", 재료가 더 맞는 영상으로 바꿈 {self.rematched}개" if self.rematched else "")
             + (", 할당량 다 씀" if self.quota_hit else "")
         )
 
@@ -414,6 +416,71 @@ async def apply_pins(
     return report
 
 
+REMATCH_MARGIN = 0.3  # 이만큼 더 맞아야 바꿔요 (날마다 이리저리 바뀌지 않게)
+
+
+async def rematch(
+    session: AsyncSession, yt: YouTube, seed: dict[str, list[str]], *, report: SyncReport
+) -> SyncReport:
+    """이미 붙은 자동 영상을 설명란 재료로 다시 봐요. 후보 중 재료가 더 맞는 영상이 있으면 바꿔요.
+
+    미리 찾은 후보(seed)만 봐서 검색을 안 써요 (50개에 1단위). 사람이 고른 영상은 그대로 둬요.
+    """
+    from app.videos.recipe_match import recipe_match
+
+    rows = (
+        await session.execute(
+            select(Dish, DishVideo)
+            .join(DishVideo, DishVideo.dish_id == Dish.id)
+            .where(
+                Dish.status == "reviewed",
+                Dish.name_ko.in_(list(seed)),
+                DishVideo.source == "auto",
+                DishVideo.status == "ok",
+            )
+        )
+    ).all()
+    if not rows:
+        return report
+    ids = sorted({i for d, r in rows for i in [*seed[d.name_ko], r.youtube_id] if i})
+    infos: dict[str, VideoInfo] = {}
+    try:
+        for start in range(0, len(ids), 50):
+            infos.update({v.id: v for v in await yt.details(ids[start : start + 50])})
+    except QuotaExceeded:
+        report.quota_hit = True
+        return report
+    except YouTubeError as e:
+        log.warning("후보 영상 다시 보기 실패: %s", e)
+        return report
+    foods = await dish_foods(session, [d.id for d, _ in rows])
+    for d, row in rows:
+        rejected = set(row.rejected_ids or [])
+        cands = [infos[i] for i in {*seed[d.name_ko], row.youtube_id} if i in infos]
+        best = pick_video(
+            row.search_key or video_key(d.name_ko),
+            d.name_ko,
+            cands,
+            frozenset(rejected),
+            foods[d.id],
+        )
+        if best is None or best.id == row.youtube_id:
+            continue
+        new = recipe_match(best.description, foods[d.id])
+        cur_info = infos.get(row.youtube_id or "")
+        cur = recipe_match(cur_info.description, foods[d.id]) if cur_info else None
+        if new is None or (cur is not None and new < cur + REMATCH_MARGIN):
+            continue
+        row.youtube_id = best.id
+        row.title = best.title[:300]
+        row.channel = best.channel[:200]
+        row.duration_s = best.duration_s
+        row.view_count = best.view_count
+        report.rematched += 1
+    await session.commit()
+    return report
+
+
 async def apply_seed(
     session: AsyncSession,
     yt: YouTube,
@@ -477,6 +544,9 @@ async def daily_sync(
     await apply_seed(session, yt, load_seed(), now=now, report=report)
     if report.quota_hit:
         return report
+    await rematch(session, yt, load_seed(), report=report)
+    if report.quota_hit:
+        return report
     left = max(0, daily_searches - await searches_today(session, now))
     # 남은 검색이 없어도 검색 없이 같이 쓸 수 있는 새 메뉴는 채워요
     await fill_missing(session, yt, limit=left, now=now, report=report)
@@ -518,6 +588,7 @@ async def run_forever(session_factory, yt: YouTube, *, daily_searches: int, ever
                     or report.seeded
                     or report.dropped
                     or report.pinned
+                    or report.rematched
                 ):
                     log.warning("요리 영상: %s", report.line())
                 if report.quota_hit:
