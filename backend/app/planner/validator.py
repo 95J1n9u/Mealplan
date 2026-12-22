@@ -24,7 +24,13 @@ from datetime import date
 from app.planner.combo import meal_clashes
 from app.planner.llm_prompt import WeekPick
 from app.planner.rule_picker import fresh_this_week
-from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, fits_template, label_needs
+from app.planner.templates import (
+    BREAKFAST_LABEL,
+    PLAIN_RICE_TAG,
+    SlotSpec,
+    fits_template,
+    label_needs,
+)
 from app.planner.types import Dish, fits
 
 MAX_FAIL_RATIO = 0.30
@@ -170,8 +176,11 @@ def _unify_day_rice(
 
 # 끼니를 버리지 않고 고쳐서 살리는 검사: 겹친 메뉴 바꾸기, 끼니 틀 맞추기(하나 빼기, 밥 더하기),
 # 주반찬 끼니의 볶음밥을 기본 밥으로 바꾸기, 어색한 메뉴·국물 하나 바꾸거나 빼기
+# 아침에 밥(주식) 말고 넣을 수 있는 메뉴 수 (아침은 가볍게)
+BREAKFAST_MAX_DISHES = 2
 REPAIRABLE = (
     "meal_fit",
+    "heavy_breakfast",
     "same_day_repeat",
     "weekly_repeat",
     "template",
@@ -340,6 +349,10 @@ def _check_meal(
     dishes = [allowed[i] for i in ids]
     if meal_clashes(dishes):
         return "combo"
+    if spec.label == BREAKFAST_LABEL and sum(d.slot_role != "staple" for d in dishes) > (
+        BREAKFAST_MAX_DISHES
+    ):
+        return "heavy_breakfast"  # 아침은 밥 + 메뉴 2개까지
     roles = {d.slot_role for d in dishes}
     if (
         has_rice

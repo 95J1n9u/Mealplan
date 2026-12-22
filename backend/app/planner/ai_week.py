@@ -22,6 +22,7 @@ from app.planner.llm_prompt import (
     build_swap_message,
     build_system_prompt,
     build_user_message,
+    core_food_menus,
 )
 from app.planner.rule_picker import RulePicker
 from app.planner.taste import Taste, taste_ids
@@ -121,6 +122,7 @@ async def plan_week_ai(
         taste_like=taste_ids(taste, liked=True),
         taste_avoid=taste_ids(taste, liked=False),
         basket_dish_ids=[d.id for d in picks] if use_basket else [],
+        core_food_menus=core_food_menus(picks),
     )
 
     def rules(reason: str, call, validation=None) -> AiWeekResult:

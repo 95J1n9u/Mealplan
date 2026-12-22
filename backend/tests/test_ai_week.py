@@ -22,6 +22,7 @@ from app.planner.llm_prompt import (
     WeekRequest,
     build_system_prompt,
     build_user_message,
+    core_food_menus,
 )
 from app.planner.templates import day_template, fits_template
 from app.planner.types import Dish, Macros, PlanItem, Targets
@@ -233,6 +234,19 @@ def test_template_and_rice_are_repaired():
     assert [i.reason for i in v.issues] == ["template_repaired", "rice_repaired"]
 
 
+def test_validator_trims_heavy_breakfast():
+    """아침에 밥 말고 메뉴가 셋 이상이면 (끼니 틀 밖 단백질 보충 포함) 하나를 빼서 가볍게 해요."""
+    slots = day_template(3)
+    allowed = {d.id: d for d in CATALOG}
+    meals = [MealPick(slot_index=0, dish_ids=[101, 201, 301, 680])]
+    pick = WeekPick(days=[DayPick(date=START.isoformat(), meals=meals)])
+    v = validate_week(pick, dates=[START], slots=slots, allowed=allowed)
+    assert (0, 0) not in v.failed
+    kept = v.accepted[(0, 0)]
+    assert sum(d.slot_role != "staple" for d in kept) <= 2
+    assert "heavy_breakfast_repaired" in [i.reason for i in v.issues]
+
+
 def test_weekly_repeat_without_spare_dish_is_rejected():
     """바꿀 메뉴가 없으면 예전처럼 걸려서 규칙 선택기가 다시 채워요."""
     only = dish(950, "one_dish", 550, 30, 70, 15)
@@ -353,7 +367,33 @@ def test_system_prompt_is_stable_and_has_no_user_data():
     b = build_system_prompt(list(reversed(CATALOG)))
     assert a == b  # 순서가 달라도 같은 글자열 → 캐시가 맞아요
     assert "2027" not in a
-    assert "201|메뉴201|main|250|24|4|10|korean|-|-" in a
+    assert "201|메뉴201|main|250|24|4|10|korean|main|-|-" in a  # 조리법 칸 (이름으로 모르면 역할)
+    assert "적은 재료로 질리지 않는 식단" in a and "core_foods" in a
+
+
+def test_core_food_menus_groups_by_food_and_style():
+    """재료마다 조리법별 메뉴: 조리법이 많은 재료가 앞, 메뉴 하나뿐인 재료와 기본 밥은 빼요."""
+    dishes = [
+        Dish(id=1, name="닭고기 간장구이", slot_role="main", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("닭고기",)),
+        Dish(id=2, name="닭고기 고추장볶음", slot_role="main", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("닭고기",)),
+        Dish(id=3, name="닭가슴살 샐러드", slot_role="side", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("닭고기", "양배추")),
+        Dish(id=4, name="양배추볶음", slot_role="side", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("양배추",)),
+        Dish(id=5, name="가지나물", slot_role="side", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("가지",)),
+        Dish(id=6, name="콩밥", slot_role="staple", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("콩",), tags=frozenset({"기본밥"})),
+        Dish(id=7, name="콩자반", slot_role="side", per_serving=Macros(1, 1, 1, 1),
+             main_foods=("콩",)),
+    ]  # fmt: skip
+    rows = core_food_menus(dishes)
+    assert rows[0] == {"food": "닭고기", "menus": {"구이": [1], "볶음": [2], "생채소": [3]}}
+    assert rows[1] == {"food": "양배추", "menus": {"볶음": [4], "생채소": [3]}}
+    assert [r["food"] for r in rows] == ["닭고기", "양배추"]  # 가지·콩은 메뉴 하나뿐
+    assert core_food_menus(list(reversed(dishes))) == rows
 
 
 def test_user_message_trims_note_and_has_no_personal_info():
