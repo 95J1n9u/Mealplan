@@ -123,6 +123,7 @@ def _same_protein(title: str, word: str) -> bool:
     return False
 
 
+MIN_MATCH = 0.2  # 설명란 재료가 이보다 안 맞으면 쓰지 않아요
 MATCH_WEIGHT = 4.0  # 설명란 재료가 다 맞으면 +4, 우리 레시피에 없는 고기가 있으면 묶음마다 -2
 
 
@@ -166,6 +167,10 @@ def score(
 
         m = recipe_match(v.description, foods)
         if m is not None:
+            if m < MIN_MATCH:
+                return (
+                    None  # 설명란 재료가 거의 다른 요리예요 (영상이 없으면 앱은 순서 글을 보여줘요)
+                )
             s += MATCH_WEIGHT * m
     return s
 

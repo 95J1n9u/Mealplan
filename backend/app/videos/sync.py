@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Dish, DishIngredient, DishVideo, Food
+from app.models import Dish, DishIngredient, DishVideo, Food, RecipeStep
 from app.videos.keys import needs_video, video_key
 from app.videos.picker import pick_video, search_query, wrong_dish
 from app.videos.youtube import QuotaExceeded, VideoInfo, YouTube, YouTubeError
@@ -426,6 +426,7 @@ async def rematch(
 
     미리 찾은 후보(seed)만 봐서 검색을 안 써요 (50개에 1단위). 사람이 고른 영상은 그대로 둬요.
     """
+    from app.videos.picker import MIN_MATCH
     from app.videos.recipe_match import recipe_match
 
     rows = (
@@ -454,6 +455,11 @@ async def rematch(
         log.warning("후보 영상 다시 보기 실패: %s", e)
         return report
     foods = await dish_foods(session, [d.id for d, _ in rows])
+    with_steps = set(
+        await session.scalars(
+            select(RecipeStep.dish_id).where(RecipeStep.dish_id.in_([d.id for d, _ in rows]))
+        )
+    )
     for d, row in rows:
         rejected = set(row.rejected_ids or [])
         cands = [infos[i] for i in {*seed[d.name_ko], row.youtube_id} if i in infos]
@@ -464,11 +470,19 @@ async def rematch(
             frozenset(rejected),
             foods[d.id],
         )
-        if best is None or best.id == row.youtube_id:
-            continue
-        new = recipe_match(best.description, foods[d.id])
         cur_info = infos.get(row.youtube_id or "")
         cur = recipe_match(cur_info.description, foods[d.id]) if cur_info else None
+        if best is None:
+            # 맞는 후보가 없고 지금 영상도 재료가 다른 요리면 내려요. 순서 글이 있는 메뉴만
+            # (앱이 영상 대신 글을 보여줘요). 순서 글이 없는 메뉴는 레시피를 고칠 때까지 둬요
+            if cur is not None and cur < MIN_MATCH and d.id in with_steps:
+                row.status = "reported"
+                row.rejected_ids = sorted({*rejected, row.youtube_id})
+                report.dropped += 1
+            continue
+        if best.id == row.youtube_id:
+            continue
+        new = recipe_match(best.description, foods[d.id])
         if new is None or (cur is not None and new < cur + REMATCH_MARGIN):
             continue
         row.youtube_id = best.id

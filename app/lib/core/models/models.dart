@@ -275,6 +275,7 @@ class DishDetail {
     this.prepMinutes,
     this.effort = 'normal',
     this.video,
+    this.steps = const [],
   });
 
   factory DishDetail.fromJson(Map<String, dynamic> j) => DishDetail(
@@ -290,6 +291,7 @@ class DishDetail {
       final Map<String, dynamic> v => DishVideo.fromJson(v),
       _ => null,
     },
+    steps: List<String>.from(j['steps'] as List? ?? []),
   );
 
   final Dish dish;
@@ -304,6 +306,9 @@ class DishDetail {
 
   /// 요리 영상. 아직 없으면 null ('준비 중'을 보여줘요)
   final DishVideo? video;
+
+  /// 만드는 순서 글. 영상이 없을 때 대신 보여줘요 (없으면 빈 목록)
+  final List<String> steps;
 
   String get effortKo => switch (effort) {
     'easy' => '쉬운 요리',

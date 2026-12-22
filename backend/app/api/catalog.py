@@ -95,13 +95,17 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
         .distinct()
     )
     ings = ings.all()
-    steps = await session.scalars(
-        select(RecipeStep.text).where(RecipeStep.dish_id == dish_id).order_by(RecipeStep.step_no)
+    steps = list(
+        await session.scalars(
+            select(RecipeStep.text)
+            .where(RecipeStep.dish_id == dish_id)
+            .order_by(RecipeStep.step_no)
+        )
     )
     level = cook_effort(
         r.name_ko,
         buy_count=len({food_label(f.name_ko) for _, f in ings if not f.is_pantry}),
-        steps=list(steps),
+        steps=steps,
         prep_minutes=r.prep_minutes,
         tags=r.tags or [],
     )
@@ -113,6 +117,7 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
         )
         if video is not None and video.status == "ok" and video.youtube_id
         else None,
+        steps=[t for t in (" ".join(x.split()) for x in steps) if t],
         prep_minutes=r.prep_minutes,
         effort="easy" if level == EASY else "hard" if level == HARD else "normal",
         **base.model_dump(),

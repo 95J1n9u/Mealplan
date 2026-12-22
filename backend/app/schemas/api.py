@@ -186,6 +186,8 @@ class DishDetail(DishOut):
     effort: Literal["easy", "normal", "hard"] = "normal"
     # 요리 영상. 아직 못 찾았으면 없음(앱은 '준비 중'을 보여줘요)
     video: DishVideoOut | None = None
+    # 만드는 순서 글 (식약처 레시피에만 있어요). 앱은 영상이 없을 때 이 글을 보여줘요
+    steps: list[str] = []
 
 
 # ── 식단 ────────────────────────────────────────────────────────────

@@ -60,7 +60,7 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DishVideoBox(dishId: widget.dishId),
+              DishVideoBox(dishId: widget.dishId, allSteps: true),
               const SizedBox(height: 14),
               Text(
                 item?.amountLabel == null

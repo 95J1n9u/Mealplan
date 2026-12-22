@@ -364,6 +364,7 @@ async def test_search_foods_and_dishes(api, catalog):
     assert r.status_code == 200
     assert r.json()["allergens"] == ["egg"]
     assert r.json()["effort"] in {"easy", "normal", "hard"}
+    assert r.json()["steps"] == []  # 순서 글이 없는 메뉴
     assert (await api.c.get("/v1/dishes/999999999")).status_code == 404
 
 

@@ -6,21 +6,31 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'cook_screen.dart';
 
 /// 메뉴 요리 영상: 처음엔 썸네일, 누르면 그 자리에서 유튜브 플레이어로 재생해요.
-/// 영상이 아직 없으면 '준비 중' 자리를 보여줘요. 아래에 "영상이 이상해요" 신고가 있어요.
+/// 영상이 없으면 만드는 순서 글을, 글도 없으면 '준비 중' 자리를 보여줘요.
+/// 아래에 "영상이 이상해요" 신고가 있어요.
 class DishVideoBox extends ConsumerWidget {
-  const DishVideoBox({super.key, required this.dishId});
+  const DishVideoBox({super.key, required this.dishId, this.allSteps = false});
 
   final int dishId;
 
+  /// 순서 글을 다 보여줄지 (메뉴 화면). 아니면 앞의 몇 줄만 (요리 탭)
+  final bool allSteps;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final video = ref.watch(dishDetailProvider(dishId)).value?.video;
-    if (video == null) return const VideoPlaceholder();
+    final detail = ref.watch(dishDetailProvider(dishId)).value;
+    final video = detail?.video;
+    if (video == null) {
+      final steps = detail?.steps ?? const <String>[];
+      if (steps.isEmpty) return const VideoPlaceholder();
+      return RecipeSteps(steps: steps, max: allSteps ? null : 3);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -188,6 +198,72 @@ class _Thumbnail extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 만드는 순서 글 (영상이 없는 메뉴). 번호를 붙여 한 줄씩 보여줘요
+class RecipeSteps extends StatelessWidget {
+  const RecipeSteps({super.key, required this.steps, this.max});
+
+  final List<String> steps;
+
+  /// 이만큼만 보여주고 나머지는 '메뉴를 눌러 보세요'로 줄여요 (null이면 전부)
+  final int? max;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = max == null ? steps : steps.take(max!).toList();
+    final rest = steps.length - shown.length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.fill,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '만드는 순서',
+            style: TossTextStyle.st12(
+              color: AppColors.title,
+              weight: TossFontWeight.semiBold,
+            ),
+          ),
+          for (final (i, step) in shown.indexed) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 20,
+                  child: Text(
+                    '${i + 1}',
+                    style: TossTextStyle.st12(
+                      color: AppColors.primary,
+                      weight: TossFontWeight.bold,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    wrapByWords(step),
+                    style: TossTextStyle.st12(color: AppColors.body),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (rest > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              '나머지 $rest단계는 메뉴를 눌러 볼 수 있어요',
+              style: TossTextStyle.st11(color: AppColors.sub),
+            ),
+          ],
+        ],
       ),
     );
   }

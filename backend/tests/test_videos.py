@@ -8,7 +8,7 @@ import httpx
 import pytest
 from sqlalchemy import update
 
-from app.models import Dish, DishVideo, VideoReport
+from app.models import Dish, DishVideo, RecipeStep, VideoReport
 from app.videos.keys import needs_video, required_words, video_key
 from app.videos.picker import pick_video, search_query, wrong_dish
 from app.videos.sync import (
@@ -398,3 +398,32 @@ async def test_rematch_moves_to_video_with_matching_ingredients(db_session, dish
     # 한 번 바꾼 뒤엔 그대로예요
     again = await rematch(db_session, yt, seed, report=SyncReport())
     assert again.rematched == 0
+
+
+async def test_rematch_drops_wrong_recipe_video_when_steps_exist(db_session, dishes):
+    egg = dishes["by_name"]["테스트 계란말이"]
+    db_session.add(
+        DishVideo(
+            dish_id=egg,
+            source="auto",
+            status="ok",
+            youtube_id="cur",
+            title="계란말이 레시피",
+            search_key="계란말이",
+            rejected_ids=[],
+        )
+    )
+    await db_session.commit()
+    beef = VideoInfo(
+        **{**vid("cur", "계란말이 레시피").__dict__, "description": "소고기 200g\n대파 1대"}
+    )
+    yt = FakeYouTube({"x": [beef]})
+    # 순서 글이 없으면 레시피를 고칠 때까지 그대로 둬요
+    report = await rematch(db_session, yt, {"테스트 계란말이": ["cur"]}, report=SyncReport())
+    assert report.dropped == 0
+    db_session.add(RecipeStep(dish_id=egg, step_no=1, text="달걀을 풀어\n부친다."))
+    await db_session.commit()
+    report = await rematch(db_session, yt, {"테스트 계란말이": ["cur"]}, report=SyncReport())
+    assert report.dropped == 1
+    row = await db_session.get(DishVideo, egg)
+    assert row.status == "reported" and "cur" in row.rejected_ids
