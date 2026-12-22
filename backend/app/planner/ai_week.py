@@ -157,6 +157,7 @@ async def plan_week_ai(
         allowed={d.id: d for d in picks},
         banned_allergens=banned_allergens,
         fixed={k: [i.dish for i in items] for k, items in fixed.items()},
+        lunchbox=lunchbox,
     )
     if validation.too_many_failed:
         return rules("too_many_invalid", call, validation)

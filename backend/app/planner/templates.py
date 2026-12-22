@@ -18,10 +18,11 @@ class SlotSpec:
 
 DAY_TEMPLATES: dict[int, tuple[SlotSpec, ...]] = {
     2: (SlotSpec("점심", "meal", 0.50), SlotSpec("저녁", "meal", 0.50)),
+    # 아침은 가볍게 하루의 22% (예전 25%에서 아침이 하루의 30% 넘게 나왔어요, 2026-12-22 검수)
     3: (
-        SlotSpec("아침", "breakfast", 0.25),
-        SlotSpec("점심", "meal", 0.40),
-        SlotSpec("저녁", "meal", 0.35),
+        SlotSpec("아침", "breakfast", 0.22),
+        SlotSpec("점심", "meal", 0.41),
+        SlotSpec("저녁", "meal", 0.37),
     ),
     4: (
         SlotSpec("아침", "breakfast", 0.22),

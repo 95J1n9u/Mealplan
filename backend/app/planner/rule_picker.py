@@ -52,10 +52,17 @@ from collections.abc import Iterable
 from datetime import date
 
 from app.cook_effort import EASY, NORMAL
-from app.planner.combo import cook_style, feature_foods, key_foods, meal_cuisine
+from app.planner.combo import (
+    cook_style,
+    feature_foods,
+    key_foods,
+    meal_cuisine,
+    protein_family,
+)
 from app.planner.optimizer import Choice
 from app.planner.taste import Taste
 from app.planner.templates import (
+    BREAKFAST_LABEL,
     PLAIN_RICE_TAG,
     PROTEIN_BOOST_TAG,
     Pattern,
@@ -83,8 +90,28 @@ REPEAT_WEIGHT = 0.03
 # 이번 식단에 이미 나온 주재료(feature_foods)를 다시 쓸 때, 앞서 쓴 한 번마다 곱하는 값
 # 같은 조리법으로 또 (양배추볶음 → 돼지고기 양배추볶음)
 SAME_STYLE_REUSE_WEIGHT = 0.3
-# 다른 조리법으로 (적은 재료로 다양하게: 거의 낮추지 않아요)
-REUSE_WEIGHT = 0.9
+# 다른 조리법으로: 앞서 쓴 횟수(0부터)마다 곱하는 값. 같은 식단 안에서 주재료를 2~3끼에 다른
+# 요리로 다시 쓰게 반기고(장보기 효율), 네 번째부터는 낮춰요 (질리지 않게).
+# 예전(0.9 고정)에는 3일 묶음에 한 번만 쓰고 마는 주재료가 평균 9가지였어요 (2026-12-22 검수).
+REUSE_WEIGHTS = (1.8, 1.2, 0.4)
+
+# 이번 식단에 아직 안 나온 주재료를 새로 들일 때 곱하는 값. 식단에 나온 주재료가
+# NEW_FEATURE_FREE + 하루 NEW_FEATURE_PER_DAY가지를 넘으면부터 매겨요 (3일이면 9가지).
+# 가자미·황태·우엉·파래처럼 한 번 쓰고 마는 재료가 많던 문제 (2026-12-22 검수).
+NEW_FEATURE_WEIGHT = 0.35
+NEW_FEATURE_FREE = 3
+NEW_FEATURE_PER_DAY = 2
+# 후보 중 실제 메뉴는 최적화가 영양으로 골라서 가중치만으로는 재사용이 늘지 않아요.
+# 그래서 최적화 목표에도 "이번 식단에 아직 안 나온 주재료 하나 = 이 벌점"을 더해요
+# (칼로리가 허용 오차만큼 벗어나는 벌점이 1).
+NEW_FEATURE_COST = 0.8
+# 주재료 재사용은 반기지만, 같은 단백질 재료(닭·돼지·소…)가 이번 식단에 하루 FAMILY_USES_PER_DAY번
+# 꼴(3일이면 2번, 7일이면 5번)보다 많이 나왔으면 FAMILY_OVERUSE_WEIGHT를 곱해요
+# (닭가슴살이 하루 세 번씩 나오지 않게). 단백질 목표가 높으면 닭가슴살이 필요해서 한 번만 낮춰요.
+FAMILY_USES_PER_DAY = 0.75
+FAMILY_OVERUSE_WEIGHT = 0.35
+# 한 자리 후보를 뽑을 때 이미 뽑은 단백질 재료와 같으면 한 번마다 곱하는 값
+SAMPLE_FAMILY_WEIGHT = 0.3
 # 같은 메뉴를 다시 고를 수 있는 날 간격 (1일에 먹었으면 3일부터). 기본 밥은 빼요.
 MIN_REPEAT_GAP_DAYS = 2
 # 아침: 주재료가 전날 저녁 메뉴와 겹치면 가중치 1 + 이 값 배
@@ -175,6 +202,13 @@ def under_week_limit(dish: Dish, count: int) -> bool:
     return count < MAX_PER_WEEK or PLAIN_RICE_TAG in dish.tags
 
 
+def _protein_dish_family(dish: Dish) -> str | None:
+    """주반찬·한 그릇 요리·단백질 보충 메뉴의 단백질 재료 종류 (반찬은 세지 않아요)."""
+    if dish.slot_role in ("main", "one_dish") or PROTEIN_BOOST_TAG in dish.tags:
+        return protein_family(dish)
+    return None
+
+
 def fresh_this_week(dish: Dish, count: int, days: int = 7) -> bool:
     """엔진이 고를 때의 한 주 기준: 주반찬·한 그릇 요리·국은 한 번, 반찬은 두 번, 간식은 세 번.
 
@@ -224,6 +258,9 @@ class RulePicker:
         self.week_counts: Counter[int] = Counter()
         # 이번 식단에 나온 주재료(feature_foods) → 그 재료로 만든 요리의 조리법들
         self.food_uses: dict[str, list[str]] = defaultdict(list)
+        self.family_counts: Counter[str] = Counter()
+        # 단백질 재료를 고르게 나눠 뽑을지 (week.plan_days가 다시 시도할 때 꺼요)
+        self.spread_families = True
         # (주재료, 조리법) 횟수. 양배추볶음·돼지고기 양배추볶음처럼 재료와 조리법이 같으면
         # 이름이 달라도 같은 요리로 세요 (used_count)
         self.food_style_counts: Counter[tuple[str, str]] = Counter()
@@ -376,7 +413,7 @@ class RulePicker:
                     rice_only = with_main or self.rng.random() < PLAIN_RICE_ONLY
                     cands = self._staple_candidates(cands, need, rice_only)
                 if cands:
-                    choices.append(Choice(meal_index=meal_index, candidates=cands, required=n < lo))
+                    choices.append(Choice(meal_index, cands, n < lo, self.costs_for(cands)))
         return choices
 
     def _staple_candidates(
@@ -398,6 +435,7 @@ class RulePicker:
         skip: Iterable[int] = (),
         needs: SlotNeeds | None = None,
         with_boost: bool = True,
+        with_breakfast: bool = False,
     ) -> list[Choice]:
         """메뉴 하나 더: 1인분으로만 넣어서 목표에 모자라면, 식사 끼니마다 같은 나라의
         반찬·주반찬과 단백질 보충 메뉴 후보를 선택 자리로 더 둬요."""
@@ -405,17 +443,20 @@ class RulePicker:
         boost = self.sample_tagged(PROTEIN_BOOST_TAG)
         out = []
         for m in meals:
+            # 아침은 가볍게 (밥 + 1~2가지): 다른 끼니로 못 맞출 때(with_breakfast)만 더 얹어요
             if m.slot_index in skipped or m.label.endswith("간식"):
+                continue
+            if m.label == BREAKFAST_LABEL and not with_breakfast:
                 continue
             need = (needs or {}).get(m.slot_index, frozenset())
             cuisine = self.meal_cuisines.get(m.slot_index)
             for role in ("side", "main"):
                 cands = self.sample(role, need=need, cuisine=cuisine)
                 if cands:
-                    out.append(Choice(meal_index=m.slot_index, candidates=cands, required=False))
+                    out.append(Choice(m.slot_index, cands, False, self.costs_for(cands)))
             pool = [d for d in boost if fits(d, need)] if with_boost else []
             if pool:
-                out.append(Choice(meal_index=m.slot_index, candidates=pool, required=False))
+                out.append(Choice(m.slot_index, pool, False, self.costs_for(pool)))
         return out
 
     def boost_choices(
@@ -423,6 +464,8 @@ class RulePicker:
         meals: list[PlanMeal],
         skip: Iterable[int] = (),
         needs: SlotNeeds | None = None,
+        with_breakfast: bool = False,
+        k: int = BOOST_CANDIDATES,
     ) -> list[Choice]:
         """단백질 보충 자리: 간식 끼니(없으면 식사 끼니마다)에 단백질 보충 메뉴 후보를 하나씩 둬요.
 
@@ -430,9 +473,15 @@ class RulePicker:
         """
         # 다 내놓으면 최적화가 단백질이 가장 많은 닭가슴살만 골라 식단마다 닭가슴살이 나와요.
         # 가중치(최근 메뉴는 낮게)로 몇 개만 뽑아 내놓아요.
-        cands = self.sample_tagged(PROTEIN_BOOST_TAG, k=BOOST_CANDIDATES)
+        cands = self.sample_tagged(PROTEIN_BOOST_TAG, k=k)
         skipped = set(skip)
-        open_meals = [m for m in meals if m.slot_index not in skipped]
+        # 아침에는 단백질 보충을 얹지 않아요 (아침 한 끼에 단백질이 몰렸어요).
+        # 다른 끼니로 못 맞출 때(with_breakfast)만 아침에도 둬요.
+        open_meals = [
+            m
+            for m in meals
+            if m.slot_index not in skipped and (with_breakfast or m.label != BREAKFAST_LABEL)
+        ]
         snacks = [m for m in open_meals if m.label.endswith("간식")]
         dinners = [m for m in open_meals if m.label == "저녁"]
         out = []
@@ -443,7 +492,7 @@ class RulePicker:
             need = (needs or {}).get(m.slot_index, frozenset())
             pool = [d for d in cands if fits(d, need)]
             if pool:
-                out.append(Choice(meal_index=m.slot_index, candidates=pool, required=False))
+                out.append(Choice(m.slot_index, pool, False, self.costs_for(pool)))
         return out
 
     def sample(
@@ -495,14 +544,27 @@ class RulePicker:
     def _weighted_sample(
         self, pool: list[Dish], k: int, need: frozenset[str] = frozenset()
     ) -> list[Dish]:
-        """가중치를 둔 비복원 추출."""
+        """가중치를 둔 비복원 추출. 후보 안에서 단백질 재료가 겹치면 낮춰서 닭 요리만 다섯 개 같은
+        후보가 되지 않게 해요 (그래야 최적화가 하루 안 같은 단백질을 피할 수 있어요)."""
         pool = list(pool)
         out: list[Dish] = []
         breakfast = NEED_BREAKFAST in need
+        base = [self.weight(d, breakfast=breakfast) for d in pool]
+        families = [_protein_dish_family(d) if self.spread_families else None for d in pool]
+        seen: Counter[str] = Counter()
         while pool and len(out) < k:
-            weights = [self.weight(d, breakfast=breakfast) for d in pool]
+            weights = [
+                w * (SAMPLE_FAMILY_WEIGHT ** seen[f] if f else 1.0)
+                for w, f in zip(base, families, strict=True)
+            ]
+            if not any(weights):
+                weights = base
             pick = self.rng.choices(range(len(pool)), weights=weights, k=1)[0]
             out.append(pool.pop(pick))
+            base.pop(pick)
+            family = families.pop(pick)
+            if family:
+                seen[family] += 1
         return out
 
     def commit_day(self, meals: list[PlanMeal]) -> None:
@@ -531,6 +593,8 @@ class RulePicker:
         for f in feature_foods(dish):
             self.food_uses[f].append(style)
             self.food_style_counts[(f, style)] += 1
+        if (family := _protein_dish_family(dish)) is not None:
+            self.family_counts[family] += 1
 
     def used_count(self, dish: Dish) -> int:
         """이번 식단에 이 메뉴가 나온 횟수. 짧은 식단(SHORT_PLAN_DAYS일 이하)은 재료와 조리법이
@@ -542,13 +606,37 @@ class RulePicker:
         same = (self.food_style_counts[(f, style)] for f in feature_foods(dish))
         return max(self.week_counts[dish.id], *same, 0)
 
+    def family_weight(self, dish: Dish) -> float:
+        """이번 식단에 같은 단백질 재료 요리가 넉넉히 나왔으면 낮춰요."""
+        family = _protein_dish_family(dish)
+        if family is None or not self.spread_families:
+            return 1.0
+        free = max(2, int(FAMILY_USES_PER_DAY * self.days))
+        return FAMILY_OVERUSE_WEIGHT if self.family_counts[family] >= free else 1.0
+
+    def feature_cost(self, dish: Dish) -> float:
+        """최적화 벌점: 이번 식단에 아직 안 나온 주재료 하나마다 NEW_FEATURE_COST (기본 밥 빼고)."""
+        if PLAIN_RICE_TAG in dish.tags:
+            return 0.0
+        return NEW_FEATURE_COST * sum(1 for f in feature_foods(dish) if f not in self.food_uses)
+
+    def costs_for(self, dishes: Iterable[Dish]) -> dict[int, float]:
+        return {d.id: c for d in dishes if (c := self.feature_cost(d))}
+
     def reuse_weight(self, dish: Dish) -> float:
-        """이번 식단에 이미 나온 주재료를 다시 쓰면 낮춰요: 같은 조리법이면 크게."""
+        """이번 식단에 이미 나온 주재료를 다른 조리법으로 다시 쓰면 높이고(세 번째까지),
+        같은 조리법이면 크게 낮춰요. 주재료가 이미 넉넉히 나왔으면 새 주재료는 낮춰요."""
         w = 1.0
         style = cook_style(dish)
+        crowded = len(self.food_uses) >= NEW_FEATURE_FREE + NEW_FEATURE_PER_DAY * self.days
         for f in feature_foods(dish):
-            for used_style in self.food_uses.get(f, ()):
-                w *= SAME_STYLE_REUSE_WEIGHT if used_style == style else REUSE_WEIGHT
+            uses = self.food_uses.get(f, ())
+            if not uses and crowded:
+                w *= NEW_FEATURE_WEIGHT
+            if any(u == style for u in uses):
+                w *= SAME_STYLE_REUSE_WEIGHT ** sum(u == style for u in uses)
+            else:
+                w *= REUSE_WEIGHTS[min(len(uses), len(REUSE_WEIGHTS)) - 1] if uses else 1.0
         return w
 
     def spaced(self, dish: Dish) -> bool:
@@ -600,7 +688,7 @@ class RulePicker:
         if dish.unusual:
             w *= UNUSUAL_WEIGHT
         if not plain_rice:
-            w *= self.reuse_weight(dish)
+            w *= self.reuse_weight(dish) * self.family_weight(dish)
         if self.prefer_easy:
             w *= EFFORT_WEIGHT.get(dish.effort, HARD_WEIGHT)
         if self.goal_tag and self.goal_tag in dish.tags:

@@ -6,7 +6,7 @@
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 
-from app.cook_effort import HARD
+from app.cook_effort import EASY
 from app.planner.types import Dish
 
 # 어려운 메뉴·낯선 메뉴를 뺄 때, 역할마다 남는 메뉴가 이보다 적으면 그 역할은 그대로 둬요.
@@ -25,7 +25,9 @@ def filter_candidates(
 ) -> list[Dish]:
     """알레르기·싫어하는 재료·분류로 거른 뒤, 옵션에 따라 더 빼요.
 
-    easy_only: 어려운 메뉴(튀김, 베이킹, 김치 담그기 등)를 빼요.
+    easy_only: 쉬운 요리만 남겨요. 어려운 메뉴(튀김, 베이킹 등)도, 보통 메뉴(해물 손질, 통생선
+    굽기, 부치기 등)도 빼요. 예전에는 어려운 메뉴만 빼고 보통 메뉴는 가중치만 낮춰서 "쉬운 요리"
+    식단에 가자미구이·팔보채가 나왔어요 (2026-12-22).
     familiar_only: 낯선 메뉴(요리 대회 레시피 같은 창작 요리)를 빼요.
     """
     banned_codes = set(allergens)
@@ -43,7 +45,7 @@ def filter_candidates(
     if familiar_only:
         out = drop_where(out, lambda d: d.unusual)
     if easy_only:
-        out = drop_where(out, lambda d: d.effort >= HARD)
+        out = drop_where(out, lambda d: d.effort > EASY)
     return out
 
 

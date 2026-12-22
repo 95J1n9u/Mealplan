@@ -45,7 +45,7 @@ def rebalance_day(day: PlanDay) -> RebalanceResult:
 
     work_day = PlanDay(meals=work_meals, targets=day.targets)
     if free_pairs:
-        solve_day(work_day)
+        solve_day(work_day, soft=False)  # 먹은 뒤 다시 맞출 때는 목표만 봐요
         for original, copy in free_pairs:
             original.portion = copy.portion
     totals = work_day.macros

@@ -21,10 +21,12 @@ from dataclasses import dataclass, field
 
 from ortools.linear_solver import pywraplp
 
-from app.planner.combo import clash, day_clash, day_same_food
+from app.planner.combo import clash, day_clash, day_same_family, day_same_food
 from app.planner.templates import (
+    BREAKFAST_LABEL,
     MAX_ITEMS_PER_MEAL,
     PLAIN_RICE_TAG,
+    PROTEIN_BOOST_TAG,
     RICE_BOWL_PENALTY,
     SHARE_BAND,
 )
@@ -40,6 +42,13 @@ MIP_GAP = 0.02
 PROTEIN_SHORT_PENALTY = 100.0
 # 끼니 비율 벗어남 벌점은 허용 오차 항보다 약하게 둬요
 SHARE_PENALTY = 0.5
+# 한 끼 단백질은 하루 목표의 이 비율까지 (넘으면 10g마다 벌점). 아침 한 끼에 하루 단백질의
+# 절반이 몰리던 문제가 있었어요 (2026-12-22 검수).
+MEAL_PROTEIN_SHARE = 0.40
+MEAL_PROTEIN_PENALTY = 8.0
+# 아침은 하루 열량의 이 비율까지 (넘으면 칼로리 허용 오차 1만큼마다 벌점)
+BREAKFAST_MAX_SHARE = 0.25
+BREAKFAST_OVER_PENALTY = 2.0
 # 한 끼 무게 상한(먹는 무게, app/eaten_weight.py)과 100g 넘을 때마다의 벌점.
 # 벌점 1은 칼로리 허용 오차(±5%)를 다 쓰는 것과 같아요.
 MEAL_MAX_G = 900.0
@@ -62,6 +71,8 @@ class Choice:
     meal_index: int
     candidates: list[Dish]
     required: bool = True
+    # 메뉴 id → 고르면 더하는 벌점 (이번 식단에 새 주재료를 들이는 메뉴 등, 규칙 선택기가 매겨요)
+    costs: dict[int, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -86,7 +97,10 @@ def within_tolerance(totals: Macros, targets: Targets) -> bool:
 
 
 def solve_day(
-    day: PlanDay, choices: list[Choice] | None = None, time_limit_ms: int = TIME_LIMIT_MS
+    day: PlanDay,
+    choices: list[Choice] | None = None,
+    time_limit_ms: int = TIME_LIMIT_MS,
+    soft: bool = True,
 ) -> SolveResult:
     """고정되지 않은 항목의 양을 맞추고, choices가 있으면 그 자리의 메뉴도 골라 끼니에 넣어요.
 
@@ -94,18 +108,10 @@ def solve_day(
     그래도 안 되면 꼭 넣을 자리를 선택으로 바꿔 한 번 더 풀어요.
     """
     choices = choices or []
-    result = SolveResult(solved=False, objective=math.inf, protein_hard=True)
-    for strict in (True, False):
-        result = _solve(day, choices, True, time_limit_ms, strict=strict)
-        if not result.solved:
-            result = _solve(day, choices, False, time_limit_ms, strict=strict)
-        if result.solved:
-            break
-    if not result.solved and any(c.required for c in choices):
-        # 꼭 넣을 자리끼리 후보가 겹쳐 풀 수 없을 때 (예: 이번 주에 남은 밥 메뉴가 하나뿐인데
-        # 두 끼니가 모두 밥을 원함): 자리를 선택으로 바꿔 하루가 통째로 비지 않게 해요.
-        loose = [Choice(c.meal_index, c.candidates, required=False) for c in choices]
-        result = _solve(day, loose, protein_hard=False, time_limit_ms=time_limit_ms)
+    # soft: 고르는 취향(새 주재료 벌점, 한 끼 단백질·아침 열량 상한)도 목표에 넣어요.
+    # 취향 때문에 허용 오차를 벗어나면 부르는 쪽(week.solve_day_with_boost)이 soft=False로
+    # 다시 풀어요.
+    result = _solve_all(day, choices, time_limit_ms, soft=soft)
     if result.solved:
         free_items = [item for meal in day.meals for item in meal.items if not item.fixed]
         for item, portion in zip(free_items, result.portions, strict=True):
@@ -113,6 +119,22 @@ def solve_day(
         for meal_index, dish, portion in result.chosen:
             day.meals[meal_index].items.append(PlanItem(dish=dish, portion=portion))
     day.within_tolerance = within_tolerance(day.macros, day.targets)
+    return result
+
+
+def _solve_all(day: PlanDay, choices: list[Choice], time_limit_ms: int, soft: bool) -> SolveResult:
+    result = SolveResult(solved=False, objective=math.inf, protein_hard=True)
+    for strict in (True, False):
+        result = _solve(day, choices, True, time_limit_ms, strict=strict, soft=soft)
+        if not result.solved:
+            result = _solve(day, choices, False, time_limit_ms, strict=strict, soft=soft)
+        if result.solved:
+            break
+    if not result.solved and any(c.required for c in choices):
+        # 꼭 넣을 자리끼리 후보가 겹쳐 풀 수 없을 때 (예: 이번 주에 남은 밥 메뉴가 하나뿐인데
+        # 두 끼니가 모두 밥을 원함): 자리를 선택으로 바꿔 하루가 통째로 비지 않게 해요.
+        loose = [Choice(c.meal_index, c.candidates, False, c.costs) for c in choices]
+        result = _solve(day, loose, protein_hard=False, time_limit_ms=time_limit_ms, soft=soft)
     return result
 
 
@@ -169,6 +191,7 @@ def _solve(
     protein_hard: bool,
     time_limit_ms: int,
     strict: bool = False,
+    soft: bool = False,
 ) -> SolveResult:
     t = day.targets
     solver = pywraplp.Solver.CreateSolver("SCIP")
@@ -180,6 +203,8 @@ def _solve(
     n_meals = len(day.meals)
     meal_const = [0.0] * n_meals
     meal_terms: list[list] = [[] for _ in range(n_meals)]
+    meal_p_const = [0.0] * n_meals
+    meal_p_terms: list[list] = [[] for _ in range(n_meals)]
     meal_counts: list[list] = [[] for _ in range(n_meals)]
     meal_grams_const = [0.0] * n_meals
     meal_grams: list[list] = [[] for _ in range(n_meals)]
@@ -203,6 +228,7 @@ def _solve(
             if item.fixed:
                 const = const + n.scaled(item.portion)
                 meal_const[m_idx] += n.kcal * item.portion
+                meal_p_const[m_idx] += n.protein * item.portion
                 meal_grams_const[m_idx] += (item.dish.serving_g or 0.0) * item.portion
                 meal_counts[m_idx].append(1)
                 continue
@@ -214,6 +240,7 @@ def _solve(
             if item.dish.serving_g:
                 meal_grams[m_idx].append(k * (item.dish.serving_g / 10))
             _add_nutrition(solver, k, n, meal_terms[m_idx], p_terms, c_terms, f_terms)
+            meal_p_terms[m_idx].append(k * (n.protein / 10))
             meal_counts[m_idx].append(1)
             d = solver.NumVar(0, inf, "")
             solver.Add(d >= k - 10)
@@ -222,6 +249,7 @@ def _solve(
 
     # 2) 고를 자리
     picks: list[tuple[int, Dish, pywraplp.Variable, _Portion]] = []
+    pick_costs: list = []
     for choice in choices:
         ys = []
         for dish in choice.candidates:
@@ -241,6 +269,7 @@ def _solve(
                 c_terms,
                 f_terms,
             )
+            meal_p_terms[choice.meal_index].append(k * (dish.per_serving.protein / 10))
             d = solver.NumVar(0, inf, "")
             solver.Add(d >= k - 10 * y)
             solver.Add(d >= 10 * y - k)
@@ -254,6 +283,8 @@ def _solve(
             if PLAIN_RICE_TAG not in dish.tags:  # 기본 밥은 하루 여러 끼니에 같은 밥을 써요
                 used_by_dish.setdefault(dish.id, []).append(y)
             picks.append((choice.meal_index, dish, y, portion))
+            if soft and (cost := choice.costs.get(dish.id)):
+                pick_costs.append(y * cost)
         if ys:
             if choice.required:
                 solver.Add(solver.Sum(ys) == 1)
@@ -266,6 +297,17 @@ def _solve(
     for counts in meal_counts:
         if any(not isinstance(c, int) for c in counts):
             solver.Add(solver.Sum(counts) <= MAX_ITEMS_PER_MEAL)
+    # 주반찬을 고른 끼니는 밥도 (밥을 고를 수 있는 끼니만, 단백질 보충 메뉴는 빼고).
+    # 아침 열량 상한 때문에 아침에 밥 없이 주반찬만 남는 일이 있었어요.
+    for m_idx in range(n_meals):
+        if any(d.slot_role in ("staple", "one_dish") for d in meal_present[m_idx]):
+            continue
+        rice_ys = [y for mi, d, y, _ in picks if mi == m_idx and PLAIN_RICE_TAG in d.tags]
+        if not rice_ys:
+            continue
+        for mi, d, y, _ in picks:
+            if mi == m_idx and d.slot_role == "main" and PROTEIN_BOOST_TAG not in d.tags:
+                solver.Add(y <= solver.Sum(rice_ys))
     # 국물 요리는 한 끼에 하나만 (이미 넣은 것 포함)
     for m_idx, liquid in enumerate(meal_liquid):
         if liquid:
@@ -292,6 +334,7 @@ def _solve(
         (dc_p + dc_m) * (1 / CARB_TOL_G),
         (df_p + df_m) * (1 / FAT_TOL_G),
         solver.Sum(dev_terms) * (0.2 / 10),
+        *pick_costs,
     ]
     if protein_hard:
         solver.Add(p_tot >= t.protein)
@@ -310,6 +353,29 @@ def _solve(
         solver.Add(meal_kcal <= (meal.kcal_share + SHARE_BAND) * t.kcal + e)
         solver.Add(meal_kcal >= (meal.kcal_share - SHARE_BAND) * t.kcal - e)
         objective.append(e * (SHARE_PENALTY / kcal_tol))
+    # 한 끼 단백질이 하루 목표의 MEAL_PROTEIN_SHARE를 넘은 만큼 벌점 (끼니마다 고르게).
+    # 고칠 수 있는 끼니가 세 끼 이상일 때만: 하루 두 끼면 한 끼에 절반은 먹어야 해요.
+    # 먹은 끼니(바꿀 수 없는 끼니)가 있으면 남은 단백질을 남은 끼니 열량 비율대로 나눠 봐요.
+    open_idx = [i for i in range(n_meals) if meal_p_terms[i]]
+    if soft and len(open_idx) >= 3:
+        open_share = sum(day.meals[i].kcal_share for i in open_idx) or 1.0
+        left_p = max(
+            0.0, t.protein - sum(meal_p_const[i] for i in range(n_meals) if i not in open_idx)
+        )
+        for m_idx in open_idx:
+            over = solver.NumVar(0, inf, "")
+            meal_p = meal_p_const[m_idx] + solver.Sum(meal_p_terms[m_idx])
+            share = day.meals[m_idx].kcal_share / open_share
+            solver.Add(over >= meal_p - max(MEAL_PROTEIN_SHARE * t.protein, left_p * share))
+            objective.append(over * (MEAL_PROTEIN_PENALTY / 10))
+    # 아침이 하루 열량의 BREAKFAST_MAX_SHARE를 넘은 만큼 더 큰 벌점 (아침은 가볍게)
+    for m_idx, meal in enumerate(day.meals):
+        if not soft or meal.label != BREAKFAST_LABEL or not meal_terms[m_idx]:
+            continue
+        over = solver.NumVar(0, inf, "")
+        meal_kcal = meal_const[m_idx] + solver.Sum(meal_terms[m_idx])
+        solver.Add(over >= meal_kcal - BREAKFAST_MAX_SHARE * t.kcal)
+        objective.append(over * (BREAKFAST_OVER_PENALTY / kcal_tol))
     # 한 끼 무게가 상한을 넘은 만큼 벌점
     for m_idx in range(n_meals):
         if not meal_grams[m_idx]:
@@ -397,7 +463,7 @@ def _day_terms(solver, picks, meal_present: list[list[Dish]], snack: list[bool])
 
 
 def _day_repeat(a: Dish, b: Dish) -> bool:
-    return day_clash(a, b) or day_same_food(a, b)
+    return day_clash(a, b) or day_same_food(a, b) or day_same_family(a, b)
 
 
 def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:

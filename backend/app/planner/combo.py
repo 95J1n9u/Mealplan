@@ -247,6 +247,23 @@ def day_clash(a: Dish, b: Dish) -> bool:
     return family is not None and family == protein_family(b) and cook_style(a) == cook_style(b)
 
 
+def day_same_family(a: Dish, b: Dish) -> bool:
+    """하루 안 다른 두 끼니의 주반찬·한 그릇 요리가 같은 단백질 재료(닭·닭, 돼지·돼지)예요.
+
+    조리법이 달라도(닭가슴살 스테이크 + 닭가슴살 고추장볶음) 하루에 두 번이면 단조로워요.
+    단백질 보충 메뉴는 따로 세지 않아요: 세면 단백질 목표가 아주 높은 날(하루 P225g 등)
+    닭가슴살을 못 써서 단백질이 모자랐어요 (2026-12-22). 보충 메뉴는 후보를 뽑을 때 단백질
+    재료를 고르게 나눠서(RulePicker._weighted_sample) 덜 겹치게 해요.
+    """
+    for d in (a, b):
+        if d.slot_role not in DAY_PROTEIN_ROLES or PROTEIN_BOOST_TAG in d.tags:
+            return False
+    if a.id == b.id:
+        return False
+    family = protein_family(a)
+    return family is not None and family == protein_family(b)
+
+
 def day_same_food(a: Dish, b: Dish) -> bool:
     """하루 안 다른 두 끼니에 놓으면 주재료와 조리법이 같은 두 메뉴.
 

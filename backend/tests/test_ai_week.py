@@ -477,3 +477,26 @@ async def test_llm_call_is_logged_without_text(db_session):
     row = await save_llm_call(db_session, call)
     got = (await db_session.execute(select(LlmCall).where(LlmCall.id == row.id))).scalar_one()
     assert (got.model, got.cache_read_tokens, got.status) == ("claude-haiku-5-5", 9000, "ok")
+
+
+def test_validator_keeps_lunchbox_lunch():
+    """도시락이면 AI가 고른 점심의 싸기 어려운 메뉴(팔보채 등)를 같은 역할의 다른 메뉴로 바꿔요."""
+    rice = dish(901, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    saucy = dish(903, "main", 300, 25, 5, 15, main_foods=("해물",), lunchbox_ok=False)
+    pork = dish(904, "main", 300, 25, 5, 15, main_foods=("돼지고기",))
+    beef = dish(905, "main", 300, 25, 5, 15, main_foods=("소고기",))
+    sides = [dish(910 + i, "side", 60, 3, 6, 2, main_foods=(f"채소{i}",)) for i in range(2)]
+    allowed = {d.id: d for d in (rice, saucy, pork, beef, *sides)}
+    meals = [
+        MealPick(slot_index=0, dish_ids=[901, 903, 910]),
+        MealPick(slot_index=1, dish_ids=[901, 905, 911]),
+    ]
+    pick = WeekPick(days=[DayPick(date=START.isoformat(), meals=meals)])
+    slots = day_template(2)
+    v = validate_week(pick, dates=[START], slots=slots, allowed=allowed, lunchbox=True)
+    assert not v.failed
+    assert saucy not in v.accepted[(0, 0)]
+    assert "meal_fit_repaired" in [i.reason for i in v.issues]
+    # 도시락이 아니면 그대로 둬요
+    v2 = validate_week(pick, dates=[START], slots=slots, allowed=allowed)
+    assert saucy in v2.accepted[(0, 0)]

@@ -26,7 +26,7 @@ from app.planner.basket import (
 )
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
-from app.planner.rule_picker import RulePicker
+from app.planner.rule_picker import CANDIDATES_PER_CHOICE, RulePicker
 from app.planner.taste import Taste
 from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, day_template, label_needs
 from app.planner.types import (
@@ -102,16 +102,20 @@ def plan_days(
         day_fixed = {s: items for (di, s), items in fixed.items() if di == d}
         needs = slot_needs(specs, d, days, prep, lunchbox)
         picker.start_day(day_rice(day_fixed.values()))
-        best: tuple[tuple[int, float], PlanDay] | None = None
-        for _attempt in range(attempts):
+        best: tuple[tuple[bool, bool, float], PlanDay] | None = None
+        for attempt in range(attempts):
+            # 처음에는 단백질 재료를 고르게 나눠 보고, 목표를 못 맞추면 다음 시도부터는 같은 단백질
+            # (닭가슴살 등)을 또 써도 되게 해요: 단백질 목표가 아주 높으면 그래야 맞아요.
+            picker.spread_families = attempt == 0
             meals, choices = picker.propose_day(specs, needs)
             choices = [c for c in choices if c.meal_index not in day_fixed]
             day, objective = solve_day_with_boost(picker, meals, day_fixed, choices, targets, needs)
-            score = (0 if day.within_tolerance else 1, objective)
+            score = _score(day, objective)  # 허용 오차 안, 단백질 채움, 벌점 순
             if best is None or score < best[0]:
                 best = (score, day)
             if day.within_tolerance:
                 break
+        picker.spread_families = True
         assert best is not None
         picker.commit_day(best[1].meals)
         picker.note_day(best[1].meals)
@@ -305,17 +309,49 @@ def solve_day_with_boost(
     """하루를 풀고, 허용 오차를 못 맞추면 메뉴 자리나 단백질 보충 자리를 더해 다시 풀어요.
 
     단백질 보충은 고정한 끼니에는 더하지 않고, 끼니 조건(needs)이 있으면 맞는 메뉴만 더해요.
+    고르는 취향(새 주재료 벌점, 한 끼 단백질·아침 열량 상한)을 넣고 다 해 봐도 못 맞추면 취향을
+    빼고 한 번 더 해요: 목표가 먼저예요.
     """
+    day, objective = _solve_stages(picker, template, items, choices, targets, needs, soft=True)
+    if not day.within_tolerance:
+        d2, o2 = _solve_stages(picker, template, items, choices, targets, needs, soft=False)
+        if _score(d2, o2) < _score(day, objective):
+            day, objective = d2, o2
+    return day, objective
+
+
+def _score(day: PlanDay, objective: float) -> tuple[bool, bool, float]:
+    """작을수록 좋은 하루: 허용 오차 안, 단백질 목표 채움, 벌점 순."""
+    short = day.macros.protein < day.targets.protein - 1e-6
+    return (not day.within_tolerance, short, objective)
+
+
+def _solve_stages(
+    picker: RulePicker,
+    template: list[PlanMeal],
+    items: dict[int, list[PlanItem]],
+    choices: list[Choice],
+    targets: Targets,
+    needs: SlotNeeds | None,
+    soft: bool,
+) -> tuple[PlanDay, float]:
+    def _solve(template, items, choices, targets):
+        return _solve_one(template, items, choices, targets, soft)
+
     day, objective = _solve(template, items, choices, targets)
     if not day.within_tolerance:
         fixed_slots = [si for si, its in items.items() if any(i.fixed for i in its)]
         # 메뉴는 1인분으로만 넣으니, 먼저 끼니마다 같은 나라의 반찬·주반찬을 하나 더 고를 수 있게
         # 하고, 그래도 모자랄 때만 단백질 보충 메뉴(삶은 달걀 등)를 더해요 (억지로 채운 티가 나서)
-        extra = picker.extra_choices(template, fixed_slots, needs, with_boost=False)
+        # 취향을 뺀 두 번째 풀이(soft=False)는 처음부터 아침에도 메뉴를 더할 수 있게 해요
+        bf = not soft
+        extra = picker.extra_choices(
+            template, fixed_slots, needs, with_boost=False, with_breakfast=bf
+        )
         if extra:
             day, objective = _solve(template, items, choices + extra, targets)
         if not day.within_tolerance:
-            boost = picker.boost_choices(template, fixed_slots, needs)
+            boost = picker.boost_choices(template, fixed_slots, needs, with_breakfast=bf)
             if boost:
                 # 단백질 보충만 더한 것과 둘 다 더한 것 중 목표에 맞는 쪽 (같으면 벌점이 작은 쪽)
                 best = (not day.within_tolerance, objective, day)
@@ -325,14 +361,28 @@ def solve_day_with_boost(
                     if d2.within_tolerance:
                         break
                 _, objective, day = best
+        if not day.within_tolerance:
+            # 아침은 가볍게 두지만, 그래야만 목표를 맞추면(단백질 목표가 아주 높을 때 등) 아침에도
+            # 메뉴·단백질 보충을 더해요
+            wide = picker.extra_choices(
+                template, fixed_slots, needs, with_boost=False, with_breakfast=True
+            )
+            # 단백질 보충 후보도 넓게 (주 후반에는 자주 쓰던 보충 메뉴가 한 주 횟수를 다 써요)
+            wide += picker.boost_choices(
+                template, fixed_slots, needs, with_breakfast=True, k=CANDIDATES_PER_CHOICE
+            )
+            d2, o2 = _solve(template, items, choices + wide, targets)
+            if _score(d2, o2) < _score(day, objective):
+                day, objective = d2, o2
     return day, objective
 
 
-def _solve(
+def _solve_one(
     template: list[PlanMeal],
     items: dict[int, list[PlanItem]],
     choices: list[Choice],
     targets: Targets,
+    soft: bool = True,
 ) -> tuple[PlanDay, float]:
     # 다시 풀 때 앞선 결과가 섞이지 않게 항목을 새로 만들어요 (고정 항목은 양 그대로).
     meals = [
@@ -349,5 +399,5 @@ def _solve(
         for m in template
     ]
     day = PlanDay(meals=meals, targets=targets)
-    result = solve_day(day, choices)
+    result = solve_day(day, choices, soft=soft)
     return day, result.objective

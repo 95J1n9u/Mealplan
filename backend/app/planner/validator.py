@@ -24,8 +24,8 @@ from datetime import date
 from app.planner.combo import meal_clashes
 from app.planner.llm_prompt import WeekPick
 from app.planner.rule_picker import fresh_this_week
-from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, fits_template
-from app.planner.types import Dish
+from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, fits_template, label_needs
+from app.planner.types import Dish, fits
 
 MAX_FAIL_RATIO = 0.30
 
@@ -63,8 +63,11 @@ def validate_week(
     allowed: dict[int, Dish],
     banned_allergens: Iterable[str] = (),
     fixed: dict[tuple[int, int], list[Dish]] | None = None,
+    lunchbox: bool = False,
 ) -> ValidatedWeek:
     """allowed는 이 사용자가 쓸 수 있는 메뉴(후보 거르기를 통과한 것)예요.
+
+    끼니 조건도 강한 조건으로 봐요: 아침은 아침에 맞는 메뉴, lunchbox면 점심은 싸 가기 좋은 메뉴만.
 
     fixed는 고정한 끼니의 메뉴로, 같은 날 중복과 한 주 횟수에 같이 셈해요.
     """
@@ -104,14 +107,15 @@ def validate_week(
                 continue
             out.total += 1
             ids = by_slot.get(key)
+            need = label_needs(spec.label, lunchbox)
             reason = (
                 "missing"
                 if ids is None
-                else _check_meal(ids, spec, allowed, banned, day_used, week_counts, has_rice)
+                else _check_meal(ids, spec, allowed, banned, day_used, week_counts, has_rice, need)
             )
             if reason in REPAIRABLE:
                 assert ids is not None
-                ctx = (allowed, banned, day_used, week_counts, has_rice)
+                ctx = (allowed, banned, day_used, week_counts, has_rice, need)
                 fixed_ids = _repair_meal(ids, spec, ctx, by_role)
                 if fixed_ids is not None:
                     out.issues.append(Issue(d.isoformat(), si, f"{reason}_repaired"))
@@ -166,7 +170,15 @@ def _unify_day_rice(
 
 # 끼니를 버리지 않고 고쳐서 살리는 검사: 겹친 메뉴 바꾸기, 끼니 틀 맞추기(하나 빼기, 밥 더하기),
 # 주반찬 끼니의 볶음밥을 기본 밥으로 바꾸기, 어색한 메뉴·국물 하나 바꾸거나 빼기
-REPAIRABLE = ("same_day_repeat", "weekly_repeat", "template", "rice", "combo", "two_liquids")
+REPAIRABLE = (
+    "meal_fit",
+    "same_day_repeat",
+    "weekly_repeat",
+    "template",
+    "rice",
+    "combo",
+    "two_liquids",
+)
 REPLACE_SCAN = 60
 # 어색한 조합을 고칠 때 바꿔 볼 순서 (곁반찬부터, 주반찬·한 그릇 요리는 마지막)
 SWAP_ORDER = {"side": 0, "snack": 1, "soup": 2, "staple": 3, "main": 4, "one_dish": 5}
@@ -174,14 +186,14 @@ SWAP_ORDER = {"side": 0, "snack": 1, "soup": 2, "staple": 3, "main": 4, "one_dis
 
 def _repair_meal(ids: list[int], spec: SlotSpec, ctx, by_role) -> list[int] | None:
     """고친 메뉴 번호 목록을 돌려줘요. 모든 검사를 넘는 걸 못 찾으면 None."""
-    allowed, banned, day_used, week_counts, has_rice = ctx
+    allowed, banned, day_used, week_counts, has_rice, need = ctx
 
     def ok(cand: list[int]) -> bool:
-        return not _check_meal(cand, spec, allowed, banned, day_used, week_counts, has_rice)
+        return not _check_meal(cand, spec, allowed, banned, day_used, week_counts, has_rice, need)
 
     if any(i not in allowed for i in ids):
         return None
-    base = _replace_repeats(ids, allowed, banned, day_used, week_counts, by_role)
+    base = _replace_repeats(ids, allowed, banned, day_used, week_counts, by_role, need)
     if base is None:
         return None
     rice = [d for d in by_role.get("staple", []) if PLAIN_RICE_TAG in d.tags]
@@ -247,8 +259,10 @@ def _replace_repeats(
     day_used: set[int],
     week_counts: Counter[int],
     by_role: dict[str, list[Dish]],
+    need: frozenset[str] = frozenset(),
 ) -> list[int] | None:
-    """겹친 메뉴(같은 끼니·같은 날 중복, 한 주 횟수 넘김)를 같은 역할의 다른 메뉴로 바꿔요.
+    """겹친 메뉴(같은 끼니·같은 날 중복, 한 주 횟수 넘김)와 끼니 조건(아침·도시락)에 맞지 않는
+    메뉴를 같은 역할의 다른 메뉴로 바꿔요.
 
     주식은 기본 밥 먼저, 그 밖에는 주재료가 많이 겹치고 쉬운 것 먼저 보되, 끼니 안의 다른 메뉴와
     어색한 조합이 되지 않는 걸 골라요. 못 찾으면 None.
@@ -257,7 +271,12 @@ def _replace_repeats(
     for pos, i in enumerate(ids):
         dish = allowed[i]
         plain = PLAIN_RICE_TAG in dish.tags
-        if i not in out and (plain or i not in day_used) and fresh_this_week(dish, week_counts[i]):
+        if (
+            i not in out
+            and (plain or i not in day_used)
+            and fresh_this_week(dish, week_counts[i])
+            and fits(dish, need)
+        ):
             out.append(i)
             continue
         taken = set(out) | set(ids) | day_used
@@ -270,6 +289,7 @@ def _replace_repeats(
                 if c.id not in taken
                 and not c.allergens & banned
                 and fresh_this_week(c, week_counts[c.id])
+                and fits(c, need)
                 and not c.unusual
             ),
             key=lambda c: (
@@ -295,6 +315,7 @@ def _check_meal(
     day_used: set[int],
     week_counts: Counter[int],
     has_rice: bool = False,
+    need: frozenset[str] = frozenset(),
 ) -> str | None:
     if not ids:
         return "empty"
@@ -304,6 +325,8 @@ def _check_meal(
             return "not_allowed"
         if dish.allergens & banned:
             return "allergen"
+        if not fits(dish, need):
+            return "meal_fit"  # 아침에 무거운 메뉴, 도시락에 싸기 어려운 메뉴
     # 기본 밥(흰쌀밥 등)은 같은 날 점심·저녁에 또 나와도 돼요
     repeated = {i for i in day_used & set(ids) if PLAIN_RICE_TAG not in allowed[i].tags}
     if len(set(ids)) != len(ids) or repeated:

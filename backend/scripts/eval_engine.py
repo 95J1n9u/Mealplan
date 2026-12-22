@@ -54,6 +54,7 @@ def main() -> None:
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--easy", action="store_true", help="쉬운 요리 위주로 짜기")
     parser.add_argument("--meal-prep", type=int, choices=range(2, 8), help="점심을 N일분씩 반복")
+    parser.add_argument("--only", type=int, nargs="*", help="이 번호 목표만 (빠르게 다시 볼 때)")
     args = parser.parse_args()
 
     catalog = run_db(load_catalog)
@@ -70,6 +71,8 @@ def main() -> None:
     rice_meals: Counter[int] = Counter()
     started = time.perf_counter()
     for idx, (targets, meals, allergens) in enumerate(targets_50()):
+        if args.only and idx not in args.only:
+            continue
         cands = filter_candidates(
             catalog, allergens=allergens, easy_only=args.easy, familiar_only=True
         )

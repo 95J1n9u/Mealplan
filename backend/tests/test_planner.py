@@ -565,14 +565,19 @@ def _with_effort(efforts: dict[int, int]) -> list[Dish]:
     return [Dish(**{**d.__dict__, "effort": efforts.get(d.id, EASY)}) for d in CATALOG]
 
 
-def test_filter_candidates_easy_only_drops_hard_but_keeps_thin_roles():
-    # 반찬(side)은 어렵지 않은 게 4개 남아서 어려운 23을 빼요. 국(soup)은 2개뿐이라 그대로 둬요.
-    extra = [dish(23, "side", 90, 5, 8, 4, effort=HARD), dish(24, "side", 70, 3, 8, 3)]
+def test_filter_candidates_easy_only_keeps_easy_but_keeps_thin_roles():
+    # 반찬(side)은 쉬운 게 넉넉해서 어려운 23·보통 25를 빼요. 국(soup)은 2개뿐이라 그대로.
+    extra = [
+        dish(23, "side", 90, 5, 8, 4, effort=HARD),
+        dish(24, "side", 70, 3, 8, 3, effort=EASY),
+        dish(25, "side", 80, 4, 8, 3, effort=NORMAL),
+        dish(26, "side", 60, 2, 7, 2, effort=EASY),
+    ]
     catalog = _with_effort({30: HARD, 12: NORMAL}) + extra
     ids = {d.id for d in filter_candidates(catalog, easy_only=True)}
     assert 23 not in ids
     assert {30, 31} <= ids  # 남는 국이 너무 적어서 그대로
-    assert 12 in ids  # 보통은 남아요
+    assert 25 not in ids  # 쉬운 요리만이라 보통도 빼요 (2026-12-22 검수)
     assert 23 in {d.id for d in filter_candidates(catalog)}  # 옵션을 끄면 그대로
 
 
@@ -942,6 +947,23 @@ def test_cook_effort_not_easy_words_and_lunchbox_egg_steam():
     assert not lunchbox_ok("유부 달걀찜", "side")
     assert not lunchbox_ok("두부알찜", "main")
     assert lunchbox_ok("표고버섯쇠고기찜", "side")
+
+
+def test_review_dishes_are_not_easy_or_lunchbox():
+    """2026-12-22 검수: 쉬운 요리·점심 도시락 식단에 나온 메뉴들."""
+    for name in ("가자미구이", "소고기 우엉조림", "팔보채", "경장육슬", "낙지볶음", "오징어볶음"):
+        assert cook_effort(name, buy_count=3) > EASY, name
+    for name, role in (
+        ("팔보채", "main"),
+        ("경장육슬", "main"),
+        ("중국식 볶음면", "one_dish"),
+        ("중국식 가지볶음", "side"),
+        ("낙지덮밥", "one_dish"),
+        ("어향가지", "side"),
+    ):
+        assert not lunchbox_ok(name, role), name
+    assert lunchbox_ok("굴소스 닭고기볶음", "main")  # 굴소스는 해물이 아니에요
+    assert lunchbox_ok("돼지고기 김치볶음", "main")
 
 
 # ── 남은 재료 쓰기·보관 기간 ──────────────────────────────────────────
