@@ -47,6 +47,8 @@ def amount_text(portion: float, grams: float | None, info: AmountInfo | None) ->
     if info is not None and info.plain_rice and grams:
         if abs(grams - RICE_BOWL_G[1]) <= 15:
             return "즉석밥 큰 공기 1개"
+        if len(RICE_BOWL_G) > 2 and abs(grams - RICE_BOWL_G[2]) <= 10:
+            return "즉석밥 작은 공기 1개"
         n = _half_steps(grams / RICE_BOWL_G[0])
         if n >= 0.5 and abs(n * RICE_BOWL_G[0] - grams) <= 0.15 * grams:
             return f"즉석밥 {_count_ko(n, '개')}"

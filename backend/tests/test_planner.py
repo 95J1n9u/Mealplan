@@ -31,6 +31,7 @@ from app.planner.shopping import (
 from app.planner.templates import (
     MAX_ITEMS_PER_MEAL,
     PLAIN_RICE_TAG,
+    PROTEIN_BOOST_TAG,
     day_template,
     fits_template,
     label_needs,
@@ -130,7 +131,20 @@ def test_plain_rice_only_in_bowl_sizes():
     assert len(grams) == 2 and set(grams) <= {210, 300, 420}
 
 
-def test_two_meals_prefer_one_rice_bowl():
+@pytest.fixture
+def flexible_portions(monkeypatch):
+    """양을 0.1인분 단위로 바꿀 수 있던 예전 방식 (지금은 메뉴를 1인분으로만 넣어요).
+
+    양 맞추기 식 자체를 시험하는 테스트에서만 써요. 기본 밥은 두 개(420g)까지.
+    """
+    from app.planner import optimizer, templates
+
+    monkeypatch.setattr(optimizer, "WHOLE_PORTIONS", False)
+    monkeypatch.setattr(templates, "RICE_BOWL_G", (210.0, 300.0, 420.0))
+    monkeypatch.setattr(optimizer, "RICE_BOWL_PENALTY", (0.0, 0.15, 1.0))
+
+
+def test_two_meals_prefer_one_rice_bowl(flexible_portions):
     """하루 두 끼라 한 끼 양이 많아도 즉석밥 두 개 대신 큰 공기(300g)나 반찬 양으로 맞춰요."""
     rice = dish(
         3,
@@ -202,7 +216,7 @@ def test_only_one_liquid_dish_per_meal():
     assert sum(i.dish.liquid for i in day.meals[0].items) == 1
 
 
-def test_heavy_meal_gets_lighter_portions():
+def test_heavy_meal_gets_lighter_portions(flexible_portions):
     # 무게 상한을 넘지 않는 쪽(가벼운 반찬)을 골라요. 영양은 같아요.
     heavy = dish(60, "side", 100, 5, 10, 4, serving_g=900)
     light = dish(61, "side", 100, 5, 10, 4, serving_g=100)
@@ -335,7 +349,7 @@ def test_rebalance_keeps_eaten_and_carries_protein():
     assert (nxt.protein, nxt.kcal) == (130, 1800)
 
 
-def test_rebalance_refits_planned_meals():
+def test_rebalance_refits_planned_meals(flexible_portions):
     eaten = PlanMeal(0, "점심", 0.5, [PlanItem(CATALOG[12], portion=1.0)], state="eaten")
     dinner = PlanMeal(
         1, "저녁", 0.5, [PlanItem(CATALOG[1]), PlanItem(CATALOG[2]), PlanItem(CATALOG[8])]
@@ -837,7 +851,7 @@ def test_day_clash_same_protein_and_style_across_meals():
     assert not day_clash(chicken_grill, boost)  # 단백질 보충 메뉴도 빼요
 
 
-def test_optimizer_avoids_same_protein_for_lunch_and_dinner():
+def test_optimizer_avoids_same_protein_for_lunch_and_dinner(flexible_portions):
     rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"])
     lunch_main = _named(2, "닭가슴살 샐러드", "main", 250, 30, 8, 8, ["닭고기"])
     chicken = _named(3, "닭가슴살 구이", "main", 250, 30, 8, 8, ["닭고기"])
@@ -1217,3 +1231,42 @@ def test_picker_mixes_cuisines_and_avoids_recent_foods():
     again = RulePicker({"main": [prev]}, random.Random(1), recent_ids=[prev.id])
     assert feature_foods(korean)
     assert again.weight(korean) < picker.weight(korean)
+
+
+def test_one_meal_one_cuisine():
+    """한 끼 안에서는 한식·중식·일식·양식을 섞지 않아요. 기본 밥·단백질 보충은 어디나 괜찮아요."""
+    from app.planner.combo import clash
+
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"], tags=frozenset({PLAIN_RICE_TAG}))
+    kimchi_stew = _named(2, "김치찌개", "soup", 200, 12, 8, 10, ["배추김치"])
+    tamago = _named(3, "아지타마고", "side", 150, 12, 2, 10, ["달걀"], cuisine="japanese")
+    mapo = _named(4, "마파두부", "main", 300, 18, 10, 18, ["두부"], cuisine="chinese")
+    boost = _named(
+        5, "삶은 달걀", "side", 80, 7, 1, 5, ["달걀"], tags=frozenset({PROTEIN_BOOST_TAG})
+    )
+    assert clash(kimchi_stew, tamago) == "mixed_cuisine"
+    assert clash(mapo, tamago) == "mixed_cuisine"
+    assert clash(rice, mapo) is None
+    assert clash(boost, mapo) is None
+
+
+def test_whole_portions_add_a_dish_instead():
+    """메뉴는 1인분으로만 넣고, 모자라면 0.7·1.8인분 대신 메뉴를 하나 더 골라요."""
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"])
+    main = _named(2, "닭가슴살 구이", "main", 250, 40, 5, 8, ["닭고기"])
+    side = _named(3, "시금치무침", "side", 60, 3, 6, 3, ["시금치"])
+    extra = _named(4, "두부조림", "side", 200, 15, 8, 12, ["두부"])
+    day = PlanDay(
+        meals=[PlanMeal(0, "점심", 1.0)],
+        targets=Targets(820, 64, 87, 24),
+    )
+    choices = [
+        Choice(0, [rice]),
+        Choice(0, [main]),
+        Choice(0, [side]),
+        Choice(0, [extra], required=False),
+    ]
+    solve_day(day, choices)
+    items = day.meals[0].items
+    assert {i.dish.id for i in items} == {1, 2, 3, 4}
+    assert all(i.portion == 1.0 for i in items)

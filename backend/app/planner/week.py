@@ -302,16 +302,29 @@ def solve_day_with_boost(
     targets: Targets,
     needs: SlotNeeds | None = None,
 ) -> tuple[PlanDay, float]:
-    """하루를 풀고, 허용 오차를 못 맞추면 단백질 보충 자리를 더해 한 번 더 풀어요.
+    """하루를 풀고, 허용 오차를 못 맞추면 메뉴 자리나 단백질 보충 자리를 더해 다시 풀어요.
 
     단백질 보충은 고정한 끼니에는 더하지 않고, 끼니 조건(needs)이 있으면 맞는 메뉴만 더해요.
     """
     day, objective = _solve(template, items, choices, targets)
     if not day.within_tolerance:
         fixed_slots = [si for si, its in items.items() if any(i.fixed for i in its)]
-        boost = picker.boost_choices(template, fixed_slots, needs)
-        if boost:
-            day, objective = _solve(template, items, choices + boost, targets)
+        # 메뉴는 1인분으로만 넣으니, 먼저 끼니마다 같은 나라의 반찬·주반찬을 하나 더 고를 수 있게
+        # 하고, 그래도 모자랄 때만 단백질 보충 메뉴(삶은 달걀 등)를 더해요 (억지로 채운 티가 나서)
+        extra = picker.extra_choices(template, fixed_slots, needs, with_boost=False)
+        if extra:
+            day, objective = _solve(template, items, choices + extra, targets)
+        if not day.within_tolerance:
+            boost = picker.boost_choices(template, fixed_slots, needs)
+            if boost:
+                # 단백질 보충만 더한 것과 둘 다 더한 것 중 목표에 맞는 쪽 (같으면 벌점이 작은 쪽)
+                best = (not day.within_tolerance, objective, day)
+                for more in (boost, extra + boost):
+                    d2, o2 = _solve(template, items, choices + more, targets)
+                    best = min(best, (not d2.within_tolerance, o2, d2), key=lambda x: x[:2])
+                    if d2.within_tolerance:
+                        break
+                _, objective, day = best
     return day, objective
 
 

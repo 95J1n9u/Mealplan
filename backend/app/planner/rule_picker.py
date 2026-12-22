@@ -52,7 +52,7 @@ from collections.abc import Iterable
 from datetime import date
 
 from app.cook_effort import EASY, NORMAL
-from app.planner.combo import cook_style, feature_foods, key_foods
+from app.planner.combo import cook_style, feature_foods, key_foods, meal_cuisine
 from app.planner.optimizer import Choice
 from app.planner.taste import Taste
 from app.planner.templates import (
@@ -151,10 +151,21 @@ GOAL_OPPOSITE_TAGS = {"diet": "용도_벌크업", "bulk": "용도_다이어트"}
 GOAL_WEIGHT = 1.8
 GOAL_OPPOSITE_WEIGHT = 0.5
 HARD_WEIGHT = 0.05
+# 끼니마다 먼저 정하는 나라 (한 끼 안에서는 섞지 않아요, combo.mixed_cuisine). 한식이 절반쯤.
+MEAL_CUISINE_WEIGHTS = {"korean": 0.55, "western": 0.17, "japanese": 0.14, "chinese": 0.14}
+BREAKFAST_CUISINE_WEIGHTS = {"korean": 0.75, "western": 0.25}
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
 # 이번 주에 아직 안 나온 메뉴가 이만큼 있으면 이미 나온 메뉴는 후보에 넣지 않아요
 MIN_FRESH_CANDIDATES = 2
+
+
+def _cuisine_ok(dish: Dish, cuisine: str | None) -> bool:
+    """끼니의 나라에 맞는 메뉴인지 (기본 밥·간식처럼 어디에나 어울리는 메뉴는 늘 맞아요)."""
+    if cuisine is None:
+        return True
+    c = meal_cuisine(dish)
+    return c is None or c == cuisine
 
 
 def under_week_limit(dish: Dish, count: int) -> bool:
@@ -199,6 +210,8 @@ class RulePicker:
         self.days = days
         self.rng = rng
         self.recent = set(recent_ids)
+        # 오늘 끼니마다 정한 나라 (끼니 번호 → 나라). 메뉴를 더 넣을 때도 같은 나라로 해요.
+        self.meal_cuisines: dict[int, str | None] = {}
         self.recent_foods: set[str] = {
             f
             for dishes in candidates_by_role.values()
@@ -259,13 +272,30 @@ class RulePicker:
 
     # ── 하루 제안 ────────────────────────────────────────────────────
 
-    def usable_patterns(self, kind: str, need: frozenset[str] = frozenset()) -> list[Pattern]:
-        """꼭 들어가야 하는 역할마다 이번 주에 아직 쓸 수 있는 메뉴가 있는 끼니 틀만 골라요."""
+    def usable_patterns(
+        self, kind: str, need: frozenset[str] = frozenset(), cuisine: str | None = None
+    ) -> list[Pattern]:
+        """꼭 들어가야 하는 역할마다 이번 주에 아직 쓸 수 있는 메뉴가 있는 끼니 틀만 골라요.
+
+        cuisine이 있으면 그 나라 메뉴(또는 어디에나 어울리는 메뉴)로 채울 수 있는 틀만이에요.
+        """
         return [
             p
             for p in patterns_for(kind)
-            if all(lo == 0 or self._available(role, need) for role, lo, _ in p)
+            if all(lo == 0 or self._available(role, need, cuisine) for role, lo, _ in p)
+            # 양식 끼니는 "밥 + 수프" 틀을 쓰지 않아요 (밥과 양식 수프는 어색해요)
+            and not (cuisine == "western" and any(r == "soup" and lo > 0 for r, lo, _ in p))
         ]
+
+    def pick_cuisine(self, kind: str, need: frozenset[str]) -> str | None:
+        """이 끼니의 나라. 쓸 수 있는 끼니 틀이 있는 나라 중에서 가중치로 골라요."""
+        if kind == "snack":
+            return None
+        weights = BREAKFAST_CUISINE_WEIGHTS if kind == "breakfast" else MEAL_CUISINE_WEIGHTS
+        options = [c for c in weights if self.usable_patterns(kind, need, c)]
+        if not options:
+            return None
+        return self.rng.choices(options, weights=[weights[c] for c in options], k=1)[0]
 
     def note_day(self, meals: list[PlanMeal]) -> None:
         """하루가 정해지면 그날 저녁 재료를 기억해요. 다음 날 아침을 고를 때 써요."""
@@ -277,9 +307,13 @@ class RulePicker:
             f for item in (dinner.items if dinner else []) for f in key_foods(item.dish)
         )
 
-    def _available(self, role: str, need: frozenset[str] = frozenset()) -> bool:
+    def _available(
+        self, role: str, need: frozenset[str] = frozenset(), cuisine: str | None = None
+    ) -> bool:
         return any(
-            under_week_limit(d, self.week_counts[d.id]) and fits(d, need)
+            under_week_limit(d, self.week_counts[d.id])
+            and fits(d, need)
+            and _cuisine_ok(d, cuisine)
             for d in self.by_role.get(role, [])
         )
 
@@ -315,7 +349,9 @@ class RulePicker:
 
         avoid_one_dish: 이날 다른 끼니가 이미 한 그릇 요리라 이 끼니는 되도록 "밥 + 반찬"으로 해요.
         """
-        patterns = self.usable_patterns(spec.kind, need)
+        cuisine = self.pick_cuisine(spec.kind, need)
+        self.meal_cuisines[meal_index] = cuisine
+        patterns = self.usable_patterns(spec.kind, need, cuisine)
         if not patterns:
             return []
         choices: list[Choice] = []
@@ -331,7 +367,7 @@ class RulePicker:
         pattern = self.rng.choices(patterns, weights=weights, k=1)[0]
         for role, lo, hi in pattern:
             for n in range(hi):
-                cands = self.sample(role, need=need)
+                cands = self.sample(role, need=need, cuisine=cuisine)
                 # 고기·생선 반찬과 같이 먹는 주식은 기본 밥만 (볶음밥 + 고기 반찬은 어색해요)
                 with_main = any(r == "main" for r, _, _ in pattern)
                 if role == "staple":
@@ -354,13 +390,39 @@ class RulePicker:
             return cands
         return [d for d in cands if PLAIN_RICE_TAG not in d.tags] + [rice]
 
+    def extra_choices(
+        self,
+        meals: list[PlanMeal],
+        skip: Iterable[int] = (),
+        needs: SlotNeeds | None = None,
+        with_boost: bool = True,
+    ) -> list[Choice]:
+        """메뉴 하나 더: 1인분으로만 넣어서 목표에 모자라면, 식사 끼니마다 같은 나라의
+        반찬·주반찬과 단백질 보충 메뉴 후보를 선택 자리로 더 둬요."""
+        skipped = set(skip)
+        boost = self.sample_tagged(PROTEIN_BOOST_TAG)
+        out = []
+        for m in meals:
+            if m.slot_index in skipped or m.label.endswith("간식"):
+                continue
+            need = (needs or {}).get(m.slot_index, frozenset())
+            cuisine = self.meal_cuisines.get(m.slot_index)
+            for role in ("side", "main"):
+                cands = self.sample(role, need=need, cuisine=cuisine)
+                if cands:
+                    out.append(Choice(meal_index=m.slot_index, candidates=cands, required=False))
+            pool = [d for d in boost if fits(d, need)] if with_boost else []
+            if pool:
+                out.append(Choice(meal_index=m.slot_index, candidates=pool, required=False))
+        return out
+
     def boost_choices(
         self,
         meals: list[PlanMeal],
         skip: Iterable[int] = (),
         needs: SlotNeeds | None = None,
     ) -> list[Choice]:
-        """단백질 보충 자리: 간식 끼니(없으면 저녁)에 단백질 보충 메뉴 후보를 하나 더 둬요.
+        """단백질 보충 자리: 간식 끼니(없으면 식사 끼니마다)에 단백질 보충 메뉴 후보를 하나씩 둬요.
 
         skip(고정한 끼니)에는 더하지 않고, 끼니 조건(needs)이 있으면 맞는 메뉴만 더해요.
         """
@@ -370,7 +432,10 @@ class RulePicker:
         snacks = [m for m in open_meals if m.label.endswith("간식")]
         dinners = [m for m in open_meals if m.label == "저녁"]
         out = []
-        for m in snacks or dinners or open_meals[-1:]:
+        # 간식이 없으면 저녁부터 모든 식사 끼니에 둘 수 있어요 (메뉴는 1인분으로만 넣어서
+        # 단백질을 많이 먹는 목표는 보충이 한 끼로는 모자라요)
+        rest = [m for m in open_meals if m not in dinners]
+        for m in snacks or (dinners + rest) or open_meals[-1:]:
             need = (needs or {}).get(m.slot_index, frozenset())
             pool = [d for d in cands if fits(d, need)]
             if pool:
@@ -378,14 +443,20 @@ class RulePicker:
         return out
 
     def sample(
-        self, role: str, k: int = CANDIDATES_PER_CHOICE, need: frozenset[str] = frozenset()
+        self,
+        role: str,
+        k: int = CANDIDATES_PER_CHOICE,
+        need: frozenset[str] = frozenset(),
+        cuisine: str | None = None,
     ) -> list[Dish]:
         """후보 k개. 이번 주 기준(fresh_this_week)에 맞는 메뉴가 모자라면 넓은 기준으로 채워요.
 
         새 메뉴가 MIN_FRESH_CANDIDATES개도 안 될 때만 넓혀요. 넓힐 때도 며칠 띄운 메뉴(spaced)를
         먼저 채우고, 그래도 모자랄 때만 가까운 날 메뉴를 써요.
         """
-        dishes = [d for d in self.by_role.get(role, []) if fits(d, need)]
+        dishes = [
+            d for d in self.by_role.get(role, []) if fits(d, need) and _cuisine_ok(d, cuisine)
+        ]
         fresh = [
             d
             for d in dishes

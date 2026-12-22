@@ -1,7 +1,8 @@
 """양 맞추기: 하루 단위 정수 최적화 (OR-Tools pywraplp, SCIP).
 
-변수는 항목마다 정수 k (양 = k/10 인분, 메뉴의 portion_min~portion_max).
-즉석밥처럼 정해진 크기로만 먹는 메뉴(Dish.portion_choices)는 그 크기 중 하나를 골라요.
+메뉴는 모두 1인분으로 넣어요 (WHOLE_PORTIONS). 양을 0.7·1.8인분처럼 바꿔 목표를 억지로 맞추지 않고,
+모자라면 메뉴를 하나 더 고르게 해요. 기본 밥만 즉석밥 한 개·큰 공기 중에서 골라요.
+WHOLE_PORTIONS를 끄면 항목마다 정수 k (양 = k/10 인분, 메뉴의 portion_min~portion_max)예요.
 강한 조건은 단백질 합계 ≥ 목표이고, 칼로리·탄수화물·지방은 목표와의 차이를,
 1인분에서 멀어진 정도와 끼니 비율 벗어남을 벌점으로 더해 최소화해요 (명세서 "5. 양 맞추기").
 
@@ -47,6 +48,8 @@ OVERWEIGHT_PENALTY_PER_100G = 1.0
 COMBO_PENALTY = 2.0
 # 하루 안 다른 끼니에 재료와 요리(조리법)가 같은 메뉴 하나당 벌점
 DAY_REPEAT_PENALTY = 2.0
+# 메뉴는 1인분으로만 (기본 밥은 즉석밥 크기 중에서)
+WHOLE_PORTIONS = True
 
 
 @dataclass
@@ -111,6 +114,9 @@ class _Portion:
 
     def __init__(self, solver, dish: Dish, y=None):
         self.choices = dish.portion_choices
+        if WHOLE_PORTIONS and self.choices and PLAIN_RICE_TAG not in dish.tags:
+            # 마리로 사는 메뉴 등도 1인분에 가장 가까운 크기 하나만
+            self.choices = (min(self.choices, key=lambda c: abs(c - 1.0)),)
         if self.choices:
             # 정해진 크기 중 하나 (고를 자리면 y가 1일 때만 하나)
             self.bs = [solver.BoolVar("") for _ in self.choices]
@@ -143,6 +149,8 @@ class _Portion:
 
 
 def _bounds(dish: Dish) -> tuple[int, int]:
+    if WHOLE_PORTIONS:
+        return 10, 10
     lo = math.ceil(dish.portion_min * 10 - 1e-9)
     hi = math.floor(dish.portion_max * 10 + 1e-9)
     return lo, max(lo, hi)

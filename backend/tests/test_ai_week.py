@@ -127,8 +127,9 @@ async def test_valid_answer_is_used_as_is():
     for d, day in enumerate(pick.days):
         for m in day.meals:
             got = ai_ids(result.plan, d, m.slot_index)
-            # AI 메뉴는 그대로, 단백질 보충 메뉴만 더해질 수 있어요.
-            assert [i for i in got if i != 680] == m.dish_ids
+            # AI 메뉴는 그대로 앞에 두고, 모자라면 메뉴(단백질 보충 포함)가 뒤에 더해질 수 있어요
+            # (메뉴는 1인분으로만 넣어요).
+            assert got[: len(m.dish_ids)] == m.dish_ids
     for day in result.plan.days:
         for meal in day.meals:
             for item in meal.items:

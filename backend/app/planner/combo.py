@@ -14,6 +14,8 @@
 - 탄수화물 겹침: 떡·면·감자·고구마처럼 탄수화물이 많은 반찬은 한 끼에 하나이고,
   한 그릇 요리와는 같이 안 놓아요 (떡볶이 + 감자채볶음). 영양 숫자나 주재료로 판정해요.
 - 양식과 섞기: 양식 메뉴와 한식 국·찌개, 양식 메뉴와 다른 분류의 한 그릇 요리.
+- 나라 섞기: 한 끼에 한식·중식·일식·양식이 섞여요 (`mixed_cuisine`). 끼니마다 다른 건 괜찮아요.
+  기본 밥·간식·단백질 보충 메뉴·'기타' 분류는 어디에나 놓여요.
 
 하루 안의 다른 끼니끼리도 봐요. 같은 재료는 괜찮지만 요리(조리법, `cook_style`)는 달라야 해요.
 점심 연어회 + 저녁 연어 구이, 점심 양배추쌈 + 저녁 양배추볶음은 괜찮고, 점심 닭가슴살 구이 +
@@ -162,6 +164,27 @@ def is_starchy(dish: Dish) -> bool:
     return any(f.startswith(STARCH_ANY_FOODS) for f in foods[:2])
 
 
+def meal_cuisine(dish: Dish) -> str | None:
+    """한 끼를 같은 나라 요리로 맞출 때의 분류. 어디에나 어울리는 메뉴면 None.
+
+    기본 밥, 간식, 단백질 보충 메뉴(삶은 달걀 등), 분류가 '기타'인 메뉴는 어디에나 놓여요.
+    """
+    if (
+        PLAIN_RICE_TAG in dish.tags
+        or PROTEIN_BOOST_TAG in dish.tags
+        or dish.slot_role == "snack"
+        or dish.cuisine in ("other", "")
+    ):
+        return None
+    return dish.cuisine
+
+
+def mixed_cuisine(a: Dish, b: Dish) -> bool:
+    """한 끼에 한식·중식·일식·양식이 섞여요 (끼니마다 달라도 한 끼 안에서는 하나)."""
+    ca, cb = meal_cuisine(a), meal_cuisine(b)
+    return ca is not None and cb is not None and ca != cb
+
+
 def clash(a: Dish, b: Dish) -> str | None:
     """두 메뉴를 한 끼에 같이 놓으면 어색한 이유. 괜찮으면 None."""
     if a.id == b.id:
@@ -185,6 +208,12 @@ def clash(a: Dish, b: Dish) -> str | None:
                 return "western_with_soup"
             if "one_dish" in (x.slot_role, y.slot_role) and y.cuisine != "western":
                 return "western_mix"
+    if mixed_cuisine(a, b):
+        return "mixed_cuisine"
+    for x, y in ((a, b), (b, a)):
+        # 밥 + 양식 수프(미네스트로네)는 어색해요. 밥 + 스테이크는 괜찮아요
+        if PLAIN_RICE_TAG in x.tags and y.cuisine == "western" and y.slot_role == "soup":
+            return "rice_with_western_soup"
     return None
 
 
