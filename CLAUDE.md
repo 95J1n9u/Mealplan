@@ -62,7 +62,7 @@ backend/
     services/   # plans, taste, revenuecat, usage, ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, import_own_steps, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·3D 이모지), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
@@ -114,6 +114,7 @@ uv run python -m scripts.parse_recipes         # 원본 → draft 메뉴, review
 uv run python -m scripts.fetch_mafra           # 농식품부 레시피 원본 저장 (MAFRA_API_KEY, 등록한 공인 IP에서만, 반복 호출 금지)
 uv run python -m scripts.parse_mafra           # 농식품부 원본 → draft 메뉴(source=mafra), review/unmatched_mafra.csv
 uv run python -m scripts.import_own_dishes --apply   # data/own_dishes.csv 직접 작성 메뉴 → draft
+uv run python -m scripts.import_own_steps --apply    # data/own_steps.csv 직접 작성·농식품부 메뉴의 만드는 순서 (그 뒤 catalog_seed dump)
 uv run python -m scripts.export_review         # 검수 시트 내보내기
 uv run python -m scripts.apply_review ../data/review/dishes_X.csv --ingredients ../data/review/dish_ingredients_X.csv          # 미리보기
 uv run python -m scripts.apply_review ... --apply                                   # 저장

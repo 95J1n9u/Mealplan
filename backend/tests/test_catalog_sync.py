@@ -99,6 +99,23 @@ async def test_sync_updates_reviewed_dish_status_tags_and_ingredients(db_session
     assert (await _sync(db_session, seed))["updated"] == []
 
 
+async def test_sync_updates_recipe_steps(db_session):
+    """만드는 순서만 바뀌어도 반영하고, 같으면 다시 바꾸지 않아요."""
+    from app.models import RecipeStep
+
+    food_id, foods = await _setup(db_session)
+    seed = _seed(foods, [_dish(9_000_005, "s")], [_ing(1, 9_000_005, food_id, 100.0)])
+    await _sync(db_session, seed)
+    seed["recipe_steps"] = [
+        {"dish_id": 9_000_005, "step_no": 1, "text": "굽기", "image_url": None},
+    ]
+    assert (await _sync(db_session, seed))["updated"] == ["시험 메뉴 s"]
+    dish = await _get(db_session, "s")
+    texts = await db_session.scalars(select(RecipeStep.text).where(RecipeStep.dish_id == dish.id))
+    assert list(texts) == ["굽기"]
+    assert (await _sync(db_session, seed))["updated"] == []
+
+
 async def test_sync_never_downgrades_reviewed_to_draft(db_session):
     food_id, foods = await _setup(db_session)
     await _sync(

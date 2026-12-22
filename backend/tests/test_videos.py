@@ -444,3 +444,12 @@ async def test_rematch_drops_wrong_recipe_video_when_steps_exist(db_session, dis
     assert report.dropped == 1
     row = await db_session.get(DishVideo, egg)
     assert row.status == "reported" and "cur" in row.rejected_ids
+
+
+def test_other_dish_word_means_wrong_video():
+    """삶은 닭가슴살에 닭가슴살 덮밥 영상은 붙이지 않아요."""
+    from app.videos.picker import wrong_dish
+
+    title = "[다이어트레시피/퀸요리]5분만에 만드는 초간단 닭가슴살 덮밥"
+    assert wrong_dish("닭가슴살", "삶은 닭가슴살", title, ("닭고기",))
+    assert not wrong_dish("닭가슴살 덮밥", "닭가슴살 덮밥", title, ("닭고기",))

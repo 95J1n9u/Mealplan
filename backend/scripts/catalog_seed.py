@@ -156,6 +156,9 @@ async def _sync(session, seed: dict[str, list[dict]] | None = None) -> dict[str,
     db_ings: dict[int, list[dict]] = {}
     for r in (await session.execute(select(ings))).mappings().all():
         db_ings.setdefault(r["dish_id"], []).append(dict(r))
+    db_steps: dict[int, list[str]] = {}
+    for r in (await session.execute(select(steps).order_by(steps.c.step_no))).mappings().all():
+        db_steps.setdefault(r["dish_id"], []).append(r["text"])
     seed_ings: dict[int, list[dict]] = {}
     for r in seed["dish_ingredients"]:
         seed_ings.setdefault(r["dish_id"], []).append(r)
@@ -173,10 +176,15 @@ async def _sync(session, seed: dict[str, list[dict]] | None = None) -> dict[str,
         if found is not None:
             if row["status"] == "draft":
                 continue  # 씨앗 파일이 draft면 DB를 바꾸지 않아요
-            if found["status"] != "draft" and not _differs(
-                decode(_strip(row)), found, its, db_ings.get(found["id"], [])
+            want_steps = [
+                s["text"] for s in sorted(seed_steps.get(row["id"], []), key=lambda s: s["step_no"])
+            ]
+            if (
+                found["status"] != "draft"
+                and not _differs(decode(_strip(row)), found, its, db_ings.get(found["id"], []))
+                and want_steps == db_steps.get(found["id"], [])
             ):
-                continue  # 이미 같아요
+                continue  # 이미 같아요 (만드는 순서까지)
         bad = [
             seed_food_names.get(i["food_id"], str(i["food_id"]))
             for i in its

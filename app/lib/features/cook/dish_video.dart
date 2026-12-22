@@ -15,18 +15,27 @@ import 'cook_screen.dart';
 /// 영상이 없으면 만드는 순서 글을, 글도 없으면 '준비 중' 자리를 보여줘요.
 /// 아래에 "영상이 이상해요" 신고가 있어요.
 class DishVideoBox extends ConsumerWidget {
-  const DishVideoBox({super.key, required this.dishId, this.allSteps = false});
+  const DishVideoBox({
+    super.key,
+    required this.dishId,
+    this.allSteps = false,
+    this.videoOnly = false,
+  });
 
   final int dishId;
 
-  /// 순서 글을 다 보여줄지 (메뉴 화면). 아니면 앞의 몇 줄만 (요리 탭)
+  /// 순서 글을 다 보여줄지. 아니면 앞의 몇 줄만 (요리 탭)
   final bool allSteps;
+
+  /// 영상만 보여줘요. 영상이 없으면 아무것도 안 그려요 (메뉴 화면은 순서 글을 따로 보여줘요)
+  final bool videoOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(dishDetailProvider(dishId)).value;
     final video = detail?.video;
     if (video == null) {
+      if (videoOnly) return const SizedBox.shrink();
       final steps = detail?.steps ?? const <String>[];
       if (steps.isEmpty) return const VideoPlaceholder();
       return RecipeSteps(steps: steps, max: allSteps ? null : 3);
@@ -203,7 +212,7 @@ class _Thumbnail extends StatelessWidget {
   }
 }
 
-/// 만드는 순서 글 (영상이 없는 메뉴). 번호를 붙여 한 줄씩 보여줘요
+/// 만드는 순서 글. 번호를 붙여 한 줄씩 보여줘요
 class RecipeSteps extends StatelessWidget {
   const RecipeSteps({super.key, required this.steps, this.max});
 

@@ -50,6 +50,9 @@ COMBO_PENALTY = 2.0
 DAY_REPEAT_PENALTY = 2.0
 # 메뉴는 1인분으로만 (기본 밥은 즉석밥 크기 중에서)
 WHOLE_PORTIONS = True
+# 한 끼에 절대 같이 놓지 않는 조합: 나라 섞기, 같은 주재료(닭가슴살 구이 + 닭가슴살 스크램블).
+# 강한 조건으로 풀고, 그래서 풀 수 없을 때만 벌점으로 바꿔 다시 풀어요.
+HARD_CLASHES = frozenset({"mixed_cuisine", "same_food"})
 
 
 @dataclass
@@ -91,9 +94,13 @@ def solve_day(
     그래도 안 되면 꼭 넣을 자리를 선택으로 바꿔 한 번 더 풀어요.
     """
     choices = choices or []
-    result = _solve(day, choices, protein_hard=True, time_limit_ms=time_limit_ms)
-    if not result.solved:
-        result = _solve(day, choices, protein_hard=False, time_limit_ms=time_limit_ms)
+    result = SolveResult(solved=False, objective=math.inf, protein_hard=True)
+    for strict in (True, False):
+        result = _solve(day, choices, True, time_limit_ms, strict=strict)
+        if not result.solved:
+            result = _solve(day, choices, False, time_limit_ms, strict=strict)
+        if result.solved:
+            break
     if not result.solved and any(c.required for c in choices):
         # 꼭 넣을 자리끼리 후보가 겹쳐 풀 수 없을 때 (예: 이번 주에 남은 밥 메뉴가 하나뿐인데
         # 두 끼니가 모두 밥을 원함): 자리를 선택으로 바꿔 하루가 통째로 비지 않게 해요.
@@ -157,7 +164,11 @@ def _bounds(dish: Dish) -> tuple[int, int]:
 
 
 def _solve(
-    day: PlanDay, choices: list[Choice], protein_hard: bool, time_limit_ms: int
+    day: PlanDay,
+    choices: list[Choice],
+    protein_hard: bool,
+    time_limit_ms: int,
+    strict: bool = False,
 ) -> SolveResult:
     t = day.targets
     solver = pywraplp.Solver.CreateSolver("SCIP")
@@ -260,7 +271,7 @@ def _solve(
         if liquid:
             solver.Add(solver.Sum(liquid) <= max(0, 1 - meal_liquid_const[m_idx]))
 
-    combo_terms = _combo_terms(solver, picks, meal_present)
+    combo_terms = _combo_terms(solver, picks, meal_present, strict)
     day_terms = _day_terms(solver, picks, meal_present, [_is_snack(m.label) for m in day.meals])
 
     k_tot = const.kcal + solver.Sum([x for terms in meal_terms for x in terms])
@@ -334,16 +345,25 @@ def _solve(
     )
 
 
-def _combo_terms(solver, picks, meal_present: list[list[Dish]]) -> list:
-    """어색한 조합마다 1이 되는 항: 고를 메뉴와 이미 있는 메뉴, 고를 메뉴 두 개."""
+def _combo_terms(solver, picks, meal_present: list[list[Dish]], strict: bool = False) -> list:
+    """어색한 조합마다 1이 되는 항: 고를 메뉴와 이미 있는 메뉴, 고를 메뉴 두 개.
+
+    strict면 HARD_CLASHES 조합은 벌점 대신 아예 못 고르게 해요.
+    """
     terms = []
     by_meal: dict[int, list[tuple[Dish, pywraplp.Variable]]] = {}
     for meal_index, dish, y, _ in picks:
         for present in meal_present[meal_index]:
-            if clash(dish, present):
+            why = clash(dish, present)
+            if strict and why in HARD_CLASHES:
+                solver.Add(y == 0)
+            elif why:
                 terms.append(y)
         for other, y2 in by_meal.get(meal_index, []):
-            if other.id != dish.id and clash(dish, other):
+            why = clash(dish, other) if other.id != dish.id else None
+            if strict and why in HARD_CLASHES:
+                solver.Add(y + y2 <= 1)
+            elif why:
                 z = solver.NumVar(0, 1, "")
                 solver.Add(z >= y + y2 - 1)
                 terms.append(z)

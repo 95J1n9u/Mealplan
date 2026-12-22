@@ -8,7 +8,7 @@ import '../../core/ui/widgets.dart';
 import 'cook_screen.dart';
 import 'dish_video.dart';
 
-/// 요리 상세: 요리 영상(유튜브), 조리 시간·난이도·단백질·열량, 오늘 먹을 양에 맞춘 재료 체크리스트.
+/// 요리 상세: 요리 영상(유튜브), 조리 시간·난이도·단백질·열량, 오늘 먹을 양에 맞춘 재료 체크리스트, 만드는 순서.
 /// 레시피 단계 글은 보여 주지 않고 메뉴마다 영상 1개를 붙일 거예요 (2026-12-14 결정).
 class CookDetailScreen extends ConsumerStatefulWidget {
   const CookDetailScreen({super.key, required this.dishId, this.item});
@@ -60,8 +60,10 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DishVideoBox(dishId: widget.dishId, allSteps: true),
-              const SizedBox(height: 14),
+              if (d.video != null) ...[
+                DishVideoBox(dishId: widget.dishId, videoOnly: true),
+                const SizedBox(height: 14),
+              ],
               Text(
                 item?.amountLabel == null
                     ? '1인분'
@@ -124,12 +126,18 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
               style: TossTextStyle.st12(color: AppColors.sub),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: NoticeBox(
-            '만드는 법 영상은 메뉴마다 하나씩 붙이고 있어요. 그동안은 재료와 양을 먼저 챙겨 주세요.',
+        if (d.steps.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: RecipeSteps(steps: d.steps),
+          )
+        else if (d.video == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: NoticeBox(
+              '만드는 법 영상과 순서는 메뉴마다 채우고 있어요. 그동안은 재료와 양을 먼저 챙겨 주세요.',
+            ),
           ),
-        ),
       ],
     );
   }

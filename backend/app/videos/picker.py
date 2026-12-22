@@ -91,13 +91,56 @@ def main_words(key: str, dish_name: str, foods: tuple[str, ...]) -> set[str]:
     return words - set(required_words(key)) - GENERIC_FOODS
 
 
+# 제목에 이 말이 있는데 메뉴 이름에 없으면 다른 요리예요 (삶은 닭가슴살 ↔ 닭가슴살 덮밥).
+OTHER_DISH_WORDS = (
+    "덮밥",
+    "볶음밥",
+    "비빔밥",
+    "김밥",
+    "주먹밥",
+    "샌드위치",
+    "토스트",
+    "파스타",
+    "국수",
+    "라면",
+    "카레",
+    "샐러드",
+    "또띠아",
+    "부리또",
+)
+
+
+# 메뉴 이름에 이 말이 있으면 같은 갈래로 쳐요 (가츠동 = 돈까스덮밥, 메밀소바 = 국수).
+_SAME_KIND = {
+    "덮밥": ("동", "덮밥"),
+    "국수": ("면", "소바", "우동", "국수", "냉면"),
+    "라면": ("면", "라면"),
+    "샌드위치": ("토스트", "랩", "또띠아", "샌드위치", "버거"),
+    "토스트": ("토스트", "샌드위치"),
+    "또띠아": ("랩", "또띠아", "부리또", "퀘사디아"),
+    "부리또": ("랩", "또띠아", "부리또"),
+    "샐러드": ("샐러드", "포케"),
+}
+
+
+def other_dish_word(title: str, dish_name: str) -> str | None:
+    """제목에 있는 한 그릇 요리 이름 중 메뉴 이름에 없는 것."""
+    squashed, name = _squash(title), _squash(dish_name)
+    for w in OTHER_DISH_WORDS:
+        if w in squashed and not any(k in name for k in _SAME_KIND.get(w, (w,))):
+            return w
+    return None
+
+
 def wrong_dish(key: str, dish_name: str, title: str, foods: tuple[str, ...]) -> bool:
     """제목으로 보아 다른 요리 영상인지.
 
-    재료에 없는 고기·해물이 있거나, 메뉴 이름·주재료가 하나도 없거나(끝말만 같음),
-    맨밥인데 밥 짓기가 아니면 다른 요리예요.
+    재료에 없는 고기·해물이 있거나, 메뉴 이름에 없는 한 그릇 요리(덮밥·샐러드 등)가 있거나,
+    메뉴 이름·주재료가 하나도 없거나(끝말만 같음), 맨밥인데 밥 짓기가 아니면 다른 요리예요.
     """
     if other_protein(title, dish_name, foods):
+        return True
+    if other_dish_word(title, dish_name):
         return True
     if _squash(key) in PLAIN_RICE:
         return "짓" not in _squash(title)

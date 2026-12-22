@@ -1234,20 +1234,23 @@ def test_picker_mixes_cuisines_and_avoids_recent_foods():
 
 
 def test_one_meal_one_cuisine():
-    """한 끼 안에서는 한식·중식·일식·양식을 섞지 않아요. 기본 밥·단백질 보충은 어디나 괜찮아요."""
+    """한 끼 안에서는 한식·중식·일식·양식을 섞지 않아요. 기본 밥·간식은 어디나 괜찮아요."""
     from app.planner.combo import clash
 
     rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"], tags=frozenset({PLAIN_RICE_TAG}))
     kimchi_stew = _named(2, "김치찌개", "soup", 200, 12, 8, 10, ["배추김치"])
     tamago = _named(3, "아지타마고", "side", 150, 12, 2, 10, ["달걀"], cuisine="japanese")
     mapo = _named(4, "마파두부", "main", 300, 18, 10, 18, ["두부"], cuisine="chinese")
-    boost = _named(
-        5, "삶은 달걀", "side", 80, 7, 1, 5, ["달걀"], tags=frozenset({PROTEIN_BOOST_TAG})
-    )
+    boost_tag = frozenset({PROTEIN_BOOST_TAG})
+    boost = _named(5, "삶은 달걀", "snack", 80, 7, 1, 5, ["달걀"], tags=boost_tag)
+    tofu = _named(6, "두부 구이", "side", 150, 15, 3, 9, ["두부"], tags=boost_tag)
+    pasta = _named(7, "알리오올리오", "one_dish", 600, 15, 80, 22, ["파스타"], cuisine="western")
     assert clash(kimchi_stew, tamago) == "mixed_cuisine"
     assert clash(mapo, tamago) == "mixed_cuisine"
     assert clash(rice, mapo) is None
     assert clash(boost, mapo) is None
+    # 단백질 보충 메뉴라도 반찬이면 자기 분류를 따라요
+    assert clash(tofu, pasta) is not None
 
 
 def test_whole_portions_add_a_dish_instead():
