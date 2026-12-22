@@ -45,3 +45,16 @@ async def test_legal_pages_fill_operator(monkeypatch):
     assert "Anthropic" in privacy.text and "키, 몸무게, 나이" in privacy.text
     assert "의학적 진단" in terms.text and "{contact}" not in terms.text
     assert missing.status_code == 422
+
+
+async def test_video_descriptions_file(monkeypatch, tmp_path):
+    from app.api import video_notes
+
+    path = tmp_path / "video_descriptions.csv"
+    monkeypatch.setattr(video_notes, "OUT", path)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        missing = await c.get("/video-descriptions.csv")
+        path.write_text("dish,video_id\n궁보계정,abc\n", encoding="utf-8")
+        found = await c.get("/video-descriptions.csv")
+    assert missing.status_code == 404
+    assert found.status_code == 200 and "궁보계정" in found.text
