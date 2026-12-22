@@ -11,6 +11,7 @@ from app.cook_effort import EASY, HARD, NORMAL, cook_effort
 from app.familiar import is_unusual
 from app.meal_fit import breakfast_ok, lunchbox_ok
 from app.planner.candidates import by_role, filter_candidates
+from app.planner.combo import feature_foods
 from app.planner.optimizer import Choice, solve_day, within_tolerance
 from app.planner.rebalance import next_day_targets, rebalance_day
 from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for, under_week_limit
@@ -1199,3 +1200,20 @@ def test_picker_prefers_beef_radish_soup():
     plain = replace(base, id=72, name="뭇국")
     picker = RulePicker({}, random.Random(1))
     assert picker.weight(beef) > picker.weight(plain) * 5
+
+
+def test_picker_mixes_cuisines_and_avoids_recent_foods():
+    """메뉴 목록은 한식이 많아서, 한식은 낮추고 다른 요리 종류를 올려 고루 섞어요.
+    앞 식단의 주재료가 든 메뉴도 덜 골라요."""
+    from dataclasses import replace
+
+    base = dish(80, "main", 250, 25, 5, 12, main_foods=("돼지고기",))
+    korean = replace(base, id=81, cuisine="korean")
+    japanese = replace(base, id=82, cuisine="japanese")
+    picker = RulePicker({}, random.Random(1))
+    assert picker.weight(japanese) > picker.weight(korean) * 3
+
+    prev = replace(korean, id=83)
+    again = RulePicker({"main": [prev]}, random.Random(1), recent_ids=[prev.id])
+    assert feature_foods(korean)
+    assert again.weight(korean) < picker.weight(korean)

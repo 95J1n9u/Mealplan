@@ -110,6 +110,12 @@ PLAIN_RICE_ONLY = 0.8
 # 한 그릇 요리 틀(덮밥·면 등)을 고르는 가중치. "밥 + 반찬" 틀은 1이에요.
 ONE_DISH_PATTERN_WEIGHT = 0.4
 RECENT_WEIGHT = 0.3
+# 요리 종류별 가중치. 메뉴 목록은 한식이 4분의 3이라 그대로 뽑으면 한식만 나와요.
+# 선호 요리 종류를 고르지 않았으면 한식 절반, 양식·중식·일식을 고루 섞이게 해요 (2026-12-22).
+CUISINE_WEIGHT = {"korean": 0.4, "western": 1.5, "chinese": 3.0, "japanese": 3.0}
+# 바로 앞 식단들의 주재료(feature_foods)가 든 메뉴는 주재료 하나마다 이만큼 곱해요.
+# 새 식단을 만들 때마다 같은 재료(양배추·닭가슴살…)로 비슷한 식단이 나오지 않게 해요.
+RECENT_FOOD_WEIGHT = 0.6
 # 이름으로 정한 메뉴별 가중치. 같은 요리의 두 가지(뭇국 / 소고기 뭇국) 중
 # 흔히 먹는 쪽을 더 자주 내요.
 # (2026-12-22 사용자 요청: 뭇국보다 소고기 뭇국이 더 자주)
@@ -193,6 +199,13 @@ class RulePicker:
         self.days = days
         self.rng = rng
         self.recent = set(recent_ids)
+        self.recent_foods: set[str] = {
+            f
+            for dishes in candidates_by_role.values()
+            for d in dishes
+            if d.id in self.recent
+            for f in feature_foods(d)
+        }
         self.week_counts: Counter[int] = Counter()
         # 이번 식단에 나온 주재료(feature_foods) → 그 재료로 만든 요리의 조리법들
         self.food_uses: dict[str, list[str]] = defaultdict(list)
@@ -501,6 +514,10 @@ class RulePicker:
         if dish.id in self.recent:
             w *= RECENT_WEIGHT
         plain_rice = PLAIN_RICE_TAG in dish.tags
+        if not plain_rice:
+            w *= CUISINE_WEIGHT.get(dish.cuisine, 1.0)
+            if self.recent_foods:
+                w *= RECENT_FOOD_WEIGHT ** len(feature_foods(dish) & self.recent_foods)
         if plain_rice:
             w *= PLAIN_RICE_WEIGHT
         elif self.week_counts[dish.id]:

@@ -363,27 +363,35 @@ async def ai_plan_available(session: AsyncSession, user_id, premium: bool) -> bo
     return used is None
 
 
+# 최근 메뉴로 볼 앞 식단 수
+RECENT_PLANS = 2
+
+
 async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]:
-    """바로 앞 식단(같은 사용자, ready)의 메뉴. 최근에 나온 메뉴는 덜 고르게 해요."""
+    """바로 앞 식단 두 개(같은 사용자, ready)의 메뉴. 최근에 나온 메뉴와 주재료는 덜 고르게 해요."""
     prev = (
-        await session.execute(
-            select(Plan.id)
-            .where(
-                Plan.user_id == plan.user_id,
-                Plan.id != plan.id,
-                Plan.status == "ready",
-                Plan.deleted_at.is_(None),
+        (
+            await session.execute(
+                select(Plan.id)
+                .where(
+                    Plan.user_id == plan.user_id,
+                    Plan.id != plan.id,
+                    Plan.status == "ready",
+                    Plan.deleted_at.is_(None),
+                )
+                .order_by(Plan.created_at.desc())
+                .limit(RECENT_PLANS)
             )
-            .order_by(Plan.created_at.desc())
-            .limit(1)
         )
-    ).scalar_one_or_none()
-    if prev is None:
+        .scalars()
+        .all()
+    )
+    if not prev:
         return ()
     rows = await session.execute(
         select(ItemRow.dish_id)
         .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
-        .where(MealRow.plan_id == prev, ItemRow.dish_id.is_not(None))
+        .where(MealRow.plan_id.in_(prev), ItemRow.dish_id.is_not(None))
     )
     return tuple({r[0] for r in rows})
 

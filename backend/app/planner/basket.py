@@ -12,7 +12,7 @@
 - 주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선 등, combo.protein_family)가 MIN_FAMILIES가지
   이상 되게 해요 (연어 요리만 여러 개 열려 매일 연어가 나오지 않게).
 - 큰 묶음(1봉 500g 등)을 사서 조금만 쓰는 재료는 비싸게 쳐요.
-- 입맛·목표·쉬운 요리 가중치(RulePicker.weight)를 곱하고, 조금 흔들어서 주마다 장바구니가 달라요.
+- 입맛·목표·쉬운 요리 가중치(RulePicker.weight)를 곱하고, 흔들어서 식단마다 장바구니가 달라요.
 
 이 묶음으로 만든 식단이 하루 목표를 못 맞추면 week.plan_days_with_basket이 묶음을 넓혀 다시 짜요.
 """
@@ -44,8 +44,10 @@ MIN_FAMILIES = 3
 MIN_FAMILIES_LONG = 4
 LONG_DAYS = 5
 FAMILY_ROLES = ("main", "one_dish")
-# 메뉴 가중치를 흔드는 폭 (주마다 장바구니가 달라지게)
-JITTER = 0.35
+# 메뉴 가중치를 흔드는 폭: 가중치에 exp(정규분포(0, JITTER))를 곱해요.
+# 0.35배 안쪽으로만 흔들 때는 값싼 재료 묶음(양배추·닭가슴살…)이 매번 뽑혀서
+# 새로 만들 때마다 식단이 비슷했어요 (2026-12-22).
+JITTER = 0.7
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,7 @@ def pick_basket(
     basket: set[str] = set(start_keys)
     for d in rice:
         basket |= keys[d.id]
-    weight = {d.id: picker.weight(d) * rng.uniform(1 - JITTER, 1 + JITTER) for d in usable}
+    weight = {d.id: picker.weight(d) * math.exp(rng.gauss(0, JITTER)) for d in usable}
 
     def covered() -> list[Dish]:
         return [d for d in usable if keys[d.id] <= basket]
