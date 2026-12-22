@@ -17,3 +17,6 @@ data/raw/
 .idea/
 .vscode/
 .DS_Store
+
+# 디버그·출시 APK는 저장소에 넣지 않아요 (200MB 넘음)
+*.apk
