@@ -109,13 +109,13 @@ SAME_RICE_AS_YESTERDAY_WEIGHT = 0.2
 PLAIN_RICE_ONLY = 0.8
 # 한 그릇 요리 틀(덮밥·면 등)을 고르는 가중치. "밥 + 반찬" 틀은 1이에요.
 ONE_DISH_PATTERN_WEIGHT = 0.4
-RECENT_WEIGHT = 0.3
+RECENT_WEIGHT = 0.15
 # 요리 종류별 가중치. 메뉴 목록은 한식이 4분의 3이라 그대로 뽑으면 한식만 나와요.
 # 선호 요리 종류를 고르지 않았으면 한식 절반, 양식·중식·일식을 고루 섞이게 해요 (2026-12-22).
 CUISINE_WEIGHT = {"korean": 0.4, "western": 1.5, "chinese": 3.0, "japanese": 3.0}
 # 바로 앞 식단들의 주재료(feature_foods)가 든 메뉴는 주재료 하나마다 이만큼 곱해요.
 # 새 식단을 만들 때마다 같은 재료(양배추·닭가슴살…)로 비슷한 식단이 나오지 않게 해요.
-RECENT_FOOD_WEIGHT = 0.6
+RECENT_FOOD_WEIGHT = 0.4
 # 이름으로 정한 메뉴별 가중치. 같은 요리의 두 가지(뭇국 / 소고기 뭇국) 중
 # 흔히 먹는 쪽을 더 자주 내요.
 # (2026-12-22 사용자 요청: 뭇국보다 소고기 뭇국이 더 자주)
@@ -156,6 +156,8 @@ MEAL_CUISINE_WEIGHTS = {"korean": 0.55, "western": 0.17, "japanese": 0.14, "chin
 BREAKFAST_CUISINE_WEIGHTS = {"korean": 0.75, "western": 0.25}
 # 끼니 자리마다 최적화에 넘길 후보 메뉴 수
 CANDIDATES_PER_CHOICE = 5
+# 단백질 보충 자리 후보 수
+BOOST_CANDIDATES = 2
 # 이번 주에 아직 안 나온 메뉴가 이만큼 있으면 이미 나온 메뉴는 후보에 넣지 않아요
 MIN_FRESH_CANDIDATES = 2
 
@@ -426,7 +428,9 @@ class RulePicker:
 
         skip(고정한 끼니)에는 더하지 않고, 끼니 조건(needs)이 있으면 맞는 메뉴만 더해요.
         """
-        cands = self.sample_tagged(PROTEIN_BOOST_TAG)
+        # 다 내놓으면 최적화가 단백질이 가장 많은 닭가슴살만 골라 식단마다 닭가슴살이 나와요.
+        # 가중치(최근 메뉴는 낮게)로 몇 개만 뽑아 내놓아요.
+        cands = self.sample_tagged(PROTEIN_BOOST_TAG, k=BOOST_CANDIDATES)
         skipped = set(skip)
         open_meals = [m for m in meals if m.slot_index not in skipped]
         snacks = [m for m in open_meals if m.label.endswith("간식")]

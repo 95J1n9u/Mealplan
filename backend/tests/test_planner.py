@@ -1273,3 +1273,20 @@ def test_whole_portions_add_a_dish_instead():
     items = day.meals[0].items
     assert {i.dish.id for i in items} == {1, 2, 3, 4}
     assert all(i.portion == 1.0 for i in items)
+
+
+def test_same_food_never_in_one_meal_even_if_targets_want_it():
+    """같은 주재료 두 메뉴(토마토 계란볶음 + 토마토 달걀볶음)는 한 끼에 안 놓아요."""
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"], tags=frozenset({PLAIN_RICE_TAG}))
+    a = _named(2, "토마토 달걀볶음", "main", 250, 14, 10, 16, ["토마토", "달걀"], cuisine="chinese")
+    b = _named(3, "토마토 계란볶음", "side", 150, 8, 6, 10, ["토마토", "달걀"], cuisine="chinese")
+    c = _named(4, "청경채 볶음", "side", 60, 2, 6, 3, ["청경채"], cuisine="chinese")
+    day = PlanDay(meals=[PlanMeal(0, "점심", 1.0)], targets=Targets(710, 28, 84, 29))
+    choices = [
+        Choice(0, [rice]),
+        Choice(0, [a]),
+        Choice(0, [b, c], required=False),
+    ]
+    solve_day(day, choices)
+    ids = {i.dish.id for i in day.meals[0].items}
+    assert not {2, 3} <= ids

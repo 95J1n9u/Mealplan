@@ -364,11 +364,15 @@ async def ai_plan_available(session: AsyncSession, user_id, premium: bool) -> bo
 
 
 # 최근 메뉴로 볼 앞 식단 수
-RECENT_PLANS = 2
+RECENT_PLANS = 3
 
 
 async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]:
-    """바로 앞 식단 두 개(같은 사용자, ready)의 메뉴. 최근에 나온 메뉴와 주재료는 덜 고르게 해요."""
+    """바로 앞 식단 세 개(같은 사용자, ready)의 메뉴. 최근에 나온 메뉴와 주재료는 덜 고르게 해요.
+
+    지운 식단도 셈해요. 마음에 안 들어 지우고 다시 만들 때 지운 식단과 비슷한 식단이
+    다시 나오던 문제가 있었어요 (2026-12-22).
+    """
     prev = (
         (
             await session.execute(
@@ -377,7 +381,6 @@ async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]
                     Plan.user_id == plan.user_id,
                     Plan.id != plan.id,
                     Plan.status == "ready",
-                    Plan.deleted_at.is_(None),
                 )
                 .order_by(Plan.created_at.desc())
                 .limit(RECENT_PLANS)
