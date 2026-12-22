@@ -4,6 +4,7 @@
 조회수 1,000 미만, 제목에 검색 열쇠의 요리 이름(keys.required_words)이 없는 영상,
 신고됐거나 사라진 영상.
 메뉴 재료에 없는 고기·해물이 제목에 있는 영상(미역국 ← 소고기 미역국),
+메뉴 이름 낱말도 주재료도 제목에 없는 영상(주꾸미돌나물무침 ← 콩나물무침),
 맨밥인데 밥 짓는 법이 아닌 영상도 빼요.
 점수: 메뉴 이름 낱말이 제목에 많을수록 > '레시피·만드는 법' > 조회수 > 3~10분 길이.
 """
@@ -11,7 +12,7 @@
 import math
 import re
 
-from app.videos.keys import key_variants, required_words
+from app.videos.keys import CATEGORY, key_variants, required_words
 from app.videos.youtube import VideoInfo
 
 MIN_SECONDS = 60
@@ -25,7 +26,7 @@ _PAREN = re.compile(r"\(.*?\)|\[.*?\]")
 # 제목에 이 재료가 있는데 메뉴 이름·재료에 없으면 다른 요리 영상이에요 (미역국 ← 소고기 미역국).
 # 다른 뜻으로도 쓰이는 말(굴소스, 오리지널, 햄버거, 멸치육수)은 넣지 않아요.
 PROTEIN_GROUPS: tuple[tuple[str, ...], ...] = (
-    ("소고기", "쇠고기", "한우", "차돌", "우삼겹", "불고기"),
+    ("소고기", "쇠고기", "한우", "차돌", "우삼겹", "불고기", "소갈비", "la갈비"),
     ("돼지", "삼겹", "목살", "앞다리", "제육", "수육"),
     ("닭",),
     ("오리고기", "훈제오리", "오리주물럭"),
@@ -38,6 +39,13 @@ PROTEIN_GROUPS: tuple[tuple[str, ...], ...] = (
 PLAIN_RICE = frozenset(
     ("흰밥", "흰쌀밥", "쌀밥", "백미밥", "현미밥", "잡곡밥", "보리밥", "흑미밥", "귀리밥", "찹쌀밥",
      "콩밥", "기장밥", "수수밥")
+)  # fmt: skip
+
+
+# 주재료로 치지 않는 흔한 재료 (밥·면·양념 채소). 이것만 맞아서는 같은 요리라고 보지 않아요.
+GENERIC_FOODS = frozenset(
+    ("쌀밥", "쌀", "국수", "양파", "마늘", "대파", "고추", "참깨", "들깨", "생강", "전분", "밀가루",
+     "식용유", "올리브유", "버터", "설탕", "소금", "간장", "된장", "고추장", "다시마", "멸치")
 )  # fmt: skip
 
 
@@ -65,11 +73,54 @@ def other_protein(title: str, dish_name: str, foods: tuple[str, ...]) -> str | N
     return None
 
 
+def food_word(name: str) -> str:
+    """재료 이름(식약처 '오징어류_오징어_생것')을 제목에서 찾을 낱말로: '오징어'."""
+    word = _PAREN.sub("", name.split("_")[0]).strip()
+    return word[:-1] if word.endswith("류") and len(word) > 2 else word
+
+
+def main_words(key: str, dish_name: str, foods: tuple[str, ...]) -> set[str]:
+    """영상 제목에 하나는 있어야 하는 말: 메뉴 이름 낱말과 많이 든 재료 두 가지 (두 글자 이상).
+
+    끝말(무침·조림)만 같은 다른 요리(주꾸미돌나물무침 ← 콩나물무침)를 거르려고 써요.
+    """
+    words = {w for w in _PAREN.sub(" ", dish_name).split() if len(w) >= 2}
+    words.add(key.replace(" ", ""))
+    tops = [w for w in (food_word(f) for f in foods) if len(w) >= 2 and w not in GENERIC_FOODS]
+    words |= set(tops[:2])
+    return words - set(required_words(key)) - GENERIC_FOODS
+
+
 def wrong_dish(key: str, dish_name: str, title: str, foods: tuple[str, ...]) -> bool:
-    """제목으로 보아 다른 요리 영상인지 (재료에 없는 고기·해물, 맨밥인데 밥 짓기가 아님)."""
+    """제목으로 보아 다른 요리 영상인지.
+
+    재료에 없는 고기·해물이 있거나, 메뉴 이름·주재료가 하나도 없거나(끝말만 같음),
+    맨밥인데 밥 짓기가 아니면 다른 요리예요.
+    """
     if other_protein(title, dish_name, foods):
         return True
-    return _squash(key) in PLAIN_RICE and "짓" not in _squash(title)
+    if _squash(key) in PLAIN_RICE:
+        return "짓" not in _squash(title)
+    squashed = _squash(title)
+    if _has(squashed, key.replace(" ", "")) or _has(squashed, _squash(dish_name)):
+        return False  # 메뉴 이름이 그대로 있으면 같은 요리예요
+    need = required_words(key)
+    if len(need) >= 2 or need[-1] not in CATEGORY:
+        # 꼭 있어야 하는 말이 여럿(등심·스테이크)이거나 요리 이름(계란말이·김치찌개)이면
+        # 이미 충분히 맞아요. 넓은 갈래(무침·조림)만 있을 때 주재료를 더 봐요.
+        return False
+    words = main_words(key, dish_name, foods)
+    if not words:
+        return False
+    return not any(_has(squashed, w) or _same_protein(squashed, w) for w in words)
+
+
+def _same_protein(title: str, word: str) -> bool:
+    """재료가 고기·해물이면 같은 무리의 다른 말도 쳐요 (돼지고기 ↔ 돼지갈비찜)."""
+    for group in PROTEIN_GROUPS:
+        if any(w in word for w in group):
+            return any(w in title for w in group)
+    return False
 
 
 def score(
@@ -100,6 +151,9 @@ def score(
     s += sum(1 for w in words if _has(title, w))
     if any(w in title for w in RECIPE_WORDS):
         s += 1
+    # 제목에 메뉴의 주재료가 많이 보일수록 우리 레시피와 가까워요
+    tops = [w for w in (food_word(f) for f in foods) if len(w) >= 2 and w not in GENERIC_FOODS]
+    s += sum(1 for w in tops[:3] if _has(title, w))
     s += 0.5 * math.log10(v.view_count + 1)
     if 180 <= v.duration_s <= 600:
         s += 0.5

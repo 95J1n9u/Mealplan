@@ -188,13 +188,17 @@ async def _reuse(
 
 
 async def dish_foods(session: AsyncSession, dish_ids: list[int]) -> dict[int, tuple[str, ...]]:
-    """메뉴마다 재료 이름 (영상 제목의 고기·해물이 메뉴에 있는지 볼 때 써요)."""
+    """메뉴마다 재료 이름, 많이 든 것부터 (양념 빼고). 영상 제목과 재료를 맞춰 볼 때 써요."""
     out: dict[int, list[str]] = {i: [] for i in dish_ids}
     for start in range(0, len(dish_ids), 500):
         rows = await session.execute(
             select(DishIngredient.dish_id, Food.name_ko)
             .join(Food, Food.id == DishIngredient.food_id)
-            .where(DishIngredient.dish_id.in_(dish_ids[start : start + 500]))
+            .where(
+                DishIngredient.dish_id.in_(dish_ids[start : start + 500]),
+                Food.is_pantry.is_(False),
+            )
+            .order_by(DishIngredient.dish_id, DishIngredient.grams_per_serving.desc())
         )
         for dish_id, name in rows:
             out[dish_id].append(name)

@@ -300,6 +300,16 @@ def test_wrong_dish_by_meat_and_plain_rice():
     # 맨밥은 밥 짓는 법만
     assert wrong_dish("흰쌀밥", "흰쌀밥", "'흰쌀밥' 드시지 마시고 한스푼 넣어보세요", ("쌀밥",))
     assert not wrong_dish("흰쌀밥", "흰쌀밥", "실패없이 흰쌀밥 짓는 법", ("쌀밥",))
+    # 끝말(무침)만 같은 다른 요리는 빼요. 메뉴 이름이 그대로 있거나 주재료가 있으면 괜찮아요
+    jjukkumi = ("문어류_주꾸미_생것", "돌나물_생것", "오이_생것")
+    assert wrong_dish("주꾸미돌나물무침", "주꾸미돌나물무침", "인생반찬 콩나물 무침", jjukkumi)
+    assert not wrong_dish("주꾸미돌나물무침", "주꾸미돌나물무침", "돌나물무침 만들기", jjukkumi)
+    kimchi = ("배추김치", "쌀밥", "달걀")
+    assert not wrong_dish("김치볶음밥", "김치볶음밥", "김치볶음밥 황금레시피", kimchi)
+    # 돼지고기 메뉴에 돼지갈비찜 영상은 괜찮고, 소갈비찜 영상은 빼요
+    pork = ("돼지고기", "무", "배")
+    assert not wrong_dish("과일갈비찜", "과일갈비찜", "대박 돼지갈비찜", pork)
+    assert wrong_dish("과일갈비찜", "과일갈비찜", "소갈비찜 레시피", pork)
     # 굴소스, 오리지널 같은 말은 해물·고기로 보지 않아요
     assert not wrong_dish("청경채볶음", "청경채볶음", "굴소스 청경채볶음 오리지널", ())
 
