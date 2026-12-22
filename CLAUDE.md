@@ -62,7 +62,7 @@ backend/
     services/   # plans, taste, revenuecat, usage, ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·3D 이모지), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
@@ -129,6 +129,7 @@ uv run python -m scripts.sync_videos --status              # 요리 영상 붙�
 uv run python -m scripts.sync_videos --dry-run --limit 5   # 영상 5개 찾아 보여주기만 (저장 안 함). --dish 이름, --recheck, --pin 이름 --video ID, --unpin 이름
 uv run --with yt-dlp python -m scripts.prefill_videos   # 요리 영상 후보를 yt-dlp(비공식)로 미리 찾아 app/videos/seed_videos.csv에 저장 (손으로 한 번, 요청 사이 2초 쉬어요)
                                                         # 서버는 이 후보를 공식 API로 확인해서 재생되는 영상만 붙여요 (검색 하루 100번 제한을 아껴요)
+uv run python -m scripts.video_descriptions   # 후보 영상 설명란(재료 줄) → data/raw/video_descriptions.csv. 레시피를 영상에 맞출 때 (PC에선 맨 위 video_descriptions.bat)
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```
 

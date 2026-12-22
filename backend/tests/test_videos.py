@@ -329,3 +329,13 @@ async def test_audit_drops_wrong_dish_video(db_session, dishes):
     assert report.dropped == 1
     row = await db_session.get(DishVideo, egg)
     assert row.status == "reported" and "bacon" in row.rejected_ids
+
+
+def test_ingredient_lines_from_description():
+    from scripts.video_descriptions import ingredient_lines
+
+    desc = (
+        "오늘은 궁보계정!\n[재료]\n닭다리살 300g\n- 땅콩 1줌\n간장 2큰술\n소금 약간\n"
+        "구독 좋아요 1개 부탁\nhttps://x.y/1개"
+    )
+    assert ingredient_lines(desc) == ["닭다리살 300g", "땅콩 1줌", "간장 2큰술", "소금 약간"]

@@ -127,3 +127,23 @@ class YouTubeApi:
             )
             out.extend(video_info(i) for i in body.get("items", []))
         return out
+
+    async def descriptions(self, ids: list[str]) -> dict[str, tuple[str, str, str]]:
+        """영상 id → (제목, 채널, 설명란). 50개에 1단위만 써요.
+
+        레시피 재료를 영상에 맞출 때 써요.
+        """
+        out: dict[str, tuple[str, str, str]] = {}
+        for start in range(0, len(ids), 50):
+            chunk = ids[start : start + 50]
+            body = await self._get(
+                "videos", {"part": "snippet", "id": ",".join(chunk), "maxResults": 50}
+            )
+            for item in body.get("items", []):
+                sn = item.get("snippet", {})
+                out[item["id"]] = (
+                    sn.get("title", ""),
+                    sn.get("channelTitle", ""),
+                    sn.get("description", ""),
+                )
+        return out
