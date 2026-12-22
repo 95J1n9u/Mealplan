@@ -16,6 +16,27 @@ AMOUNT = re.compile(
 )
 SKIP = re.compile(r"http|구독|좋아요|알림|협찬|광고|문의|instagram|인스타|#", re.I)
 TOP = 5  # 많이 든 재료 몇 개까지 맞춰 볼지
+# 같은 재료를 영상에서 다르게 부르는 말
+SAME = {
+    "달걀": ("계란",), "가래떡": ("떡국떡", "떡볶이떡"), "만두피": ("만두",),
+    "주꾸미": ("쭈꾸미",), "게맛살": ("크래미", "맛살"), "미더덕": ("오만둥이",),
+    "메밀국수": ("메밀면", "메밀소바", "메밀"), "멥쌀": ("쌀",), "돼지고기": ("돈가스", "돈까스"),
+}  # fmt: skip
+# 맞춰 볼 재료에서 빼는 양념 (많이 넣어도 요리를 가르지 않아요)
+SEASONING = frozenset(
+    ("물", "액젓", "물엿", "참기름", "들기름", "식초", "후추", "국간장", "진간장", "고춧가루",
+     "카레가루", "굴소스", "토마토케첩", "올리고당", "맛술", "사골육수", "닭 육수")
+)  # fmt: skip
+# 양념 이름 속 해물(참치액·새우젓)은 고기·해물로 세지 않아요
+_SAUCE = re.compile(r"(?:참치|꽃게|멸치|까나리|새우|굴|해물)(?:액젓|액|젓|소스|다시팩|육수)")
+
+
+def _word(name: str) -> str:
+    """재료 낱말. '문어류_주꾸미'·'게류_꽃게'처럼 묶음 이름이 앞에 오면 뒤의 이름을 써요."""
+    parts = name.split("_")
+    if len(parts) > 1 and parts[0].endswith("류"):
+        return food_word(parts[1]).replace(" ", "")
+    return food_word(name).replace(" ", "")
 
 
 def ingredient_lines(desc: str) -> list[str]:
@@ -32,7 +53,7 @@ def _groups(text: str) -> set[int]:
 
 
 def _found(word: str, text: str) -> bool:
-    if word in text:
+    if word in text or any(w in text for w in SAME.get(word, ())):
         return True
     # 긴 이름은 뒷말로도 찾아요 (배추김치 ↔ 김치). '고기'만 같은 건 빼요
     if len(word) >= 4 and any(
@@ -52,14 +73,16 @@ def recipe_match(description: str, foods: tuple[str, ...]) -> float | None:
     text = "".join(ingredient_lines(description)).replace(" ", "")
     if not text:
         return None
+    text = _SAUCE.sub("양념", text)
+    foods = tuple(f for f in foods if "젓갈" not in f)
     words: list[str] = []
     for f in foods:
-        w = food_word(f)
-        if len(w) >= 2 and w not in GENERIC_FOODS and w not in words:
+        w = _word(f)
+        if len(w) >= 2 and w not in GENERIC_FOODS and w not in SEASONING and w not in words:
             words.append(w)
     if not words:
         return None
     words = words[:TOP]
     ratio = sum(_found(w, text) for w in words) / len(words)
-    extra = len(_groups(text) - _groups("".join(food_word(f) for f in foods)))
+    extra = len(_groups(text) - _groups("".join(_word(f) for f in foods)))
     return ratio - 0.5 * extra

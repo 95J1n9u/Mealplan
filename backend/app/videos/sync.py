@@ -378,7 +378,9 @@ async def apply_pins(
     dishes = (
         (
             await session.execute(
-                select(Dish).where(Dish.name_ko.in_(list(pins)), Dish.status == "reviewed")
+                select(Dish).where(
+                    Dish.name_ko.in_({k.split("@")[0] for k in pins}), Dish.status == "reviewed"
+                )
             )
         )
         .scalars()
@@ -386,8 +388,11 @@ async def apply_pins(
     )
     want: list[tuple[Dish, str]] = []
     for d in dishes:
+        # 이름이 같은 메뉴가 여럿이면 '이름@출처'(김치찌개@mafra)로 따로 고정해요
+        vid = pins.get(f"{d.name_ko}@{d.source}") or pins.get(d.name_ko)
+        if not vid:
+            continue
         row = await session.get(DishVideo, d.id)
-        vid = pins[d.name_ko]
         if row is None or not (
             row.source == "manual" and row.youtube_id == vid and row.status == "ok"
         ):

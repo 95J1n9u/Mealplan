@@ -359,6 +359,17 @@ async def test_pin_recipe_source_video(db_session, dishes):
     bad = await apply_pins(db_session, yt, {"테스트 계란말이": "priv"}, report=SyncReport())
     assert bad.pinned == 0
     assert (await db_session.get(DishVideo, egg)).youtube_id == "src"
+    # 이름이 같은 메뉴는 '이름@출처'로 따로 고정해요 (출처가 다르면 건드리지 않아요)
+    yt2 = FakeYouTube({"x": [vid("src2", "다른 영상")]})
+    source = (await db_session.get(Dish, egg)).source
+    other = await apply_pins(
+        db_session, yt2, {"테스트 계란말이@다른출처": "src2"}, report=SyncReport()
+    )
+    assert other.pinned == 0
+    mine = await apply_pins(
+        db_session, yt2, {f"테스트 계란말이@{source}": "src2"}, report=SyncReport()
+    )
+    assert mine.pinned == 1
 
 
 def test_recipe_match_by_description():
@@ -370,6 +381,12 @@ def test_recipe_match_by_description():
     assert recipe_match(good, foods) == 1.0  # 삼겹살은 돼지고기와 같은 묶음
     assert recipe_match(beef, foods) == 2 / 3 - 0.5 - 0.5 * 0  # 돼지고기 빠짐, 소고기 더함
     assert recipe_match("맛있게 만들어 봐요", foods) is None  # 재료 목록 없음
+    # 같은 재료의 다른 이름(계란·쭈꾸미), 묶음 이름 뒤의 재료(문어류_주꾸미)
+    squid = ("문어류_주꾸미_육_생것_군산_평균", "달걀_생것", "양파_생것")
+    assert recipe_match("쭈꾸미 500g\n계란 2개\n양파 1개", squid) == 1.0
+    # 참치액·새우젓 같은 양념은 해물로 세지 않아요
+    stew = ("동태_육_얼린것_대표_평균", "무_조선무_뿌리_생것", "새우류_젓새우_전체_젓갈_대표_평균")
+    assert recipe_match("동태 1마리\n무 200g\n참치액 2큰술\n새우젓 1큰술", stew) == 1.0
 
 
 async def test_rematch_moves_to_video_with_matching_ingredients(db_session, dishes):
