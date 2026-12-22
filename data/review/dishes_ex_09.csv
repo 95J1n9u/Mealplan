@@ -3,7 +3,7 @@ dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_
 52712,경장육슬,reviewed,main,chinese,,0.5,2.0,20,"돼지고기,볶음,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-129
 52713,라조기,reviewed,main,chinese,,0.5,2.0,25,"닭고기,매운맛,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-130
 52714,새우 브로콜리볶음,reviewed,main,chinese,,0.5,2.0,15,"새우,볶음,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-131
-52715,어향가지,reviewed,main,chinese,,0.5,2.0,20,"가지,돼지고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-132
+52715,어향가지,reviewed,side,chinese,,0.5,1.5,20,"가지,돼지고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-132
 52716,소고기 피망볶음,reviewed,main,chinese,,0.5,2.0,15,"소고기,볶음,고단백,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-133
 52717,궁보계정,reviewed,main,chinese,,0.5,2.0,20,"닭고기,볶음,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-134
 52718,오징어 청경채볶음,reviewed,main,chinese,,0.5,2.0,15,"오징어,볶음,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-mn-135
@@ -31,7 +31,6 @@ dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_
 52732,토마토 달걀덮밥,reviewed,one_dish,chinese,,0.7,1.5,15,"덮밥,달걀,토마토,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-112
 52733,중국식 볶음면,reviewed,one_dish,chinese,,0.7,1.5,20,"면,돼지고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-113
 52734,해물 누룽지탕,reviewed,one_dish,chinese,,0.7,1.5,30,"해물,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-114
-52754,오므라이스,reviewed,one_dish,japanese,,0.7,1.5,25,"달걀,볶음밥,익숙한메뉴,용도_유지,용도_벌크업,도시락추천","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-115
 52755,야키소바,reviewed,one_dish,japanese,,0.7,1.5,20,"면,돼지고기,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-116
 52756,연어 오차즈케,reviewed,one_dish,japanese,,0.7,1.5,10,"연어,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-117
 52757,소보로동,reviewed,one_dish,japanese,,0.7,1.5,20,"덮밥,닭고기,달걀,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-od-118
