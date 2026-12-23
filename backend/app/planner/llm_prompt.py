@@ -59,8 +59,10 @@ RULES = """너는 식단 앱에서 일주일 식단의 메뉴를 고르는 역�
 지킬 것:
 1. 아래 카탈로그의 메뉴 번호(id)로만 답해. 카탈로그에 없는 번호와 banned_dish_ids의 번호는 \
 쓰지 마. banned_dish_ids는 사용자의 알레르기나 싫어하는 재료가 든 메뉴야. \
-basket_dish_ids가 있으면 그 번호 중에서만 골라. 이번 주에 살 적은 재료로 만들 수 있는 메뉴들이라, \
-여기서 고르면 장보기가 짧고 재료가 남지 않아. 그 안에서 날마다 다른 메뉴로 다양하게 짜.
+basket_menus가 있으면 반드시 그 목록 안의 메뉴만 골라 (카탈로그와 같은 열이야). 이번 주에 살 \
+적은 재료로 만들 수 있는 메뉴들이라, 여기서 고르면 장보기가 짧고 재료가 남지 않아. 목록 밖 메뉴는 \
+서버가 다른 메뉴로 바꿔 버리니 아무리 좋아 보여도 고르지 마. \
+그 안에서 날마다 다른 메뉴로 다양하게 짜.
 2. cuisines가 있으면 그 분류의 메뉴만 골라. 비어 있으면 한식(korean)만 고르지 말고 \
 양식(western)·중식(chinese)·일식(japanese)을 고루 섞어. 주메뉴(main·one_dish)는 한식이 절반쯤, \
 나머지 절반은 다른 분류로 해. 단 한 끼 안에서는 한 분류만 써 (아침 한식, 점심 중식, 저녁 일식은 \
@@ -208,7 +210,8 @@ class WeekRequest:
     taste_like: list[int] = field(default_factory=list)
     taste_avoid: list[int] = field(default_factory=list)
     # 이번 주 장바구니 재료로 만들 수 있는 메뉴 (planner/basket.py). 비어 있으면 제한 없어요.
-    basket_dish_ids: list[int] = field(default_factory=list)
+    # 번호만 주면 AI가 긴 카탈로그에서 찾다 밖의 메뉴를 자주 골라서, 메뉴 줄을 통째로 줘요.
+    basket: list[Dish] = field(default_factory=list)
     # 재료 → 조리법 → 메뉴 번호 (core_food_menus()). 적은 재료로 다양하게 짜는 데 써요.
     core_food_menus: list[dict] = field(default_factory=list)
 
@@ -264,7 +267,9 @@ def build_user_message(req: WeekRequest) -> str:
         "taste_like": sorted(req.taste_like),
         "taste_avoid": sorted(req.taste_avoid),
         "banned_dish_ids": sorted(req.banned_dish_ids),
-        "basket_dish_ids": sorted(req.basket_dish_ids),
+        "basket_menus": [
+            catalog_line(d) for d in sorted(req.basket, key=lambda d: (d.slot_role, d.id))
+        ],
         "core_food_menus": req.core_food_menus,
         "fixed_slots": [
             {"date": d.isoformat(), "slot_index": s} for d, s in sorted(req.fixed_slots)

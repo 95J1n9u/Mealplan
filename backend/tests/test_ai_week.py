@@ -1,6 +1,7 @@
 """AI 메뉴 고르기: 검사기, 대체 경로, 프롬프트, 기록 (실제 Claude 대신 FakeLLM)."""
 
 import asyncio
+import json
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -22,6 +23,7 @@ from app.planner.llm_prompt import (
     WeekRequest,
     build_system_prompt,
     build_user_message,
+    catalog_line,
     core_food_menus,
 )
 from app.planner.templates import day_template, fits_template
@@ -438,6 +440,14 @@ def test_user_message_trims_note_and_has_no_personal_info():
     assert "가" * REQUEST_NOTE_MAX in msg and "가" * (REQUEST_NOTE_MAX + 1) not in msg
     for key in ("name", "weight", "age", "email"):
         assert f'"{key}"' not in msg
+
+
+def test_user_message_lists_basket_menus_as_lines():
+    """장바구니 메뉴는 번호가 아니라 카탈로그 줄로 줘서 AI가 그 안에서 고르기 쉽게 해요."""
+    req = WeekRequest(dates=[START], slots=day_template(3), targets=TARGETS, basket=[BY_ID[201]])
+    body = json.loads(build_user_message(req))
+    assert body["basket_menus"] == [catalog_line(BY_ID[201])]
+    assert "basket_dish_ids" not in body
 
 
 # ── 검사기 속성 테스트 ────────────────────────────────────────────────

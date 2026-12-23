@@ -1,4 +1,4 @@
-from app.amount_text import AmountInfo, amount_text
+from app.amount_text import AmountInfo, amount_text, count_label_fits
 
 
 def test_rice_in_bowls():
@@ -31,3 +31,10 @@ def test_servings():
     assert amount_text(1.5, 375, None) == "1인분 반"
     assert amount_text(1.3, 300, None) == "약 1인분 반"
     assert amount_text(0.5, 100, None) == "반 인분"
+
+
+def test_count_label_needs_cut_in_dish_name():
+    """닭안심 메뉴가 닭가슴살 재료를 써도 "닭고기 (가슴) 1개"로 적지 않아요."""
+    assert count_label_fits("닭가슴살 구이", "닭고기 (가슴)")
+    assert not count_label_fits("닭안심 구이", "닭고기 (가슴)")
+    assert count_label_fits("삶은 달걀", "달걀")

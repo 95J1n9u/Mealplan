@@ -121,7 +121,7 @@ async def plan_week_ai(
         goal=goal,
         taste_like=taste_ids(taste, liked=True),
         taste_avoid=taste_ids(taste, liked=False),
-        basket_dish_ids=[d.id for d in picks] if use_basket else [],
+        basket=picks if use_basket else [],
         core_food_menus=core_food_menus(picks),
     )
 

@@ -261,6 +261,7 @@ def _swap_outside(
     맞는 메뉴가 없거나 카탈로그에도 없는 번호는 빼요.
     """
     out: list[int] = []
+    day_foods = {f for x in day_used if x in allowed for f in allowed[x].main_foods}
     for pos, i in enumerate(ids):
         if i in allowed:
             out.append(i)
@@ -282,7 +283,15 @@ def _swap_outside(
                 and not c.unusual
                 and (PLAIN_RICE_TAG in c.tags) == (PLAIN_RICE_TAG in orig.tags)
             ),
-            key=lambda c: (-len(same & set(c.main_foods)), c.effort, c.liquid, c.id),
+            # 같은 날 다른 끼니에 나온 주재료는 피하고(점심 닭안심 구이, 저녁 닭안심 볶음처럼
+            # 겹쳤어요), 그다음 원래 메뉴와 주재료가 겹치는 것 먼저
+            key=lambda c: (
+                bool(day_foods & set(c.main_foods)),
+                -len(same & set(c.main_foods)),
+                c.effort,
+                c.liquid,
+                c.id,
+            ),
         )
         for c in cands[:REPLACE_SCAN]:
             if not meal_clashes([*others, c]):

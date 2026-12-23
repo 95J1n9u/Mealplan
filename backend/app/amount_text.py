@@ -70,6 +70,18 @@ def amount_text(portion: float, grams: float | None, info: AmountInfo | None) ->
     return f"{about}{_count_ko(n, '인분')}"
 
 
+def count_label_fits(dish_name: str, label: str) -> bool:
+    """개수로 적을 재료 이름의 부위(괄호 안)가 메뉴 이름에 있어야 개수로 적어요.
+
+    닭안심 메뉴는 영양 자료에 안심이 없어 닭가슴살 재료를 써요. 그대로 적으면
+    "닭고기 (가슴) 1개"로 나와서, 이럴 때는 인분으로 적어요.
+    """
+    if "(" not in label:
+        return True
+    parts = label[label.index("(") + 1 : label.rindex(")")].split(",")
+    return all(p.strip() in dish_name for p in parts if p.strip())
+
+
 async def load_amount_infos(session, dish_ids) -> dict[int, AmountInfo]:
     """메뉴 id → 생활 단위 정보. 식단 화면을 만들 때 한 번에 읽어요."""
     from collections import defaultdict
@@ -84,7 +96,12 @@ async def load_amount_infos(session, dish_ids) -> dict[int, AmountInfo]:
     ids = sorted({i for i in dish_ids if i is not None})
     if not ids:
         return {}
-    tags = dict((await session.execute(select(Dish.id, Dish.tags).where(Dish.id.in_(ids)))).all())
+    tags: dict[int, list[str]] = {}
+    names: dict[int, str] = {}
+    for dish_id, dish_tags, dish_name in await session.execute(
+        select(Dish.id, Dish.tags, Dish.name_ko).where(Dish.id.in_(ids))
+    ):
+        tags[dish_id], names[dish_id] = dish_tags, dish_name
     rows: dict[int, list[tuple[int, str, float]]] = defaultdict(list)
     for dish_id, food_id, name, grams in await session.execute(
         select(DishIngredient.dish_id, Food.id, Food.name_ko, DishIngredient.grams_per_serving)
@@ -115,8 +132,10 @@ async def load_amount_infos(session, dish_ids) -> dict[int, AmountInfo]:
         count = None
         if piece is None and total > 0:
             fid, name, g = max(rs, key=lambda r: r[2])
-            if fid in ones and g >= COUNT_MAIN_SHARE * total:
-                count = (buy_label(name), g, ones[fid])
+            label = buy_label(name)
+            fits_name = count_label_fits(names.get(dish_id, ""), label)
+            if fid in ones and g >= COUNT_MAIN_SHARE * total and fits_name:
+                count = (label, g, ones[fid])
         out[dish_id] = AmountInfo(
             plain_rice=PLAIN_RICE_TAG in (tags.get(dish_id) or []), piece=piece, count=count
         )
