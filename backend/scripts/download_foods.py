@@ -39,6 +39,7 @@ API_ROWS = 1000
 
 
 def get_json(client: httpx.Client, url: str, params=None) -> dict | list:
+    secret = str((params or {}).get("serviceKey", "")) or None
     for attempt in range(5):
         try:
             res = client.get(url, params=params, timeout=120)
@@ -46,8 +47,14 @@ def get_json(client: httpx.Client, url: str, params=None) -> dict | list:
             return res.json()
         except (httpx.HTTPError, ValueError) as e:
             if attempt == 4:
-                # 오류 메시지에 들어 있을 수 있는 주소(키 포함)는 보여주지 않아요.
-                sys.exit(f"요청 실패: {url} ({type(e).__name__})")
+                # 주소(키 포함)는 보여주지 않고, 상태 번호와 응답 앞부분만 보여줘요.
+                detail = type(e).__name__
+                if isinstance(e, httpx.HTTPStatusError):
+                    body = e.response.text[:300].replace("\n", " ")
+                    if secret:
+                        body = body.replace(secret, "***")
+                    detail = f"{e.response.status_code}: {body}"
+                sys.exit(f"요청 실패: {url} ({detail})")
             time.sleep(3 * (attempt + 1))
     raise AssertionError("unreachable")
 
