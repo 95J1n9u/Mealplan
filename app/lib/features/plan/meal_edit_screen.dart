@@ -10,6 +10,7 @@ import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import 'meal_actions.dart';
 import 'plan_state.dart';
 
 /// 편집 중인 한 줄: 카탈로그 메뉴(양 조절) 또는 직접 입력
@@ -128,15 +129,21 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
           );
       ref.read(currentPlanProvider.notifier).replaceDay(r.day);
       if (!mounted) return;
+      if (r.replannedFrom != null) {
+        await ref.read(currentPlanProvider.notifier).reload();
+      }
+      if (!mounted) return;
       final lines = [
-        '먹은 걸로 기록했어요. 남은 끼니의 양을 다시 맞췄어요.',
-        if (r.carryOver != null) r.carryOver!.message,
-        if (r.shoppingChanged) '장보기 목록도 바뀌었어요.',
+        replanText(r) ??
+            (_rows.isEmpty
+                ? '안 먹은 걸로 기록했어요.'
+                : '먹은 걸로 기록했어요. 다른 끼니 메뉴는 그대로예요.'),
+        if (r.day.advice case final a?) a.message,
       ];
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('반영했어요'),
+          title: Text(r.lunchboxGone ? '내일 도시락이 없어졌어요' : '기록했어요'),
           content: Text(lines.join('\n\n')),
           actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           actions: [
@@ -153,17 +160,35 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
   }
 
   Future<void> _addDish() async {
-    final dish = await showModalBottomSheet<Dish>(
+    final picked = await showModalBottomSheet<EatenOption>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const DishSearchSheet(),
+      builder: (_) => const EatenSearchSheet(),
     );
-    if (dish != null) {
-      setState(
-        () => _rows.add(_Row.dish(dish.name, dish.id, 1.0, dish.perServing)),
-      );
-    }
+    if (picked == null) return;
+    setState(() {
+      if (picked.dishId != null) {
+        _rows.add(
+          _Row.dish(picked.name, picked.dishId, 1.0, picked.perServing),
+        );
+      } else {
+        final n = picked.perServing;
+        _rows.add(
+          _Row.custom(
+            CustomItemInput(
+              name: picked.maker == null
+                  ? picked.name
+                  : '${picked.name} (${picked.maker})',
+              kcal: n.kcal,
+              proteinG: n.proteinG,
+              carbG: n.carbG,
+              fatG: n.fatG,
+            ),
+          ),
+        );
+      }
+    });
   }
 
   Future<void> _addCustom() async {
@@ -190,7 +215,8 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
         children: [
           const PageTitle(
             '무엇을 먹었나요?',
-            description: '먹은 메뉴와 양으로 고쳐 주세요.\n저장하면 같은 날 남은 끼니의 양을 다시 맞춰요.',
+            description:
+                '먹은 메뉴만 골라 주세요. 양은 묻지 않고 1인분으로 쳐요.\n편의점·식당 메뉴도 찾을 수 있어요.',
             padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
           ),
           SectionCard(
@@ -234,32 +260,6 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                             ),
                           ],
                         ),
-                        if (r.custom == null)
-                          Row(
-                            children: [
-                              SizedBox(
-                                width: 64,
-                                child: Text(
-                                  '양 ${(r.portion * 100).round()}%',
-                                  style: TossTextStyle.st11(
-                                    color: AppColors.primary,
-                                    weight: TossFontWeight.semiBold,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Slider(
-                                  value: r.portion.clamp(0.3, 3.0),
-                                  min: 0.3,
-                                  max: 3.0,
-                                  divisions: 27,
-                                  onChanged: (v) => setState(
-                                    () => r.portion = (v * 10).round() / 10,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
                         MacroLine(r.total),
                       ],
                     ),
@@ -316,32 +316,38 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       bottomNavigationBar: BottomCta(
         child: FilledButton(
           onPressed: _busy ? null : _save,
-          child: Text(_rows.isEmpty ? '안 먹은 걸로 저장하기' : '저장하고 다시 맞추기'),
+          child: Text(_rows.isEmpty ? '안 먹은 걸로 기록하기' : '이걸로 기록하기'),
         ),
       ),
     );
   }
 }
 
-/// 메뉴 검색 시트 (먹은 걸로 고치기에서 씀)
-class DishSearchSheet extends ConsumerStatefulWidget {
-  const DishSearchSheet({super.key});
+/// 먹은 메뉴 검색 시트: 편의점·가공식품 / 식당·배달 / 집밥 메뉴를 같이 찾아요
+class EatenSearchSheet extends ConsumerStatefulWidget {
+  const EatenSearchSheet({super.key});
 
   @override
-  ConsumerState<DishSearchSheet> createState() => _DishSearchSheetState();
+  ConsumerState<EatenSearchSheet> createState() => _EatenSearchSheetState();
 }
 
-class _DishSearchSheetState extends ConsumerState<DishSearchSheet> {
-  List<Dish> _results = [];
+class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
+  List<EatenOption> _results = [];
   Timer? _debounce;
+  bool _searched = false;
 
   void _search(String q) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       if (q.trim().isEmpty) return;
       try {
-        final r = await ref.read(repositoryProvider).searchDishes(q.trim());
-        if (mounted) setState(() => _results = r);
+        final r = await ref.read(repositoryProvider).searchEaten(q.trim());
+        if (mounted) {
+          setState(() {
+            _results = r;
+            _searched = true;
+          });
+        }
       } catch (e) {
         if (mounted) showError(context, e);
       }
@@ -356,8 +362,16 @@ class _DishSearchSheetState extends ConsumerState<DishSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final groups = <String, List<EatenOption>>{};
+    for (final g in eatenGroupNames.keys) {
+      final list = [
+        for (final r in _results)
+          if (r.group == g) r,
+      ];
+      if (list.isNotEmpty) groups[g] = list;
+    }
     return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.75,
+      height: MediaQuery.of(context).size.height * 0.8,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           20,
@@ -370,7 +384,7 @@ class _DishSearchSheetState extends ConsumerState<DishSearchSheet> {
             TextField(
               autofocus: true,
               decoration: const InputDecoration(
-                hintText: '메뉴 이름 (예: 김치찌개, 닭가슴살)',
+                hintText: '먹은 메뉴 (예: 김밥, 닭가슴살 도시락)',
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: _search,
@@ -379,20 +393,52 @@ class _DishSearchSheetState extends ConsumerState<DishSearchSheet> {
             Expanded(
               child: ListView(
                 children: [
-                  for (final d in _results)
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      title: Text(d.name),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: MacroLine(d.perServing),
+                  if (_searched && _results.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Text(
+                        '찾는 메뉴가 없어요. 아래 "직접 입력"으로 적어 주세요.',
+                        textAlign: TextAlign.center,
+                        style: TossTextStyle.st11(color: AppColors.hint),
                       ),
-                      trailing: Text(
-                        slotRoleNames[d.slotRole] ?? '',
-                        style: TossTextStyle.st12(color: AppColors.hint),
-                      ),
-                      onTap: () => Navigator.pop(context, d),
                     ),
+                  for (final e in groups.entries) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                      child: Text(
+                        eatenGroupNames[e.key]!,
+                        style: TossTextStyle.st11(
+                          color: AppColors.sub,
+                          weight: TossFontWeight.semiBold,
+                        ),
+                      ),
+                    ),
+                    for (final o in e.value)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                        ),
+                        title: Text(o.name),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: MacroLine(o.perServing),
+                        ),
+                        trailing: o.maker == null
+                            ? null
+                            : ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 96),
+                                child: Text(
+                                  o.maker!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TossTextStyle.st12(
+                                    color: AppColors.hint,
+                                  ),
+                                ),
+                              ),
+                        onTap: () => Navigator.pop(context, o),
+                      ),
+                  ],
                 ],
               ),
             ),

@@ -12,6 +12,7 @@ import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../fridge/fridge_screen.dart';
 import '../plan/plan_state.dart';
 import 'share_text.dart';
 
@@ -116,7 +117,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         AsyncData(value: final v?) => Column(
           children: [
             if (v.offline) const OfflineBanner(),
-            const BlueHeader(title: '장보기'),
+            const BlueHeader(title: '냉장고·장보기', children: [KitchenSwitch()]),
             const Expanded(
               child: EmptyState(
                 art: Mascot(mood: MascotMood.basic, size: 110),
@@ -127,7 +128,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         ),
         AsyncData() => Column(
           children: [
-            const BlueHeader(title: '장보기'),
+            const BlueHeader(title: '냉장고·장보기', children: [KitchenSwitch()]),
             Expanded(
               child: EmptyState(
                 art: const Mascot(mood: MascotMood.basic, size: 110),
@@ -146,7 +147,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         ),
         AsyncError(:final error) => Column(
           children: [
-            const BlueHeader(title: '장보기'),
+            const BlueHeader(title: '냉장고·장보기', children: [KitchenSwitch()]),
             Expanded(
               child: ErrorView(
                 error: error,
@@ -157,7 +158,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         ),
         _ => const Column(
           children: [
-            BlueHeader(title: '장보기'),
+            BlueHeader(title: '냉장고·장보기', children: [KitchenSwitch()]),
             Expanded(child: Center(child: CircularProgressIndicator())),
           ],
         ),
@@ -214,7 +215,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           BlueHeader(
-            title: '장보기',
+            title: '냉장고·장보기',
             actions: [
               HeaderChip(
                 '목록 보내기',
@@ -225,7 +226,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
               ),
             ],
             children: [
-              const SizedBox(height: 4),
+              KitchenSwitch(shoppingBadge: left),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

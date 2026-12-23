@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
+import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plans/saved_plans_screen.dart';
@@ -340,7 +342,9 @@ class DayView extends ConsumerWidget {
     Meal? next;
     if (today && !readOnly) {
       for (final m in day.meals) {
-        if (m.state == 'planned' || m.state == 'locked') {
+        if (m.state == 'planned' ||
+            m.state == 'locked' ||
+            (m.state == 'log' && m.items.isEmpty)) {
           next = m;
           break;
         }
@@ -351,6 +355,10 @@ class DayView extends ConsumerWidget {
       children: [
         DaySummary(day: day),
         const SizedBox(height: 12),
+        if (!readOnly &&
+            day.advice != null &&
+            !day.date.isBefore(DateTime(now.year, now.month, now.day)))
+          AdviceCard(day: day, planId: plan.id),
         if (!readOnly && planEnding(plan, now))
           PlanEndCard(plan: plan)
         else if (!readOnly)
@@ -640,10 +648,12 @@ class _MealCardState extends ConsumerState<MealCard> {
       'eaten' => ' · 먹었어요',
       'skipped' => ' · 안 먹었어요',
       'locked' => ' · 고정',
+      'log' => ' · 먹고 기록',
       _ => '',
     };
+    final logPending = meal.state == 'log' && meal.items.isEmpty;
     final current = widget.current;
-    final leading = _canCheck && !skipped
+    final leading = _canCheck && !skipped && !logPending
         ? _CheckButton(
             on: eaten,
             busy: _busy,
@@ -707,6 +717,11 @@ class _MealCardState extends ConsumerState<MealCard> {
                           '안 먹은 끼니예요',
                           style: TossTextStyle.t6(color: AppColors.hint),
                         )
+                      else if (logPending)
+                        Text(
+                          wrapByWords('앱이 짜지 않는 끼니예요. 드신 뒤 메뉴만 골라 주세요.'),
+                          style: TossTextStyle.t6(color: AppColors.hint),
+                        )
                       else
                         for (final i in meal.items)
                           Padding(
@@ -743,7 +758,17 @@ class _MealCardState extends ConsumerState<MealCard> {
               ),
             ],
           ),
-          if (current) ...[
+          if (current && logPending) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: _LogActions(
+                busy: _busy,
+                onLog: () => context.push('/meal/${meal.id}/edit'),
+                onSkip: () => _set('skipped'),
+              ),
+            ),
+          ] else if (current) ...[
             const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.only(left: 10),
@@ -839,6 +864,104 @@ class _CurrentActions extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "먹고 기록" 끼니의 버튼: 먹은 메뉴 고르기 / 안 먹었어요
+class _LogActions extends StatelessWidget {
+  const _LogActions({
+    required this.busy,
+    required this.onLog,
+    required this.onSkip,
+  });
+
+  final bool busy;
+  final VoidCallback onLog;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = TossTextStyle.st11(weight: TossFontWeight.semiBold);
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              textStyle: text,
+            ),
+            onPressed: busy ? null : onLog,
+            child: const Text('먹은 메뉴 고르기'),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          flex: 2,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              textStyle: text,
+            ),
+            onPressed: busy ? null : onSkip,
+            child: const Text('안 먹었어요', maxLines: 1),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 단백질 간식 권고: 메뉴는 그대로 두고, 누르면 간식을 오늘 식단과 장보기에 더해요
+class AdviceCard extends ConsumerStatefulWidget {
+  const AdviceCard({super.key, required this.day, required this.planId});
+
+  final PlanDay day;
+  final String planId;
+
+  @override
+  ConsumerState<AdviceCard> createState() => _AdviceCardState();
+}
+
+class _AdviceCardState extends ConsumerState<AdviceCard> {
+  bool _busy = false;
+
+  Future<void> _add() async {
+    setState(() => _busy = true);
+    try {
+      final day = await ref
+          .read(repositoryProvider)
+          .addSnack(widget.planId, widget.day.date);
+      ref.read(currentPlanProvider.notifier).replaceDay(day);
+      if (mounted) showSnack(context, '간식을 더했어요. 장보기 목록에도 넣었어요.');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final advice = widget.day.advice!;
+    return SectionCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              wrapByWords(advice.message),
+              style: TossTextStyle.st11(color: AppColors.body),
+            ),
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: _busy ? null : _add,
+            child: const Text('간식 더하기'),
+          ),
+        ],
+      ),
     );
   }
 }

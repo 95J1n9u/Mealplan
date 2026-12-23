@@ -315,6 +315,57 @@ class FakeRepository implements Repository {
   ];
 
   @override
+  Future<List<EatenOption>> searchEaten(String q) async => [
+    EatenOption(
+      group: 'processed',
+      dishId: null,
+      name: '편의점 샌드위치',
+      maker: null,
+      perServing: makeDish(9, '편의점 샌드위치', 420).perServing,
+      servingG: 200,
+    ),
+    EatenOption(
+      group: 'home',
+      dishId: 9,
+      name: '달걀 샌드위치',
+      maker: null,
+      perServing: makeDish(9, '달걀 샌드위치', 420).perServing,
+      servingG: null,
+    ),
+  ];
+
+  @override
+  Future<PlanDay> addSnack(String planId, DateTime day) async {
+    calls.add('addSnack');
+    return PlanDay.fromJson(
+      (planData['days'] as List).first as Map<String, dynamic>,
+    );
+  }
+
+  List<FridgeItem> fridgeItems = [];
+
+  @override
+  Future<List<FridgeItem>> fridge(String planId) async => fridgeItems;
+
+  @override
+  Future<void> markFridge(String planId, int foodId, bool gone) async =>
+      calls.add('markFridge:$foodId:$gone');
+
+  @override
+  Future<List<PantryFood>> pantry() async => const [
+    PantryFood(id: 1, name: '쌀', aisleCode: 'grain', on: true, isDefault: true),
+  ];
+
+  @override
+  Future<List<PantryFood>> savePantry(List<int> foodIds) async {
+    calls.add('savePantry:${foodIds.join(',')}');
+    return pantry();
+  }
+
+  @override
+  Future<List<String>> mainIngredients() async => const ['닭가슴살', '두부'];
+
+  @override
   Future<DishDetail> dish(int id) async => DishDetail(
     dish: makeDish(id, '메뉴 $id', 300),
     allergens: const ['egg'],
@@ -338,6 +389,9 @@ class FakeRepository implements Repository {
     bool lunchbox = false,
     bool easyCooking = true,
     String? adToken,
+    List<int>? logSlots,
+    List<int> skipSlots = const [],
+    List<String> haveItems = const [],
   }) async {
     if (adToken != null && adPending > 0) {
       adPending--;
@@ -501,6 +555,12 @@ class FakeReminders implements MealReminders {
 
   @override
   Future<void> disable() async => on = false;
+
+  @override
+  Future<void> sync(Plan plan) async {}
+
+  @override
+  Future<bool> flush() async => false;
 }
 
 /// 스토어 결제를 흉내 내요. 사면 서버(가짜 저장소)가 유료로 바뀌어요.

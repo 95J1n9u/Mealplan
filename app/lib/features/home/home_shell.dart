@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 아래 탭: 식단표, 요리, 장보기, 설정 (지난 식단은 설정 안에)
+/// 아래 탭: 식단표, 요리, 냉장고·장보기, 설정 (지난 식단은 설정 안에)
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -27,9 +27,9 @@ class HomeShell extends StatelessWidget {
             label: '요리',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shopping_basket_outlined),
-            selectedIcon: Icon(Icons.shopping_basket),
-            label: '장보기',
+            icon: Icon(Icons.kitchen_outlined),
+            selectedIcon: Icon(Icons.kitchen),
+            label: '냉장고·장보기',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

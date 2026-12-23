@@ -41,6 +41,10 @@ class Keys {
   static const recordDays = 'record_days';
   // 쉬운 요리 위주를 껐는지 (기본은 켜짐. 새 식단 만들기의 처음 값)
   static const easyCookingOff = 'easy_cooking_off';
+  // 평일 점심은 도시락 (처음 식단 만들 때 고르고, 나중에 바꿀 수 있어요)
+  static const lunchbox = 'lunchbox';
+  // 끼니마다 어떻게 할지: 끼니 이름 → plan(앱이 짜요) / log(먹고 기록) / skip(거의 안 먹어요)
+  static const mealModes = 'meal_modes';
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }

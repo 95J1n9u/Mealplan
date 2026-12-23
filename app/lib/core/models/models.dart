@@ -408,6 +408,7 @@ const mealStateNames = {
   'locked': '고정',
   'eaten': '먹음',
   'skipped': '안 먹음',
+  'log': '먹고 기록',
 };
 
 class Meal {
@@ -447,6 +448,7 @@ class PlanDay {
     required this.totals,
     required this.withinTolerance,
     required this.meals,
+    this.advice,
   });
 
   factory PlanDay.fromJson(Map<String, dynamic> j) => PlanDay(
@@ -458,6 +460,9 @@ class PlanDay {
       for (final m in j['meals'] as List? ?? [])
         Meal.fromJson(m as Map<String, dynamic>),
     ],
+    advice: j['advice'] == null
+        ? null
+        : Advice.fromJson(j['advice'] as Map<String, dynamic>),
   );
 
   final DateTime date;
@@ -465,6 +470,20 @@ class PlanDay {
   final Nutrition totals;
   final bool withinTolerance;
   final List<Meal> meals;
+
+  /// 단백질이 모자랄 것 같으면 간식 권고 (메뉴는 바꾸지 않아요)
+  final Advice? advice;
+}
+
+/// 단백질 간식 권고: "단백질이 25g 모자라요. 간식으로 프로틴 음료 등으로 채워 보세요."
+class Advice {
+  const Advice({required this.shortG, required this.message});
+
+  factory Advice.fromJson(Map<String, dynamic> j) =>
+      Advice(shortG: _d(j['short_g']), message: j['message'] as String);
+
+  final double shortG;
+  final String message;
 }
 
 /// 하루 끼니 수별 끼니 이름 (서버 planner/templates.py DAY_TEMPLATES와 같은 순서).
@@ -592,6 +611,8 @@ class MealUpdateResult {
     required this.day,
     required this.carryOver,
     required this.shoppingChanged,
+    this.replannedFrom,
+    this.lunchboxGone = false,
   });
 
   factory MealUpdateResult.fromJson(Map<String, dynamic> j) => MealUpdateResult(
@@ -600,11 +621,111 @@ class MealUpdateResult {
         ? null
         : CarryOver.fromJson(j['carry_over'] as Map<String, dynamic>),
     shoppingChanged: j['shopping_changed'] as bool? ?? false,
+    replannedFrom: j['replanned_from'] == null
+        ? null
+        : DateTime.parse(j['replanned_from'] as String),
+    lunchboxGone: j['lunchbox_gone'] as bool? ?? false,
   );
 
   final PlanDay day;
   final CarryOver? carryOver;
   final bool shoppingChanged;
+
+  /// 짜 준 끼니를 안 먹어서 이날부터 식단을 다시 짰어요
+  final DateTime? replannedFrom;
+
+  /// 다시 짜면서 내일 도시락이 없어졌어요
+  final bool lunchboxGone;
+}
+
+/// 먹은 메뉴 고르기 검색 결과. 우리 메뉴(home)는 dishId로, 식약처 음식·제품은 영양값으로 적어요.
+class EatenOption {
+  const EatenOption({
+    required this.group,
+    required this.dishId,
+    required this.name,
+    required this.maker,
+    required this.perServing,
+    required this.servingG,
+  });
+
+  factory EatenOption.fromJson(Map<String, dynamic> j) => EatenOption(
+    group: j['group'] as String,
+    dishId: (j['dish_id'] as num?)?.toInt(),
+    name: j['name'] as String,
+    maker: j['maker'] as String?,
+    perServing: Nutrition.fromJson(j['per_serving'] as Map<String, dynamic>),
+    servingG: _dn(j['serving_g']),
+  );
+
+  /// home: 집밥 메뉴 / dish: 식당·배달 / processed: 편의점·가공식품
+  final String group;
+  final int? dishId;
+  final String name;
+  final String? maker;
+  final Nutrition perServing;
+  final double? servingG;
+
+  String get key => dishId != null ? 'd$dishId' : 'f$group$name${maker ?? ''}';
+}
+
+const eatenGroupNames = {
+  'processed': '편의점·가공식품',
+  'dish': '식당·배달',
+  'home': '집밥 메뉴',
+};
+
+/// 냉장고(짐작). 양은 보여 주지 않아요.
+class FridgeItem {
+  const FridgeItem({
+    required this.foodId,
+    required this.name,
+    required this.aisleCode,
+    required this.plenty,
+    required this.useFirst,
+    required this.freezable,
+  });
+
+  factory FridgeItem.fromJson(Map<String, dynamic> j) => FridgeItem(
+    foodId: (j['food_id'] as num).toInt(),
+    name: j['name'] as String,
+    aisleCode: j['aisle_code'] as String,
+    plenty: j['plenty'] as bool? ?? true,
+    useFirst: j['use_first'] as bool? ?? false,
+    freezable: j['freezable'] as bool? ?? false,
+  );
+
+  final int foodId;
+  final String name;
+  final String aisleCode;
+  final bool plenty;
+  final bool useFirst;
+  final bool freezable;
+}
+
+/// 집에 있는 기본 재료 칩
+class PantryFood {
+  const PantryFood({
+    required this.id,
+    required this.name,
+    required this.aisleCode,
+    required this.on,
+    required this.isDefault,
+  });
+
+  factory PantryFood.fromJson(Map<String, dynamic> j) => PantryFood(
+    id: (j['id'] as num).toInt(),
+    name: j['name'] as String,
+    aisleCode: j['aisle_code'] as String,
+    on: j['on'] as bool? ?? false,
+    isDefault: j['default'] as bool? ?? true,
+  );
+
+  final int id;
+  final String name;
+  final String aisleCode;
+  final bool on;
+  final bool isDefault;
 }
 
 class Alternative {

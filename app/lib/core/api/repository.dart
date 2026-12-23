@@ -147,6 +147,9 @@ class Repository {
     bool lunchbox = false,
     bool easyCooking = true,
     String? adToken,
+    List<int>? logSlots,
+    List<int> skipSlots = const [],
+    List<String> haveItems = const [],
   }) async {
     final data = await _api.post('/plans', {
       'period': period,
@@ -156,6 +159,9 @@ class Repository {
       if (lunchbox) 'lunchbox': true,
       'easy_cooking': easyCooking,
       'ad_token': ?adToken,
+      'log_slots': ?logSlots,
+      if (skipSlots.isNotEmpty) 'skip_slots': skipSlots,
+      if (haveItems.isNotEmpty) 'have_items': haveItems,
     }) as Map<String, dynamic>;
     return data['plan_id'] as String;
   }
@@ -236,6 +242,47 @@ class Repository {
         await _api.get('/plans/$planId/next-leftovers') as Map<String, dynamic>;
     return NextLeftovers.fromJson(data);
   }
+
+  /// 첫날 "냉장고에 있는 주재료" 칩
+  Future<List<String>> mainIngredients() async => [
+    for (final n in await _api.get('/main-ingredients') as List) n as String,
+  ];
+
+  /// 먹은 메뉴 고르기: 우리 메뉴 + 식당·배달 + 편의점·가공식품
+  Future<List<EatenOption>> searchEaten(String q) async => [
+    for (final e in await _api.get('/eaten/search', query: {'q': q}) as List)
+      EatenOption.fromJson(e as Map<String, dynamic>),
+  ];
+
+  /// 간식 더하기: 권고한 단백질을 채우는 간식을 그날 식단과 장보기에 넣어요
+  Future<PlanDay> addSnack(String planId, DateTime day) async =>
+      PlanDay.fromJson(
+        await _api.post('/plans/$planId/days/${_ymd(day)}/snack', {})
+            as Map<String, dynamic>,
+      );
+
+  Future<List<FridgeItem>> fridge(String planId) async {
+    final data =
+        await _api.get('/plans/$planId/fridge') as Map<String, dynamic>;
+    return [
+      for (final f in data['items'] as List)
+        FridgeItem.fromJson(f as Map<String, dynamic>),
+    ];
+  }
+
+  /// 냉장고에서 다 썼어요/버렸어요 (gone=false면 되돌리기)
+  Future<void> markFridge(String planId, int foodId, bool gone) =>
+      _api.patch('/plans/$planId/fridge/$foodId', {'gone': gone});
+
+  Future<List<PantryFood>> pantry() async => [
+    for (final p in await _api.get('/me/pantry') as List)
+      PantryFood.fromJson(p as Map<String, dynamic>),
+  ];
+
+  Future<List<PantryFood>> savePantry(List<int> foodIds) async => [
+    for (final p in await _api.put('/me/pantry', {'food_ids': foodIds}) as List)
+      PantryFood.fromJson(p as Map<String, dynamic>),
+  ];
 
   Future<void> checkShopping(String planId, int itemId, bool checked) =>
       _api.patch('/plans/$planId/shopping-list/items/$itemId', {

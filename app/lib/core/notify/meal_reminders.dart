@@ -1,24 +1,140 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:ui' show DartPluginRegistrant;
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// 끼니 기록 알림: 아침·점심·저녁 뒤에 "먹은 걸 기록할까요?"를 매일 보내요.
-/// 기록해야 남은 끼니 양을 다시 맞출 수 있어서, 꾸준히 쓰게 돕는 기능이에요.
-/// 알림 글에는 개인 정보(목표 숫자, 메뉴)를 넣지 않아요 (잠금 화면에 보여서).
+import '../api/api_client.dart';
+import '../auth/token_store.dart';
+import '../models/models.dart';
+
+/// 끼니 기록 알림: 끼니마다 한 번, 알림의 버튼으로 앱을 열지 않고 바로 기록해요.
+/// [먹었어요] [안 먹었어요] [다르게 먹었어요] (먹고 기록 끼니는 [먹은 메뉴 고르기] [안 먹었어요]).
+/// 이미 기록한 끼니는 알림을 보내지 않아요 (식단이 바뀔 때마다 다시 예약해요).
+/// 알림 글에는 메뉴·목표 숫자 같은 개인 정보를 넣지 않아요 (잠금 화면에 보여서).
 abstract class MealReminders {
   /// 켜요. 알림 권한을 못 받으면 false.
   Future<bool> enable();
 
   Future<void> disable();
+
+  /// 식단에 맞춰 앞으로 3일 알림을 다시 예약해요. 기록한 끼니는 빼요.
+  Future<void> sync(Plan plan);
+
+  /// 알림 버튼으로 남긴 기록 중 서버에 못 보낸 것을 보내요. 보낸 게 있으면 true.
+  Future<bool> flush();
 }
 
-/// (알림 번호, 시, 분, 끼니 이름)
-const reminderTimes = [(1, 9, 30, '아침'), (2, 13, 30, '점심'), (3, 20, 0, '저녁')];
+/// 끼니 이름 → 알림 시각 (시, 분). 여기 없는 끼니(간식 등)는 알림을 안 보내요.
+const reminderTimes = {'아침': (9, 30), '점심': (13, 30), '저녁': (20, 0)};
 
-String reminderBody(String label) =>
-    '$label 맛있게 드셨나요? 눌러서 기록하면 남은 끼니 양을 맞춰 드려요.';
+String reminderBody(String label, {required bool logMeal}) {
+  final base = logMeal
+      ? '$label 드셨나요? 먹은 메뉴만 골라 주세요.'
+      : '$label 맛있게 드셨나요? 버튼으로 바로 기록할 수 있어요.';
+  // iPhone은 알림을 길게 눌러야 버튼이 보여요.
+  return !kIsWeb && Platform.isIOS ? '$base (길게 눌러 기록)' : base;
+}
+
+const _channel = 'meal_reminders';
+const _catPlanned = 'meal_planned';
+const _catLog = 'meal_log';
+const actEat = 'eat';
+const actSkip = 'skip';
+const actOther = 'other';
+const _queueKey = 'reminder_queue';
+
+/// 알림을 눌러 앱을 열었을 때 갈 곳 (끼니 고치기 화면 등)
+final reminderRoutes = StreamController<String>.broadcast();
+
+int _notifyId(int mealId) => 1000 + mealId % 1000000;
+
+/// 버튼 하나의 기록을 서버에 보내요. 못 보내면 false (나중에 다시 보내요).
+Future<bool> _send(Map<String, dynamic> r, String? token) async {
+  if (token == null) return false;
+  try {
+    await Dio(
+      BaseOptions(
+        baseUrl: resolveApiBaseUrl(),
+        connectTimeout: const Duration(seconds: 20),
+        receiveTimeout: const Duration(seconds: 60),
+        headers: {'Authorization': 'Bearer $token'},
+      ),
+    ).put<void>(
+      '/v1/plans/${r['plan']}/meals/${r['meal']}',
+      data: {'state': r['state']},
+    );
+    return true;
+  } on DioException catch (e) {
+    // 4xx(이미 바뀐 끼니 등)는 다시 보내도 같으니 버려요.
+    final code = e.response?.statusCode ?? 0;
+    return code >= 400 && code < 500;
+  }
+}
+
+Future<bool> _flushQueue() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final raw = prefs.getStringList(_queueKey) ?? const [];
+  if (raw.isEmpty) return false;
+  final token = await SecureTokenStore().accessToken();
+  final left = <String>[];
+  var sent = false;
+  for (final s in raw) {
+    if (await _send(jsonDecode(s) as Map<String, dynamic>, token)) {
+      sent = true;
+    } else {
+      left.add(s);
+    }
+  }
+  await prefs.setStringList(_queueKey, left);
+  return sent;
+}
+
+Future<void> _record(NotificationResponse r) async {
+  final payload = r.payload;
+  if (payload == null) return;
+  final p = jsonDecode(payload) as Map<String, dynamic>;
+  final state = switch (r.actionId) {
+    actEat => 'eaten',
+    actSkip => 'skipped',
+    _ => null,
+  };
+  if (state == null) return;
+  final prefs = await SharedPreferences.getInstance();
+  final q = prefs.getStringList(_queueKey) ?? <String>[];
+  q.add(jsonEncode({'plan': p['plan'], 'meal': p['meal'], 'state': state}));
+  await prefs.setStringList(_queueKey, q);
+  await _flushQueue();
+}
+
+/// 앱이 꺼져 있거나 뒤에 있을 때 알림 버튼을 누르면 불려요 (따로 도는 isolate).
+@pragma('vm:entry-point')
+void onReminderBackground(NotificationResponse r) {
+  // 따로 도는 isolate에서도 저장소 플러그인을 쓸 수 있게 등록해요.
+  DartPluginRegistrant.ensureInitialized();
+  unawaited(_record(r));
+}
+
+String? _routeOf(NotificationResponse r) {
+  final payload = r.payload;
+  if (payload == null) return null;
+  final p = jsonDecode(payload) as Map<String, dynamic>;
+  final meal = p['meal'];
+  return switch (r.actionId) {
+    actOther => '/meal/$meal/edit',
+    null || '' => p['log'] == true ? '/meal/$meal/edit' : '/plan',
+    _ => null,
+  };
+}
 
 class LocalMealReminders implements MealReminders {
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -34,15 +150,63 @@ class LocalMealReminders implements MealReminders {
       tz.setLocalLocation(tz.getLocation('Asia/Seoul'));
     }
     await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
+          notificationCategories: [
+            DarwinNotificationCategory(
+              _catPlanned,
+              actions: [
+                DarwinNotificationAction.plain(actEat, '먹었어요'),
+                DarwinNotificationAction.plain(actSkip, '안 먹었어요'),
+                DarwinNotificationAction.plain(
+                  actOther,
+                  '다르게 먹었어요',
+                  options: {DarwinNotificationActionOption.foreground},
+                ),
+              ],
+            ),
+            DarwinNotificationCategory(
+              _catLog,
+              actions: [
+                DarwinNotificationAction.plain(
+                  actOther,
+                  '먹은 메뉴 고르기',
+                  options: {DarwinNotificationActionOption.foreground},
+                ),
+                DarwinNotificationAction.plain(actSkip, '안 먹었어요'),
+              ],
+            ),
+          ],
         ),
       ),
+      onDidReceiveNotificationResponse: (r) {
+        if (r.actionId == actEat || r.actionId == actSkip) {
+          unawaited(_record(r));
+          return;
+        }
+        final route = _routeOf(r);
+        if (route != null) reminderRoutes.add(route);
+      },
+      onDidReceiveBackgroundNotificationResponse: onReminderBackground,
     );
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    final resp = launch?.notificationResponse;
+    if ((launch?.didNotificationLaunchApp ?? false) && resp != null) {
+      // 앱이 꺼져 있을 때 누른 알림: 첫 화면이 뜬 뒤에 그 끼니로 가요.
+      final route = _routeOf(resp);
+      if (route != null) {
+        unawaited(
+          Future<void>.delayed(
+            const Duration(seconds: 1),
+            () => reminderRoutes.add(route),
+          ),
+        );
+      }
+    }
     _ready = true;
   }
 
@@ -61,44 +225,86 @@ class LocalMealReminders implements MealReminders {
     return await ios?.requestPermissions(alert: true, sound: true) ?? false;
   }
 
+  NotificationDetails _details(bool logMeal) => NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channel,
+      '끼니 기록 알림',
+      channelDescription: '끼니 뒤에 버튼으로 바로 기록하게 알려 줘요',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      actions: logMeal
+          ? const [
+              AndroidNotificationAction(
+                actOther,
+                '먹은 메뉴 고르기',
+                showsUserInterface: true,
+              ),
+              AndroidNotificationAction(actSkip, '안 먹었어요'),
+            ]
+          : const [
+              AndroidNotificationAction(actEat, '먹었어요'),
+              AndroidNotificationAction(actSkip, '안 먹었어요'),
+              AndroidNotificationAction(
+                actOther,
+                '다르게 먹었어요',
+                showsUserInterface: true,
+              ),
+            ],
+    ),
+    iOS: DarwinNotificationDetails(
+      categoryIdentifier: logMeal ? _catLog : _catPlanned,
+    ),
+  );
+
   @override
   Future<bool> enable() async {
     await _init();
-    if (!await _askPermission()) return false;
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'meal_reminders',
-        '끼니 기록 알림',
-        channelDescription: '끼니 뒤에 먹은 걸 기록하자고 알려 줘요',
-        importance: Importance.defaultImportance,
-        priority: Priority.defaultPriority,
-      ),
-      iOS: DarwinNotificationDetails(),
-    );
-    final now = tz.TZDateTime.now(tz.local);
-    for (final (id, h, m, label) in reminderTimes) {
-      var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, h, m);
-      if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
-      await _plugin.zonedSchedule(
-        id: id,
-        scheduledDate: at,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        title: '잇츠플랜',
-        body: reminderBody(label),
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
-    }
-    return true;
+    return _askPermission();
   }
 
   @override
   Future<void> disable() async {
     await _init();
-    for (final (id, _, _, _) in reminderTimes) {
-      await _plugin.cancel(id: id);
+    await _plugin.cancelAll();
+  }
+
+  @override
+  Future<void> sync(Plan plan) async {
+    await _init();
+    await _plugin.cancelAll();
+    final now = tz.TZDateTime.now(tz.local);
+    final until = now.add(const Duration(days: 3));
+    for (final d in plan.days) {
+      for (final m in d.meals) {
+        final time = reminderTimes[m.label];
+        if (time == null) continue;
+        final logMeal = m.state == 'log' && m.items.isEmpty;
+        final open = m.state == 'planned' || m.state == 'locked' || logMeal;
+        if (!open) continue;
+        final at = tz.TZDateTime(
+          tz.local,
+          d.date.year,
+          d.date.month,
+          d.date.day,
+          time.$1,
+          time.$2,
+        );
+        if (!at.isAfter(now) || at.isAfter(until)) continue;
+        await _plugin.zonedSchedule(
+          id: _notifyId(m.id),
+          scheduledDate: at,
+          notificationDetails: _details(logMeal),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          title: '잇츠플랜',
+          body: reminderBody(m.label, logMeal: logMeal),
+          payload: jsonEncode({'plan': plan.id, 'meal': m.id, 'log': logMeal}),
+        );
+      }
     }
   }
+
+  @override
+  Future<bool> flush() => _flushQueue();
 }
 
 final mealRemindersProvider = Provider<MealReminders>(

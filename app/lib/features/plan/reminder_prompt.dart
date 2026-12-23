@@ -6,6 +6,7 @@ import '../../core/notify/meal_reminders.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import 'plan_state.dart';
 
 /// 끼니 기록 알림을 켜거나 꺼요. 켜졌으면 true.
 Future<bool> setMealReminders(
@@ -22,11 +23,13 @@ Future<bool> setMealReminders(
   }
   final ok = await reminders.enable();
   await store.setBool(Keys.mealReminders, ok);
+  final plan = ref.read(currentPlanProvider).value?.plan;
+  if (ok && plan != null && plan.isReady) await reminders.sync(plan);
   if (context.mounted) {
     showSnack(
       context,
       ok
-          ? '아침 9시 반, 점심 1시 반, 저녁 8시에 기록 알림을 보내 드려요.'
+          ? '끼니 뒤에 알림을 보내 드려요. 알림 버튼으로 바로 기록할 수 있어요.'
           : '알림이 꺼져 있어요. 휴대폰 설정에서 잇츠플랜 알림을 허용해 주세요.',
     );
   }

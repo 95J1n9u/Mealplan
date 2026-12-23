@@ -55,6 +55,8 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- 알림 버튼(먹었어요·안 먹었어요)을 앱을 열지 않고 받아요 -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <!-- AdMob 앱 ID (공개값, 비밀값 아님). 무료 식단 보상형 광고에 써요 -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

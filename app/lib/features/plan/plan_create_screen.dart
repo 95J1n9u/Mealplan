@@ -12,6 +12,7 @@ import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/mascot.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/emoji.dart';
 import '../../core/ui/widgets.dart';
@@ -30,6 +31,17 @@ const pollInterval = Duration(milliseconds: 1500);
 const adRetryDelay = Duration(seconds: 1);
 
 /// 4. 식단 만드는 중: 요청 메모(선택) → 만들기 → 1.5초마다 상태 확인
+/// 첫날 고르는 주재료 칩 (우리 메뉴에 많이 쓰는 순). 못 받으면 칸을 숨겨요.
+final _mainIngredientsProvider = FutureProvider.autoDispose<List<String>>((
+  ref,
+) async {
+  try {
+    return await ref.read(repositoryProvider).mainIngredients();
+  } catch (_) {
+    return const [];
+  }
+});
+
 class PlanCreateScreen extends ConsumerStatefulWidget {
   const PlanCreateScreen({super.key});
 
@@ -39,8 +51,6 @@ class PlanCreateScreen extends ConsumerStatefulWidget {
 
 class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   final _note = TextEditingController();
-  // 7일 식단(유료). 무료는 3일 식단이에요. null이면 구독 여부로 정해요.
-  bool? _week;
   // 시작일: today(오늘), next(지금 식단 다음 날, 이어서), monday(다음 월요일). null이면 알아서 골라요.
   String? _startKind;
   bool _working = false;
@@ -49,7 +59,15 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   Set<int>? _prepSlots;
   int _batchDays = 3;
   // 점심은 도시락: 국물·면 없이 싸 가기 좋은 메뉴만 넣어요.
-  bool _lunchbox = false;
+  late bool _lunchbox = ref.read(localStoreProvider).getBool(Keys.lunchbox);
+  // 끼니 이름 → plan / log / skip. 아침은 기본 "먹고 기록"이에요.
+  late final Map<String, String> _modes = {
+    for (final e
+        in (ref.read(localStoreProvider).getJson(Keys.mealModes) ?? {}).entries)
+      e.key: e.value as String,
+  };
+  // 첫날: 냉장고에 있는 주재료 (이걸 먼저 쓰게 짜요)
+  final Set<String> _have = {};
   // 쉬운 요리 위주: 튀김·베이킹·김치 담그기처럼 손 많이 가는 메뉴는 빼요. 기본으로 켜요.
   late bool _easy = !ref.read(localStoreProvider).getBool(Keys.easyCookingOff);
   Timer? _timer;
@@ -62,10 +80,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     super.dispose();
   }
 
-  // build에서 두 provider를 watch해서, 여기서는 read로 읽어요 (버튼 콜백에서도 불러요).
-  bool get _premium => ref.read(entitlementsProvider).value?.premium ?? false;
-
-  bool get _isWeek => _week ?? _premium;
+  // 3일 식단만 만들어요 (2026-12-23 결정). 7일 식단은 없앴어요.
+  bool get _isWeek => false;
 
   int get _days => _isWeek ? 7 : 3;
 
@@ -138,6 +154,9 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         easyCooking: _easy,
       );
       _poll(id);
+      final store = ref.read(localStoreProvider);
+      unawaited(store.setBool(Keys.lunchbox, _lunchbox));
+      unawaited(store.setJson(Keys.mealModes, _modes));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _working = false);
@@ -185,6 +204,15 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           lunchbox: lunchbox,
           easyCooking: easyCooking,
           adToken: adToken,
+          logSlots: [
+            for (final (i, l) in _labels.indexed)
+              if (_modeOf(l) != 'plan') i,
+          ],
+          skipSlots: [
+            for (final (i, l) in _labels.indexed)
+              if (_modeOf(l) == 'skip') i,
+          ],
+          haveItems: _have.toList(),
         );
       } on ApiException catch (e) {
         if (e.code != 'ad_pending' || tries >= 10) rethrow;
@@ -238,6 +266,116 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   /// build 안에서만 불러요 (watch).
   bool get _aiPlan =>
       ref.watch(entitlementsProvider).value?.aiPlanAvailable ?? true;
+
+  List<String> get _labels {
+    final n = ref.read(_mealsPerDayProvider).value ?? 3;
+    return mealSlotLabels[n] ?? mealSlotLabels[3]!;
+  }
+
+  String _modeOf(String label) =>
+      _modes[label] ?? (label == '아침' ? 'log' : 'plan');
+
+  /// 끼니마다: 앱이 짜요 / 먹고 기록 (아침은 "거의 안 먹어요"도)
+  Widget _mealModes() {
+    final n = ref.watch(_mealsPerDayProvider).value ?? 3;
+    final labels = mealSlotLabels[n] ?? mealSlotLabels[3]!;
+    return SectionCard(
+      title: '끼니마다 어떻게 할까요',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final l in labels)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 72,
+                    child: Text(
+                      l,
+                      style: TossTextStyle.t6(
+                        color: AppColors.title,
+                        weight: TossFontWeight.semiBold,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: [
+                        const ButtonSegment(
+                          value: 'plan',
+                          label: Text('앱이 짜요'),
+                        ),
+                        const ButtonSegment(value: 'log', label: Text('먹고 기록')),
+                        if (l == '아침')
+                          const ButtonSegment(
+                            value: 'skip',
+                            label: Text('안 먹어요'),
+                          ),
+                      ],
+                      selected: {_modeOf(l)},
+                      onSelectionChanged: (s) {
+                        final next = {..._modes, l: s.first};
+                        if (labels.every(
+                          (x) =>
+                              (next[x] ?? (x == '아침' ? 'log' : 'plan')) !=
+                              'plan',
+                        )) {
+                          showSnack(context, '앱이 짜 줄 끼니를 하나 이상 남겨 주세요');
+                          return;
+                        }
+                        setState(() => _modes[l] = s.first);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Text(
+            wrapByWords(
+              '먹고 기록하는 끼니는 메뉴를 짜지 않고 보통 한 끼 몫만 비워 둬요. '
+              '기록할수록 그 몫이 몸에 맞춰져요.',
+            ),
+            style: TossTextStyle.st11(color: AppColors.sub),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 첫날: 냉장고에 있는 주재료를 고르면 그걸 먼저 쓰게 짜요 (양은 안 물어요)
+  Widget _haveSection() {
+    final names = ref.watch(_mainIngredientsProvider).value ?? const <String>[];
+    if (names.isEmpty) return const SizedBox.shrink();
+    return SectionCard(
+      title: '냉장고에 있는 주재료 (선택)',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final n in names.take(24))
+                FilterChip(
+                  label: Text(n),
+                  selected: _have.contains(n),
+                  showCheckmark: false,
+                  onSelected: (on) =>
+                      setState(() => on ? _have.add(n) : _have.remove(n)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            wrapByWords('고른 재료부터 쓰게 짜고, 나머지만 장보기에 넣어요. 양은 묻지 않아요.'),
+            style: TossTextStyle.st11(color: AppColors.sub),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// 하루 끼니에 점심이 있는지 (끼니 수를 읽기 전에는 있다고 봐요). build 안에서만 불러요.
   bool get _hasLunch {
@@ -425,42 +563,6 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
         ),
         SectionCard(
-          title: '기간',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  const ButtonSegment(value: false, label: Text('3일')),
-                  ButtonSegment(
-                    value: true,
-                    label: const Text('7일'),
-                    icon: _premium
-                        ? null
-                        : const Icon(Icons.workspace_premium, size: 18),
-                  ),
-                ],
-                selected: {_isWeek},
-                onSelectionChanged: (s) {
-                  if (s.first && !_premium) {
-                    askUpgrade(context, '7일 식단은 프리미엄에서 만들 수 있어요');
-                    return;
-                  }
-                  setState(() => _week = s.first);
-                },
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _isWeek
-                    ? '일주일 장을 한 번에 봐요.'
-                    : '사흘 치 장을 보고, 끝나면 이어서 다음 3일을 만들어요.',
-                style: TossTextStyle.st11(color: AppColors.sub),
-              ),
-            ],
-          ),
-        ),
-        SectionCard(
           title: '시작일',
           trailing: Text(
             '${start.year == _today.year ? '' : '${start.year}년 '}'
@@ -497,7 +599,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
               if (_hasLunch)
                 _switch(
                   title: '점심은 도시락으로',
-                  subtitle: '국물·면 없이 싸 가기 좋은 메뉴로 점심을 짜요.',
+                  subtitle: '전날 저녁을 2인분 만들어 1인분을 싸요. 국물·면 없이 싸 가기 좋은 메뉴로 짜요.',
                   value: _lunchbox,
                   onChanged: (v) => setState(() => _lunchbox = v),
                 ),
@@ -505,6 +607,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             ],
           ),
         ),
+        _mealModes(),
+        _haveSection(),
         if (_aiPlan)
           SectionCard(
             title: '요청 메모 (선택)',
