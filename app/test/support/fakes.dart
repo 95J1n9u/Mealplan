@@ -1,3 +1,5 @@
+import 'package:mealplan/core/ads/banner_ad.dart';
+import 'package:mealplan/core/ads/interstitial_ads.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/app.dart';
@@ -634,6 +636,8 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
         rewardedAdsProvider.overrideWithValue(ads ?? FakeRewardedAds()),
         billingProvider.overrideWithValue(billing ?? FakeBilling(r)),
         mealRemindersProvider.overrideWithValue(reminders ?? FakeReminders()),
+        bannerAdsProvider.overrideWithValue(false),
+        swapAdsProvider.overrideWithValue(NoSwapAds()),
         // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
         clockProvider.overrideWithValue(() => now ?? DateTime(2026, 12, 14, 9)),
       ],

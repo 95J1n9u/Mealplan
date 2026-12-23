@@ -139,3 +139,4 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   adaptive_icon_background: "#3182F6"
   adaptive_icon_foreground: assets/icon/icon_foreground.png
+  adaptive_icon_foreground_inset: 0

@@ -1,4 +1,7 @@
 import 'package:go_router/go_router.dart';
+
+import '../../core/ads/banner_ad.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 /// 아래 탭: 식단표, 요리, 냉장고·장보기, 설정 (지난 식단은 설정 안에)
@@ -11,30 +14,36 @@ class HomeShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.restaurant_menu_outlined),
-            selectedIcon: Icon(Icons.restaurant_menu),
-            label: '식단표',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.soup_kitchen_outlined),
-            selectedIcon: Icon(Icons.soup_kitchen),
-            label: '요리',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.kitchen_outlined),
-            selectedIcon: Icon(Icons.kitchen),
-            label: '냉장고·장보기',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: '설정',
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const BottomBanner(),
+          NavigationBar(
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: (i) =>
+                shell.goBranch(i, initialLocation: i == shell.currentIndex),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.restaurant_menu_outlined),
+                selectedIcon: Icon(Icons.restaurant_menu),
+                label: '식단표',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.soup_kitchen_outlined),
+                selectedIcon: Icon(Icons.soup_kitchen),
+                label: '요리',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.kitchen_outlined),
+                selectedIcon: Icon(Icons.kitchen),
+                label: '냉장고·장보기',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: '설정',
+              ),
+            ],
           ),
         ],
       ),

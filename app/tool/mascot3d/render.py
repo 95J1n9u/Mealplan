@@ -696,13 +696,17 @@ def make_icons(raw: Path):
 
     sticker(raw, border=0.022)
     im = Image.open(raw).convert("RGBA")
-    icon = Image.new("RGBA", im.size, ICON_BG)
-    icon.alpha_composite(im)
+    # 든든이를 크게: 그림 둘레를 잘라 캔버스 폭의 92%로 키워요
+    im = im.crop(im.getbbox())
+    side = 1024
+    big = im.resize((int(side * 0.92), int(side * 0.92 * im.height / im.width)), Image.LANCZOS)
+    icon = Image.new("RGBA", (side, side), ICON_BG)
+    icon.alpha_composite(big, ((side - big.width) // 2, (side - big.height) // 2))
     icon.convert("RGB").save(ROOT / "assets" / "icon" / "icon.png")
-    # adaptive 아이콘: 가운데 안전 영역(약 66%) 안에 들어가게 작게
-    fg = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    small = im.resize((int(im.width * 0.64), int(im.height * 0.64)), Image.LANCZOS)
-    fg.alpha_composite(small, ((im.width - small.width) // 2, (im.height - small.height) // 2))
+    # adaptive 아이콘: 안쪽 여백(inset)은 0으로 두고, 둥근 가림에 안 잘리는 폭 56%로
+    fg = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    small = im.resize((int(side * 0.56), int(side * 0.56 * im.height / im.width)), Image.LANCZOS)
+    fg.alpha_composite(small, ((side - small.width) // 2, (side - small.height) // 2))
     fg.save(ROOT / "assets" / "icon" / "icon_foreground.png")
     raw.unlink()
 

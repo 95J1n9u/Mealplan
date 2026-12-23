@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
+import '../../core/ads/interstitial_ads.dart';
+import '../settings/settings_screen.dart' show entitlementsProvider;
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
@@ -84,6 +88,13 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       if (!mounted) return;
       Navigator.pop(context);
       showSnack(context, '${widget.item.name} → ${a.dish.name}(으)로 바꿨어요.');
+      final premium = ref.read(entitlementsProvider).value?.premium ?? false;
+      unawaited(
+        ref
+            .read(swapAdsProvider)
+            .afterSwap(premium: premium)
+            .catchError((_) {}),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
