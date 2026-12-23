@@ -133,11 +133,14 @@ def cook_style(dish: Dish) -> str:
 
 
 def is_meat_fish(dish: Dish) -> bool:
-    """주재료 두 가지 중 고기·생선이 있는 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴도 빼요.
+    """주재료 두 가지 중 고기·생선이 있는 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴는 세요.
 
     첫째 재료만 보면 아몬드치킨볼(우유, 닭고기)이나 통삼겹맥적구이(사골육수, 돼지고기)를 놓쳐요.
     """
-    if dish.slot_role not in ("main", "side") or PROTEIN_BOOST_TAG in dish.tags:
+    # 단백질 보충 메뉴(삶은 닭가슴살, 참치캔 등)도 고기·생선이면 세요. 안 세면 연어구이 옆에
+    # 닭가슴살이 또 붙었어요 (2026-12-24, 12일 식단 점검)
+    boost = PROTEIN_BOOST_TAG in dish.tags
+    if dish.slot_role not in ("main", "side") and not boost:
         return False
     if dish.slot_role == "side" and any(n in dish.name for n in DRY_SIDE_NAMES):
         return False
@@ -188,11 +191,13 @@ def clash(a: Dish, b: Dish) -> str | None:
         return None
     if key_foods(a) & key_foods(b):
         return "same_food"
+    # 고기·생선 두 개를 조리법 겹침보다 먼저 봐요: 최적화가 two_meat_fish만 강한 조건으로
+    # 막아서, 볶음 + 볶음이면 same_cook_type으로 나와 벌점만 받고 통과했어요 (2026-12-24)
+    if is_meat_fish(a) and is_meat_fish(b):
+        return "two_meat_fish"
     type_a = cook_type(a)
     if type_a and type_a == cook_type(b):
         return "same_cook_type"
-    if is_meat_fish(a) and is_meat_fish(b):
-        return "two_meat_fish"
     if same_side_protein(a, b):
         return "same_protein"
     for x, y in ((a, b), (b, a)):

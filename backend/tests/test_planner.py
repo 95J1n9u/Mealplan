@@ -829,7 +829,7 @@ def test_meal_combo_clashes():
     assert clash(chicken, tofu) is None  # 고기 + 두부 반찬은 괜찮아요
     assert clash(rice, potato) is None  # 밥 + 감자조림은 흔해요
     assert clash(bowl, namul) is None
-    assert clash(pork, boost) is None  # 단백질 보충 메뉴는 고기 요리로 치지 않아요
+    assert clash(pork, boost) == "two_meat_fish"  # 단백질 보충 닭가슴살도 고기로 세요
 
 
 def test_optimizer_avoids_clashing_side():
