@@ -28,7 +28,13 @@ from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day
 from app.planner.rule_picker import CANDIDATES_PER_CHOICE, RulePicker
 from app.planner.taste import Taste
-from app.planner.templates import PLAIN_RICE_TAG, SlotSpec, day_template, label_needs
+from app.planner.templates import (
+    LUNCH_LABEL,
+    PLAIN_RICE_TAG,
+    SlotSpec,
+    day_template,
+    label_needs,
+)
 from app.planner.types import (
     NEED_FREEZER,
     Dish,
@@ -76,8 +82,12 @@ def plan_days(
     goal: str | None = None,
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
+    solo: bool = False,
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
+
+    solo(1인 가구)면 한 끼 구성을 줄이고, 저녁 메인을 2인분 만들어 다음 날 점심에 먹어요
+    (carry_leftover). 혼자 매 끼니 새로 요리하지 않게 해요.
 
     prep(밀프렙)이 있으면 묶음 첫날의 반복 끼니를 냉동 추천 메뉴로 채우고,
     묶음의 다른 날에 고정 끼니로 넣어요. 아침에는 아침에 맞는 메뉴만, lunchbox면 점심에는
@@ -96,6 +106,7 @@ def plan_days(
         taste=taste,
         start_stock=start_stock,
         days=days,
+        solo=solo,
     )
     out: list[PlanDay] = []
     for d in range(days):
@@ -120,6 +131,8 @@ def plan_days(
         picker.commit_day(best[1].meals)
         picker.note_day(best[1].meals)
         carry_prep(fixed, prep, d, days, best[1])
+        if solo and prep is None:
+            carry_leftover(fixed, specs, d, days, best[1], lunchbox)
         out.append(best[1])
     return WeekPlan(start_date=start_date, days=out)
 
@@ -175,6 +188,7 @@ def plan_days_with_basket(
     goal: str | None = None,
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
+    solo: bool = False,
 ) -> WeekPlan:
     """장바구니를 먼저 정하고 짜요. 하루 목표를 다 맞출 때까지 장바구니를 넓혀요.
 
@@ -214,6 +228,7 @@ def plan_days_with_basket(
             goal=goal,
             taste=taste,
             start_stock=start_stock,
+            solo=solo,
         )
         missed = sum(1 for d in week.days if not d.within_tolerance)
         if best is None or missed < best[0]:
@@ -249,6 +264,7 @@ def plan_days_with_basket(
         goal=goal,
         taste=taste,
         start_stock=start_stock,
+        solo=solo,
     )
     return again if all(d.within_tolerance for d in again.days) else week
 
@@ -296,6 +312,39 @@ def carry_prep(
                 fixed[(d2, si)] = [
                     PlanItem(dish=i.dish, portion=i.portion, fixed=True) for i in meal.items
                 ]
+
+
+def carry_leftover(
+    fixed: SlotItems,
+    specs: tuple[SlotSpec, ...],
+    day_index: int,
+    days: int,
+    day: PlanDay,
+    lunchbox: bool = False,
+) -> None:
+    """1인 가구: 저녁 메인을 2인분 만들어 다음 날 점심에 밥과 같이 먹어요.
+
+    저녁의 메인(또는 한 그릇 요리)과 밥을 다음 날 점심 고정 끼니로 넣어요. 냉장 하루라 상하지
+    않고, 도시락이면 싸기 좋은 메뉴일 때만 넘겨요. 사용자가 고정한 점심은 그대로 둬요.
+    """
+    if day_index + 1 >= days:
+        return
+    labels = [s.label for s in specs]
+    if "저녁" not in labels or LUNCH_LABEL not in labels:
+        return
+    dinner = day.meals[labels.index("저녁")]
+    lunch_si = labels.index(LUNCH_LABEL)
+    if (day_index + 1, lunch_si) in fixed:
+        return
+    mains = [i for i in dinner.items if i.dish.slot_role in ("main", "one_dish")]
+    if not mains or (lunchbox and not mains[0].dish.lunchbox_ok):
+        return
+    main = mains[0]
+    items = [PlanItem(dish=main.dish, portion=main.portion, fixed=True)]
+    if main.dish.slot_role == "main":
+        rice = [i for i in dinner.items if PLAIN_RICE_TAG in i.dish.tags]
+        items += [PlanItem(dish=r.dish, portion=r.portion, fixed=True) for r in rice[:1]]
+    fixed[(day_index + 1, lunch_si)] = items
 
 
 def solve_day_with_boost(

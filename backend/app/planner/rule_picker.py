@@ -242,8 +242,11 @@ class RulePicker:
         taste: Taste | None = None,
         start_stock: dict[str, list[tuple[int, float]]] | None = None,
         days: int = 7,
+        solo: bool = False,
     ) -> None:
         self.by_role = candidates_by_role
+        # 1인 가구 식단: 한 끼 구성을 줄여요 (templates.SOLO_MEAL_PATTERNS)
+        self.solo = solo
         # 식단 날 수 (짧은 식단은 반찬도 한 번만, fresh_this_week)
         self.days = days
         self.rng = rng
@@ -322,7 +325,7 @@ class RulePicker:
         """
         return [
             p
-            for p in patterns_for(kind)
+            for p in patterns_for(kind, self.solo)
             if all(lo == 0 or self._available(role, need, cuisine) for role, lo, _ in p)
             # 양식 끼니는 "밥 + 수프" 틀을 쓰지 않아요 (밥과 양식 수프는 어색해요)
             and not (cuisine == "western" and any(r == "soup" and lo > 0 for r, lo, _ in p))

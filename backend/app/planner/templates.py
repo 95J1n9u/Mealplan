@@ -57,6 +57,18 @@ BREAKFAST_PATTERNS: tuple[Pattern, ...] = (
 )
 SNACK_PATTERNS: tuple[Pattern, ...] = ((("snack", 1, 2),),)
 
+# 1인 가구 식단(solo): 혼자 매 끼니 여러 가지를 만들기 어려워서 한 끼에 밥 + 메인 하나
+# (+ 간단한 반찬 하나), 또는 한 그릇 요리예요. 국은 아침에만 둬요.
+SOLO_MEAL_PATTERNS: tuple[Pattern, ...] = (
+    (("staple", 1, 1), ("main", 1, 1), ("side", 0, 1)),
+    (("one_dish", 1, 1), ("side", 0, 1)),
+)
+SOLO_BREAKFAST_PATTERNS: tuple[Pattern, ...] = (
+    (("staple", 1, 1), ("soup", 1, 1)),
+    (("staple", 1, 1), ("main", 1, 1)),
+    (("one_dish", 1, 1),),
+)
+
 # 메뉴는 1인분으로만 넣어서 많이 먹는 목표는 메뉴가 하나 더 필요해요 (2026-12-22, 4 → 5)
 MAX_ITEMS_PER_MEAL = 5
 
@@ -104,10 +116,12 @@ def day_template(meals_per_day: int) -> tuple[SlotSpec, ...]:
     return DAY_TEMPLATES[meals_per_day]
 
 
-def patterns_for(kind: str) -> tuple[Pattern, ...]:
+def patterns_for(kind: str, solo: bool = False) -> tuple[Pattern, ...]:
     if kind == "breakfast":
-        return BREAKFAST_PATTERNS
-    return SNACK_PATTERNS if kind == "snack" else MEAL_PATTERNS
+        return SOLO_BREAKFAST_PATTERNS if solo else BREAKFAST_PATTERNS
+    if kind == "snack":
+        return SNACK_PATTERNS
+    return SOLO_MEAL_PATTERNS if solo else MEAL_PATTERNS
 
 
 def fits_pattern(roles: list[str], kind: str) -> bool:
