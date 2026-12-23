@@ -153,10 +153,23 @@ async def test_wrong_ids_are_refilled_by_rules():
     assert fits_template(roles, "breakfast")  # 0번 끼니는 아침
 
 
-async def test_too_many_invalid_meals_falls_back_to_rules():
+async def test_half_invalid_meals_keep_ai_plan_and_refill():
+    """절반이 걸려도 AI 식단을 버리지 않고 걸린 끼니만 다시 채워요."""
     pick = good_week(2)
     for m in pick.days[0].meals:  # 6끼 중 3끼 (50%)
         m.dish_ids = [999]
+    result = await run(FakeLLM(pick), days=2)
+    assert result.plan.generator == "llm"
+    assert result.fallback_reason is None
+    assert sorted(result.plan.refilled) == [(0, 0), (0, 1), (0, 2)]
+    assert len(result.plan.days) == 2
+
+
+async def test_all_invalid_meals_fall_back_to_rules():
+    pick = good_week(2)
+    for d in pick.days:
+        for m in d.meals:
+            m.dish_ids = [999]
     result = await run(FakeLLM(pick), days=2)
     assert result.plan.generator == "rules"
     assert result.fallback_reason == "too_many_invalid"

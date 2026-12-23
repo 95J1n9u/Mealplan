@@ -13,7 +13,7 @@
 어색한 메뉴 하나를 같은 역할의 다른 메뉴로 바꾸기(곁반찬부터), 하나 빼기 순서예요.
 하루 안의 기본 밥은 한 종류로 맞춰요 (고정한 끼니의 밥, 없으면 그날 AI가 가장 많이 고른 밥).
 그 밖에 걸린 끼니는 AI를 다시 부르지 않고 규칙 선택기로 그 끼니만 다시 채워요.
-걸린 끼니가 전체의 30%를 넘으면 식단 전체를 규칙 선택기로 만들어요.
+통과한 끼니가 하나도 없을 때만 식단 전체를 규칙 선택기로 만들어요.
 """
 
 from collections import Counter
@@ -32,8 +32,6 @@ from app.planner.templates import (
     label_needs,
 )
 from app.planner.types import Dish, fits
-
-MAX_FAIL_RATIO = 0.30
 
 
 @dataclass(frozen=True)
@@ -58,7 +56,12 @@ class ValidatedWeek:
 
     @property
     def too_many_failed(self) -> bool:
-        return self.fail_ratio > MAX_FAIL_RATIO
+        """통과한 끼니가 하나도 없을 때만 AI 식단을 버려요.
+
+        예전에는 30%가 넘게 걸리면 통째로 버렸는데, 그러면 AI 식단이 거의 쓰이지 않았어요.
+        이제 걸린 끼니만 규칙 선택기가 다시 채워요.
+        """
+        return self.total > 0 and not self.accepted
 
 
 def validate_week(
