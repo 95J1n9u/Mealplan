@@ -70,8 +70,12 @@ def validate_week(
     banned_allergens: Iterable[str] = (),
     fixed: dict[tuple[int, int], list[Dish]] | None = None,
     lunchbox: bool = False,
+    catalog: dict[int, Dish] | None = None,
 ) -> ValidatedWeek:
     """allowed는 이 사용자가 쓸 수 있는 메뉴(후보 거르기를 통과한 것)예요.
+
+    catalog(검수된 메뉴 전체)를 주면, allowed 밖의 메뉴(장바구니 밖, 알레르기 등)를 같은 역할의
+    allowed 메뉴로 바꿔서 끼니를 살려요. 카탈로그에도 없는 번호는 빼요.
 
     끼니 조건도 강한 조건으로 봐요: 아침은 아침에 맞는 메뉴, lunchbox면 점심은 싸 가기 좋은 메뉴만.
 
@@ -122,7 +126,7 @@ def validate_week(
             if reason in REPAIRABLE:
                 assert ids is not None
                 ctx = (allowed, banned, day_used, week_counts, has_rice, need)
-                fixed_ids = _repair_meal(ids, spec, ctx, by_role)
+                fixed_ids = _repair_meal(ids, spec, ctx, by_role, catalog)
                 if fixed_ids is not None:
                     out.issues.append(Issue(d.isoformat(), si, f"{reason}_repaired"))
                     ids, reason = fixed_ids, None
@@ -179,6 +183,7 @@ def _unify_day_rice(
 # 아침에 밥(주식) 말고 넣을 수 있는 메뉴 수 (아침은 가볍게)
 BREAKFAST_MAX_DISHES = 2
 REPAIRABLE = (
+    "not_allowed",
     "meal_fit",
     "heavy_breakfast",
     "same_day_repeat",
@@ -193,7 +198,9 @@ REPLACE_SCAN = 60
 SWAP_ORDER = {"side": 0, "snack": 1, "soup": 2, "staple": 3, "main": 4, "one_dish": 5}
 
 
-def _repair_meal(ids: list[int], spec: SlotSpec, ctx, by_role) -> list[int] | None:
+def _repair_meal(
+    ids: list[int], spec: SlotSpec, ctx, by_role, catalog: dict[int, Dish] | None = None
+) -> list[int] | None:
     """고친 메뉴 번호 목록을 돌려줘요. 모든 검사를 넘는 걸 못 찾으면 None."""
     allowed, banned, day_used, week_counts, has_rice, need = ctx
 
@@ -201,7 +208,11 @@ def _repair_meal(ids: list[int], spec: SlotSpec, ctx, by_role) -> list[int] | No
         return not _check_meal(cand, spec, allowed, banned, day_used, week_counts, has_rice, need)
 
     if any(i not in allowed for i in ids):
-        return None
+        if catalog is None:
+            return None
+        ids = _swap_outside(ids, allowed, catalog, banned, day_used, week_counts, by_role, need)
+        if not ids:
+            return None
     base = _replace_repeats(ids, allowed, banned, day_used, week_counts, by_role, need)
     if base is None:
         return None
@@ -230,6 +241,51 @@ def _repair_meal(ids: list[int], spec: SlotSpec, ctx, by_role) -> list[int] | No
             if rest and ok(rest):
                 return rest
     return None
+
+
+def _swap_outside(
+    ids: list[int],
+    allowed: dict[int, Dish],
+    catalog: dict[int, Dish],
+    banned: set[str],
+    day_used: set[int],
+    week_counts: Counter[int],
+    by_role: dict[str, list[Dish]],
+    need: frozenset[str],
+) -> list[int]:
+    """allowed 밖의 메뉴를 같은 역할의 allowed 메뉴로 바꿔요 (주재료가 많이 겹치는 것 먼저).
+
+    맞는 메뉴가 없거나 카탈로그에도 없는 번호는 빼요.
+    """
+    out: list[int] = []
+    for pos, i in enumerate(ids):
+        if i in allowed:
+            out.append(i)
+            continue
+        orig = catalog.get(i)
+        if orig is None:
+            continue
+        taken = set(out) | set(ids) | day_used
+        others = [allowed[x] for x in out] + [allowed[x] for x in ids[pos + 1 :] if x in allowed]
+        same = set(orig.main_foods)
+        cands = sorted(
+            (
+                c
+                for c in by_role.get(orig.slot_role, [])
+                if c.id not in taken
+                and not c.allergens & banned
+                and fresh_this_week(c, week_counts[c.id])
+                and fits(c, need)
+                and not c.unusual
+                and (PLAIN_RICE_TAG in c.tags) == (PLAIN_RICE_TAG in orig.tags)
+            ),
+            key=lambda c: (-len(same & set(c.main_foods)), c.effort, c.liquid, c.id),
+        )
+        for c in cands[:REPLACE_SCAN]:
+            if not meal_clashes([*others, c]):
+                out.append(c.id)
+                break
+    return out
 
 
 def _swap_candidates(

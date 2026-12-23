@@ -234,6 +234,24 @@ def test_template_and_rice_are_repaired():
     assert [i.reason for i in v.issues] == ["template_repaired", "rice_repaired"]
 
 
+def test_validator_swaps_dish_outside_basket():
+    """장바구니 밖 메뉴는 같은 역할의 장바구니 메뉴로 바꾸고, 카탈로그에 없는 번호는 빼요."""
+    slots = day_template(3)
+    basket = {d.id: d for d in CATALOG if d.id not in (205, 690)}
+    catalog = {d.id: d for d in CATALOG}
+    meals = [MealPick(slot_index=1, dish_ids=[101, 205, 301, 9999])]
+    pick = WeekPick(days=[DayPick(date=START.isoformat(), meals=meals)])
+    old = validate_week(pick, dates=[START], slots=slots, allowed=basket)
+    assert (0, 1) in old.failed  # 카탈로그를 안 주면 예전처럼 걸려요
+    v = validate_week(pick, dates=[START], slots=slots, allowed=basket, catalog=catalog)
+    assert (0, 1) not in v.failed
+    kept = [d.id for d in v.accepted[(0, 1)]]
+    assert 205 not in kept and 9999 not in kept
+    assert all(i in basket for i in kept)
+    assert sum(BY_ID[i].slot_role == "main" for i in kept) == 1  # 주반찬은 주반찬으로
+    assert "not_allowed_repaired" in [i.reason for i in v.issues]
+
+
 def test_validator_trims_heavy_breakfast():
     """아침에 밥 말고 메뉴가 셋 이상이면 (끼니 틀 밖 단백질 보충 포함) 하나를 빼서 가볍게 해요."""
     slots = day_template(3)
