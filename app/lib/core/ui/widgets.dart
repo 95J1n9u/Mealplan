@@ -508,6 +508,9 @@ void showSnack(
     ..showSnackBar(
       SnackBar(
         content: Text(message),
+        // 버튼이 붙어도 저절로 사라지게 해요 (Flutter는 버튼이 있으면 기본으로 계속 남겨요)
+        persist: false,
+        duration: const Duration(seconds: 4),
         action: actionLabel == null
             ? null
             : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),

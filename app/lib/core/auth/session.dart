@@ -122,6 +122,26 @@ class SessionController extends Notifier<SessionPhase> {
     } catch (_) {}
     state = SessionPhase.loggedOut;
   }
+
+  /// 개발자 모드: 서버 계정과 이 폰의 기록을 모두 지우고 처음 설치한 상태로 돌아가요.
+  /// 다시 로그인하면 새 계정으로 가입부터 해요.
+  Future<void> resetAll() async {
+    try {
+      await _repo.deleteAccount();
+    } catch (_) {
+      await _repo.logout();
+    }
+    await _store.clearUserData();
+    await _store.setBool(Keys.introSeen, false);
+    try {
+      await ref.read(billingProvider).logOut();
+    } catch (_) {}
+    try {
+      await ref.read(mealRemindersProvider).disable();
+    } catch (_) {}
+    state = SessionPhase.loggedOut;
+    state = SessionPhase.intro;
+  }
 }
 
 final sessionProvider = NotifierProvider<SessionController, SessionPhase>(

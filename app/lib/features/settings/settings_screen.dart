@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../plan/meal_photos.dart';
 import '../plan/plan_state.dart';
 import '../plan/reminder_prompt.dart';
 import '../plan/today_cards.dart';
@@ -144,115 +146,127 @@ class SettingsScreen extends ConsumerWidget {
               _GoalRow(profile: profile),
             ],
           ),
-          const SizedBox(height: 12),
-          SectionCard(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-            child: Row(
-              children: [
-                _Shortcut(
-                  icon: Icons.restaurant_menu,
-                  label: '입맛',
-                  onTap: () => context.push('/taste'),
-                ),
-                _Shortcut(
-                  icon: Icons.history,
-                  label: '지난 식단',
-                  onTap: () => context.push('/history'),
-                ),
-                _Shortcut(
-                  icon: Icons.insights_outlined,
-                  label: '주간 리포트',
-                  onTap: () {
-                    final premium =
-                        ref.read(entitlementsProvider).value?.premium ?? false;
-                    if (premium) {
-                      context.push('/report');
-                    } else {
-                      askUpgrade(
+          const SizedBox(height: 4),
+          _Group(
+            title: '내 식단',
+            children: [
+              _Item(
+                icon: Icons.restaurant_menu,
+                title: '입맛',
+                onTap: () => context.push('/taste'),
+              ),
+              _Item(
+                icon: Icons.kitchen_outlined,
+                title: '기본 재료',
+                onTap: () => context.push('/pantry'),
+              ),
+              _Item(
+                icon: Icons.history,
+                title: '지난 식단',
+                onTap: () => context.push('/history'),
+              ),
+              _Item(
+                icon: Icons.insights_outlined,
+                title: '주간 리포트',
+                value: ent?.premium == true ? null : '구독',
+                onTap: () {
+                  final premium =
+                      ref.read(entitlementsProvider).value?.premium ?? false;
+                  if (premium) {
+                    context.push('/report');
+                  } else {
+                    askUpgrade(
+                      context,
+                      '주간 리포트와 코치 한마디는 구독에서 볼 수 있어요',
+                      action: '구독 알아보기',
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+          _Group(
+            title: '앱 설정',
+            children: [
+              _Switch(
+                icon: Icons.notifications_none,
+                title: '끼니 기록 알림',
+                value: remindersOn,
+                onChanged: (v) async {
+                  await setMealReminders(context, ref, v);
+                  ref.invalidate(_remindersOnProvider);
+                  if (!v && context.mounted) {
+                    showSnack(context, '끼니 기록 알림을 껐어요.');
+                  }
+                },
+              ),
+              _Switch(
+                icon: Icons.soup_kitchen_outlined,
+                title: '쉬운 요리 위주',
+                value: ref.watch(_easyOnProvider),
+                onChanged: (v) async {
+                  await ref
+                      .read(localStoreProvider)
+                      .setBool(Keys.easyCookingOff, !v);
+                  ref.invalidate(_easyOnProvider);
+                },
+              ),
+            ],
+          ),
+          _Group(
+            title: '구독',
+            children: [
+              _Item(
+                icon: Icons.workspace_premium_outlined,
+                title: '구독 관리',
+                value: ent == null ? null : (ent.premium ? '이용 중' : '무료'),
+                onTap: () => context.push('/paywall'),
+              ),
+              _Item(
+                icon: Icons.restore,
+                title: '구매 복원',
+                onTap: () async {
+                  try {
+                    final e = await restorePurchases(ref);
+                    if (context.mounted) {
+                      showSnack(
                         context,
-                        '주간 리포트와 코치 한마디는 구독에서 볼 수 있어요',
-                        action: '구독 알아보기',
+                        e.premium ? '구독을 복원했어요.' : '복원할 구독이 없어요.',
                       );
                     }
-                  },
-                ),
-                _Shortcut(
-                  icon: Icons.kitchen_outlined,
-                  label: '기본 재료',
-                  onTap: () => context.push('/pantry'),
-                ),
-                _Shortcut(
-                  icon: remindersOn
-                      ? Icons.notifications_active_outlined
-                      : Icons.notifications_none,
-                  label: '알림',
-                  status: remindersOn ? '켜짐' : '꺼짐',
-                  onTap: () async {
-                    await setMealReminders(context, ref, !remindersOn);
-                    ref.invalidate(_remindersOnProvider);
-                    if (remindersOn && context.mounted) {
-                      showSnack(context, '끼니 기록 알림을 껐어요.');
+                  } on BillingException catch (e) {
+                    if (context.mounted && !e.cancelled) {
+                      showSnack(context, e.message);
                     }
-                  },
-                ),
-                _Shortcut(
-                  icon: Icons.workspace_premium_outlined,
-                  label: '구독',
-                  status: ent?.premium == true ? '프리미엄' : null,
-                  onTap: () => context.push('/paywall'),
-                ),
-              ],
-            ),
+                  } catch (e) {
+                    if (context.mounted) showError(context, e);
+                  }
+                },
+              ),
+            ],
           ),
-          SectionCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
+          _Group(
+            title: '정보',
+            children: [
+              _Item(
+                icon: Icons.description_outlined,
+                title: '약관 및 정보',
+                onTap: () => _legalSheet(context),
+              ),
+            ],
+          ),
+          if (kDebugMode)
+            _Group(
+              title: '개발자 모드',
               children: [
-                SwitchListTile(
-                  value: ref.watch(_easyOnProvider),
-                  onChanged: (v) async {
-                    await ref
-                        .read(localStoreProvider)
-                        .setBool(Keys.easyCookingOff, !v);
-                    ref.invalidate(_easyOnProvider);
-                  },
-                  secondary: const Icon(
-                    Icons.soup_kitchen_outlined,
-                    color: TossColors.grey500,
-                  ),
-                  title: const Text('쉬운 요리 위주'),
-                  subtitle: const Text('새 식단에서 손이 많이 가는 메뉴는 빼요'),
-                ),
-                _row(
-                  icon: Icons.restore,
-                  title: '구매 복원',
-                  onTap: () async {
-                    try {
-                      final e = await restorePurchases(ref);
-                      if (context.mounted) {
-                        showSnack(
-                          context,
-                          e.premium ? '구독을 복원했어요.' : '복원할 구독이 없어요.',
-                        );
-                      }
-                    } on BillingException catch (e) {
-                      if (context.mounted && !e.cancelled) {
-                        showSnack(context, e.message);
-                      }
-                    } catch (e) {
-                      if (context.mounted) showError(context, e);
-                    }
-                  },
-                ),
-                _row(
-                  icon: Icons.description_outlined,
-                  title: '약관 및 정보',
-                  subtitle: '이용약관 · 개인정보처리방침 · 오픈소스 출처',
-                  onTap: () => _legalSheet(context),
+                _Item(
+                  icon: Icons.restart_alt,
+                  title: '처음 상태로 초기화',
+                  danger: true,
+                  onTap: () => _confirmReset(context, ref),
                 ),
               ],
             ),
-          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -285,19 +299,6 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _row({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    required VoidCallback onTap,
-  }) => ListTile(
-    leading: Icon(icon, color: TossColors.grey500),
-    title: Text(title),
-    subtitle: subtitle == null ? null : Text(subtitle),
-    trailing: const Icon(Icons.chevron_right, color: TossColors.grey300),
-    onTap: onTap,
-  );
 
   /// 약관 및 정보: 이용약관, 개인정보처리방침, 출처 표기(토스페이스 이용 조건)·라이선스
   void _legalSheet(BuildContext context) {
@@ -358,6 +359,37 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// 개발자 모드: 서버 계정과 이 폰의 기록(식단·사진·알림·설정)을 모두 지우고 처음 화면으로 가요.
+  Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('처음 상태로 초기화할까요?'),
+        content: const Text(
+          '이 계정과 식단·기록, 이 폰에 저장한 사진·알림·설정을 모두 지우고 '
+          '처음 설치한 화면으로 돌아가요. 다시 로그인하면 가입부터 해요.',
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: dialogActions(
+          context: ctx,
+          cancel: '취소',
+          confirm: '초기화',
+          danger: true,
+          onConfirm: () => ctx.pop(true),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(mealPhotosProvider).clearAll();
+    } catch (_) {}
+    try {
+      await ref.read(sessionProvider.notifier).resetAll();
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -451,59 +483,126 @@ String _comma(int n) {
   return '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}';
 }
 
-/// 바로가기 아이콘 한 칸
-class _Shortcut extends StatelessWidget {
-  const _Shortcut({
+/// 설정 묶음: 작은 회색 제목 + 흰 카드 안의 줄들
+class _Group extends StatelessWidget {
+  const _Group({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+          child: Text(
+            title,
+            style: TossTextStyle.st12(
+              color: AppColors.hint,
+              weight: TossFontWeight.semiBold,
+            ),
+          ),
+        ),
+        SectionCard(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: children),
+        ),
+      ],
+    );
+  }
+}
+
+/// 누르면 다른 화면으로 가는 줄. 오른쪽에 짧은 상태 글을 붙일 수 있어요.
+class _Item extends StatelessWidget {
+  const _Item({
     required this.icon,
-    required this.label,
+    required this.title,
     required this.onTap,
-    this.status,
+    this.value,
+    this.danger = false,
   });
 
   final IconData icon;
-  final String label;
-  final String? status;
+  final String title;
+  final String? value;
+  final bool danger;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryWeak,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(icon, color: AppColors.primary),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: TossTextStyle.st11(
-                  color: AppColors.body,
-                  weight: TossFontWeight.semiBold,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color: danger ? TossColors.red500 : TossColors.grey500,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TossTextStyle.t6(
+                  color: danger ? TossColors.red500 : AppColors.title,
+                  weight: TossFontWeight.medium,
                 ),
               ),
-              SizedBox(
-                height: 16,
-                child: status == null
-                    ? null
-                    : Text(
-                        status!,
-                        style: TossTextStyle.st12(color: AppColors.hint),
-                      ),
-              ),
+            ),
+            if (value != null) ...[
+              Text(value!, style: TossTextStyle.st11(color: AppColors.hint)),
+              const SizedBox(width: 4),
             ],
-          ),
+            const Icon(Icons.chevron_right, color: TossColors.grey300),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// 켜고 끄는 줄
+class _Switch extends StatelessWidget {
+  const _Switch({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: TossColors.grey500),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TossTextStyle.t6(
+                color: AppColors.title,
+                weight: TossFontWeight.medium,
+              ),
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
       ),
     );
   }

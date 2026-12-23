@@ -244,7 +244,7 @@ void main() {
     await pumpApp(tester, repo: repo, billing: billing);
     await tester.tap(find.byIcon(Icons.settings_outlined).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('구독'));
+    await tester.tap(find.text('구독 관리'));
     await tester.pumpAndSettle();
     // 스토어 가격을 보여 줘요
     expect(find.text('₩39,000 / 년'), findsOneWidget);
@@ -261,7 +261,7 @@ void main() {
     await tester.tap(find.text('월간으로 시작하기'));
     await tester.pumpAndSettle();
     expect(billing.calls, ['buy:user-1:monthly']);
-    expect(find.text('프리미엄 이용 중'), findsOneWidget);
+    expect(find.text('프리미엄 이용 중'), findsWidgets);
   });
 
   testWidgets('구매 복원은 스토어 구매를 가져와 서버에 다시 확인해요', (tester) async {
@@ -270,6 +270,7 @@ void main() {
     await pumpApp(tester, repo: repo, billing: billing);
     await tester.tap(find.byIcon(Icons.settings_outlined).first);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('약관 및 정보'), 200);
     await tester.tap(find.text('구매 복원'));
     await tester.pumpAndSettle();
     expect(billing.calls, ['restore:user-1']);
@@ -383,6 +384,9 @@ void main() {
   testWidgets('기록 알림 안내: 받기를 누르면 켜지고 다시 묻지 않아요', (tester) async {
     final reminders = FakeReminders();
     final (_, store) = await pumpApp(tester, reminders: reminders);
+    // 끼니 카드를 가리지 않게 맨 아래에 있어요
+    await tester.drag(find.text('아침').first, const Offset(0, -500));
+    await tester.pumpAndSettle();
     expect(find.textContaining('기록 알림을 받을까요?'), findsOneWidget);
     await tester.tap(find.text('받기'));
     await tester.pumpAndSettle();
@@ -396,12 +400,19 @@ void main() {
     await pumpApp(tester, reminders: reminders);
     await tester.tap(find.text('설정').last);
     await tester.pumpAndSettle();
-    expect(find.text('꺼짐'), findsOneWidget);
-    await tester.tap(find.text('알림'));
+    final sw = find.descendant(
+      of: find
+          .ancestor(of: find.text('끼니 기록 알림'), matching: find.byType(Row))
+          .first,
+      matching: find.byType(Switch),
+    );
+    await tester.scrollUntilVisible(sw, 200);
+    expect(tester.widget<Switch>(sw).value, isFalse);
+    await tester.tap(sw);
     await tester.pumpAndSettle();
     expect(reminders.on, isTrue);
-    expect(find.text('켜짐'), findsOneWidget);
-    await tester.tap(find.text('알림'));
+    expect(tester.widget<Switch>(sw).value, isTrue);
+    await tester.tap(sw);
     await tester.pumpAndSettle();
     expect(reminders.on, isFalse);
   });
@@ -418,15 +429,15 @@ void main() {
   testWidgets('오늘 탭 맨 위 다음 끼니: 먹었어요를 누르면 다음 끼니로 넘어가요', (tester) async {
     final repo = FakeRepository()..carryOnUpdate = false;
     await pumpApp(tester, repo: repo);
-    // 지금 먹을 끼니(아침)에만 기록 버튼이 있어요.
-    expect(find.widgetWithText(FilledButton, '먹었어요'), findsOneWidget);
+    // 지금 먹을 끼니(아침)에만 다르게 먹었어요·안 먹었어요가 있어요.
     expect(find.text('다르게 먹었어요'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '먹었어요'));
+    // 동그라미 한 번이면 먹은 걸로 기록돼요.
+    await tester.tap(find.bySemanticsLabel('아침 먹었어요'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('updateMeal:101:eaten:null'));
     expect(find.text(' · 먹었어요'), findsOneWidget);
-    // 다음 끼니로 넘어가서 버튼은 여전히 하나예요.
-    expect(find.widgetWithText(FilledButton, '먹었어요'), findsOneWidget);
+    // 다음 끼니로 넘어가서 고치는 글자는 여전히 하나예요.
+    expect(find.text('다르게 먹었어요'), findsOneWidget);
   });
 
   testWidgets('오늘 끼니를 다 기록하면 연속 기록을 알려줘요', (tester) async {
@@ -437,14 +448,14 @@ void main() {
     });
     await pumpApp(tester, repo: repo, memory: memory);
     expect(find.text('2일 연속'), findsOneWidget);
-    for (var i = 0; i < 3; i++) {
-      final eat = find.widgetWithText(FilledButton, '먹었어요');
+    for (final label in ['아침', '점심', '저녁']) {
+      final eat = find.bySemanticsLabel('$label 먹었어요');
       await tester.ensureVisible(eat);
       await tester.pumpAndSettle();
       await tester.tap(eat);
       await tester.pumpAndSettle();
     }
-    await tester.drag(find.text('남은 열량').first, const Offset(0, 600));
+    await tester.drag(find.text(' · 먹었어요').first, const Offset(0, 1200));
     await tester.pumpAndSettle();
     expect(find.text('오늘 기록 끝!'), findsOneWidget);
     expect(find.textContaining('3일째 빠짐없이'), findsOneWidget);

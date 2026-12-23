@@ -114,6 +114,17 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
     }
   }
 
+  /// 보던 식단이 서버에 없어요 (계정이 바뀌었거나 지운 식단): 버리고 최근 식단을 다시 받아요.
+  Future<void> forget() async {
+    final id = _store.getString(Keys.currentPlanId) ?? state.value?.plan.id;
+    if (id != null) {
+      await _store.setJson(Keys.planCache(id), null);
+      await _store.setJson(Keys.shoppingCache(id), null);
+    }
+    await _store.setString(Keys.currentPlanId, null);
+    ref.invalidateSelf();
+  }
+
   /// PUT meal, swap 응답으로 하루만 바꿔요.
   void replaceDay(PlanDay day) {
     final v = state.value;

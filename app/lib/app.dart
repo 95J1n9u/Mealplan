@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/api/api_client.dart';
+import 'core/auth/session.dart';
 import 'core/notify/meal_reminders.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_store.dart';
 import 'core/ui/theme.dart';
 import 'features/plan/plan_state.dart';
+import 'features/settings/settings_screen.dart' show entitlementsProvider;
 
 class MealPlanApp extends ConsumerStatefulWidget {
   const MealPlanApp({super.key});
@@ -19,6 +22,7 @@ class MealPlanApp extends ConsumerStatefulWidget {
 class _MealPlanAppState extends ConsumerState<MealPlanApp>
     with WidgetsBindingObserver {
   StreamSubscription<String>? _routes;
+  StreamSubscription<void>? _planGone;
 
   @override
   void initState() {
@@ -28,11 +32,16 @@ class _MealPlanAppState extends ConsumerState<MealPlanApp>
     _routes = reminderRoutes.stream.listen(
       (r) => ref.read(routerProvider).push(r),
     );
+    // 서버에 없는 식단을 보고 있으면 (계정이 바뀌었거나 지운 식단) 버리고 다시 받아요.
+    _planGone = planGoneEvents.stream.listen(
+      (_) => ref.read(currentPlanProvider.notifier).forget(),
+    );
     unawaited(_flush());
   }
 
   @override
   void dispose() {
+    _planGone?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _routes?.cancel();
     super.dispose();
@@ -58,6 +67,13 @@ class _MealPlanAppState extends ConsumerState<MealPlanApp>
   @override
   Widget build(BuildContext context) {
     // 식단이 바뀌면 (기록·다시 짜기) 알림을 다시 예약해요. 기록한 끼니는 알림이 없어요.
+    // 로그아웃·탈퇴·초기화 뒤에는 앞 계정의 식단을 메모리에서도 버려요.
+    ref.listen(sessionProvider, (prev, next) {
+      if (next == SessionPhase.loggedOut || prev == SessionPhase.loggedOut) {
+        ref.invalidate(currentPlanProvider);
+        ref.invalidate(entitlementsProvider);
+      }
+    });
     ref.listen(currentPlanProvider, (_, next) {
       final plan = next.value?.plan;
       if (plan == null || !plan.isReady) return;

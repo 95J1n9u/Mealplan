@@ -15,6 +15,9 @@ abstract class MealPhotos {
 
   /// 끼니 사진 경로 (없으면 null)
   Future<String?> pathOf(int mealId);
+
+  /// 이 폰에 보관한 끼니 사진을 모두 지워요 (개발자 초기화)
+  Future<void> clearAll();
 }
 
 class DeviceMealPhotos implements MealPhotos {
@@ -37,6 +40,12 @@ class DeviceMealPhotos implements MealPhotos {
   @override
   Future<void> keep(int mealId, XFile photo) async =>
       photo.saveTo('${(await _dir()).path}/$mealId.jpg');
+
+  @override
+  Future<void> clearAll() async {
+    final d = await _dir();
+    if (d.existsSync()) await d.delete(recursive: true);
+  }
 
   @override
   Future<String?> pathOf(int mealId) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
@@ -71,6 +73,9 @@ final dioProvider = Provider<Dio>((ref) {
   );
 });
 
+/// 서버에 없는(다른 계정이거나 지운) 식단을 부르면 알려요. 앱이 보던 식단을 버리고 다시 받아요.
+final planGoneEvents = StreamController<void>.broadcast();
+
 /// 로그인한 뒤 쓰는 클라이언트: 토큰을 붙이고, 401이면 한 번 새 토큰으로 다시 보내요.
 class Api {
   Api(this._dio, this._tokens);
@@ -127,6 +132,11 @@ class Api {
       } else {
         onSessionExpired?.call();
       }
+    }
+    if (res.statusCode == 404 &&
+        path.startsWith('/plans/') &&
+        _fromResponse(res).message.startsWith('식단을 찾을 수')) {
+      planGoneEvents.add(null);
     }
     return _unwrap(res);
   }

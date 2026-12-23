@@ -362,10 +362,7 @@ class DayView extends ConsumerWidget {
             day.advice != null &&
             !day.date.isBefore(DateTime(now.year, now.month, now.day)))
           AdviceCard(day: day, planId: plan.id),
-        if (!readOnly && planEnding(plan, now))
-          PlanEndCard(plan: plan)
-        else if (!readOnly)
-          const ReminderPrompt(),
+        if (!readOnly && planEnding(plan, now)) PlanEndCard(plan: plan),
         if (today && !readOnly && next == null) const _TodayDone(),
         for (final m in day.meals)
           MealCard(
@@ -375,6 +372,8 @@ class DayView extends ConsumerWidget {
             readOnly: readOnly,
             current: m.id == next?.id,
           ),
+        // 알림 안내는 끼니(열량·탄단지)를 가리지 않게 맨 아래에 둬요
+        if (!readOnly && !planEnding(plan, now)) const ReminderPrompt(),
       ],
     );
   }
@@ -656,6 +655,7 @@ class _MealCardState extends ConsumerState<MealCard> {
     };
     final logPending = meal.state == 'log' && meal.items.isEmpty;
     final current = widget.current;
+    final readOnlyCard = widget.readOnly;
     final leading = _canCheck && !skipped && !logPending
         ? _CheckButton(
             on: eaten,
@@ -753,7 +753,7 @@ class _MealCardState extends ConsumerState<MealCard> {
                               ],
                             ),
                           ),
-                      if (current) ...[
+                      if (!skipped && !logPending) ...[
                         const SizedBox(height: 8),
                         MacroLine(meal.totals),
                       ],
@@ -763,25 +763,15 @@ class _MealCardState extends ConsumerState<MealCard> {
               ),
             ],
           ),
-          if (current && logPending) ...[
-            const SizedBox(height: 14),
+          if (current && !readOnlyCard) ...[
+            const SizedBox(height: 10),
             Padding(
-              padding: const EdgeInsets.only(left: 10),
-              child: _LogActions(
+              padding: const EdgeInsets.only(left: 52),
+              child: _QuickLog(
                 busy: _busy,
-                onLog: () => context.push('/meal/${meal.id}/edit'),
-                onSkip: () => _set('skipped'),
-              ),
-            ),
-          ] else if (current) ...[
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.only(left: 10),
-              child: _CurrentActions(
-                busy: _busy,
-                onEat: () => _set('eaten'),
+                logPending: logPending,
                 onEdit: () => context.push('/meal/${meal.id}/edit'),
-                onSwap: () => context.push('/meal/${meal.id}'),
+                onSkip: () => _set('skipped'),
               ),
             ),
           ],
@@ -810,64 +800,63 @@ class _MealCardState extends ConsumerState<MealCard> {
   }
 }
 
-/// 지금 먹을 끼니의 기록 버튼: 먹었어요 / 다르게 먹었어요 / 바꾸기
-class _CurrentActions extends StatelessWidget {
-  const _CurrentActions({
+/// 지금 먹을 끼니의 간단 기록. 기록하지 않아도 먹은 걸로 쳐요.
+/// 동그라미를 누르면 먹었어요, 다르게 먹었거나 안 먹었을 때만 아래 글자를 눌러요.
+class _QuickLog extends StatelessWidget {
+  const _QuickLog({
     required this.busy,
-    required this.onEat,
+    required this.logPending,
     required this.onEdit,
-    required this.onSwap,
+    required this.onSkip,
   });
 
   final bool busy;
-  final VoidCallback onEat;
+  final bool logPending;
   final VoidCallback onEdit;
-  final VoidCallback onSwap;
+  final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
-    final text = TossTextStyle.st11(weight: TossFontWeight.semiBold);
-    const pad = EdgeInsets.symmetric(horizontal: 6);
-    return Row(
+    Widget chip(String label, VoidCallback onTap, {bool strong = false}) =>
+        Material(
+          color: strong ? AppColors.primary : AppColors.page,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: busy ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              child: Text(
+                label,
+                style: TossTextStyle.st12(
+                  color: strong ? Colors.white : AppColors.body,
+                  weight: TossFontWeight.semiBold,
+                ),
+              ),
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 3,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: pad,
-              textStyle: text,
-            ),
-            onPressed: busy ? null : onEat,
-            child: const Text('먹었어요'),
-          ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (logPending)
+              chip('먹은 메뉴 고르기', onEdit, strong: true)
+            else
+              chip('다르게 먹었어요', onEdit),
+            chip('안 먹었어요', onSkip),
+          ],
         ),
-        const SizedBox(width: 6),
-        Expanded(
-          flex: 4,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: pad,
-              textStyle: text,
-            ),
-            onPressed: busy ? null : onEdit,
-            child: const Text('다르게 먹었어요', maxLines: 1),
+        if (!logPending) ...[
+          const SizedBox(height: 6),
+          Text(
+            '식단대로 먹었으면 그냥 두셔도 돼요',
+            style: TossTextStyle.st13(color: AppColors.hint),
           ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          flex: 2,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: pad,
-              textStyle: text,
-            ),
-            onPressed: busy ? null : onSwap,
-            child: const Text('바꾸기', maxLines: 1),
-          ),
-        ),
+        ],
       ],
     );
   }
@@ -895,51 +884,6 @@ class _MealThumb extends ConsumerWidget {
           cacheWidth: 96,
         ),
       ),
-    );
-  }
-}
-
-/// "먹고 기록" 끼니의 버튼: 먹은 메뉴 고르기 / 안 먹었어요
-class _LogActions extends StatelessWidget {
-  const _LogActions({
-    required this.busy,
-    required this.onLog,
-    required this.onSkip,
-  });
-
-  final bool busy;
-  final VoidCallback onLog;
-  final VoidCallback onSkip;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = TossTextStyle.st11(weight: TossFontWeight.semiBold);
-    return Row(
-      children: [
-        Expanded(
-          flex: 3,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              textStyle: text,
-            ),
-            onPressed: busy ? null : onLog,
-            child: const Text('먹은 메뉴 고르기'),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          flex: 2,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              textStyle: text,
-            ),
-            onPressed: busy ? null : onSkip,
-            child: const Text('안 먹었어요', maxLines: 1),
-          ),
-        ),
-      ],
     );
   }
 }
