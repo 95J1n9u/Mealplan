@@ -16,7 +16,7 @@ SlotRole = Literal[SLOT_ROLES]  # type: ignore[valid-type]
 ConsentKind = Literal[CONSENT_KINDS]  # type: ignore[valid-type]
 WorkoutTime = Literal[WORKOUT_TIMES]  # type: ignore[valid-type]
 GoalType = Literal[GOAL_TYPES]  # type: ignore[valid-type]
-MealState = Literal["planned", "locked", "eaten", "skipped"]
+MealState = Literal["planned", "locked", "eaten", "skipped", "log"]
 
 # ── 로그인 ──────────────────────────────────────────────────────────
 
@@ -162,6 +162,19 @@ class DishOut(BaseModel):
     per_serving: Nutrition
 
 
+class EatenSearchOut(BaseModel):
+    """먹은 메뉴 고르기 검색 결과. 우리 메뉴는 dish_id로, 식약처 음식·제품은 영양값으로 적어요."""
+
+    # home: 우리 메뉴(집밥) / dish: 식당·배달 음식 / processed: 편의점·가공식품
+    group: Literal["home", "dish", "processed"]
+    dish_id: int | None = None
+    name: str
+    maker: str | None = None
+    # 1인분(또는 1개·1봉) 영양. 양은 묻지 않고 이만큼 먹었다고 쳐요.
+    per_serving: Nutrition
+    serving_g: float | None = None
+
+
 class DishIngredientOut(BaseModel):
     food_id: int
     name: str
@@ -215,6 +228,12 @@ class PlanCreate(BaseModel):
     easy_cooking: bool = True
     # 무료: 보상형 광고를 끝까지 보고 받은 표 (/v1/ads/reward-token, 서버 측 확인 뒤 써요)
     ad_token: str | None = Field(None, max_length=64)
+    # "먹고 기록" 끼니 번호: 앱이 짜지 않고 먹은 걸 적는 끼니. None이면 아침이 있으면 아침.
+    log_slots: list[int] | None = None
+    # 먹고 기록 끼니 중 "거의 안 먹어요" (비워 둘 몫 0)
+    skip_slots: list[int] = Field(default_factory=list)
+    # 1인 가구: 저녁을 2인분 만들어 다음 날 점심에 먹어요 (도시락이면 싸 가요)
+    solo: bool = True
 
 
 class PlanCreated(BaseModel):
@@ -258,6 +277,8 @@ class DayOut(BaseModel):
     totals: Nutrition
     within_tolerance: bool
     meals: list[MealOut]
+    # 단백질이 모자랄 것 같으면 간식 권고 (메뉴는 바꾸지 않아요)
+    advice: "AdviceOut | None" = None
 
 
 class PlanOut(BaseModel):
@@ -300,10 +321,20 @@ class CarryOver(BaseModel):
     message: str
 
 
+class AdviceOut(BaseModel):
+    short_g: float
+    message: str
+
+
 class MealUpdateOut(BaseModel):
     day: DayOut
-    carry_over: CarryOver | None
+    # 예전 앱 호환용. 이제 단백질을 다음 날로 넘기지 않아요 (언제나 None)
+    carry_over: CarryOver | None = None
     shopping_changed: bool
+    # 짜 준 끼니를 안 먹어서 이날부터 식단을 다시 짰어요
+    replanned_from: date | None = None
+    # 다시 짜면서 내일 도시락이 없어졌어요
+    lunchbox_gone: bool = False
 
 
 class AlternativeOut(BaseModel):
@@ -388,3 +419,41 @@ class CheckIn(BaseModel):
 
 ProfileOut.model_rebuild()
 TastePreviewOut.model_rebuild()
+
+
+DayOut.model_rebuild()
+
+
+class FridgeItemOut(BaseModel):
+    food_id: int
+    name: str
+    aisle_code: str
+    # 양은 보여 주지 않아요: 넉넉히 / 조금
+    plenty: bool
+    # 오늘·내일까지 쓰는 게 좋아요
+    use_first: bool
+    # 냉동해 두면 더 오래 둘 수 있어요
+    freezable: bool
+
+
+class FridgeOut(BaseModel):
+    plan_id: uuid.UUID
+    items: list[FridgeItemOut]
+
+
+class FridgeMark(BaseModel):
+    # true: 다 썼어요/버렸어요, false: 잘못 눌렀어요 (되돌리기)
+    gone: bool
+
+
+class PantryFoodOut(BaseModel):
+    id: int
+    name: str
+    aisle_code: str
+    on: bool
+    # 기본 목록(foods.is_pantry)에 있는 재료인지. 아니면 사용자가 찾아 넣은 재료예요.
+    default: bool
+
+
+class PantryIn(BaseModel):
+    food_ids: list[int] = Field(max_length=200)

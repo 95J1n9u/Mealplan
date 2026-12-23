@@ -29,14 +29,22 @@ from app.planner.ai_week import pick_alternatives, plan_week_ai
 from app.planner.candidates import by_role, filter_candidates
 from app.planner.catalog import ShoppingRefs, load_catalog, load_dishes, load_shopping_refs
 from app.planner.combo import clash
+from app.planner.daily import (
+    ProteinAdvice,
+    log_fixed,
+    log_item,
+    planning_macros,
+    protein_advice,
+    strip_log_items,
+)
 from app.planner.llm import LLMClient
 from app.planner.llm_log import save_llm_call
 from app.planner.optimizer import within_tolerance
-from app.planner.rebalance import MAX_PROTEIN_CARRY_G, rebalance_day
+from app.planner.rebalance import rebalance_day
 from app.planner.rule_picker import RulePicker, seed_for, under_week_limit
 from app.planner.shopping import ShoppingLine, build_shopping_list, merge_needs, needs_for
 from app.planner.taste import build_taste
-from app.planner.templates import day_template, label_needs
+from app.planner.templates import PROTEIN_BOOST_TAG, day_template, label_needs
 from app.planner.types import (
     NEED_FREEZER,
     Dish,
@@ -49,7 +57,7 @@ from app.planner.types import (
     fits,
     shop_keys,
 )
-from app.planner.week import WeekPlan, plan_days_with_basket
+from app.planner.week import WeekPlan, plan_days, plan_days_with_basket
 from app.services import usage
 from app.shelf_life import last_usable_day, shelf_life
 
@@ -111,6 +119,10 @@ class Prefs:
     goal: str | None = None
     # 입맛: 메뉴 id → 점수(-1~1). 만들 때의 값을 남겨요 (planner/taste.py).
     taste: dict[int, float] = field(default_factory=dict)
+    # "먹고 기록" 끼니 번호 → 비워 두는 영양 (planner/daily.py). 이 끼니는 엔진이 짜지 않아요.
+    log_expect: dict[int, Macros] = field(default_factory=dict)
+    # 1인 가구: 저녁을 2인분 만들어 다음 날 점심(도시락)에 먹어요
+    solo: bool = False
 
 
 def make_snapshot(
@@ -121,6 +133,8 @@ def make_snapshot(
     lunchbox: bool = False,
     easy: bool = False,
     taste: dict[int, float] | None = None,
+    log_expect: dict[int, Macros] | None = None,
+    solo: bool = False,
 ) -> dict:
     return {
         "kcal": profile.kcal,
@@ -140,6 +154,8 @@ def make_snapshot(
         "lunchbox": lunchbox,
         "easy_cooking": easy,
         "taste": {str(k): round(v, 3) for k, v in (taste or {}).items()},
+        "log_expect": {str(k): _nutrition(m) for k, m in (log_expect or {}).items()},
+        "solo": solo,
     }
 
 
@@ -161,6 +177,11 @@ def prefs_of(plan: Plan) -> Prefs:
         easy=bool(s.get("easy_cooking")),
         goal=s.get("goal_type"),
         taste={int(k): float(v) for k, v in (s.get("taste") or {}).items()},
+        log_expect={
+            int(k): Macros(v["kcal"], v["protein_g"], v["carb_g"], v["fat_g"])
+            for k, v in (s.get("log_expect") or {}).items()
+        },
+        solo=bool(s.get("solo")),
     )
 
 
@@ -228,6 +249,12 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
         (w * WEEK_DAYS, min(WEEK_DAYS, plan.days - w * WEEK_DAYS))
         for w in range(math.ceil(plan.days / WEEK_DAYS))
     ]
+    specs = day_template(prefs.meals_per_day)
+    log_slots = {
+        si: (specs[si].label, planning_macros(m))
+        for si, m in prefs.log_expect.items()
+        if si < len(specs)
+    }
     use_ai = env.llm_factory is not None and prefs.ai_allowed
     if not use_ai:
         log.warning(
@@ -270,6 +297,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         prefer_easy=prefs.easy,
                         goal=prefs.goal,
                         taste=taste,
+                        fixed=log_fixed(n_days, log_slots),
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -310,6 +338,8 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         goal=prefs.goal,
                         taste=taste,
                         start_stock=start_stock if w == 0 else None,
+                        fixed=log_fixed(n_days, log_slots),
+                        solo=prefs.solo,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
@@ -454,6 +484,7 @@ async def leftovers_from(session: AsyncSession, prev: Plan, start: date) -> list
             ShoppingItem.plan_id == prev.id,
             ShoppingItem.checked.is_(True),
             ShoppingItem.leftover_g > CARRY_MIN_G,
+            ShoppingItem.gone_on.is_(None),
             Food.is_pantry.is_(False),
         )
         .order_by(ShoppingItem.week_index, ShoppingItem.id)
@@ -470,6 +501,108 @@ async def leftovers_from(session: AsyncSession, prev: Plan, start: date) -> list
     return out
 
 
+# 냉장고 짐작: 산 양의 이만큼 넘게 남았으면 "넉넉히", 아니면 "조금"
+FRIDGE_PLENTY_RATIO = 0.5
+FRIDGE_MIN_G = 10.0
+
+
+@dataclass
+class FridgeItem:
+    food_id: int
+    name: str
+    aisle_code: str
+    plenty: bool
+    use_first: bool
+    frozen_ok: bool
+    last_day: date
+
+
+async def fridge(session: AsyncSession, plan: Plan, today: date) -> list[FridgeItem]:
+    """냉장고(B안): 산다고 체크한 재료에서 지난 끼니(안 먹은 끼니 빼고)에 쓴 양을 빼서 짐작해요.
+
+    양은 보여 주지 않고 넉넉히/조금, 먼저 쓰기(오늘·내일까지)만 알려 줘요. "다 썼어요"를 누른
+    재료(gone_on)는 빼요. 직접 적은 메뉴(식약처 음식 등)는 재료를 모르니 빼지 않아요.
+    """
+    rows = await session.execute(
+        select(ShoppingItem, Food.name_ko)
+        .join(Food, Food.id == ShoppingItem.food_id)
+        .where(
+            ShoppingItem.plan_id == plan.id,
+            ShoppingItem.checked.is_(True),
+            ShoppingItem.gone_on.is_(None),
+            Food.is_pantry.is_(False),
+        )
+    )
+    bought: dict[int, float] = defaultdict(float)
+    info: dict[int, tuple[str, str, date]] = {}
+    for row, name in rows:
+        bought[row.food_id] += _bought_g(row)
+        on = row.bought_on or plan.start_date + timedelta(days=WEEK_DAYS * row.week_index)
+        prev = info.get(row.food_id)
+        if prev is None or on < prev[2]:
+            info[row.food_id] = (name, row.aisle_code, on)
+    if not bought:
+        return []
+    used_rows = await session.execute(
+        select(ItemRow.dish_id, ItemRow.portion)
+        .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
+        .where(
+            MealRow.plan_id == plan.id,
+            MealRow.state != "skipped",
+            ItemRow.dish_id.is_not(None),
+            (MealRow.date < today) | ((MealRow.date == today) & (MealRow.state == "eaten")),
+        )
+    )
+    used_items = [(d, p) for d, p in used_rows]
+    refs = await load_shopping_refs(session, [d for d, _ in used_items])
+    prefs = prefs_of(plan)
+    used = merge_needs(
+        needs_for(used_items, refs.ingredients, prefs.household_size, refs.whole), refs.canonical
+    )
+    out = []
+    for food_id, total in bought.items():
+        left = total - used.get(food_id, 0.0)
+        if left < FRIDGE_MIN_G or total <= 0:
+            continue
+        name, aisle, on = info[food_id]
+        life = shelf_life(name, aisle)
+        last = last_usable_day(on, life)
+        if last < today:
+            continue
+        out.append(
+            FridgeItem(
+                food_id=food_id,
+                name=name,
+                aisle_code=aisle,
+                plenty=left / total >= FRIDGE_PLENTY_RATIO,
+                use_first=last <= today + timedelta(days=1),
+                frozen_ok=life.freezable,
+                last_day=last,
+            )
+        )
+    out.sort(key=lambda f: (not f.use_first, f.last_day, f.name))
+    return out
+
+
+async def mark_gone(
+    session: AsyncSession, plan: Plan, food_id: int, gone: bool, today: date
+) -> bool:
+    """냉장고에서 다 썼어요/버렸어요(gone=True), 잘못 눌렀으면 되돌려요."""
+    rows = list(
+        (
+            await session.execute(
+                select(ShoppingItem).where(
+                    ShoppingItem.plan_id == plan.id, ShoppingItem.food_id == food_id
+                )
+            )
+        ).scalars()
+    )
+    for r in rows:
+        r.gone_on = today if gone else None
+    await session.flush()
+    return bool(rows)
+
+
 def stock_of(carried: list[CarriedFood], start: date) -> dict[str, list[tuple[int, float]]]:
     """엔진(RulePicker)에 넘길 남은 재료: 장보기 이름 → [(먹을 수 있는 마지막 날 번호, g)]."""
     out: dict[str, list[tuple[int, float]]] = defaultdict(list)
@@ -481,13 +614,14 @@ def stock_of(carried: list[CarriedFood], start: date) -> dict[str, list[tuple[in
 async def _save_week(session: AsyncSession, plan: Plan, week: WeekPlan) -> None:
     for di, day in enumerate(week.days):
         d = week.date_of(di)
+        strip_log_items(day)
         for meal in day.meals:
             row = MealRow(
                 plan_id=plan.id,
                 date=d,
                 slot_index=meal.slot_index,
                 slot_label=meal.label,
-                state="locked" if meal.state == "locked" else "planned",
+                state=meal.state if meal.state in ("locked", "log") else "planned",
                 totals=_nutrition(meal.macros),
             )
             session.add(row)
@@ -641,9 +775,11 @@ def day_ok(day: PlanDay) -> bool:
 @dataclass
 class UpdateResult:
     loaded: LoadedDay
-    carry_date: date | None
-    carry_g: float
     shopping_changed: bool
+    # 짜 준 끼니를 안 먹어서 다음 날부터 다시 짠 첫날 (없으면 None)
+    replanned_from: date | None = None
+    # 다시 짜면서 내일 도시락(오늘 저녁 2인분)이 없어졌어요
+    lunchbox_gone: bool = False
 
 
 async def update_meal(
@@ -652,45 +788,192 @@ async def update_meal(
     meal_row: MealRow,
     state: str,
     new_items: list[PlanItem] | None,
+    catalog_loader: Callable = load_catalog,
 ) -> UpdateResult:
+    """먹었어요 / 안 먹었어요 / 다르게 먹었어요를 적어요.
+
+    그날 다른 끼니의 메뉴는 바꾸지 않아요 (합계와 간식 권고만 다시 계산해요, `day_advice`).
+    짜 준 끼니(메뉴가 있던 끼니)를 안 먹었으면(skipped, 또는 다른 걸 먹음) 다음 날부터 남은
+    재료를 먼저 쓰게 다시 짜요 (`replan_from`).
+    """
     loaded = await load_day(session, plan, meal_row.date)
     meal = next(m for m in loaded.day.meals if m.slot_index == meal_row.slot_index)
-    meal.state = state
+    was_planned = meal.state in ("planned", "locked") and bool(meal.items)
+    skipped_items = list(meal.items)
     if new_items is not None:
         meal.items = new_items
+    meal.state = state
     for item in meal.items:
-        # 먹은 끼니는 사용자가 적은 양 그대로예요.
-        item.fixed = item.fixed or state == "eaten"
-    result = await asyncio.to_thread(rebalance_day, loaded.day)
+        item.fixed = True  # 먹은 끼니는 1인분 기준 그대로예요
     await write_day(session, loaded)
+    replanned = None
+    gone = False
+    plan_old = was_planned and (state == "skipped" or new_items is not None)
+    if plan_old:
+        nxt = meal_row.date + timedelta(days=1)
+        if nxt < plan.start_date + timedelta(days=plan.days):
+            gone = await replan_from(session, plan, nxt, skipped_items, catalog_loader)
+            replanned = nxt
+    changed = await sync_shopping(session, plan)
+    return UpdateResult(loaded, changed, replanned, gone)
 
-    # 단백질이 모자라면 다음 날 목표에 넘기고 다음 날을 다시 맞춰요.
-    prefs = prefs_of(plan)
-    next_date = meal_row.date + timedelta(days=1)
-    in_plan = next_date < plan.start_date + timedelta(days=plan.days)
-    carry = result.carry_protein_g if in_plan else 0.0
-    key = next_date.isoformat()
-    if in_plan and prefs.carry.get(key, 0.0) != carry:
-        snapshot = dict(plan.targets_snapshot)
-        snapshot["carry"] = (
-            {**prefs.carry, key: carry}
-            if carry
-            else {k: v for k, v in prefs.carry.items() if k != key}
+
+LOG_HISTORY_DAYS = 14
+
+
+async def log_history(session: AsyncSession, user_id, label: str) -> list[Macros]:
+    """최근 LOG_HISTORY_DAYS일 동안 이 끼니에 적은 기록 (안 먹었어요는 0). 비워 둘 몫을 배워요."""
+    since = usage.today_kst() - timedelta(days=LOG_HISTORY_DAYS)
+    rows = await session.execute(
+        select(MealRow.state, MealRow.totals)
+        .join(Plan, Plan.id == MealRow.plan_id)
+        .where(
+            Plan.user_id == user_id,
+            MealRow.slot_label == label,
+            MealRow.date >= since,
+            MealRow.state.in_(("eaten", "skipped")),
         )
-        plan.targets_snapshot = snapshot
-        await session.flush()
-        nxt = await load_day(session, plan, next_date)
-        await asyncio.to_thread(rebalance_day, nxt.day)
-        await write_day(session, nxt)
-    changed = await sync_shopping(session, plan, weeks={_week_of(plan, meal_row.date)})
-    return UpdateResult(loaded, next_date if carry else None, carry, changed)
-
-
-def carry_message(carry_g: float) -> str:
-    return (
-        f"오늘 단백질이 {carry_g:.0f}g 부족해서 내일 목표에 더했어요 "
-        f"(최대 {MAX_PROTEIN_CARRY_G:.0f}g)"
     )
+    out = []
+    for state, totals in rows:
+        t = totals or {}
+        out.append(
+            Macros()
+            if state == "skipped"
+            else Macros(
+                t.get("kcal", 0.0),
+                t.get("protein_g", 0.0),
+                t.get("carb_g", 0.0),
+                t.get("fat_g", 0.0),
+            )
+        )
+    return out
+
+
+def log_slot_expect(prefs: Prefs, meal: PlanMeal) -> Macros:
+    """기록 안 한 "먹고 기록" 끼니는 비워 둔 몫을 먹었다고 쳐요."""
+    if meal.state == "log" and not meal.items:
+        return prefs.log_expect.get(meal.slot_index, Macros())
+    return Macros()
+
+
+def day_advice(prefs: Prefs, day: PlanDay) -> ProteinAdvice | None:
+    """오늘 합계(먹은 것 + 짜 준 끼니 + 기록 안 한 끼니 몫)로 단백질 간식을 권고해요."""
+    total = day_macros(day)
+    for meal in day.meals:
+        total = total + log_slot_expect(prefs, meal)
+    return protein_advice(day.targets.protein, total)
+
+
+async def replan_from(
+    session: AsyncSession,
+    plan: Plan,
+    start: date,
+    skipped: list[PlanItem],
+    catalog_loader: Callable = load_catalog,
+) -> bool:
+    """start부터 식단 끝까지 짜 준 끼니를 다시 짜요. 오늘은 바꾸지 않아요.
+
+    안 먹은 끼니의 재료와 앞으로 짜 둔 끼니의 재료(이미 샀다고 봐요)를 남은 재료로 넣어
+    상하기 쉬운 것부터 쓰게 해요. 먹고 기록 끼니, 사용자가 고친 끼니는 그대로 두고, 고정한
+    끼니(도시락 등)는 안 먹은 끼니의 메뉴를 넘겨받은 것만 다시 짜요.
+    돌려주는 값: 넘겨받은 도시락이 없어졌는지.
+    """
+    prefs = prefs_of(plan)
+    end = plan.start_date + timedelta(days=plan.days)
+    dates = [start + timedelta(days=i) for i in range((end - start).days)]
+    if not dates:
+        return False
+    loaded = [await load_day(session, plan, d) for d in dates]
+    skipped_ids = {i.dish.id for i in skipped}
+    fixed: dict[tuple[int, int], list[PlanItem]] = {}
+    gone = False
+    stock_items = list(skipped)
+    for di, ld in enumerate(loaded):
+        for meal in ld.day.meals:
+            redo = meal.state == "planned" or (
+                meal.state == "locked" and any(i.dish.id in skipped_ids for i in meal.items)
+            )
+            if meal.state == "locked" and redo:
+                gone = True
+            if redo:
+                stock_items += meal.items
+                continue
+            if meal.state == "log" and not meal.items:
+                exp = planning_macros(prefs.log_expect.get(meal.slot_index, Macros()))
+                fixed[(di, meal.slot_index)] = [log_item(meal.slot_index, meal.label, exp)]
+            else:
+                fixed[(di, meal.slot_index)] = [
+                    PlanItem(dish=i.dish, portion=i.portion, fixed=True) for i in meal.items
+                ]
+    stock: dict[str, list[tuple[int, float]]] = defaultdict(list)
+    for item in stock_items:
+        for a in item.dish.buy_amounts:
+            # 산 지 하루쯤 지났다고 보고 하루 덜 쳐요
+            stock[a.key].append((max(0, a.keep_days - 2), a.grams * item.portion))
+    catalog = await catalog_loader(session)
+    allowed = allowed_dishes(catalog, prefs)
+    week = await asyncio.to_thread(
+        plan_days,
+        allowed,
+        prefs.targets,
+        prefs.meals_per_day,
+        start,
+        seed_for(plan.id, start) + 1,
+        len(dates),
+        fixed=fixed,
+        lunchbox=prefs.lunchbox,
+        prefer_easy=prefs.easy,
+        goal=prefs.goal,
+        taste=build_taste(prefs.taste, catalog),
+        start_stock=dict(stock),
+        solo=prefs.solo,
+    )
+    for ld, day in zip(loaded, week.days, strict=True):
+        strip_log_items(day)
+        for old, new in zip(ld.day.meals, day.meals, strict=True):
+            if old.state == "log" and not old.items:
+                continue
+            if old.state not in ("planned", "locked"):
+                continue
+            old.items = new.items
+            old.state = new.state if new.state in ("planned", "locked") else "planned"
+        await write_day(session, ld)
+    return gone
+
+
+async def add_snack(
+    session: AsyncSession, plan: Plan, d: date, catalog_loader: Callable = load_catalog
+) -> LoadedDay | None:
+    """간식 더하기: 권고한 만큼 단백질을 채우는 간식 하나를 그날 마지막 끼니에 더해요.
+
+    권고가 없으면 None. 알레르기·싫어하는 재료는 걸러진 메뉴에서만 골라요.
+    """
+    prefs = prefs_of(plan)
+    loaded = await load_day(session, plan, d)
+    advice = day_advice(prefs, loaded.day)
+    if advice is None or not loaded.day.meals:
+        return None
+    catalog = await catalog_loader(session)
+    pool = [x for x in allowed_dishes(catalog, prefs, picking=False) if PROTEIN_BOOST_TAG in x.tags]
+    if not pool:
+        return None
+    used = {i.dish.id for m in loaded.day.meals for i in m.items}
+    pool.sort(
+        key=lambda x: (
+            x.id in used,
+            abs(x.per_serving.protein - advice.short_g),
+            x.per_serving.kcal,
+        )
+    )
+    target = loaded.day.meals[-1]
+    for m in loaded.day.meals:
+        if m.label.endswith("간식"):
+            target = m
+    target.items.append(PlanItem(dish=pool[0], portion=1.0, fixed=True))
+    await write_day(session, loaded)
+    await sync_shopping(session, plan)
+    return loaded
 
 
 # ── 바꾸기 ──────────────────────────────────────────────────────────

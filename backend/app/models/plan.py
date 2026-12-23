@@ -28,7 +28,7 @@ PLAN_PERIODS = ("days3", "week", "month")
 PLAN_DAYS = {"days3": 3, "week": 7, "month": 28}
 PLAN_STATUSES = ("generating", "ready", "failed")
 PLAN_GENERATORS = ("llm", "rules")
-MEAL_STATES = ("planned", "locked", "eaten", "skipped")
+MEAL_STATES = ("planned", "locked", "eaten", "skipped", "log")
 SHOPPING_STATUSES = ("needed", "leftover", "not_needed")
 
 
@@ -124,6 +124,8 @@ class ShoppingItem(Base):
     leftover_g: Mapped[float | None] = mapped_column(Float)
     # 앞 식단에서 사고 남아 넘겨받은 줄이면 처음 산 날. 보관 기간을 이 날부터 세요.
     bought_on: Mapped[date | None] = mapped_column(Date)
+    # 냉장고에서 "다 썼어요/버렸어요"를 누른 날. 냉장고 짐작과 다음 식단 넘기기에서 빼요.
+    gone_on: Mapped[date | None] = mapped_column(Date)
 
 
 class LlmCall(Base):

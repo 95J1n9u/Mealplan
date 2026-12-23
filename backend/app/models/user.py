@@ -73,6 +73,9 @@ class Profile(Base):
     workout_time: Mapped[str | None] = mapped_column(String(16))
     # 고른 메뉴 분류(CUISINES). 비어 있으면 전부 써요.
     cuisines: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
+    # 집에 늘 있는 기본 재료(쌀·간장 등). 장보기에서 빼고 "집에 있는지 확인"에만 보여요.
+    # None이면 foods.is_pantry 기본 목록을 써요.
+    pantry_food_ids: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

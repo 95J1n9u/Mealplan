@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.deps import SessionDep, UserDep
@@ -11,12 +11,21 @@ from app.api.errors import ERROR_RESPONSES, not_found
 from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
 from app.models import Dish as DishRow
-from app.models import DishIngredient, DishVideo, Food, FoodAllergen, RecipeStep, VideoReport
+from app.models import (
+    DishIngredient,
+    DishVideo,
+    Food,
+    FoodAllergen,
+    LogFood,
+    RecipeStep,
+    VideoReport,
+)
 from app.schemas.api import (
     DishDetail,
     DishIngredientOut,
     DishOut,
     DishVideoOut,
+    EatenSearchOut,
     FoodOut,
     Nutrition,
     SlotRole,
@@ -25,6 +34,8 @@ from app.schemas.api import (
 router = APIRouter(tags=["catalog"], responses=ERROR_RESPONSES)
 
 SEARCH_LIMIT = 20
+# 먹은 메뉴 검색: 무리마다 이만큼 (식약처 자료는 두 배)
+EATEN_LIMIT = 10
 
 
 def _like(q: str) -> str:
@@ -75,6 +86,59 @@ async def search_dishes(
         stmt = stmt.where(DishRow.slot_role == role)
     rows = await session.execute(stmt.order_by(DishRow.name_ko).limit(SEARCH_LIMIT))
     return [dish_out(r) for r in rows.scalars()]
+
+
+@router.get("/eaten/search", response_model=list[EatenSearchOut])
+async def search_eaten(
+    _: UserDep, session: SessionDep, q: Annotated[str, Query(min_length=1, max_length=50)]
+) -> list[EatenSearchOut]:
+    """먹은 메뉴 고르기: 우리 메뉴 + 식약처 음식(식당·배달) + 가공식품(편의점)을 한 번에 찾아요.
+
+    가공식품 전체 자료는 나중에 들어올 수 있어요. 없으면 있는 것만 나와요.
+    """
+    like = _like(q.strip())
+    out: list[EatenSearchOut] = []
+    homes = await session.execute(
+        select(DishRow)
+        .where(DishRow.status == "reviewed", DishRow.name_ko.ilike(like, escape="\\"))
+        .order_by(func.length(DishRow.name_ko), DishRow.name_ko)
+        .limit(EATEN_LIMIT)
+    )
+    for r in homes.scalars():
+        d = dish_out(r)
+        out.append(
+            EatenSearchOut(
+                group="home",
+                dish_id=r.id,
+                name=d.name,
+                per_serving=d.per_serving,
+                serving_g=d.serving_g,
+            )
+        )
+    logs = await session.execute(
+        select(LogFood)
+        .where(LogFood.name_ko.ilike(like, escape="\\"), LogFood.kcal.is_not(None))
+        .order_by(func.length(LogFood.name_ko), LogFood.name_ko)
+        .limit(EATEN_LIMIT * 2)
+    )
+    for f in logs.scalars():
+        grams = f.serving_g or f.package_g or 100.0
+        k = grams / 100.0
+        out.append(
+            EatenSearchOut(
+                group="processed" if f.kind == "processed" else "dish",
+                name=f.name_ko,
+                maker=f.maker,
+                serving_g=grams,
+                per_serving=Nutrition(
+                    kcal=round((f.kcal or 0) * k, 1),
+                    protein_g=round((f.protein or 0) * k, 1),
+                    carb_g=round((f.carb or 0) * k, 1),
+                    fat_g=round((f.fat or 0) * k, 1),
+                ),
+            )
+        )
+    return out
 
 
 @router.get("/dishes/{dish_id}", response_model=DishDetail)

@@ -23,21 +23,25 @@ from app.models import Food, Plan, Profile, PurchaseUnit, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.models.plan import PLAN_DAYS
+from app.planner.daily import expected_log_macros, protein_advice
 from app.planner.llm_prompt import trim_note
 from app.planner.optimizer import within_tolerance
 from app.planner.shopping import MINOR_NEED_G, BuyUnit, buy_text, piece_of, piece_texts
 from app.planner.taste import EATEN_DELTA, SWAP_IN_DELTA, SWAP_OUT_DELTA
-from app.planner.templates import day_template
+from app.planner.templates import BREAKFAST_LABEL, day_template
 from app.planner.types import Dish, Macros, MealPrep, PlanItem
 from app.schemas.api import (
+    AdviceOut,
     AisleGroup,
     AlternativeOut,
     AlternativesOut,
-    CarryOver,
     CheckIn,
     CustomItemIn,
     DayOut,
     DishOut,
+    FridgeItemOut,
+    FridgeMark,
+    FridgeOut,
     ItemOut,
     LeftoverOut,
     MealOut,
@@ -104,6 +108,22 @@ async def create_plan(
         await ads.use_token(session, user.id, body.ad_token)
     await usage.check_and_count_plan(session, user.id, premium, is_dev_account(sub))
 
+    specs = day_template(profile.meals_per_day)
+    log_slots = body.log_slots
+    if log_slots is None:
+        log_slots = [i for i, sp in enumerate(specs) if sp.label == BREAKFAST_LABEL]
+    if any(s < 0 or s >= len(specs) for s in [*log_slots, *body.skip_slots]):
+        raise validation_error("기록할 끼니를 확인해 주세요")
+    if len(set(log_slots)) >= len(specs):
+        raise validation_error("앱이 짜 줄 끼니를 하나 이상 남겨 주세요")
+    targets = Macros(profile.kcal, profile.protein_g, profile.carb_g, profile.fat_g)
+    log_expect = {}
+    for si in sorted(set(log_slots)):
+        history = await svc.log_history(session, user.id, specs[si].label)
+        log_expect[si] = expected_log_macros(
+            targets, specs[si].kcal_share, history, skips_meal=si in body.skip_slots
+        )
+
     # 무료는 첫 식단만 AI로 만들어요. 요청 메모는 AI만 읽으니 규칙 식단이면 버려요.
     # AI 전송은 따로 동의받지 않고 개인정보처리방침에 알려요 (이름·식별자·키·몸무게는 안 보내요).
     ai_allowed = await svc.ai_plan_available(session, user.id, premium)
@@ -121,6 +141,8 @@ async def create_plan(
             body.lunchbox,
             body.easy_cooking,
             await taste_svc.load_scores(session, user.id),
+            log_expect,
+            body.solo,
         ),
         household_size=profile.household_size,
         request_note=(trim_note(body.request_note) or None) if ai_allowed else None,
@@ -239,9 +261,12 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
         targets = svc.day_targets(prefs, d)
         meal_outs = []
         total = Macros()
+        expect = Macros()
         for m in day_meals:
             t = _n_dict(m.totals)
             total = total + Macros(t.kcal, t.protein_g, t.carb_g, t.fat_g)
+            if m.state == "log" and not items[m.id]:
+                expect = expect + prefs.log_expect.get(m.slot_index, Macros())
             meal_outs.append(
                 MealOut(
                     id=m.id,
@@ -274,11 +299,16 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
                 date=d,
                 targets=_n(targets),
                 totals=_n(total),
-                within_tolerance=within_tolerance(total, targets),
+                within_tolerance=within_tolerance(total + expect, targets),
                 meals=meal_outs,
+                advice=_advice(protein_advice(targets.protein, total + expect)),
             )
         )
     return out
+
+
+def _advice(a) -> AdviceOut | None:
+    return AdviceOut(short_g=a.short_g, message=a.message) if a else None
 
 
 async def _day_out(session, plan: Plan, d: date) -> DayOut:
@@ -304,7 +334,12 @@ async def _own_item(session, meal: MealRow, item_id: int) -> ItemRow:
 
 @router.put("/{plan_id}/meals/{meal_id}", response_model=MealUpdateOut)
 async def update_meal(
-    plan_id: uuid.UUID, meal_id: int, body: MealUpdate, user: UserDep, session: SessionDep
+    plan_id: uuid.UUID,
+    meal_id: int,
+    body: MealUpdate,
+    user: UserDep,
+    session: SessionDep,
+    env: PlanEnvDep,
 ) -> MealUpdateOut:
     plan = await _ready_plan(session, user, plan_id)
     meal = await _own_meal(session, plan, meal_id)
@@ -326,22 +361,29 @@ async def update_meal(
                     if i.dish.id > 0 and i.dish.id not in old_ids
                 },
             )
-    result = await svc.update_meal(session, plan, meal, body.state, new_items)
-    await session.commit()
-    carry = (
-        CarryOver(
-            date=result.carry_date,
-            protein_g=result.carry_g,
-            message=svc.carry_message(result.carry_g),
-        )
-        if result.carry_date
-        else None
+    result = await svc.update_meal(
+        session, plan, meal, body.state, new_items, catalog_loader=env.catalog_loader
     )
+    await session.commit()
     return MealUpdateOut(
         day=await _day_out(session, plan, meal.date),
-        carry_over=carry,
         shopping_changed=result.shopping_changed,
+        replanned_from=result.replanned_from,
+        lunchbox_gone=result.lunchbox_gone,
     )
+
+
+@router.post("/{plan_id}/days/{day}/snack", response_model=DayOut)
+async def add_snack(
+    plan_id: uuid.UUID, day: date, user: UserDep, session: SessionDep, env: PlanEnvDep
+) -> DayOut:
+    """간식 더하기: 권고한 단백질을 채우는 간식을 그날 식단과 장보기에 넣어요."""
+    plan = await _ready_plan(session, user, plan_id)
+    loaded = await svc.add_snack(session, plan, day, catalog_loader=env.catalog_loader)
+    if loaded is None:
+        raise validation_error("더할 간식이 없어요")
+    await session.commit()
+    return await _day_out(session, plan, day)
 
 
 async def _items_from(session, items) -> list[PlanItem]:
@@ -481,7 +523,13 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
     ).scalars():
         units[pu.food_id].append(BuyUnit(pu.label, pu.grams))
     weeks: dict[int, dict] = defaultdict(lambda: {"aisles": defaultdict(list), "pantry": []})
-    for row, name, pantry, food_aisle in rows:
+    # 사용자가 고른 기본 재료(설정)가 있으면 그걸로, 없으면 기본 목록(foods.is_pantry)
+    profile = await session.get(Profile, user.id)
+    my_pantry = (
+        None if profile is None or profile.pantry_food_ids is None else set(profile.pantry_food_ids)
+    )
+    for row, name, default_pantry, food_aisle in rows:
+        pantry = default_pantry if my_pantry is None else row.food_id in my_pantry
         life = shelf_life(name, food_aisle)
         shown = buy_label(name)
         need_text, leftover_text = piece_texts(
@@ -545,5 +593,39 @@ async def check_item(
         row.bought_on = None
         row.leftover_g = None
         await svc.sync_shopping(session, plan, {row.week_index})
+    await session.commit()
+    return Response(status_code=204)
+
+
+# ── 냉장고 (B안: 짐작) ──────────────────────────────────────────────
+
+
+@router.get("/{plan_id}/fridge", response_model=FridgeOut)
+async def get_fridge(plan_id: uuid.UUID, user: UserDep, session: SessionDep) -> FridgeOut:
+    plan = await _ready_plan(session, user, plan_id)
+    items = await svc.fridge(session, plan, usage.today_kst())
+    return FridgeOut(
+        plan_id=plan.id,
+        items=[
+            FridgeItemOut(
+                food_id=f.food_id,
+                name=buy_label(f.name),
+                aisle_code=f.aisle_code,
+                plenty=f.plenty,
+                use_first=f.use_first,
+                freezable=f.frozen_ok,
+            )
+            for f in items
+        ],
+    )
+
+
+@router.patch("/{plan_id}/fridge/{food_id}", status_code=204)
+async def mark_fridge(
+    plan_id: uuid.UUID, food_id: int, body: FridgeMark, user: UserDep, session: SessionDep
+) -> Response:
+    plan = await _ready_plan(session, user, plan_id)
+    if not await svc.mark_gone(session, plan, food_id, body.gone, usage.today_kst()):
+        raise not_found("냉장고에 없는 재료예요")
     await session.commit()
     return Response(status_code=204)

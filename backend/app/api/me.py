@@ -6,11 +6,19 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy import delete, select
 
 from app.api.deps import SessionDep, UserDep, revenuecat
-from app.api.errors import ERROR_RESPONSES, ApiError, not_found
+from app.api.errors import ERROR_RESPONSES, ApiError, not_found, validation_error
 from app.auth.tokens import revoke_all
 from app.display import food_label
 from app.models import Consent, Food, Profile, User
-from app.schemas.api import ConsentIn, EntitlementsOut, FoodOut, ProfileIn, ProfileOut
+from app.schemas.api import (
+    ConsentIn,
+    EntitlementsOut,
+    FoodOut,
+    PantryFoodOut,
+    PantryIn,
+    ProfileIn,
+    ProfileOut,
+)
 from app.services.ads import ad_required
 from app.services.plans import ai_plan_available
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium, save_state
@@ -136,3 +144,54 @@ async def delete_me(user: UserDep, session: SessionDep) -> Response:
     await session.execute(delete(User).where(User.id == user.id))
     await session.commit()
     return Response(status_code=204)
+
+
+# ── 집에 있는 기본 재료 ─────────────────────────────────────────────
+
+
+@router.get("/pantry", response_model=list[PantryFoodOut])
+async def get_pantry(user: UserDep, session: SessionDep) -> list[PantryFoodOut]:
+    """기본 재료 칩: 기본 목록 + 사용자가 찾아 넣은 재료. on이 켜진 것만 장보기에서 빼요."""
+    profile = await session.get(Profile, user.id)
+    chosen = None if profile is None else profile.pantry_food_ids
+    defaults = list((await session.execute(select(Food).where(Food.is_pantry.is_(True)))).scalars())
+    ids = {f.id for f in defaults}
+    extra_ids = [i for i in (chosen or []) if i not in ids]
+    extra = (
+        list((await session.execute(select(Food).where(Food.id.in_(extra_ids)))).scalars())
+        if extra_ids
+        else []
+    )
+    on = set(chosen) if chosen is not None else ids
+    out = [
+        PantryFoodOut(
+            id=f.id,
+            name=food_label(f.name_ko),
+            aisle_code=f.aisle_code,
+            on=f.id in on,
+            default=True,
+        )
+        for f in sorted(defaults, key=lambda f: (f.aisle_code, f.name_ko))
+    ]
+    out += [
+        PantryFoodOut(
+            id=f.id, name=food_label(f.name_ko), aisle_code=f.aisle_code, on=True, default=False
+        )
+        for f in extra
+    ]
+    return out
+
+
+@router.put("/pantry", response_model=list[PantryFoodOut])
+async def put_pantry(body: PantryIn, user: UserDep, session: SessionDep) -> list[PantryFoodOut]:
+    profile = await session.get(Profile, user.id)
+    if profile is None:
+        raise ApiError(409, "profile_required", "먼저 목표를 입력해 주세요")
+    ids = sorted(set(body.food_ids))
+    if ids:
+        found = set((await session.execute(select(Food.id).where(Food.id.in_(ids)))).scalars())
+        if found != set(ids):
+            raise validation_error("재료를 확인해 주세요")
+    profile.pantry_food_ids = ids
+    await session.commit()
+    return await get_pantry(user, session)

@@ -36,7 +36,7 @@ def expected_log_macros(
     """ "먹고 기록" 끼니에 비워 둘 영양.
 
     skips_meal("아침은 거의 안 먹어요")이면 0이에요. 기록(안 먹은 날은 0)이 MIN_HISTORY개 이상이면
-    그 평균, 아니면 끼니 비율로 쳐요. 단백질은 어느 쪽이든 LOG_PROTEIN_RATIO만큼만 쳐요.
+    그 평균, 아니면 끼니 비율로 쳐요. 식단을 짤 때는 `planning_macros`로 단백질을 줄여 넣어요.
     """
     if skips_meal:
         return Macros()
@@ -51,7 +51,12 @@ def expected_log_macros(
         if avg.kcal > cap > 0:
             avg = avg.scaled(cap / avg.kcal)
         base = avg
-    return Macros(base.kcal, base.protein * LOG_PROTEIN_RATIO, base.carb, base.fat)
+    return base
+
+
+def planning_macros(expected: Macros) -> Macros:
+    """식단을 짤 때 자리 표시에 넣는 영양: 단백질만 LOG_PROTEIN_RATIO만큼 쳐서 여유를 둬요."""
+    return Macros(expected.kcal, expected.protein * LOG_PROTEIN_RATIO, expected.carb, expected.fat)
 
 
 def log_dish(slot_index: int, label: str, macros: Macros) -> Dish:

@@ -425,6 +425,11 @@ async def test_full_plan_flow(api, catalog, db_session):
     r = await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")
     rows = [i for w in r.json()["weeks"] for a in w["aisles"] for i in a["items"]]
     assert any(i["id"] == rice["id"] and i["checked"] for i in rows)
+    # 짜 준 끼니 대신 다른 걸 먹었으니 다음 날부터 다시 짰어요. 그날 다른 끼니는 그대로예요.
+    assert out["replanned_from"] == plan["days"][1]["date"]
+    assert out["carry_over"] is None
+    assert out["day"]["meals"][1]["items"] == day0["meals"][1]["items"]
+    plan = (await api.c.get(f"/v1/plans/{plan['id']}")).json()
 
     # 바꾸기: 둘째 날 저녁의 메뉴 하나
     meal2 = plan["days"][1]["meals"][1]
@@ -481,20 +486,27 @@ async def test_full_plan_flow(api, catalog, db_session):
     assert {p["id"] for p in r.json()} == {plan["id"], second["id"]}
 
 
-async def test_skipped_meal_moves_protein_to_next_day(api):
+async def test_skipped_meal_replans_from_tomorrow_and_advises(api):
     await api.login()
     await api.setup_profile()
     plan = await api.make_plan()
     day0 = plan["days"][0]
-    # 두 끼 모두 건너뛰면 남은 끼니가 없어서 단백질 부족분(최대 30g)을 다음 날로 넘겨요.
+    # 두 끼 모두 안 먹으면: 단백질을 다음 날로 넘기지 않고, 오늘은 그대로, 내일부터 다시 짜요.
     for meal in day0["meals"]:
         r = await api.c.put(f"/v1/plans/{plan['id']}/meals/{meal['id']}", json={"state": "skipped"})
         assert r.status_code == 200
-    carry = r.json()["carry_over"]
-    assert carry["protein_g"] == 30
+    out = r.json()
+    assert out["carry_over"] is None
+    assert out["replanned_from"] == plan["days"][1]["date"]
+    assert out["day"]["advice"]["short_g"] > 0  # 간식 권고만
     got = (await api.c.get(f"/v1/plans/{plan['id']}")).json()
-    assert got["days"][1]["targets"]["protein_g"] == 140
+    assert got["days"][1]["targets"]["protein_g"] == plan["days"][1]["targets"]["protein_g"]
     assert got["days"][0]["totals"]["kcal"] == 0
+    assert all(m["items"] for m in got["days"][1]["meals"])
+    # 마지막 날을 안 먹으면 다시 짤 날이 없어요
+    last = got["days"][-1]["meals"][0]
+    r = await api.c.put(f"/v1/plans/{plan['id']}/meals/{last['id']}", json={"state": "skipped"})
+    assert r.json()["replanned_from"] is None
 
 
 async def test_plans_are_private(api):
@@ -945,3 +957,115 @@ async def test_soup_and_side_are_one_serving(catalog, db_session):
         if d.slot_role in ("soup", "side") and "기본밥" not in d.tags:
             assert d.portion_choices == (1.0,), d.name_ko
     assert any(d.slot_role == "main" and d.portion_choices != (1.0,) for d in dishes)
+
+
+async def test_breakfast_is_logged_not_planned(api):
+    await api.login()
+    await api.setup_profile(meals_per_day=3, allergen_codes=[])
+    plan = await api.make_plan()
+    for day in plan["days"]:
+        breakfast = day["meals"][0]
+        assert breakfast["label"] == "아침" and breakfast["state"] == "log"
+        assert breakfast["items"] == []  # 아침은 먹고 기록해요
+        assert all(m["items"] for m in day["meals"][1:])
+    # 아침을 기록해도 그날 점심·저녁 메뉴는 그대로예요
+    day0 = plan["days"][0]
+    r = await api.c.put(
+        f"/v1/plans/{plan['id']}/meals/{day0['meals'][0]['id']}",
+        json={
+            "state": "eaten",
+            "items": [
+                {"custom_name": "크루아상", "kcal": 900, "protein_g": 12, "carb_g": 90, "fat_g": 50}
+            ],
+        },
+    )
+    out = r.json()
+    assert out["replanned_from"] is None
+    assert out["day"]["meals"][1]["items"] == day0["meals"][1]["items"]
+    assert out["day"]["meals"][2]["items"] == day0["meals"][2]["items"]
+
+
+async def test_search_eaten_mixes_home_and_mfds(api, db_session):
+    from app.models import LogFood
+
+    db_session.add_all(
+        [
+            LogFood(
+                code="T-P1",
+                kind="processed",
+                name_ko="테스트 닭가슴살 바",
+                maker="테스트식품",
+                kcal=200,
+                protein=30,
+                carb=10,
+                fat=5,
+                serving_g=50,
+            ),
+            LogFood(
+                code="T-D1",
+                kind="dish",
+                name_ko="테스트 된장찌개 (식당)",
+                kcal=80,
+                protein=6,
+                carb=5,
+                fat=3,
+                serving_g=None,
+                package_g=None,
+            ),
+        ]
+    )
+    await db_session.commit()
+    await api.login()
+    r = await api.c.get("/v1/eaten/search", params={"q": "테스트"})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    groups = {g["group"] for g in got}
+    assert {"home", "dish", "processed"} <= groups
+    bar = next(g for g in got if g["name"] == "테스트 닭가슴살 바")
+    assert bar["per_serving"]["protein_g"] == 15  # 100g당 30g × 50g
+    soup = next(g for g in got if g["name"].startswith("테스트 된장찌개 (식당)"))
+    assert soup["serving_g"] == 100 and soup["dish_id"] is None
+
+
+async def test_fridge_estimate_and_mark_gone(api):
+    await api.login()
+    await api.setup_profile()
+    plan = await api.make_plan()
+    assert (await api.c.get(f"/v1/plans/{plan['id']}/fridge")).json()["items"] == []
+    r = await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")
+    rows = [i for w in r.json()["weeks"] for a in w["aisles"] for i in a["items"]]
+    for row in rows:
+        await api.c.patch(
+            f"/v1/plans/{plan['id']}/shopping-list/items/{row['id']}", json={"checked": True}
+        )
+    got = (await api.c.get(f"/v1/plans/{plan['id']}/fridge")).json()["items"]
+    assert got and all(g["plenty"] for g in got)  # 아직 아무것도 안 먹었어요
+    assert all("g" not in g for g in got)  # 양은 보여 주지 않아요
+    food = got[0]["food_id"]
+    r = await api.c.patch(f"/v1/plans/{plan['id']}/fridge/{food}", json={"gone": True})
+    assert r.status_code == 204
+    after = (await api.c.get(f"/v1/plans/{plan['id']}/fridge")).json()["items"]
+    assert food not in {g["food_id"] for g in after}
+    await api.c.patch(f"/v1/plans/{plan['id']}/fridge/{food}", json={"gone": False})
+    again = (await api.c.get(f"/v1/plans/{plan['id']}/fridge")).json()["items"]
+    assert food in {g["food_id"] for g in again}
+
+
+async def test_my_pantry_moves_items_out_of_shopping(api, catalog):
+    await api.login()
+    await api.setup_profile()
+    got = (await api.c.get("/v1/me/pantry")).json()
+    assert "테스트간장" in {p["name"] for p in got if p["on"] and p["default"]}
+    tofu = catalog["food_ids"]["tofu"]
+    # 간장은 끄고 두부를 찾아 넣어요
+    r = await api.c.put("/v1/me/pantry", json={"food_ids": [tofu]})
+    assert r.status_code == 200, r.text
+    mine = {p["name"]: p for p in r.json()}
+    assert mine["테스트간장"]["on"] is False and mine["테스트두부"]["default"] is False
+    assert (await api.c.put("/v1/me/pantry", json={"food_ids": [999999999]})).status_code == 422
+    plan = await api.make_plan()
+    week = (await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")).json()["weeks"][0]
+    names = {i["name"] for a in week["aisles"] for i in a["items"]}
+    pantry = {p["name"] for p in week["pantry"]}
+    assert "테스트간장" not in pantry
+    assert "테스트두부" not in names
