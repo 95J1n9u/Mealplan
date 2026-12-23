@@ -78,9 +78,12 @@ async def test_free_plan_needs_verified_ad(api, ads_on):  # noqa: F811
     r = await api.c.post("/v1/plans", json={**body, "ad_token": token})
     assert r.status_code == 409 and r.json()["error"]["code"] == "ad_pending"
 
-    # 서명이 틀린 확인은 받지 않아요
+    # 서명이 틀리거나 없는 확인은 200만 주고 아무것도 바꾸지 않아요 (콘솔 URL 확인 요청)
     bad = signed_query(token).replace("reward_amount=1", "reward_amount=9")
-    assert (await api.c.get(f"/v1/ads/ssv?{bad}")).status_code == 400
+    assert (await api.c.get(f"/v1/ads/ssv?{bad}")).status_code == 200
+    assert (await api.c.get("/v1/ads/ssv")).status_code == 200
+    r = await api.c.post("/v1/plans", json={**body, "ad_token": token})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ad_pending"
     assert (await api.c.get(f"/v1/ads/ssv?{signed_query(token)}")).status_code == 200
     # 같은 확인이 다시 와도 괜찮아요
     assert (await api.c.get(f"/v1/ads/ssv?{signed_query(token)}")).status_code == 200
