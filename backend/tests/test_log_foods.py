@@ -29,3 +29,17 @@ def test_rows_skip_missing_kcal_and_fill_maker(tmp_path):
     row = rows[0]
     assert row.maker == "(주)가나"
     assert row.protein == 23.5 and row.serving_g == 100 and row.package_g == 100
+
+
+def test_api_item_names_become_korean_headers():
+    from scripts.download_foods import korean_headers
+
+    columns = [
+        {"columCode": "FOOD_CD", "columNm": "식품코드"},
+        {"columCode": "ENERC", "columNm": "에너지(kcal)"},
+    ]
+    assert korean_headers(["foodCd", "enerc", "newField"], columns) == [
+        "식품코드",
+        "에너지(kcal)",
+        "newField",
+    ]

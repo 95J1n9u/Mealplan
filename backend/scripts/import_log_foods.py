@@ -31,6 +31,11 @@ def main() -> None:
         asdict(r) | {"source_version": version} for r in iter_log_food_rows(args.csv, args.kind)
     ]
 
+    if not rows:
+        raise SystemExit(
+            "넣을 행이 없어요. CSV 첫 줄이 한글 열 이름(식품코드, 식품명 등)인지 보세요."
+        )
+
     async def work(session) -> int:
         for i in range(0, len(rows), BATCH):
             stmt = insert(LogFood).values(rows[i : i + BATCH])
