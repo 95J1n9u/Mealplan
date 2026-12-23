@@ -1171,3 +1171,18 @@ async def test_weekly_report_and_coach(api):
     rep = (await api.c.get("/v1/report/weekly")).json()
     assert rep["days"] == 1 and rep["skipped_meals"] == 1
     assert rep["target_protein"] > 0 and 1 <= len(rep["tips"]) <= 3
+
+
+async def test_tester_kakao_account_gets_premium_and_loses_it(api, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "tester_kakao_ids", "kakao-tester, 123")
+    await api.login("tester")
+    ent = (await api.c.get("/v1/me/entitlements")).json()
+    assert ent["premium"] is True
+    assert ent["ad_required"] is False
+    assert ent["kakao_id"] == "kakao-tester"
+    # 목록에서 빼면 다음 로그인 때 무료로 돌아가요
+    monkeypatch.setattr(get_settings(), "tester_kakao_ids", "")
+    await api.login("tester")
+    assert (await api.c.get("/v1/me/entitlements")).json()["premium"] is False

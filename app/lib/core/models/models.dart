@@ -152,6 +152,7 @@ class Entitlements {
     this.appUserId,
     this.expiresAt,
     this.productId,
+    this.kakaoId,
   });
 
   factory Entitlements.fromJson(Map<String, dynamic> j) => Entitlements(
@@ -163,7 +164,11 @@ class Entitlements {
         ? null
         : DateTime.parse(j['expires_at'] as String),
     productId: j['product_id'] as String?,
+    kakaoId: j['kakao_id'] as String?,
   );
+
+  /// 내 카카오 회원번호 (개발 빌드 설정에서 점검용 계정 등록에 써요)
+  final String? kakaoId;
 
   final bool premium;
 

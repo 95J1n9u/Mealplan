@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -259,6 +260,21 @@ class SettingsScreen extends ConsumerWidget {
             _Group(
               title: '개발자 모드',
               children: [
+                if (ent?.kakaoId case final id?)
+                  _Item(
+                    icon: Icons.badge_outlined,
+                    title: '내 카카오 회원번호',
+                    value: id,
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: id));
+                      if (context.mounted) {
+                        showSnack(
+                          context,
+                          '복사했어요. Render의 TESTER_KAKAO_IDS에 넣으면 프리미엄이 돼요.',
+                        );
+                      }
+                    },
+                  ),
                 _Item(
                   icon: Icons.restart_alt,
                   title: '처음 상태로 초기화',

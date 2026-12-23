@@ -104,7 +104,16 @@ async def post_consent(body: ConsentIn, user: UserDep, session: SessionDep) -> R
 async def _entitlements(session, user_id) -> EntitlementsOut:
     sub = await get_subscription(session, user_id)
     premium = is_premium(sub)
+    user = await session.get(User, user_id)
+    kakao_id = (
+        user.provider_sub
+        if user is not None
+        and user.auth_provider == "kakao"
+        and not user.provider_sub.startswith("dev:")
+        else None
+    )
     return EntitlementsOut(
+        kakao_id=kakao_id,
         premium=premium,
         app_user_id=str(user_id),
         ai_plan_available=await ai_plan_available(session, user_id, premium),

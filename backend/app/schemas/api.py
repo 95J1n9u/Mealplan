@@ -87,6 +87,8 @@ class EntitlementsOut(BaseModel):
     ad_required: bool = False
     expires_at: datetime | None = None
     product_id: str | None = None
+    # 본인 카카오 회원번호 (개발 빌드 설정에서 점검용 계정 등록할 때 보여줘요)
+    kakao_id: str | None = None
 
 
 # ── 입맛 (가입할 때 선호 메뉴 고르기) ───────────────────────────────

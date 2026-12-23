@@ -46,9 +46,7 @@ def weekly_report(days: list[DayRecord]) -> WeeklyReport:
     protein = sum(d.eaten.protein for d in days) / n
     t_kcal = sum(d.target.kcal for d in days) / n
     t_protein = sum(d.target.protein for d in days) / n
-    protein_days = sum(
-        1 for d in days if d.eaten.protein >= d.target.protein * PROTEIN_OK_RATIO
-    )
+    protein_days = sum(1 for d in days if d.eaten.protein >= d.target.protein * PROTEIN_OK_RATIO)
     recorded_days = sum(1 for d in days if d.recorded == d.meals and d.meals > 0)
     skipped = sum(d.skipped for d in days)
     return WeeklyReport(

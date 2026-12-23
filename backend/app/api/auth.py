@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.api.deps import SessionDep, verifiers
 from app.api.errors import ERROR_RESPONSES
 from app.auth.tokens import issue_access_token, issue_refresh_token, rotate_refresh_token
+from app.config import get_settings
 from app.models import User
 from app.schemas.api import (
     AppleLogin,
@@ -17,8 +18,36 @@ from app.schemas.api import (
     TokenPair,
     UserOut,
 )
+from app.services.revenuecat import (
+    DEV_STORE,
+    EntitlementState,
+    get_subscription,
+    is_dev_account,
+    save_state,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=ERROR_RESPONSES)
+
+
+def tester_ids() -> set[str]:
+    raw = get_settings().tester_kakao_ids
+    return {x.strip() for x in raw.split(",") if x.strip()}
+
+
+async def sync_tester(session, user_id, kakao_sub: str) -> None:
+    """점검용 계정(TESTER_KAKAO_IDS)이면 프리미엄으로, 목록에서 빠졌으면 되돌려요.
+
+    개발용 로그인과 같은 가짜 스토어(dev)로 둬서 사용량 제한·광고도 없어요.
+    진짜 결제(스토어가 dev가 아닌 구독)는 건드리지 않아요.
+    """
+    sub = await get_subscription(session, user_id)
+    if kakao_sub in tester_ids():
+        await save_state(session, user_id, EntitlementState(True, None, DEV_STORE, DEV_STORE))
+    elif is_dev_account(sub):
+        await save_state(session, user_id, EntitlementState(False, None, None, None))
+    else:
+        return
+    await session.commit()
 
 
 async def _login(session, provider: str, sub: str) -> LoginResponse:
@@ -46,7 +75,9 @@ async def login_kakao(
     body: KakaoLogin, session: SessionDep, v: Annotated[dict, Depends(verifiers)]
 ) -> LoginResponse:
     sub = await v["kakao"].verify(body.access_token)
-    return await _login(session, "kakao", sub)
+    out = await _login(session, "kakao", sub)
+    await sync_tester(session, out.user.id, sub)
+    return out
 
 
 @router.post("/apple", response_model=LoginResponse)

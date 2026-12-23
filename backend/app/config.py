@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     kakao_app_id: str = ""  # 카카오 앱 ID(숫자, 비밀값 아님). 이 앱에서 받은 토큰만 받아요
     apple_bundle_id: str = ""
     revenuecat_secret_key: SecretStr | None = None
+    # 점검용 카카오 회원번호(쉼표로 여러 개). 로그인하면 결제 없이 프리미엄, 제한·광고 없음.
+    # 개인 계정 번호라 저장소에 적지 않고 Render 환경변수에만 둬요.
+    tester_kakao_ids: str = ""
     revenuecat_webhook_auth: SecretStr | None = None
     # 무료 식단을 만들 때 보상형 광고 시청(AdMob 서버 측 확인)을 요구할지.
     # AdMob 콘솔에 SSV 주소를 넣은 뒤에 켜요. 꺼져 있으면 광고 없이 만들어요.
