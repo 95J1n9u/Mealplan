@@ -871,12 +871,24 @@ async def test_taste_onboarding_and_learning(api, catalog, db_session):
     assert row.targets_snapshot["taste"] == {str(chicken): 1.0, str(pork): -1.0}
 
     # 바꾸기: 뺀 메뉴는 점수가 내려가고 고른 메뉴는 올라가요
-    meal = plan["days"][1]["meals"][0]
-    item = meal["items"][0]
-    r = await api.c.get(
-        f"/v1/plans/{plan['id']}/meals/{meal['id']}/alternatives", params={"item_id": item["id"]}
-    )
-    new_id = r.json()["alternatives"][0]["dish"]["id"]
+    # 식단 id에 따라 메뉴가 달라서, 다른 메뉴 후보가 있는 첫 메뉴로 해요
+    found = None
+    for day in plan["days"]:
+        for meal in day["meals"]:
+            for item in meal["items"]:
+                r = await api.c.get(
+                    f"/v1/plans/{plan['id']}/meals/{meal['id']}/alternatives",
+                    params={"item_id": item["id"]},
+                )
+                if r.status_code == 200 and r.json()["alternatives"]:
+                    found = (meal, item, r.json()["alternatives"][0]["dish"]["id"])
+                    break
+            if found:
+                break
+        if found:
+            break
+    assert found
+    meal, item, new_id = found
     r = await api.c.post(
         f"/v1/plans/{plan['id']}/meals/{meal['id']}/swap",
         json={"item_id": item["id"], "dish_id": new_id},

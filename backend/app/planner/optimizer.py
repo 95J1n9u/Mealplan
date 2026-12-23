@@ -61,7 +61,7 @@ DAY_REPEAT_PENALTY = 2.0
 WHOLE_PORTIONS = True
 # 한 끼에 절대 같이 놓지 않는 조합: 나라 섞기, 같은 주재료(닭가슴살 구이 + 닭가슴살 스크램블).
 # 강한 조건으로 풀고, 그래서 풀 수 없을 때만 벌점으로 바꿔 다시 풀어요.
-HARD_CLASHES = frozenset({"mixed_cuisine", "same_food"})
+HARD_CLASHES = frozenset({"mixed_cuisine", "same_food", "two_meat_fish"})
 
 
 @dataclass
