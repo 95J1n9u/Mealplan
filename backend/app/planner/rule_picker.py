@@ -156,6 +156,8 @@ DISH_NAME_WEIGHT = {
 OVERLAP_BONUS = 1.0
 # 남은 재료로 채우는 비율(무게 기준)만큼 가중치에 1 + 이 값 × 비율 배
 LEFTOVER_BONUS = 15.0
+# 오늘·내일 상하는 남은 재료를 쓰면 더 높여요 (안 먹은 끼니로 남은 재료 먼저)
+URGENT_BONUS = 3.0
 # 새로 사서 남길 양 1kg마다 가중치에 exp(-이 값) 배
 WASTE_PENALTY = 6.0
 # 판매 단위가 없는 재료(무게로 사요)는 이만큼씩 산다고 봐요
@@ -662,6 +664,10 @@ class RulePicker:
     def today(self) -> int:
         return max(self.day, 0)
 
+    def have_urgent(self, key: str) -> float:
+        """오늘·내일까지 써야 하는 남은 양 (g). 안 먹은 끼니로 남은 재료를 먼저 써요."""
+        return sum(g for last, g in self.stock[key] if self.today <= last <= self.today + 1)
+
     def have(self, key: str) -> float:
         """오늘 쓸 수 있는 남은 양 (보관 기간 안)."""
         return sum(g for last, g in self.stock[key] if last >= self.today)
@@ -724,12 +730,13 @@ class RulePicker:
         total = sum(a.grams for a in dish.buy_amounts)
         if total <= 0:
             return 1.0
-        covered = waste = 0.0
+        covered = waste = urgent = 0.0
         spoiled = 0
         since_shop = self.today % SHOP_EVERY_DAYS
         for a in dish.buy_amounts:
             have = self.have(a.key)
             covered += min(have, a.grams)
+            urgent += min(self.have_urgent(a.key), a.grams)
             short = a.grams - have
             if short > 0:
                 if not a.long_keep:  # 오래 두는 재료는 남아도 다음 식단에서 써요
@@ -738,6 +745,7 @@ class RulePicker:
                     spoiled += 1
         return (
             (1 + LEFTOVER_BONUS * covered / total)
+            * (1 + URGENT_BONUS * urgent / total)
             * math.exp(-WASTE_PENALTY * waste / 1000)
             * SPOILED_WEIGHT**spoiled
         )
