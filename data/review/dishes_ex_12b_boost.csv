@@ -1,0 +1,6 @@
+dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,source_ref
+82323,삶은 달걀과 방울토마토,reviewed,snack,korean,,0.5,2.0,10,"달걀,간식,익숙한메뉴,protein_boost","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산; 2026-12-23 단백질 보충 메뉴로 추가(닭가슴살 쏠림 줄이기)",own-ex-sn-44
+82324,닭가슴살 오이 스틱,reviewed,snack,korean,,0.5,2.0,10,"닭가슴살,고단백,간식,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-sn-45
+82325,참치 달걀 샐러드,reviewed,snack,western,,0.5,2.0,10,"참치,달걀,간식,익숙한메뉴,protein_boost","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산; 2026-12-23 단백질 보충 메뉴로 추가(닭가슴살 쏠림 줄이기)",own-ex-sn-46
+82327,구운 두부와 간장,reviewed,snack,korean,,0.5,2.0,10,"두부,간식,익숙한메뉴,protein_boost","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산; 2026-12-23 단백질 보충 메뉴로 추가(닭가슴살 쏠림 줄이기)",own-ex-sn-48
+82329,닭가슴살 샐러드컵,reviewed,snack,western,,0.5,2.0,10,"닭가슴살,고단백,간식,익숙한메뉴","초안(Claude): 메뉴 늘리기 1차, 1인분 g은 흔한 가정식 레시피 기준 추정; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-ex-sn-50

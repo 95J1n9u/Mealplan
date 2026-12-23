@@ -485,6 +485,17 @@ def test_picker_prefers_dishes_with_known_ingredients():
     assert picker.weight(shared) > picker.weight(new) * 2
 
 
+def test_protein_boost_repeat_costs_more():
+    """같은 단백질 보충 메뉴를 또 쓰면 최적화 벌점이 붙어 다른 보충 메뉴를 고르게 해요."""
+    picker = RulePicker({}, random.Random(1))
+    boost = dish(65, "snack", 150, 30, 0, 3, tags=frozenset({"protein_boost"}))
+    other = dish(66, "snack", 160, 25, 2, 5, tags=frozenset({"protein_boost"}))
+    assert picker.feature_cost(boost) == 0
+    picker.commit_dishes([boost])
+    assert picker.feature_cost(boost) > 0
+    assert picker.feature_cost(other) == 0
+
+
 def test_picker_starts_from_given_week_foods():
     picker = RulePicker({}, random.Random(1), week_foods={"돼지고기 (앞다리)"})
     pork = dish(63, "main", 250, 25, 5, 12, buy_keys=frozenset({"돼지고기 (앞다리)"}))

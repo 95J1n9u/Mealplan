@@ -105,6 +105,8 @@ NEW_FEATURE_PER_DAY = 2
 # 그래서 최적화 목표에도 "이번 식단에 아직 안 나온 주재료 하나 = 이 벌점"을 더해요
 # (칼로리가 허용 오차만큼 벗어나는 벌점이 1).
 NEW_FEATURE_COST = 0.8
+# 같은 단백질 보충 메뉴를 이번 식단에 또 쓸 때 한 번마다 최적화 벌점
+BOOST_REPEAT_COST = 0.6
 # 주재료 재사용은 반기지만, 같은 단백질 재료(닭·돼지·소…)가 이번 식단에 하루 FAMILY_USES_PER_DAY번
 # 꼴(3일이면 2번, 7일이면 5번)보다 많이 나왔으면 FAMILY_OVERUSE_WEIGHT를 곱해요
 # (닭가슴살이 하루 세 번씩 나오지 않게). 단백질 목표가 높으면 닭가슴살이 필요해서 한 번만 낮춰요.
@@ -615,7 +617,13 @@ class RulePicker:
         return FAMILY_OVERUSE_WEIGHT if self.family_counts[family] >= free else 1.0
 
     def feature_cost(self, dish: Dish) -> float:
-        """최적화 벌점: 이번 식단에 아직 안 나온 주재료 하나마다 NEW_FEATURE_COST (기본 밥 빼고)."""
+        """최적화 벌점: 이번 식단에 아직 안 나온 주재료 하나마다 NEW_FEATURE_COST (기본 밥 빼고).
+
+        단백질 보충 메뉴는 이번 식단에 이미 쓴 횟수마다 BOOST_REPEAT_COST예요. 벌점이 없으면
+        최적화가 단백질이 가장 많은 삶은 닭가슴살만 골라 식단마다 나왔어요.
+        """
+        if PROTEIN_BOOST_TAG in dish.tags:
+            return BOOST_REPEAT_COST * self.week_counts[dish.id]
         if PLAIN_RICE_TAG in dish.tags:
             return 0.0
         return NEW_FEATURE_COST * sum(1 for f in feature_foods(dish) if f not in self.food_uses)
