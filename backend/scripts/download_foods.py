@@ -18,6 +18,7 @@ import re
 import sys
 import time
 from datetime import datetime
+from urllib.parse import unquote
 
 import httpx
 
@@ -153,7 +154,9 @@ def main() -> None:
             secret = get_settings().data_go_kr_api_key
             if secret is None or not secret.get_secret_value():
                 sys.exit("DATA_GO_KR_API_KEY가 없어요. backend/.env에 넣어 주세요.")
-            names, rows, total = download_api(client, args.dataset, secret.get_secret_value())
+            # Encoding 키(%가 섞인 것)를 넣었어도 Decoding 키로 바꿔 써요. httpx가 다시 인코딩해요.
+            key = unquote(secret.get_secret_value().strip())
+            names, rows, total = download_api(client, args.dataset, key)
         else:
             names, rows, total = download_file(client, DATASETS[args.dataset])
 
