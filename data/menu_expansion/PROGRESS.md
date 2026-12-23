@@ -55,7 +55,12 @@ foods 이름 목록: `PGPASSWORD=mealplan psql -h localhost -U mealplan -d mealp
 | 8 | `batches/08_one_dish2.txt` | 45 (한 그릇 2차: 볶음밥·덮밥·죽·국수·쌀국수·리조또·토스트·샐러드·랩) | reviewed (`review/dishes_ex_08.csv`) |
 | 9 | `batches/09_world.txt` | 79 (양식·중식·일식·동남아 집밥: 중식 24, 일식 24, 양식 26, 동남아 5. 겹친 오므라이스 뺌. 12개는 유튜브 설명란 재료에 맞추고 영상 고정: `backend/app/videos/pinned_videos.csv`) | reviewed (`review/dishes_ex_09.csv`) |
 
-reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870 → 915 → 994
+| 10 | `batches/10_protein_easy.txt` | 96 (2차: 쉬운 고단백 주반찬 72 — 닭가슴살·닭다리·돼지 안심/등심/뒷다리·소 우둔·연어·고등어·삼치·대구·새우·두부·달걀·오리를 양념별로, 쉬운 곁반찬 24) | reviewed (`review/dishes_ex_10.csv`) |
+| 11 | `batches/11_one_dish_soup_easy.txt` | 40 (2차: 쉬운 고단백 덮밥 19·볶음밥 7, 가벼운 국 14) | reviewed (`review/dishes_ex_11.csv`) |
+
+reviewed 합계: 454 → 508 → 568 → 647 → 711 → 752 → 819 → 870 → 915 → 994 → 1090 → 1130
+
+2차(2026-12-23): 단백질 목표가 높으면 닭가슴살만 반복되던 문제 때문에, 장보기 재료는 그대로 두고 양념·조리법을 바꾼 쉬운 고단백 메뉴를 늘렸어요. 136개 중 135개가 쉬운 요리 판정.
 
 엔진 평가 (`eval_engine`, 메뉴 870개일 때): 350일 중 349일 허용 오차 안(99.7%), 단백질 부족 0일, M2 기준 통과.
 
