@@ -181,3 +181,38 @@ class RecipeStep(Base):
     step_no: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     text: Mapped[str] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(String(500))
+
+
+LOG_FOOD_KINDS = ("processed", "dish")
+
+
+class LogFood(Base):
+    """먹은 걸 기록할 때 찾는 완성 음식·가공식품 (식약처 가공식품·음식 표준데이터).
+
+    식단 엔진은 쓰지 않아요 (엔진은 foods 재료로만 짜요). 사진·글 기록에서 메뉴 이름이
+    재료로 쪼개기 어려운 제품(라면, 편의점 도시락, 피자 등)일 때 이 값을 써요.
+    영양은 basis(100g 또는 100ml)당 값이에요.
+    """
+
+    __tablename__ = "log_foods"
+    __table_args__ = (CheckConstraint(in_values("kind", LOG_FOOD_KINDS), name="kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(40), unique=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    name_ko: Mapped[str] = mapped_column(String(200), index=True)
+    # 대표식품명 (예: 라면, 국/탕류, 기타 빵): 같은 종류끼리 묶어 찾을 때 써요
+    category: Mapped[str | None] = mapped_column(String(100), index=True)
+    food_group: Mapped[str | None] = mapped_column(String(100))
+    maker: Mapped[str | None] = mapped_column(String(200))
+    basis: Mapped[str] = mapped_column(String(8), server_default="100g")
+    kcal: Mapped[float | None] = mapped_column(Float)
+    protein: Mapped[float | None] = mapped_column(Float)
+    carb: Mapped[float | None] = mapped_column(Float)
+    fat: Mapped[float | None] = mapped_column(Float)
+    sugar: Mapped[float | None] = mapped_column(Float)
+    sodium_mg: Mapped[float | None] = mapped_column(Float)
+    # 1회 섭취 참고량과 제품 전체 무게(g 또는 ml). 모르면 NULL
+    serving_g: Mapped[float | None] = mapped_column(Float)
+    package_g: Mapped[float | None] = mapped_column(Float)
+    source_version: Mapped[str | None] = mapped_column(String(64))

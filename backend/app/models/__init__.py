@@ -8,6 +8,7 @@ from app.models.food import (
     Food,
     FoodAllergen,
     FoodUnit,
+    LogFood,
     PurchaseUnit,
     RecipeStep,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "FoodAllergen",
     "FoodUnit",
     "LlmCall",
+    "LogFood",
     "Plan",
     "PlanMeal",
     "PlanMealItem",

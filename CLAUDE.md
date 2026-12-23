@@ -40,6 +40,7 @@ backend/
     models/     # SQLAlchemy 모델 20개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
     allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
+                  # log_foods(식약처 음식·가공식품)는 먹은 걸 기록할 때 완성 음식·제품을 찾는 용도. 식단 엔진은 안 써요
     eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
     cook_effort.py   # 만들기 난이도(쉬움·보통·어려움) 판정. 쉬운 요리 위주 식단(기본 켜짐)에 씀, 태그 쉬운요리·어려운요리로 바로잡음
     amount_text.py   # 먹는 양을 생활 단위로 적어요 (밥 → 즉석밥 N개, 통닭 → 반 마리, 달걀 2개, 1인분 반). 그램은 옆에 같이 보여줘요
@@ -104,6 +105,9 @@ DB (저장소 맨 위에서): `docker compose up -d db`
 ```bash
 uv run python -m scripts.download_foods                        # 원재료 CSV 받기 (키 필요 없음)
 uv run python -m scripts.download_foods --dataset processed    # 가공식품 CSV 받기
+uv run python -m scripts.download_foods --dataset dish         # 음식(외식·가정식 완성 음식) CSV 받기
+# 공공데이터포털은 클라우드 세션에서 접속이 끊겨요. PC에선 맨 위 download_food_data.bat (두 CSV를 food_data.zip으로 묶어요)
+uv run python -m scripts.import_log_foods ../data/raw/foods_dish_<날짜>.csv --kind dish   # 기록용 log_foods 넣기 (--kind processed도). 엔진은 안 써요
 uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv --show-columns   # 열 이름 확인
 uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv                  # foods 넣기
 uv run python -m scripts.build_own_foods ../data/raw/foods_processed_<날짜>.csv        # 가공 재료 중앙값 → own_foods.csv

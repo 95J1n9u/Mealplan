@@ -2,6 +2,7 @@
 
     uv run python -m scripts.download_foods                       # 원재료성 식품 → foods_raw_*.csv
     uv run python -m scripts.download_foods --dataset processed   # 가공식품 → foods_processed_*.csv
+    uv run python -m scripts.download_foods --dataset dish        # 음식 → foods_dish_*.csv
 
 포털 화면의 "CSV 다운로드" 버튼이 쓰는 공개 경로를 그대로 써요 (인증키 필요 없음).
 결과: data/raw/foods_<종류>_YYYYMMDD.csv (UTF-8, 첫 줄은 한글 열 이름)
@@ -20,7 +21,8 @@ from scripts._common import RAW_DIR
 BASE = "https://www.data.go.kr"
 DATASETS = {
     "raw": "15100065",  # 원재료성 식품
-    "processed": "15100066",  # 가공식품 (자체 보정 재료의 근거로만 씀)
+    "processed": "15100066",  # 가공식품 (자체 보정 재료, 기록용 log_foods)
+    "dish": "15100070",  # 음식 (외식·가정식 완성 음식, 기록용 log_foods)
 }
 PER_PAGE = 10000
 
