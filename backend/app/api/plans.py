@@ -143,6 +143,7 @@ async def create_plan(
             await taste_svc.load_scores(session, user.id),
             log_expect,
             body.solo,
+            [n.strip()[:30] for n in body.have_items if n.strip()],
         ),
         household_size=profile.household_size,
         request_note=(trim_note(body.request_note) or None) if ai_allowed else None,

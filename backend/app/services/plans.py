@@ -135,6 +135,7 @@ def make_snapshot(
     taste: dict[int, float] | None = None,
     log_expect: dict[int, Macros] | None = None,
     solo: bool = False,
+    have: list[str] | None = None,
 ) -> dict:
     return {
         "kcal": profile.kcal,
@@ -156,6 +157,7 @@ def make_snapshot(
         "taste": {str(k): round(v, 3) for k, v in (taste or {}).items()},
         "log_expect": {str(k): _nutrition(m) for k, m in (log_expect or {}).items()},
         "solo": solo,
+        "have": list(have or []),
     }
 
 
@@ -243,6 +245,8 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     recent = await _recent_dish_ids(session, plan)
     carried = await carried_leftovers(session, plan)
     start_stock = stock_of(carried, plan.start_date)
+    for key, batches in have_stock(plan.targets_snapshot.get("have") or [], catalog).items():
+        start_stock.setdefault(key, []).extend(batches)
     leftovers = sorted(start_stock)[:20]
     # 7일씩 나눠 짜요 (3일 식단은 한 번에 3일, 예전 한 달 식단은 7일씩 4번)
     chunks = [
@@ -601,6 +605,35 @@ async def mark_gone(
         r.gone_on = today if gone else None
     await session.flush()
     return bool(rows)
+
+
+# 첫날 고른 주재료는 양을 안 물어요: 한두 번 쓸 만큼 있다고 치고, 사흘 안에 쓰게 해요
+HAVE_ASSUME_G = 300.0
+HAVE_LAST_DAY = 2
+
+
+def main_ingredients(catalog: list[Dish], limit: int = 30) -> list[str]:
+    """첫날 주재료 칩: 주반찬·한 그릇 요리에 가장 많이 들어가는 살 재료, 많이 쓰는 순."""
+    counts: Counter[str] = Counter()
+    for d in catalog:
+        if d.slot_role not in ("main", "one_dish") or not d.buy_amounts:
+            continue
+        counts[max(d.buy_amounts, key=lambda a: a.grams).key] += 1
+    return [k for k, _ in counts.most_common(limit)]
+
+
+def have_stock(names: list[str], catalog: list[Dish]) -> dict[str, list[tuple[int, float]]]:
+    """고른 주재료 이름 → 엔진이 먼저 쓸 남은 재료. 이름이 같은 살 재료, 없으면 이름을 품은 것."""
+    keys = {a.key for d in catalog for a in d.buy_amounts}
+    out: dict[str, list[tuple[int, float]]] = {}
+    for name in names:
+        n = name.strip()
+        if not n:
+            continue
+        hits = [n] if n in keys else sorted(k for k in keys if n in k)[:3]
+        for k in hits:
+            out[k] = [(HAVE_LAST_DAY, HAVE_ASSUME_G)]
+    return out
 
 
 def stock_of(carried: list[CarriedFood], start: date) -> dict[str, list[tuple[int, float]]]:

@@ -234,6 +234,8 @@ class PlanCreate(BaseModel):
     skip_slots: list[int] = Field(default_factory=list)
     # 1인 가구: 저녁을 2인분 만들어 다음 날 점심에 먹어요 (도시락이면 싸 가요)
     solo: bool = True
+    # 첫날: 냉장고에 있는 주재료 이름(/v1/main-ingredients). 양은 안 묻고 이걸 먼저 쓰게 짜요.
+    have_items: list[str] = Field(default_factory=list, max_length=30)
 
 
 class PlanCreated(BaseModel):

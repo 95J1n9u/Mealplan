@@ -1069,3 +1069,18 @@ async def test_my_pantry_moves_items_out_of_shopping(api, catalog):
     pantry = {p["name"] for p in week["pantry"]}
     assert "테스트간장" not in pantry
     assert "테스트두부" not in names
+
+
+async def test_first_day_main_ingredients(api):
+    await api.login()
+    await api.setup_profile()
+    names = (await api.c.get("/v1/main-ingredients")).json()
+    assert names and all(isinstance(n, str) for n in names)
+    start = today_kst().isoformat()
+    r = await api.c.post(
+        "/v1/plans", json={"start_date": start, "have_items": [names[0], "없는재료"]}
+    )
+    assert r.status_code == 202, r.text
+    await api.run_pending()
+    plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    assert plan["status"] == "ready"

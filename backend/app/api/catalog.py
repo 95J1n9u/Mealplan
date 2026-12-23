@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.api.deps import SessionDep, UserDep
+from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
 from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
@@ -86,6 +86,14 @@ async def search_dishes(
         stmt = stmt.where(DishRow.slot_role == role)
     rows = await session.execute(stmt.order_by(DishRow.name_ko).limit(SEARCH_LIMIT))
     return [dish_out(r) for r in rows.scalars()]
+
+
+@router.get("/main-ingredients", response_model=list[str])
+async def main_ingredients(_: UserDep, session: SessionDep, env: PlanEnvDep) -> list[str]:
+    """첫날 "냉장고에 있는 주재료" 칩: 우리 메뉴에 많이 쓰는 주재료 이름."""
+    from app.services.plans import main_ingredients as pick
+
+    return pick(await env.catalog_loader(session))
 
 
 @router.get("/eaten/search", response_model=list[EatenSearchOut])
