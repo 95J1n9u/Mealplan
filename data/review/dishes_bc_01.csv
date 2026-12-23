@@ -1,0 +1,6 @@
+dish_id,name_ko,status,slot_role,cuisine,serving_g,portion_min,portion_max,prep_minutes,tags,review_note,source_ref
+101267,부채살 스테이크,reviewed,main,western,,0.5,2.0,15,"소고기,고단백,익숙한메뉴","초안(Claude): 부채살 메뉴, 영양은 한우 2등급 부채살(식약처) 값; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-bc-01
+101268,부채살 스테이크덮밥,reviewed,one_dish,japanese,,0.5,2.0,20,"소고기,덮밥,고단백,익숙한메뉴","초안(Claude): 부채살 메뉴, 영양은 한우 2등급 부채살(식약처) 값; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-bc-02
+101269,부채살 채소볶음,reviewed,main,korean,,0.5,2.0,15,"소고기,고단백,익숙한메뉴","초안(Claude): 부채살 메뉴, 영양은 한우 2등급 부채살(식약처) 값; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-bc-03
+101270,부채살 대파 간장구이,reviewed,main,korean,,0.5,2.0,15,"소고기,고단백,익숙한메뉴","초안(Claude): 부채살 메뉴, 영양은 한우 2등급 부채살(식약처) 값; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-bc-04
+101271,부채살 버섯구이,reviewed,main,korean,,0.5,2.0,15,"소고기,버섯,고단백,익숙한메뉴","초안(Claude): 부채살 메뉴, 영양은 한우 2등급 부채살(식약처) 값; 검수(Claude): 흔한 가정식 1인분 재료·g 확인, 영양은 foods 100g당 값으로 계산",own-bc-05

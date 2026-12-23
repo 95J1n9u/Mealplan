@@ -115,6 +115,9 @@ FAMILY_USES_PER_DAY = 0.75
 FAMILY_OVERUSE_WEIGHT = 0.35
 # 넉넉히 나온 단백질 재료를 또 쓸 때마다 최적화 벌점 (칼로리 허용 오차 1 = ±5%)
 FAMILY_REPEAT_COST = 1.0
+# 닭고기 요리(주반찬·한 그릇·단백질 보충)는 3일에 이만큼까지만. 닭가슴살이 거의 매일 나와서
+# 돼지 안심·등심, 소 우둔·부채살로 나눠요 (2026-12-24 사용자 요청)
+CHICKEN_PER_3_DAYS = 2
 # 벌점 없이 쓸 수 있는 같은 단백질 재료 요리 수: 하루 이만큼 (3일이면 1번)
 FAMILY_REPEAT_FREE_PER_DAY = 0.4
 # 한 자리 후보를 뽑을 때 이미 뽑은 단백질 재료와 같으면 한 번마다 곱하는 값
@@ -322,6 +325,9 @@ class RulePicker:
         self.together_ids: frozenset[int] = frozenset()
         # 지금 고르는 끼니가 "저녁과 같이 만드는" 점심인지 (propose_meal이 잠깐 켜요)
         self.cooking_together = False
+        # 오늘 닭고기 후보를 내놓은 끼니들과, 지금 후보를 뽑는 끼니 (닭고기 횟수 제한)
+        self.chicken_meals: set[int] = set()
+        self.meal_at: int | None = None
         # 오늘 먹을 기본 밥 (start_day가 정해요). 없으면 끼니마다 기본 밥 후보에서 골라요.
         self.day_rice: Dish | None = None
         self.rice_days: Counter[int] = Counter()
@@ -407,6 +413,7 @@ class RulePicker:
         self, specs: tuple[SlotSpec, ...], needs: SlotNeeds | None = None
     ) -> tuple[list[PlanMeal], list[Choice]]:
         """빈 끼니들과, 끼니 자리마다 후보 메뉴 몇 개를 만들어요. 최적화가 그중에서 골라요."""
+        self.chicken_meals = set()
         meals = [
             PlanMeal(slot_index=i, label=spec.label, kcal_share=spec.kcal_share)
             for i, spec in enumerate(specs)
@@ -438,10 +445,12 @@ class RulePicker:
         self.cooking_together = (
             self.solo and spec.label == LUNCH_LABEL and bool(self.together_foods)
         )
+        self.meal_at = meal_index
         try:
             return self._propose_meal(spec, meal_index, need, avoid_one_dish)
         finally:
             self.cooking_together = False
+            self.meal_at = None
 
     def _propose_meal(
         self,
@@ -475,6 +484,7 @@ class RulePicker:
                     rice_only = with_main or self.rng.random() < PLAIN_RICE_ONLY
                     cands = self._staple_candidates(cands, need, rice_only)
                 if cands:
+                    self.note_chicken(meal_index, cands)
                     choices.append(Choice(meal_index, cands, n < lo, self.costs_for(cands)))
         return choices
 
@@ -512,14 +522,20 @@ class RulePicker:
                 continue
             need = (needs or {}).get(m.slot_index, frozenset())
             cuisine = self.meal_cuisines.get(m.slot_index)
+            self.meal_at = m.slot_index
             for role in ("side", "main"):
                 cands = self.sample(role, need=need, cuisine=cuisine)
                 if cands:
+                    self.note_chicken(m.slot_index, cands)
                     out.append(Choice(m.slot_index, cands, False, self.costs_for(cands)))
             pool = (
-                [d for d in boost if fits(d, need) and _meal_ok(d, m.label)] if with_boost else []
+                [d for d in boost if fits(d, need) and _meal_ok(d, m.label) and self.chicken_ok(d)]
+                if with_boost
+                else []
             )
+            self.meal_at = None
             if pool:
+                self.note_chicken(m.slot_index, pool)
                 out.append(Choice(m.slot_index, pool, False, self.costs_for(pool)))
         return out
 
@@ -554,8 +570,13 @@ class RulePicker:
         rest = [m for m in open_meals if m not in dinners]
         for m in snacks or (dinners + rest) or open_meals[-1:]:
             need = (needs or {}).get(m.slot_index, frozenset())
-            pool = [d for d in cands if fits(d, need) and _meal_ok(d, m.label)]
+            self.meal_at = m.slot_index
+            pool = [
+                d for d in cands if fits(d, need) and _meal_ok(d, m.label) and self.chicken_ok(d)
+            ]
+            self.meal_at = None
             if pool:
+                self.note_chicken(m.slot_index, pool)
                 out.append(Choice(m.slot_index, pool, False, self.costs_for(pool)))
         return out
 
@@ -572,7 +593,9 @@ class RulePicker:
         먼저 채우고, 그래도 모자랄 때만 가까운 날 메뉴를 써요.
         """
         dishes = [
-            d for d in self.by_role.get(role, []) if fits(d, need) and _cuisine_ok(d, cuisine)
+            d
+            for d in self.by_role.get(role, [])
+            if fits(d, need) and _cuisine_ok(d, cuisine) and self.chicken_ok(d)
         ]
         fresh = [
             d
@@ -601,7 +624,7 @@ class RulePicker:
             d
             for ds in self.by_role.values()
             for d in ds
-            if tag in d.tags and under_week_limit(d, self.week_counts[d.id])
+            if tag in d.tags and under_week_limit(d, self.week_counts[d.id]) and self.chicken_ok(d)
         ]
         return self._weighted_sample(pool, k)
 
@@ -630,6 +653,21 @@ class RulePicker:
             if family:
                 seen[family] += 1
         return out
+
+    def chicken_left(self) -> int:
+        """이번 식단에 닭고기 요리를 더 내놓을 수 있는 끼니 수 (오늘 후보를 내놓은 끼니도 빼요)."""
+        limit = max(1, round(CHICKEN_PER_3_DAYS * self.days / 3))
+        return limit - self.family_counts["chicken"] - len(self.chicken_meals)
+
+    def chicken_ok(self, dish: Dish) -> bool:
+        """닭고기 요리를 후보로 낼 수 있는지. 이미 닭고기 후보를 낸 끼니에는 더 내도 돼요."""
+        if _protein_dish_family(dish) != "chicken":
+            return True
+        return self.meal_at in self.chicken_meals or self.chicken_left() > 0
+
+    def note_chicken(self, meal_index: int, dishes: Iterable[Dish]) -> None:
+        if any(_protein_dish_family(d) == "chicken" for d in dishes):
+            self.chicken_meals.add(meal_index)
 
     def commit_day(self, meals: list[PlanMeal]) -> None:
         """최적화가 고른 메뉴를 이번 주 사용 횟수·재료·남은 양에 반영해요."""
