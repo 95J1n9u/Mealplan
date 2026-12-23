@@ -1084,3 +1084,90 @@ async def test_first_day_main_ingredients(api):
     await api.run_pending()
     plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
     assert plan["status"] == "ready"
+
+
+async def _make_premium(api, user_id: str) -> None:
+    expires = int((datetime.now(UTC) + timedelta(days=30)).timestamp() * 1000)
+    event = {
+        "event": {
+            "type": "INITIAL_PURCHASE",
+            "app_user_id": user_id,
+            "entitlement_ids": ["premium"],
+            "product_id": "monthly",
+            "store": "APP_STORE",
+            "expiration_at_ms": expires,
+        }
+    }
+    r = await api.c.post(
+        "/v1/webhooks/revenuecat", json=event, headers={"Authorization": WEBHOOK_SECRET}
+    )
+    assert r.status_code == 200
+
+
+async def test_photo_finds_names_then_db_numbers(api, db_session):
+    import base64
+
+    from app.models import LogFood
+    from app.planner.llm import LLMResult
+    from app.services.photo import PhotoGuess
+
+    class FakeVision:
+        model = "fake"
+
+        async def complete(self, system, user, schema, *, cache_system=True):
+            # 사진(이미지 블록)이 들어오고, 이름만 돌려줘요. 숫자는 서버가 지워요.
+            assert user[0]["type"] == "image"
+            return LLMResult(
+                status="ok", model="fake", parsed=PhotoGuess(names=["사진테스트바 2개"])
+            )
+
+    db_session.add(
+        LogFood(
+            code="T-PH",
+            kind="processed",
+            name_ko="사진테스트바",
+            kcal=200,
+            protein=20,
+            carb=10,
+            fat=5,
+            serving_g=50,
+        )
+    )
+    await db_session.commit()
+    body = await api.login("photo")
+    img = base64.b64encode(b"\xff\xd8fakejpeg").decode()
+    r = await api.c.post("/v1/eaten/photo", json={"image_b64": img})
+    assert r.json()["error"]["code"] == "premium_required"
+    await _make_premium(api, body["user"]["id"])
+    api.env.llm_factory = FakeVision
+    try:
+        r = await api.c.post("/v1/eaten/photo", json={"image_b64": img})
+        assert r.status_code == 200, r.text
+        out = r.json()
+        assert out["names"] == ["사진테스트바"]
+        bar = next(o for o in out["options"] if o["name"] == "사진테스트바")
+        assert bar["per_serving"]["kcal"] == 100.0  # 50g → DB 값으로 계산
+        for _ in range(out["left_today"]):
+            await api.c.post("/v1/eaten/photo", json={"image_b64": img})
+        r = await api.c.post("/v1/eaten/photo", json={"image_b64": img})
+        assert r.json()["error"]["code"] == "limit_reached"
+    finally:
+        api.env.llm_factory = None
+
+
+async def test_weekly_report_and_coach(api):
+    body = await api.login("report")
+    r = await api.c.get("/v1/report/weekly")
+    assert r.json()["error"]["code"] == "premium_required"
+    await _make_premium(api, body["user"]["id"])
+    await api.setup_profile()
+    start = today_kst().isoformat()
+    r = await api.c.post("/v1/plans", json={"period": "days3", "start_date": start})
+    await api.run_pending()
+    plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
+    meal = next(m for m in plan["days"][0]["meals"] if m["items"])
+    await api.c.put(f"/v1/plans/{plan['id']}/meals/{meal['id']}", json={"state": "skipped"})
+    await api.run_pending()
+    rep = (await api.c.get("/v1/report/weekly")).json()
+    assert rep["days"] == 1 and rep["skipped_meals"] == 1
+    assert rep["target_protein"] > 0 and 1 <= len(rep["tips"]) <= 3

@@ -1,0 +1,138 @@
+"""구독 기능: 사진으로 먹은 메뉴 찾기, 주간 리포트와 코치 한마디."""
+
+import base64
+import binascii
+from datetime import timedelta
+
+from fastapi import APIRouter
+from sqlalchemy import select
+
+from app.api.catalog import eaten_candidates
+from app.api.deps import PlanEnvDep, SessionDep, UserDep
+from app.api.errors import ERROR_RESPONSES, ApiError, premium_required, validation_error
+from app.models import Plan
+from app.models import PlanMeal as MealRow
+from app.planner.llm_log import save_llm_call
+from app.planner.types import Macros
+from app.schemas.api import PhotoIn, PhotoOut, WeeklyReportOut
+from app.services import plans as svc
+from app.services import usage
+from app.services.photo import MAX_IMAGE_BYTES, MEDIA_TYPES, clean_names, guess_names
+from app.services.report import DayRecord, weekly_report
+from app.services.revenuecat import get_subscription, is_dev_account, is_premium
+
+router = APIRouter(tags=["premium"], responses=ERROR_RESPONSES)
+
+PHOTO_PER_NAME = 3
+REPORT_DAYS = 7
+
+
+async def _require_premium(session, user, message: str) -> None:
+    sub = await get_subscription(session, user.id)
+    if not (is_premium(sub) or is_dev_account(sub)):
+        raise premium_required(message)
+
+
+@router.post("/eaten/photo", response_model=PhotoOut)
+async def eaten_photo(
+    body: PhotoIn, user: UserDep, session: SessionDep, env: PlanEnvDep
+) -> PhotoOut:
+    """사진 속 음식 이름을 Claude로 알아내고, 그 이름으로 먹은 메뉴 후보를 찾아요.
+
+    사진은 저장하지 않고 이 요청이 끝나면 버려요. 영양 숫자는 언제나 DB 값이에요.
+    """
+    await _require_premium(session, user, "사진으로 기록하기는 구독에서 쓸 수 있어요")
+    if body.media_type not in MEDIA_TYPES:
+        raise validation_error("사진 형식을 확인해 주세요")
+    try:
+        raw = base64.b64decode(body.image_b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise validation_error("사진을 읽지 못했어요") from None
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise validation_error("사진이 너무 커요. 다시 찍어 주세요")
+    if env.llm_factory is None:
+        raise ApiError(
+            503, "ai_unavailable", "지금은 사진 찾기를 쓸 수 없어요. 검색으로 골라 주세요"
+        )
+    left = await usage.check_and_count_photo(session, user.id)
+    await session.commit()
+    result = await guess_names(env.llm_factory(), body.image_b64, body.media_type)
+    await save_llm_call(session, result)
+    names = clean_names(result.parsed) if result.ok else []
+    options = []
+    seen: set[tuple[str, str]] = set()
+    for name in names:
+        for o in await eaten_candidates(session, name, PHOTO_PER_NAME):
+            key = (o.group, o.name)
+            if key not in seen:
+                seen.add(key)
+                options.append(o)
+    await session.commit()
+    return PhotoOut(names=names, options=options, left_today=left)
+
+
+@router.get("/report/weekly", response_model=WeeklyReportOut)
+async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
+    """지난 7일 기록으로 만든 리포트와 코치 한마디 (AI 없이 계산해요)."""
+    await _require_premium(session, user, "주간 리포트는 구독에서 볼 수 있어요")
+    today = usage.today_kst()
+    since = today - timedelta(days=REPORT_DAYS - 1)
+    rows = await session.execute(
+        select(MealRow, Plan)
+        .join(Plan, Plan.id == MealRow.plan_id)
+        .where(
+            Plan.user_id == user.id,
+            Plan.status == "ready",
+            Plan.deleted_at.is_(None),
+            MealRow.date >= since,
+            MealRow.date <= today,
+        )
+        .order_by(Plan.created_at)
+    )
+    # 같은 날을 여러 식단이 덮으면 나중에 만든 식단을 써요.
+    by_day: dict = {}
+    for meal, plan in rows:
+        prev = by_day.get(meal.date)
+        if prev is None or prev[0].id != plan.id:
+            if prev is not None and prev[0].created_at > plan.created_at:
+                continue
+            by_day[meal.date] = (plan, [])
+        by_day[meal.date][1].append(meal)
+    days: list[DayRecord] = []
+    for d, (plan, meals) in sorted(by_day.items()):
+        prefs = svc.prefs_of(plan)
+        t = svc.day_targets(prefs, d)
+        eaten = Macros()
+        recorded = skipped = 0
+        skipped_labels: list[str] = []
+        for m in meals:
+            tot = m.totals or {}
+            if m.state == "skipped":
+                skipped += 1
+                recorded += 1
+                skipped_labels.append(m.slot_label)
+                continue
+            if m.state == "eaten":
+                recorded += 1
+            if m.state == "log" and not tot.get("kcal"):
+                eaten = eaten + prefs.log_expect.get(m.slot_index, Macros())
+                continue
+            eaten = eaten + Macros(
+                tot.get("kcal", 0.0),
+                tot.get("protein_g", 0.0),
+                tot.get("carb_g", 0.0),
+                tot.get("fat_g", 0.0),
+            )
+        days.append(
+            DayRecord(
+                date=d,
+                eaten=eaten,
+                target=Macros(t.kcal, t.protein, t.carb, t.fat),
+                meals=len(meals),
+                recorded=recorded,
+                skipped=skipped,
+                skipped_labels=skipped_labels,
+            )
+        )
+    r = weekly_report(days)
+    return WeeklyReportOut(**r.__dict__)

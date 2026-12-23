@@ -243,6 +243,19 @@ class Repository {
     return NextLeftovers.fromJson(data);
   }
 
+  /// 사진으로 먹은 메뉴 찾기 (구독). 사진은 서버에 남지 않아요.
+  Future<PhotoResult> photoEaten(String imageB64) async => PhotoResult.fromJson(
+    await _api.post('/eaten/photo', {
+      'image_b64': imageB64,
+      'media_type': 'image/jpeg',
+    }) as Map<String, dynamic>,
+  );
+
+  /// 주간 리포트와 코치 한마디 (구독)
+  Future<WeeklyReport> weeklyReport() async => WeeklyReport.fromJson(
+    await _api.get('/report/weekly') as Map<String, dynamic>,
+  );
+
   /// 첫날 "냉장고에 있는 주재료" 칩
   Future<List<String>> mainIngredients() async => [
     for (final n in await _api.get('/main-ingredients') as List) n as String,

@@ -57,7 +57,7 @@ class LLMClient(Protocol):
     model: str
 
     async def complete(
-        self, system: str, user: str, schema: type[T], *, cache_system: bool = True
+        self, system: str, user: str | list[dict], schema: type[T], *, cache_system: bool = True
     ) -> LLMResult[T]: ...
 
 
@@ -85,7 +85,7 @@ class AnthropicLLM:
         self.client = client
 
     async def complete(
-        self, system: str, user: str, schema: type[T], *, cache_system: bool = True
+        self, system: str, user: str | list[dict], schema: type[T], *, cache_system: bool = True
     ) -> LLMResult[T]:
         block: dict = {"type": "text", "text": system}
         if cache_system:

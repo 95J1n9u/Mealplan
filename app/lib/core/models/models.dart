@@ -1060,3 +1060,62 @@ class NextLeftovers {
   final DateTime startDate;
   final List<Leftover> items;
 }
+
+/// 사진으로 찾은 먹은 메뉴 후보 (이름은 AI, 영양은 서버 DB 값)
+class PhotoResult {
+  const PhotoResult({
+    required this.names,
+    required this.options,
+    required this.leftToday,
+  });
+
+  factory PhotoResult.fromJson(Map<String, dynamic> j) => PhotoResult(
+    names: [for (final n in j['names'] as List) n as String],
+    options: [
+      for (final o in j['options'] as List)
+        EatenOption.fromJson(o as Map<String, dynamic>),
+    ],
+    leftToday: (j['left_today'] as num).toInt(),
+  );
+
+  final List<String> names;
+  final List<EatenOption> options;
+  final int leftToday;
+}
+
+/// 주간 리포트와 코치 한마디 (구독)
+class WeeklyReport {
+  const WeeklyReport({
+    required this.days,
+    required this.recordedDays,
+    required this.proteinDays,
+    required this.avgKcal,
+    required this.avgProtein,
+    required this.targetKcal,
+    required this.targetProtein,
+    required this.skippedMeals,
+    required this.tips,
+  });
+
+  factory WeeklyReport.fromJson(Map<String, dynamic> j) => WeeklyReport(
+    days: (j['days'] as num).toInt(),
+    recordedDays: (j['recorded_days'] as num).toInt(),
+    proteinDays: (j['protein_days'] as num).toInt(),
+    avgKcal: (j['avg_kcal'] as num).toDouble(),
+    avgProtein: (j['avg_protein'] as num).toDouble(),
+    targetKcal: (j['target_kcal'] as num).toDouble(),
+    targetProtein: (j['target_protein'] as num).toDouble(),
+    skippedMeals: (j['skipped_meals'] as num).toInt(),
+    tips: [for (final t in j['tips'] as List) t as String],
+  );
+
+  final int days;
+  final int recordedDays;
+  final int proteinDays;
+  final double avgKcal;
+  final double avgProtein;
+  final double targetKcal;
+  final double targetProtein;
+  final int skippedMeals;
+  final List<String> tips;
+}

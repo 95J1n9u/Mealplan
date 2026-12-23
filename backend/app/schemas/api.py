@@ -162,6 +162,24 @@ class DishOut(BaseModel):
     per_serving: Nutrition
 
 
+class PhotoIn(BaseModel):
+    # 앱이 줄여서 보낸 사진 (긴 변 1024px, JPEG). 서버에 저장하지 않아요.
+    image_b64: str = Field(max_length=2_100_000)
+    media_type: str = "image/jpeg"
+
+
+class WeeklyReportOut(BaseModel):
+    days: int
+    recorded_days: int
+    protein_days: int
+    avg_kcal: float
+    avg_protein: float
+    target_kcal: float
+    target_protein: float
+    skipped_meals: int
+    tips: list[str]
+
+
 class EatenSearchOut(BaseModel):
     """먹은 메뉴 고르기 검색 결과. 우리 메뉴는 dish_id로, 식약처 음식·제품은 영양값으로 적어요."""
 
@@ -459,3 +477,9 @@ class PantryFoodOut(BaseModel):
 
 class PantryIn(BaseModel):
     food_ids: list[int] = Field(max_length=200)
+
+
+class PhotoOut(BaseModel):
+    names: list[str]
+    options: list[EatenSearchOut]
+    left_today: int

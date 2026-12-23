@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>먹은 음식을 찍어 메뉴를 찾을 때 카메라를 써요. 사진은 휴대폰에만 남아요.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>앨범의 음식 사진으로 먹은 메뉴를 찾을 때 써요.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

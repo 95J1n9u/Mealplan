@@ -74,3 +74,16 @@ async def check_swap(
 async def count_llm_call(session: AsyncSession, user_id: uuid.UUID) -> None:
     row = await counter(session, user_id, today_kst())
     row.llm_calls += 1
+
+
+# 사진으로 먹은 메뉴 찾기: 하루 5번 (Claude 호출 비용을 묶어 둬요)
+PHOTOS_PER_DAY = 5
+
+
+async def check_and_count_photo(session: AsyncSession, user_id: uuid.UUID) -> int:
+    """오늘 사진 찾기를 한 번 쓰고 남은 횟수를 돌려줘요. 다 썼으면 limit_reached."""
+    row = await counter(session, user_id, today_kst())
+    if row.photos >= PHOTOS_PER_DAY:
+        raise limit_reached(f"사진 찾기는 하루 {PHOTOS_PER_DAY}번까지예요. 검색으로 골라 주세요")
+    row.photos += 1
+    return PHOTOS_PER_DAY - row.photos

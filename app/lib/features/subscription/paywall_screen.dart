@@ -71,7 +71,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       final ent = await syncEntitlements(ref);
       if (!mounted) return;
       if (ent.premium) {
-        showSnack(context, '프리미엄이 열렸어요. 이제 7일 식단을 만들 수 있어요.');
+        showSnack(context, '프리미엄이 열렸어요. 사진 기록과 주간 리포트를 써 보세요.');
         context.pop();
       } else {
         // 웹훅이 늦게 오면 잠깐 무료로 보일 수 있어요.
@@ -103,9 +103,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   }
 
   static const _features = [
-    ('📊', '7일 식단', '일주일 장을 한 번에 봐요. 무료는 3일 식단이에요'),
-    ('📝', '무제한 바꾸기', '무료는 하루 3번까지'),
-    ('✨', 'AI 식단과 요청 메모', '무료는 첫 식단만 AI, 그 뒤로는 기본 식단이에요'),
+    ('🍽', '사진으로 기록', '찍으면 먹은 메뉴를 찾아 줘요. 사진은 내 폰에만 남아요'),
+    ('📈', '주간 리포트', '7일 동안 단백질·열량을 얼마나 맞췄는지 한눈에 봐요'),
+    ('💡', '코치 한마디', '내 기록을 보고 다음 3일에 무엇을 바꾸면 좋을지 알려 줘요'),
+    ('✨', 'AI 식단 · 무제한 바꾸기 · 광고 없음', '무료는 첫 식단만 AI, 바꾸기 하루 3번, 광고가 나와요'),
   ];
 
   @override

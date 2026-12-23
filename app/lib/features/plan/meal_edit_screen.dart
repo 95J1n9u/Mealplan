@@ -10,7 +10,12 @@ import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+
+import 'package:image_picker/image_picker.dart';
+
+import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'meal_actions.dart';
+import 'meal_photos.dart';
 import 'plan_state.dart';
 
 /// 편집 중인 한 줄: 카탈로그 메뉴(양 조절) 또는 직접 입력
@@ -61,6 +66,8 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
   final List<_Row> _rows = [];
   bool _ready = false;
   bool _busy = false;
+  // 이번에 찍은 사진 (저장하면 이 폰에만 보관해요)
+  XFile? _photo;
 
   @override
   void didChangeDependencies() {
@@ -167,6 +174,10 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       builder: (_) => const EatenSearchSheet(),
     );
     if (picked == null) return;
+    _addOption(picked);
+  }
+
+  void _addOption(EatenOption picked) {
     setState(() {
       if (picked.dishId != null) {
         _rows.add(
@@ -189,6 +200,49 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
         );
       }
     });
+  }
+
+  /// 사진으로 찾기 (구독): 찍으면 AI가 음식 이름만 알아내고, 영양은 서버 DB 값으로 후보를 보여 줘요.
+  Future<void> _addPhoto() async {
+    final premium = ref.read(entitlementsProvider).value?.premium ?? false;
+    if (!premium) {
+      await askUpgrade(context, '사진으로 기록하기는 구독에서 쓸 수 있어요', action: '구독 알아보기');
+      return;
+    }
+    final photos = ref.read(mealPhotosProvider);
+    final XFile? photo;
+    try {
+      photo = await photos.take();
+    } catch (_) {
+      if (mounted) showSnack(context, '카메라를 열지 못했어요. 휴대폰 설정에서 카메라를 허용해 주세요.');
+      return;
+    }
+    if (photo == null || !mounted) return;
+    setState(() => _busy = true);
+    PhotoResult result;
+    try {
+      result = await ref
+          .read(repositoryProvider)
+          .photoEaten(await photoBase64(photo));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showError(context, e);
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _photo = photo;
+    });
+    final picked = await showModalBottomSheet<EatenOption>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => EatenSearchSheet(photo: result),
+    );
+    if (picked != null) _addOption(picked);
   }
 
   Future<void> _addCustom() async {
@@ -288,6 +342,14 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                     ],
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _addPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                    label: Text(_photo == null ? '사진으로 찾기 (구독)' : '사진 다시 찍기'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -325,16 +387,19 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
 
 /// 먹은 메뉴 검색 시트: 편의점·가공식품 / 식당·배달 / 집밥 메뉴를 같이 찾아요
 class EatenSearchSheet extends ConsumerStatefulWidget {
-  const EatenSearchSheet({super.key});
+  const EatenSearchSheet({super.key, this.photo});
+
+  /// 사진으로 찾은 후보 (있으면 검색 전에 보여 줘요)
+  final PhotoResult? photo;
 
   @override
   ConsumerState<EatenSearchSheet> createState() => _EatenSearchSheetState();
 }
 
 class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
-  List<EatenOption> _results = [];
+  late List<EatenOption> _results = widget.photo?.options ?? [];
   Timer? _debounce;
-  bool _searched = false;
+  late bool _searched = widget.photo != null;
 
   void _search(String q) {
     _debounce?.cancel();
@@ -381,8 +446,18 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
         ),
         child: Column(
           children: [
+            if (widget.photo case final p?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  p.names.isEmpty
+                      ? '사진에서 음식을 못 찾았어요. 이름으로 찾아 주세요.'
+                      : '사진에서 찾았어요: ${p.names.join(', ')} · 오늘 ${p.leftToday}번 남음',
+                  style: TossTextStyle.st11(color: AppColors.sub),
+                ),
+              ),
             TextField(
-              autofocus: true,
+              autofocus: widget.photo == null,
               decoration: const InputDecoration(
                 hintText: '먹은 메뉴 (예: 김밥, 닭가슴살 도시락)',
                 prefixIcon: Icon(Icons.search),

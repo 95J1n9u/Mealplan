@@ -62,15 +62,19 @@ backend/
                 # picker(후보 거르기·점수), sync(미리 찾은 후보 seed_videos.csv를 공식 API로 확인해 붙이고, 없으면 메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
-    services/   # plans, taste, revenuecat, usage, ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
+    services/   # plans, taste, revenuecat, usage, photo(사진 → Claude는 음식 이름만, 영양은 DB 값. 사진은 저장 안 함, 구독·하루 5번),
+                # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
                 # fetch_mafra, parse_mafra, import_own_dishes, import_own_steps, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·3D 이모지), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
-                # notify(끼니 기록 알림: 기기 안 예약 알림, 알림 글에 개인 정보 없음)
-  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 장보기(shopping) · 설정(settings), 지난 식단(plans)은 설정 안에
+                # notify(끼니 기록 알림: 끼니마다 한 번, 버튼 [먹었어요][안 먹었어요][다르게 먹었어요]로 앱을 안 열고 기록.
+                #   못 보낸 기록은 기기에 쌓았다가 앱을 열 때 보내요. 알림 글에 메뉴·개인 정보 없음)
+                # ads: 보상형(식단 만들기), 탭 아래 배너, 하루 두 번째 손 바꾸기부터 전면 광고. 구독자는 광고 없음
+  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 냉장고·장보기(fridge + shopping, 위 스위치) · 설정(settings)
+                # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
                 # 탭 화면 맨 위는 파란 머리(core/ui/blue_header.dart: BlueHeader, HeaderChip, HeaderTile)
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌

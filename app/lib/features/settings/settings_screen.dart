@@ -160,6 +160,28 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push('/history'),
                 ),
                 _Shortcut(
+                  icon: Icons.insights_outlined,
+                  label: '주간 리포트',
+                  onTap: () {
+                    final premium =
+                        ref.read(entitlementsProvider).value?.premium ?? false;
+                    if (premium) {
+                      context.push('/report');
+                    } else {
+                      askUpgrade(
+                        context,
+                        '주간 리포트와 코치 한마디는 구독에서 볼 수 있어요',
+                        action: '구독 알아보기',
+                      );
+                    }
+                  },
+                ),
+                _Shortcut(
+                  icon: Icons.kitchen_outlined,
+                  label: '기본 재료',
+                  onTap: () => context.push('/pantry'),
+                ),
+                _Shortcut(
                   icon: remindersOn
                       ? Icons.notifications_active_outlined
                       : Icons.notifications_none,

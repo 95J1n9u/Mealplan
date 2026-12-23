@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plans/saved_plans_screen.dart';
 import 'meal_actions.dart';
+import 'meal_photos.dart';
 import 'plan_state.dart';
 import 'reminder_prompt.dart';
 import 'today_cards.dart';
@@ -702,6 +705,8 @@ class _MealCardState extends ConsumerState<MealCard> {
                               ),
                             ),
                           ),
+                          if (eaten && widget.planId != null)
+                            _MealThumb(mealId: meal.id),
                           Text(
                             '${fmt(meal.totals.kcal)}kcal',
                             style: TossTextStyle.st11(
@@ -864,6 +869,32 @@ class _CurrentActions extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 먹은 끼니에 찍어 둔 사진 (이 폰에만 있어요)
+class _MealThumb extends ConsumerWidget {
+  const _MealThumb({required this.mealId});
+
+  final int mealId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final path = ref.watch(mealPhotoPathProvider(mealId)).value;
+    if (path == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.file(
+          File(path),
+          width: 32,
+          height: 32,
+          fit: BoxFit.cover,
+          cacheWidth: 96,
+        ),
+      ),
     );
   }
 }

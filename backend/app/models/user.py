@@ -145,6 +145,8 @@ class UsageCounter(Base):
     plans_generated: Mapped[int] = mapped_column(Integer, server_default="0")
     swaps: Mapped[int] = mapped_column(Integer, server_default="0")
     llm_calls: Mapped[int] = mapped_column(Integer, server_default="0")
+    # 사진으로 먹은 메뉴 찾기 횟수 (구독, 하루 제한)
+    photos: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
 class RefreshToken(Base):

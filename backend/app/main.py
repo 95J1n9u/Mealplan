@@ -14,6 +14,7 @@ from app.api import (
     legal,
     me,
     plans,
+    premium,
     taste,
     video_notes,
     webhooks,
@@ -81,7 +82,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(legal.router)
     app.include_router(video_notes.router)
-    for module in (auth, me, catalog, plans, taste, webhooks, ads):
+    for module in (auth, me, catalog, plans, taste, webhooks, ads, premium):
         app.include_router(module.router, prefix="/v1")
     if get_settings().app_env == "local":
         # 키 없이 앱 화면을 볼 수 있는 개발용 로그인 (운영에는 붙지 않음)

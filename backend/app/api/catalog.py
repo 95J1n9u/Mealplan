@@ -104,13 +104,18 @@ async def search_eaten(
 
     가공식품 전체 자료는 나중에 들어올 수 있어요. 없으면 있는 것만 나와요.
     """
+    return await eaten_candidates(session, q, EATEN_LIMIT)
+
+
+async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
+    """이름으로 먹은 메뉴 후보를 찾아요. 영양은 우리 메뉴(foods 계산)나 식약처 표 값이에요."""
     like = _like(q.strip())
     out: list[EatenSearchOut] = []
     homes = await session.execute(
         select(DishRow)
         .where(DishRow.status == "reviewed", DishRow.name_ko.ilike(like, escape="\\"))
         .order_by(func.length(DishRow.name_ko), DishRow.name_ko)
-        .limit(EATEN_LIMIT)
+        .limit(limit)
     )
     for r in homes.scalars():
         d = dish_out(r)
@@ -127,7 +132,7 @@ async def search_eaten(
         select(LogFood)
         .where(LogFood.name_ko.ilike(like, escape="\\"), LogFood.kcal.is_not(None))
         .order_by(func.length(LogFood.name_ko), LogFood.name_ko)
-        .limit(EATEN_LIMIT * 2)
+        .limit(limit * 2)
     )
     for f in logs.scalars():
         grams = f.serving_g or f.package_g or 100.0
