@@ -62,7 +62,7 @@ backend/
                 # picker(후보 거르기·점수), sync(미리 찾은 후보 seed_videos.csv를 공식 API로 확인해 붙이고, 없으면 메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
-    services/   # plans, taste, revenuecat, usage, photo(사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
+    services/   # plans, taste, revenuecat, usage, photo(PHOTO_LLM_MODEL로 사진만 큰 모델, 2026-12-24 Sonnet로 정확도 확인. 사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
                 # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,

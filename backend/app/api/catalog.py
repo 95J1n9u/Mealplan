@@ -54,9 +54,31 @@ EATEN_ALIASES: dict[str, tuple[str, ...]] = {
     "쌈": ("상추",),
     "편육": ("수육",),
     "구운 생선": ("생선구이",),
+    "김": ("구운김", "조미김", "재래김"),
 }
 # 이 이름은 재료(생것)를 먼저 보여줘요: 식당에서 쌈으로 나오는 생채소
-RAW_FIRST = {"쌈채소", "상추쌈", "쌈", "상추", "깻잎", "생채소"}
+RAW_FIRST = {
+    "쌈채소",
+    "상추쌈",
+    "쌈",
+    "상추",
+    "깻잎",
+    "생채소",
+    "마늘",
+    "고추",
+    "풋고추",
+    "청양고추",
+}
+# 재료 표 이름 (앞부분). 없으면 찾는 이름 그대로 "이름_"으로 시작하는 것
+RAW_NAMES = {
+    "깻잎": "들깨_잎",
+    "마늘": "마늘_구근",
+    "고추": "고추_풋고추",
+    "풋고추": "고추_풋고추",
+    "청양고추": "고추_청양고추",
+}
+# 한 접시 양이 50g보다 훨씬 적은 것 (생마늘·고추 몇 쪽)
+RAW_SERVING_SMALL = {"마늘": 10.0, "고추": 15.0, "풋고추": 15.0, "청양고추": 10.0}
 # 메뉴·식약처 음식 표에 없을 때 재료(foods, 생것)로 찾을 때의 1인분 (쌈채소·생채소 한 접시)
 RAW_SERVING_G = 50.0
 
@@ -89,6 +111,16 @@ def _rank(name: str, terms: list[str]) -> tuple[int, int]:
         elif name.startswith(t):
             best = min(best, 2)
     return best, len(name)
+
+
+def _fits(name: str, terms: list[str]) -> bool:
+    """한 글자 이름(김)은 같거나 끝이 같은 이름만 (김 → 구운김 O, 김밥·김치 X)."""
+    for t in terms:
+        if len(t) >= 2 and t in name:
+            return True
+        if len(t) == 1 and (name == t or name.endswith(t)):
+            return True
+    return False
 
 
 def _like(q: str) -> str:
@@ -177,7 +209,10 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
         )
         .limit(limit * 5)
     )
-    rows = sorted(homes.scalars(), key=lambda r: _rank(r.name_ko, terms))[:limit]
+    rows = sorted(
+        (r for r in homes.scalars() if _fits(r.name_ko, terms)),
+        key=lambda r: _rank(r.name_ko, terms),
+    )[:limit]
     for r in rows:
         d = dish_out(r)
         out.append(
@@ -208,7 +243,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     picked = []
     # 같은 단계면 식당 음식(dish)을 회사 제품(processed)보다 먼저 보여줘요
     for f in sorted(
-        logs.scalars(),
+        (f for f in logs.scalars() if _fits(f.name_ko, terms)),
         key=lambda f: (_rank(f.name_ko, terms)[0], f.kind == "processed", len(f.name_ko)),
     ):
         key = (f.name_ko, f.maker if f.kind == "processed" else None)
@@ -239,35 +274,39 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
 
 async def _raw_candidates(session, terms: list[str], limit: int) -> list[EatenSearchOut]:
     """쌈채소·생채소처럼 완성 음식이 아닌 것: 재료 표(foods)의 생것을 반찬 한 접시로 보여줘요."""
-    rows = await session.execute(
-        select(Food)
-        .where(
-            or_(*(Food.name_ko.ilike(_like(t + "_"), escape="\\") for t in terms)),
-            Food.name_ko.ilike("%생것%"),
-            Food.kcal_100g.is_not(None),
+    out: list[EatenSearchOut] = []
+    for t in terms:
+        prefix = RAW_NAMES.get(t, t)
+        rows = await session.execute(
+            select(Food)
+            .where(
+                Food.name_ko.ilike(_like(prefix + "_")[1:], escape="\\"),
+                Food.name_ko.ilike("%생것%"),
+                Food.kcal_100g.is_not(None),
+            )
+            .order_by(func.length(Food.name_ko))
+            .limit(1)
         )
-        .order_by(func.length(Food.name_ko))
-        .limit(limit * 10)
-    )
-    k = RAW_SERVING_G / 100.0
-    # 품종마다 줄이 여러 개라(상추_아담, 상추_천상 …) 이름마다 하나만 보여줘요
-    picked: dict[str, Food] = {}
-    for f in rows.scalars():
-        picked.setdefault(food_label(f.name_ko).split(" (")[0], f)
-    return [
-        EatenSearchOut(
-            group="dish",
-            name=name,
-            serving_g=RAW_SERVING_G,
-            per_serving=Nutrition(
-                kcal=round((f.kcal_100g or 0) * k, 1),
-                protein_g=round((f.protein_100g or 0) * k, 1),
-                carb_g=round((f.carb_100g or 0) * k, 1),
-                fat_g=round((f.fat_100g or 0) * k, 1),
-            ),
+        f = rows.scalars().first()
+        if f is None or any(o.name == t for o in out):
+            continue
+        grams = RAW_SERVING_SMALL.get(t, RAW_SERVING_G)
+        k = grams / 100.0
+        out.append(
+            EatenSearchOut(
+                group="dish",
+                # 품종 이름(상추_아담 …)은 빼고 찾는 이름으로 보여줘요
+                name=t if t in RAW_NAMES else food_label(f.name_ko).split(" (")[0],
+                serving_g=grams,
+                per_serving=Nutrition(
+                    kcal=round((f.kcal_100g or 0) * k, 1),
+                    protein_g=round((f.protein_100g or 0) * k, 1),
+                    carb_g=round((f.carb_100g or 0) * k, 1),
+                    fat_g=round((f.fat_100g or 0) * k, 1),
+                ),
+            )
         )
-        for name, f in picked.items()
-    ]
+    return out[:limit]
 
 
 @router.get("/dishes/{dish_id}", response_model=DishDetail)
