@@ -89,6 +89,8 @@ class EntitlementsOut(BaseModel):
     product_id: str | None = None
     # 본인 카카오 회원번호 (개발 빌드 설정에서 점검용 계정 등록할 때 보여줘요)
     kakao_id: str | None = None
+    # 앱 설정 "문의하기"가 메일을 보낼 주소 (LEGAL_CONTACT, 약관에 나오는 것과 같은 주소)
+    contact: str | None = None
 
 
 # ── 입맛 (가입할 때 선호 메뉴 고르기) ───────────────────────────────

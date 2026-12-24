@@ -73,7 +73,7 @@ class _ReminderPromptState extends ConsumerState<ReminderPrompt> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '끼니 뒤에 기록 알림을 받을까요?\n기록하면 남은 끼니 양을 맞춰 드려요.',
+              '끼니 뒤에 기록 알림을 받을까요?\n알림에서 버튼만 누르면 기록돼요.',
               style: TossTextStyle.st11(color: AppColors.body),
             ),
           ),

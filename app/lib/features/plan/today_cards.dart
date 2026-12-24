@@ -92,7 +92,7 @@ class PlanReport {
   factory PlanReport.of(Plan plan, DateTime now) {
     var recorded = 0;
     var protein = 0;
-    for (final d in plan.days) {
+    for (final d in plan.ownDays) {
       if (d.date.isAfter(now)) continue;
       if (dayRecorded(d)) recorded++;
       final eaten = eatenTotals(d);
@@ -101,7 +101,7 @@ class PlanReport {
       }
     }
     return PlanReport(
-      days: plan.days.length,
+      days: plan.ownDays.length,
       recordedDays: recorded,
       proteinDays: protein,
     );
@@ -155,7 +155,7 @@ class PlanEndCard extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             report.recordedDays == 0
-                ? '끼니마다 동그라미만 눌러도 남은 끼니 양을 맞춰 드려요.'
+                ? '끼니마다 동그라미만 누르면 기록이 쌓여요.'
                 : '기록 ${report.recordedDays}/${report.days}일 · '
                       '단백질 목표 ${report.proteinDays}일 달성',
             style: TossTextStyle.st11(color: AppColors.body),

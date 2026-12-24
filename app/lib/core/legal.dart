@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,6 +11,19 @@ enum LegalDoc { terms, privacy }
 
 Uri legalUri(LegalDoc doc) =>
     Uri.parse('${resolveApiBaseUrl()}/legal/${doc.name}');
+
+/// 메일 앱을 열어 문의해요. 메일 앱이 없으면 주소를 복사해 드려요.
+Future<void> openContact(BuildContext context, String email) async {
+  var ok = false;
+  try {
+    ok = await launchUrl(
+      Uri.parse('mailto:$email?subject=${Uri.encodeComponent('잇츠플랜 문의')}'),
+    );
+  } catch (_) {}
+  if (ok) return;
+  await Clipboard.setData(ClipboardData(text: email));
+  if (context.mounted) showSnack(context, '메일 앱이 없어서 문의 주소($email)를 복사했어요.');
+}
 
 Future<void> openLegal(BuildContext context, LegalDoc doc) async {
   final ok = await launchUrl(

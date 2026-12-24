@@ -16,9 +16,9 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.display import buy_label
@@ -65,6 +65,9 @@ log = logging.getLogger(__name__)
 
 WEEK_DAYS = 7
 ALTERNATIVES = 3
+# 만들던 서버가 꺼지면(배포·재시작) 식단이 generating에 멈춰요. 이만큼 지나도 이 서버에서 만들고
+# 있지 않으면 실패로 봐요. 보통 10~30초면 끝나요.
+STALE_AFTER = timedelta(minutes=2)
 # 메모 없이 바꿀 때 하루 합계를 직접 풀어 보고 가장 잘 맞는 3개를 골라요.
 ALT_TRIALS = 8
 ALT_POOL = 40
@@ -223,23 +226,55 @@ def allowed_dishes(catalog: list[Dish], prefs: Prefs, *, picking: bool = True) -
 # ── 생성 ────────────────────────────────────────────────────────────
 
 
+# 지금 이 서버가 만들고 있는 식단 (멈춘 식단과 오래 걸리는 식단을 가려요)
+_running: set[uuid.UUID] = set()
+
+
 async def generate_plan(env: PlanEnv, plan_id: uuid.UUID) -> None:
     """백그라운드 작업: 식단을 만들어 저장해요. 어떤 오류든 status = failed로 끝내요."""
-    async with env.session_factory() as session:
-        plan = await session.get(Plan, plan_id)
-        if plan is None:
-            return
-        try:
-            await _generate(env, session, plan)
-            plan.status = "ready"
-            await session.commit()
-        except Exception as e:  # noqa: BLE001 - 사용자에게는 failed만 보여 줘요
-            log.error("식단 생성 실패 plan=%s: %s", plan_id, type(e).__name__)
-            await session.rollback()
+    _running.add(plan_id)
+    try:
+        async with env.session_factory() as session:
             plan = await session.get(Plan, plan_id)
-            if plan is not None:
-                plan.status = "failed"
+            if plan is None:
+                return
+            try:
+                await _generate(env, session, plan)
+                plan.status = "ready"
                 await session.commit()
+            except Exception as e:  # noqa: BLE001 - 사용자에게는 failed만 보여 줘요
+                log.error("식단 생성 실패 plan=%s: %s", plan_id, type(e).__name__)
+                await session.rollback()
+                plan = await session.get(Plan, plan_id)
+                if plan is not None:
+                    await mark_failed(session, plan)
+    finally:
+        _running.discard(plan_id)
+
+
+async def mark_failed(session: AsyncSession, plan: Plan) -> None:
+    """만들던 식단을 실패로 끝내고, 쓴 하루 횟수를 돌려줘요. 여러 번 불러도 한 번만 돌려줘요."""
+    done = await session.execute(
+        update(Plan)
+        .where(Plan.id == plan.id, Plan.status == "generating")
+        .values(status="failed")
+        .execution_options(synchronize_session=False)
+    )
+    if done.rowcount:
+        await usage.give_back_plan(session, plan.user_id, usage.today_kst(plan.created_at))
+    await session.commit()
+    await session.refresh(plan)
+
+
+async def fail_if_stale(session: AsyncSession, plan: Plan) -> None:
+    """만들던 서버가 꺼져서 멈춘 식단이면 실패로 바꿔요 (앱이 끝없이 기다리지 않게)."""
+    if (
+        plan.status == "generating"
+        and plan.id not in _running
+        and datetime.now(UTC) - plan.created_at > STALE_AFTER
+    ):
+        log.warning("멈춘 식단을 실패로 끝냈어요 plan=%s", plan.id)
+        await mark_failed(session, plan)
 
 
 async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
@@ -842,8 +877,8 @@ async def update_meal(
     """먹었어요 / 안 먹었어요 / 다르게 먹었어요를 적어요.
 
     그날 다른 끼니의 메뉴는 바꾸지 않아요 (합계와 간식 권고만 다시 계산해요, `day_advice`).
-    짜 준 끼니(메뉴가 있던 끼니)를 안 먹었으면(skipped, 또는 다른 걸 먹음) 다음 날부터 남은
-    재료를 먼저 쓰게 다시 짜요 (`replan_from`).
+    짜 준 끼니(메뉴가 있던 끼니)를 안 먹었으면(skipped, 또는 다른 걸 먹음) 내일부터 남은
+    재료를 먼저 쓰게 다시 짜요 (`replan_from`). 어제 끼니를 늦게 적어도 오늘과 지난 날은 그대로예요.
     """
     loaded = await load_day(session, plan, meal_row.date)
     meal = next(m for m in loaded.day.meals if m.slot_index == meal_row.slot_index)
@@ -859,7 +894,7 @@ async def update_meal(
     gone = False
     plan_old = was_planned and (state == "skipped" or new_items is not None)
     if plan_old:
-        nxt = meal_row.date + timedelta(days=1)
+        nxt = max(meal_row.date, usage.today_kst()) + timedelta(days=1)
         if nxt < plan.start_date + timedelta(days=plan.days):
             gone = await replan_from(session, plan, nxt, skipped_items, catalog_loader)
             replanned = nxt

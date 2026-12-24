@@ -187,6 +187,16 @@ class FakeRepository implements Repository {
   int tasteCount = 0;
   Map<String, dynamic> planData = planJson();
   bool hasPlan = true;
+
+  /// 새로 만들면 생길 다른 식단 (있으면 createPlan이 이 식단을 만들어요)
+  Map<String, dynamic>? nextPlan;
+  bool _nextMade = false;
+  String? contact;
+  List<int>? logSlots;
+
+  /// 끼니 기록·장보기를 부른 식단 id
+  final mealPlanIds = <String>[];
+  final shoppingPlanIds = <String>[];
   int planPolls = 0;
   final consents = <String, bool>{};
   final calls = <String>[];
@@ -252,6 +262,7 @@ class FakeRepository implements Repository {
         premium: premium,
         adRequired: adRequired,
         appUserId: 'user-1',
+        contact: contact,
       );
 
   @override
@@ -440,6 +451,7 @@ class FakeRepository implements Repository {
       adPending--;
       throw const ApiException(409, 'ad_pending', '광고 확인을 기다리고 있어요');
     }
+    this.logSlots = logSlots;
     calls.add(
       'createPlan:$period'
       '${adToken == null ? '' : ':ad=$adToken'}'
@@ -448,6 +460,10 @@ class FakeRepository implements Repository {
       '${easyCooking ? '' : ':notEasy'}',
     );
     hasPlan = true;
+    if (nextPlan case final n?) {
+      _nextMade = true;
+      return n['id'] as String;
+    }
     return 'p1';
   }
 
@@ -475,6 +491,9 @@ class FakeRepository implements Repository {
   Future<(Plan, Map<String, dynamic>)> plan(String id) async {
     planPolls++;
     if (planOffline) throw const ApiException(0, 'offline', '인터넷 연결 없음');
+    if (_nextMade && id == nextPlan!['id']) {
+      return (Plan.fromJson(nextPlan!), nextPlan!);
+    }
     return (Plan.fromJson(planData), planData);
   }
 
@@ -486,19 +505,22 @@ class FakeRepository implements Repository {
     List<MealItemInput>? items,
   }) async {
     calls.add('updateMeal:$mealId:$state:${items?.length}');
-    final day = Map<String, dynamic>.from(
-      (planData['days'] as List).first as Map<String, dynamic>,
+    mealPlanIds.add(planId);
+    final days = [...planData['days'] as List];
+    final at = days.indexWhere(
+      (d) =>
+          ((d as Map)['meals'] as List).any((m) => (m as Map)['id'] == mealId),
     );
+    final i = at < 0 ? 0 : at;
+    final day = Map<String, dynamic>.from(days[i] as Map<String, dynamic>);
     day['meals'] = [
       for (final m in day['meals'] as List)
         (m as Map<String, dynamic>)['id'] == mealId
             ? <String, dynamic>{...m, 'state': state}
             : m,
     ];
-    planData = {
-      ...planData,
-      'days': [day, ...(planData['days'] as List).skip(1)],
-    };
+    days[i] = day;
+    planData = {...planData, 'days': days};
     return MealUpdateResult(
       day: PlanDay.fromJson(day),
       carryOver: !carryOnUpdate
@@ -552,7 +574,8 @@ class FakeRepository implements Repository {
 
   @override
   Future<(ShoppingList, Map<String, dynamic>)> shopping(String planId) async {
-    final raw = shoppingJson();
+    shoppingPlanIds.add(planId);
+    final raw = {...shoppingJson(), 'plan_id': planId};
     return (ShoppingList.fromJson(raw), raw);
   }
 
@@ -592,6 +615,7 @@ class FakeRewardedAds implements RewardedAds {
 class FakeReminders implements MealReminders {
   bool on = false;
   bool allow = true;
+  Plan? synced;
 
   @override
   Future<bool> enable() async => on = allow;
@@ -600,7 +624,7 @@ class FakeReminders implements MealReminders {
   Future<void> disable() async => on = false;
 
   @override
-  Future<void> sync(Plan plan) async {}
+  Future<void> sync(Plan plan) async => synced = plan;
 
   @override
   Future<bool> flush() async => false;

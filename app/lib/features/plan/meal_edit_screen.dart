@@ -143,7 +143,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       final r = await ref
           .read(repositoryProvider)
           .updateMeal(
-            view.plan.id,
+            view.planIdOfMeal(widget.mealId),
             widget.mealId,
             state: _rows.isEmpty ? 'skipped' : 'eaten',
             items: _rows.isEmpty ? null : [for (final r in _rows) r.toInput()],

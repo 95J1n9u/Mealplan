@@ -57,6 +57,12 @@ async def check_and_count_plan(
     row.plans_generated += 1
 
 
+async def give_back_plan(session: AsyncSession, user_id: uuid.UUID, day: date) -> None:
+    """못 만든 식단은 횟수로 치지 않아요."""
+    row = await counter(session, user_id, day)
+    row.plans_generated = max(0, row.plans_generated - 1)
+
+
 async def check_swap(
     session: AsyncSession, user_id: uuid.UUID, premium: bool, unlimited: bool = False
 ) -> UsageCounter:

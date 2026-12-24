@@ -170,6 +170,7 @@ async def _own_plan(session, user, plan_id: uuid.UUID) -> Plan:
     plan = await session.get(Plan, plan_id)
     if plan is None or plan.user_id != user.id or plan.deleted_at is not None:
         raise not_found("식단을 찾을 수 없어요")
+    await svc.fail_if_stale(session, plan)
     return plan
 
 

@@ -153,6 +153,7 @@ class Entitlements {
     this.expiresAt,
     this.productId,
     this.kakaoId,
+    this.contact,
   });
 
   factory Entitlements.fromJson(Map<String, dynamic> j) => Entitlements(
@@ -165,7 +166,11 @@ class Entitlements {
         : DateTime.parse(j['expires_at'] as String),
     productId: j['product_id'] as String?,
     kakaoId: j['kakao_id'] as String?,
+    contact: j['contact'] as String?,
   );
+
+  /// 문의하기가 메일을 보낼 주소. 서버에 없으면 메뉴를 숨겨요.
+  final String? contact;
 
   /// 내 카카오 회원번호 (개발 빌드 설정에서 점검용 계정 등록에 써요)
   final String? kakaoId;
@@ -454,9 +459,10 @@ class PlanDay {
     required this.withinTolerance,
     required this.meals,
     this.advice,
+    this.planId,
   });
 
-  factory PlanDay.fromJson(Map<String, dynamic> j) => PlanDay(
+  factory PlanDay.fromJson(Map<String, dynamic> j, {String? planId}) => PlanDay(
     date: DateTime.parse(j['date'] as String),
     targets: Nutrition.fromJson(j['targets'] as Map<String, dynamic>),
     totals: Nutrition.fromJson(j['totals'] as Map<String, dynamic>),
@@ -468,6 +474,17 @@ class PlanDay {
     advice: j['advice'] == null
         ? null
         : Advice.fromJson(j['advice'] as Map<String, dynamic>),
+    planId: planId,
+  );
+
+  PlanDay inPlan(String? planId) => PlanDay(
+    date: date,
+    targets: targets,
+    totals: totals,
+    withinTolerance: withinTolerance,
+    meals: meals,
+    advice: advice,
+    planId: planId,
   );
 
   final DateTime date;
@@ -478,6 +495,10 @@ class PlanDay {
 
   /// 단백질이 모자랄 것 같으면 간식 권고 (메뉴는 바꾸지 않아요)
   final Advice? advice;
+
+  /// 이 날이 든 식단. 다음 식단을 미리 만들면 아직 안 끝난 식단의 날이 앞에 같이 있어서,
+  /// 기록·바꾸기는 언제나 이 id로 보내요.
+  final String? planId;
 }
 
 /// 단백질 간식 권고: "단백질이 25g 모자라요. 간식으로 프로틴 음료 등으로 채워 보세요."
@@ -546,7 +567,7 @@ class Plan {
     easyCooking: j['easy_cooking'] as bool? ?? false,
     days: [
       for (final d in j['days'] as List? ?? [])
-        PlanDay.fromJson(d as Map<String, dynamic>),
+        PlanDay.fromJson(d as Map<String, dynamic>, planId: j['id'] as String),
     ],
   );
 
@@ -570,8 +591,25 @@ class Plan {
   bool get isReady => status == 'ready';
   bool get isFailed => status == 'failed';
 
+  /// 이 식단의 날만 (앞에 붙은 지난 식단의 남은 날은 빼고)
+  List<PlanDay> get ownDays => [
+    for (final d in days)
+      if (d.planId == null || d.planId == id) d,
+  ];
+
+  /// 아직 안 끝나서 앞에 붙은 식단들 (먼저 끝나는 것부터)
+  List<String> get earlierPlanIds => {
+    for (final d in days)
+      if (d.planId != null && d.planId != id) d.planId!,
+  }.toList();
+
   /// 하루를 바꾼 응답(PUT meal, swap)을 받아 그날만 갈아 끼워요.
-  Plan withDay(PlanDay day) => Plan(
+  Plan withDay(PlanDay day) => withDays([
+    for (final d in days)
+      if (_sameDate(d.date, day.date)) day.inPlan(d.planId) else d,
+  ]);
+
+  Plan withDays(List<PlanDay> days) => Plan(
     id: id,
     period: period,
     startDate: startDate,
@@ -583,10 +621,7 @@ class Plan {
     mealPrep: mealPrep,
     lunchbox: lunchbox,
     easyCooking: easyCooking,
-    days: [
-      for (final d in days)
-        if (_sameDate(d.date, day.date)) day else d,
-    ],
+    days: days,
   );
 }
 

@@ -509,6 +509,76 @@ async def test_skipped_meal_replans_from_tomorrow_and_advises(api):
     assert r.json()["replanned_from"] is None
 
 
+async def test_late_skip_keeps_today_and_past(api):
+    """어제 끼니를 오늘 "안 먹었어요"로 적어도 오늘 메뉴는 그대로, 내일부터만 다시 짜요."""
+    await api.login()
+    await api.setup_profile()
+    start = (today_kst() - timedelta(days=1)).isoformat()
+    r = await api.c.post("/v1/plans", json={"period": "days3", "start_date": start})
+    await api.run_pending()
+    pid = r.json()["plan_id"]
+    plan = (await api.c.get(f"/v1/plans/{pid}")).json()
+    meal = plan["days"][0]["meals"][-1]
+    r = await api.c.put(f"/v1/plans/{pid}/meals/{meal['id']}", json={"state": "skipped"})
+    assert r.json()["replanned_from"] == plan["days"][2]["date"]
+    got = (await api.c.get(f"/v1/plans/{pid}")).json()
+    assert got["days"][1]["meals"] == plan["days"][1]["meals"]
+    # 앞날 끼니를 미리 안 먹는다고 적으면 그 다음 날부터예요
+    meal = got["days"][2]["meals"][0]
+    r = await api.c.put(f"/v1/plans/{pid}/meals/{meal['id']}", json={"state": "skipped"})
+    assert r.json()["replanned_from"] is None
+
+
+async def test_plan_left_by_dead_server_fails_and_gives_count_back(api, db_session):
+    """만들던 서버가 꺼지면 앱이 끝없이 기다리지 않게 실패로 끝내고 횟수를 돌려줘요."""
+    from app.services import plans as svc
+
+    await api.login()
+    await api.setup_profile()
+    start = today_kst().isoformat()
+    r = await api.c.post("/v1/plans", json={"period": "days3", "start_date": start})
+    pid = r.json()["plan_id"]
+    api.pending.pop().close()  # 만들기가 시작도 못 하고 서버가 꺼진 셈
+    assert (await api.c.get(f"/v1/plans/{pid}")).json()["status"] == "generating"
+
+    async def used() -> int:
+        return (
+            await db_session.execute(
+                select(UsageCounter.plans_generated)
+                .join(Plan, Plan.user_id == UsageCounter.user_id)
+                .where(Plan.id == uuid.UUID(pid), UsageCounter.day == today_kst())
+            )
+        ).scalar_one()
+
+    assert await used() == 1
+    await db_session.execute(
+        update(Plan)
+        .where(Plan.id == uuid.UUID(pid))
+        .values(created_at=Plan.created_at - svc.STALE_AFTER * 2)
+    )
+    await db_session.commit()
+    db_session.expire_all()
+    # 이 서버가 아직 만들고 있으면 오래 걸려도 기다려요
+    svc._running.add(uuid.UUID(pid))
+    assert (await api.c.get(f"/v1/plans/{pid}")).json()["status"] == "generating"
+    svc._running.discard(uuid.UUID(pid))
+    for _ in range(2):
+        assert (await api.c.get(f"/v1/plans/{pid}")).json()["status"] == "failed"
+    db_session.expire_all()
+    assert await used() == 0
+
+
+async def test_contact_shown_only_when_email(api, monkeypatch):
+    from app.config import get_settings
+
+    await api.login()
+    monkeypatch.setattr(get_settings(), "legal_contact", "help@example.com")
+    ent = (await api.c.get("/v1/me/entitlements")).json()
+    assert ent["contact"] == "help@example.com"
+    monkeypatch.setattr(get_settings(), "legal_contact", "앱 설정의 문의하기")
+    assert (await api.c.get("/v1/me/entitlements")).json()["contact"] is None
+
+
 async def test_plans_are_private(api):
     await api.login("owner")
     await api.setup_profile()

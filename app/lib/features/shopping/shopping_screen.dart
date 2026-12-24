@@ -16,6 +16,18 @@ import '../fridge/fridge_screen.dart';
 import '../plan/plan_state.dart';
 import 'share_text.dart';
 
+/// 다음 식단을 미리 만들었을 때 장보기에서 지금 보는 식단. null이면 새로 만든(다음) 식단.
+class ShoppingPlan extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void show(String? planId) => state = planId;
+}
+
+final shoppingPlanProvider = NotifierProvider<ShoppingPlan, String?>(
+  ShoppingPlan.new,
+);
+
 class ShoppingView {
   const ShoppingView(this.list, {this.offline = false});
   final ShoppingList list;
@@ -28,7 +40,10 @@ class ShoppingController extends AsyncNotifier<ShoppingView?> {
   Future<ShoppingView?> build() async {
     final plan = await ref.watch(currentPlanProvider.future);
     if (plan == null) return null;
-    final id = plan.plan.id;
+    final picked = ref.watch(shoppingPlanProvider);
+    final id = plan.plan.earlierPlanIds.contains(picked)
+        ? picked!
+        : plan.plan.id;
     final store = ref.read(localStoreProvider);
     try {
       final (list, raw) = await ref.read(repositoryProvider).shopping(id);
@@ -167,13 +182,18 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   }
 
   /// 이 주에 해당하는 식단 날짜 ("12월 18일 ~ 20일 식단")
-  String? _periodText(int weekIndex) {
+  String? _periodText(String planId, int weekIndex) {
     final plan = ref.watch(currentPlanProvider).value?.plan;
-    if (plan == null || plan.days.isEmpty) return null;
-    final from = (weekIndex * 7).clamp(0, plan.days.length - 1);
-    final to = (from + 6).clamp(0, plan.days.length - 1);
-    final a = plan.days[from].date;
-    final b = plan.days[to].date;
+    final days = [
+      for (final d in plan?.days ?? const <PlanDay>[])
+        if ((d.planId ?? plan!.id) == planId) d,
+    ];
+    if (days.isEmpty) return null;
+    final from = (weekIndex * 7).clamp(0, days.length - 1);
+    final to = (from + 6).clamp(0, days.length - 1);
+    final a = days[from].date;
+    final b = days[to].date;
+    if (from == to) return '${a.month}월 ${a.day}일 식단';
     final end = a.month == b.month ? '${b.day}일' : '${b.month}월 ${b.day}일';
     return '${a.month}월 ${a.day}일 ~ $end 식단';
   }
@@ -181,6 +201,8 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   Widget _body(ShoppingView v) {
     final weeks = v.list.weeks;
     final w = weeks[_week.clamp(0, weeks.length - 1)];
+    final current = ref.watch(currentPlanProvider).value?.plan;
+    final earlier = current?.earlierPlanIds ?? const <String>[];
     // 지난 식단에서 남은 재료는 따로 모아요. 살 것이 아니라 개수에서 빼요.
     final carried = [
       for (final a in w.aisles)
@@ -207,7 +229,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         if (open(a).isNotEmpty) a,
     ];
     final aisle = aisles.any((a) => a.code == _aisle) ? _aisle : null;
-    final period = _periodText(w.weekIndex);
+    final period = _periodText(v.list.planId, w.weekIndex);
     // 파란 머리도 목록과 같이 올라가서 아래 줄이 더 많이 보여요.
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(shoppingProvider),
@@ -300,6 +322,31 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                   ),
                 ],
               ),
+              // 다음 식단을 미리 만들었으면 두 식단의 장보기를 오가요.
+              if (earlier.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final (text, id) in [
+                      ('지금 식단', earlier.last),
+                      ('다음 식단', null),
+                    ])
+                      _Pill(
+                        text: text,
+                        selected: (id ?? current!.id) == v.list.planId,
+                        onBlue: true,
+                        onTap: () {
+                          setState(() {
+                            _week = 0;
+                            _aisle = null;
+                          });
+                          ref.read(shoppingPlanProvider.notifier).show(id);
+                        },
+                      ),
+                  ],
+                ),
+              ],
               if (weeks.length > 1) ...[
                 const SizedBox(height: 12),
                 Wrap(
@@ -371,7 +418,12 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                 trailing: open(a).where(counted).isEmpty
                     ? null
                     : Text(
-                        '${open(a).where(counted).length}개 남음',
+                        switch (open(a)
+                            .where((i) => counted(i) && !i.checked)
+                            .length) {
+                          0 => '다 담았어요',
+                          final n => '$n개 남음',
+                        },
                         style: TossTextStyle.st11(
                           color: AppColors.primary,
                           weight: TossFontWeight.semiBold,

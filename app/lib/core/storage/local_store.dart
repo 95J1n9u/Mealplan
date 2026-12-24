@@ -30,6 +30,8 @@ abstract class LocalStore {
 class Keys {
   static const introSeen = 'intro_seen';
   static const currentPlanId = 'current_plan_id';
+  // 다음 식단을 미리 만들었을 때, 아직 안 끝난 앞 식단 id들 ({'ids': [...]})
+  static const earlierPlans = 'earlier_plans';
   // 키·몸무게·나이·성별·활동량 (목표 계산용, 기기 안에만. 로그아웃하면 지워요)
   static const bodyInfo = 'body_info';
   // 가입할 때 입맛 고르기를 건너뛰었는지 (다시 묻지 않으려고)

@@ -31,7 +31,7 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
     await setMealState(
       context,
       ref,
-      planId: view.plan.id,
+      planId: view.planIdOfMeal(meal.id),
       meal: meal,
       state: state,
     );
@@ -204,7 +204,8 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => SwapSheet(planId: view.plan.id, meal: meal, item: item),
+      builder: (_) =>
+          SwapSheet(planId: view.planIdOfMeal(meal.id), meal: meal, item: item),
     );
     if (upgrade != null && mounted) {
       await askUpgrade(context, upgrade, action: '무제한 바꾸기 알아보기');

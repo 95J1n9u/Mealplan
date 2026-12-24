@@ -13,6 +13,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../api/api_client.dart';
+import '../api/repository.dart';
 import '../auth/token_store.dart';
 import '../models/models.dart';
 
@@ -63,9 +64,23 @@ final reminderRoutes = StreamController<String>.broadcast();
 
 int _notifyId(int mealId) => 1000 + mealId % 1000000;
 
-/// 버튼 하나의 기록을 서버에 보내요. 못 보내면 false (나중에 다시 보내요).
-Future<bool> _send(Map<String, dynamic> r, String? token) async {
-  if (token == null) return false;
+/// 끼니 기록 하나를 서버에 보내요. 못 보내면 ApiException.
+typedef RecordSender = Future<void> Function(
+  String planId,
+  int mealId,
+  String state,
+);
+
+/// 다시 보내도 소용없는 오류인지 (이미 지운 식단 등). 로그인 시간이 지난 것(401)은
+/// 앱을 열면 새 토큰으로 보낼 수 있어서 버리지 않아요.
+bool _hopeless(int status) =>
+    status >= 400 && status < 500 && !const {401, 408, 429}.contains(status);
+
+/// 앱을 열지 않고 도는 isolate에서 보내요. 여기서는 새 토큰을 받지 않아요
+/// (앱과 동시에 받으면 한쪽 로그인이 풀려요). 토큰 시간이 지났으면 앱을 열 때 보내요.
+Future<void> _sendInBackground(String planId, int mealId, String state) async {
+  final token = await SecureTokenStore().accessToken();
+  if (token == null) throw const ApiException(401, 'unauthorized', '');
   try {
     await Dio(
       BaseOptions(
@@ -74,38 +89,41 @@ Future<bool> _send(Map<String, dynamic> r, String? token) async {
         receiveTimeout: const Duration(seconds: 60),
         headers: {'Authorization': 'Bearer $token'},
       ),
-    ).put<void>(
-      '/v1/plans/${r['plan']}/meals/${r['meal']}',
-      data: {'state': r['state']},
-    );
-    return true;
+    ).put<void>('/v1/plans/$planId/meals/$mealId', data: {'state': state});
   } on DioException catch (e) {
-    // 4xx(이미 바뀐 끼니 등)는 다시 보내도 같으니 버려요.
-    final code = e.response?.statusCode ?? 0;
-    return code >= 400 && code < 500;
+    throw toApiException(e);
   }
 }
 
-Future<bool> _flushQueue() async {
+/// 쌓인 기록을 보내요. 하나라도 저장됐으면 true. 못 보낸 기록은 남겨 둬요.
+Future<bool> _flushQueue(RecordSender send) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
-  final raw = prefs.getStringList(_queueKey) ?? const [];
-  if (raw.isEmpty) return false;
-  final token = await SecureTokenStore().accessToken();
-  final left = <String>[];
+  final raw = [...?prefs.getStringList(_queueKey)];
   var sent = false;
   for (final s in raw) {
-    if (await _send(jsonDecode(s) as Map<String, dynamic>, token)) {
+    final r = jsonDecode(s) as Map<String, dynamic>;
+    try {
+      await send(
+        r['plan'] as String,
+        (r['meal'] as num).toInt(),
+        r['state'] as String,
+      );
       sent = true;
-    } else {
-      left.add(s);
+    } on ApiException catch (e) {
+      if (!_hopeless(e.status)) continue;
     }
+    // 보내는 동안 새로 쌓인 기록을 지우지 않게, 다시 읽고 보낸 것만 빼요.
+    await prefs.reload();
+    await prefs.setStringList(
+      _queueKey,
+      [...?prefs.getStringList(_queueKey)]..remove(s),
+    );
   }
-  await prefs.setStringList(_queueKey, left);
   return sent;
 }
 
-Future<void> _record(NotificationResponse r) async {
+Future<void> _record(NotificationResponse r, RecordSender send) async {
   final payload = r.payload;
   if (payload == null) return;
   final p = jsonDecode(payload) as Map<String, dynamic>;
@@ -116,10 +134,12 @@ Future<void> _record(NotificationResponse r) async {
   };
   if (state == null) return;
   final prefs = await SharedPreferences.getInstance();
-  final q = prefs.getStringList(_queueKey) ?? <String>[];
-  q.add(jsonEncode({'plan': p['plan'], 'meal': p['meal'], 'state': state}));
-  await prefs.setStringList(_queueKey, q);
-  await _flushQueue();
+  await prefs.reload();
+  await prefs.setStringList(_queueKey, [
+    ...?prefs.getStringList(_queueKey),
+    jsonEncode({'plan': p['plan'], 'meal': p['meal'], 'state': state}),
+  ]);
+  await _flushQueue(send);
 }
 
 /// 앱이 꺼져 있거나 뒤에 있을 때 알림 버튼을 누르면 불려요 (따로 도는 isolate).
@@ -127,7 +147,7 @@ Future<void> _record(NotificationResponse r) async {
 void onReminderBackground(NotificationResponse r) {
   // 따로 도는 isolate에서도 저장소 플러그인을 쓸 수 있게 등록해요.
   DartPluginRegistrant.ensureInitialized();
-  unawaited(_record(r));
+  unawaited(_record(r, _sendInBackground));
 }
 
 String? _routeOf(NotificationResponse r) {
@@ -144,6 +164,12 @@ String? _routeOf(NotificationResponse r) {
 }
 
 class LocalMealReminders implements MealReminders {
+  LocalMealReminders(this._send);
+
+  /// 앱 안에서는 토큰 시간이 지나도 새로 받아 보내는 서버 연결을 써요.
+  final RecordSender _send;
+  Future<bool>? _flushing;
+
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
@@ -192,7 +218,7 @@ class LocalMealReminders implements MealReminders {
       ),
       onDidReceiveNotificationResponse: (r) {
         if (r.actionId == actEat || r.actionId == actSkip) {
-          unawaited(_record(r));
+          unawaited(_record(r, _send));
           return;
         }
         final route = _routeOf(r);
@@ -304,7 +330,11 @@ class LocalMealReminders implements MealReminders {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           title: '잇츠플랜',
           body: reminderBody(m.label, logMeal: logMeal),
-          payload: jsonEncode({'plan': plan.id, 'meal': m.id, 'log': logMeal}),
+          payload: jsonEncode({
+            'plan': d.planId ?? plan.id,
+            'meal': m.id,
+            'log': logMeal,
+          }),
         );
       }
     }
@@ -342,9 +372,13 @@ class LocalMealReminders implements MealReminders {
   }
 
   @override
-  Future<bool> flush() => _flushQueue();
+  Future<bool> flush() =>
+      _flushing ??= _flushQueue(_send).whenComplete(() => _flushing = null);
 }
 
 final mealRemindersProvider = Provider<MealReminders>(
-  (ref) => LocalMealReminders(),
+  (ref) => LocalMealReminders(
+    (planId, mealId, state) =>
+        ref.read(repositoryProvider).updateMeal(planId, mealId, state: state),
+  ),
 );

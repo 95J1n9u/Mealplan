@@ -121,6 +121,7 @@ class Api {
       token: await _tokens.accessToken(),
     );
     if (res.statusCode == 401) {
+      // 새 토큰을 못 받은 까닭이 서버·인터넷이면 여기서 offline 오류로 끝나요 (로그인은 그대로).
       if (await _refresh()) {
         res = await _request(
           method,
@@ -174,29 +175,30 @@ class Api {
     return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
   }
 
+  /// 새 토큰을 받았으면 true, 서버가 로그인이 끝났다고 했으면(401) false.
+  /// 서버가 깨어나는 중(502·503)이거나 인터넷이 끊겼으면 로그아웃하지 않고 offline 오류를 던져요.
   Future<bool> _doRefresh() async {
     final refresh = await _tokens.refreshToken();
     if (refresh == null) return false;
-    try {
-      final res = await _request(
-        'POST',
-        '/auth/refresh',
-        body: {'refresh_token': refresh},
-        token: null,
-      );
-      if (res.statusCode != 200) {
-        await _tokens.clear();
-        return false;
-      }
-      final data = res.data as Map<String, dynamic>;
-      await _tokens.save(
-        data['access_token'] as String,
-        data['refresh_token'] as String,
-      );
-      return true;
-    } on ApiException {
+    final res = await _request(
+      'POST',
+      '/auth/refresh',
+      body: {'refresh_token': refresh},
+      token: null,
+    );
+    if (res.statusCode == 401) {
+      await _tokens.clear();
       return false;
     }
+    final data = res.data;
+    if (res.statusCode != 200 || data is! Map) {
+      throw const ApiException(0, 'offline', '서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.');
+    }
+    await _tokens.save(
+      data['access_token'] as String,
+      data['refresh_token'] as String,
+    );
+    return true;
   }
 }
 

@@ -54,7 +54,6 @@ class _MealPlanAppState extends ConsumerState<MealPlanApp>
 
   /// 알림 버튼으로 남긴 기록을 보내고, 보낸 게 있으면 식단을 다시 받아요.
   Future<void> _flush() async {
-    if (!ref.read(localStoreProvider).getBool(Keys.mealReminders)) return;
     try {
       if (await ref.read(mealRemindersProvider).flush()) {
         await ref.read(currentPlanProvider.notifier).reload();

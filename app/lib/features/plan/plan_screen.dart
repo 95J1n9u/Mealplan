@@ -200,8 +200,8 @@ class _PlanHeader extends ConsumerWidget {
       if (plan.lunchbox) '점심 도시락',
       if (plan.easyCooking) '쉬운 요리',
     ];
-    final first = plan.days.first.date;
-    final last = plan.days.last.date;
+    final first = plan.ownDays.first.date;
+    final last = plan.ownDays.last.date;
     return BlueHeader(
       title: '${periodKo(plan.period)} 식단',
       padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
@@ -365,7 +365,7 @@ class DayView extends ConsumerWidget {
         if (!readOnly &&
             day.advice != null &&
             !day.date.isBefore(DateTime(now.year, now.month, now.day)))
-          AdviceCard(day: day, planId: plan.id),
+          AdviceCard(day: day, planId: day.planId ?? plan.id),
         if (!readOnly && planEnding(plan, now)) PlanEndCard(plan: plan),
         if (!readOnly && today) const TasteNudgeCard(),
         if (today && !readOnly && next == null) const _TodayDone(),
@@ -373,7 +373,7 @@ class DayView extends ConsumerWidget {
           MealCard(
             meal: m,
             day: day,
-            planId: plan.id,
+            planId: day.planId ?? plan.id,
             readOnly: readOnly,
             current: m.id == next?.id,
           ),

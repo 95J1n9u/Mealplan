@@ -254,6 +254,12 @@ class SettingsScreen extends ConsumerWidget {
                 title: '약관 및 정보',
                 onTap: () => _legalSheet(context),
               ),
+              if (ent?.contact case final email?)
+                _Item(
+                  icon: Icons.mail_outline,
+                  title: '문의하기',
+                  onTap: () => openContact(context, email),
+                ),
             ],
           ),
           if (kDebugMode)

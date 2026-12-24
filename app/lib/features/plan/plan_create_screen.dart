@@ -20,6 +20,9 @@ import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'plan_state.dart';
 
+/// 만들기를 이만큼 기다려도 안 끝나면 화면을 돌려줘요 (서버는 2분이면 멈춘 식단을 실패로 끝내요)
+const maxWaitTicks = 160; // 1.5초 × 160 = 4분
+
 /// 하루 끼니 수 (밀프렙에서 반복할 끼니를 고를 때 써요)
 final _mealsPerDayProvider = FutureProvider.autoDispose<int>(
   (ref) async =>
@@ -77,6 +80,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   late bool _easy = !ref.read(localStoreProvider).getBool(Keys.easyCookingOff);
   Timer? _timer;
   int _ticks = 0;
+  bool _checking = false;
 
   /// 만드는 동안 6초마다 바꿔 보여 줄 상식
   final _tips = shuffledDidYouKnow();
@@ -86,13 +90,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     super.initState();
     if (widget.quick) {
       _working = true; // 설정 화면을 잠깐도 보여 주지 않고 바로 만드는 중으로
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        // 광고가 필요한지 알아야 해서 권한 정보를 먼저 읽어요
-        try {
-          await ref.read(entitlementsProvider.future);
-        } catch (_) {}
-        if (mounted) await _create();
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _create());
     }
   }
 
@@ -117,13 +115,9 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   /// 지금 식단이 내일 이후까지 이어지면, 그 다음 날부터 이어서 만들 수 있어요.
   DateTime? get _nextStart {
     final plan = ref.read(currentPlanProvider).value?.plan;
-    if (plan == null) return null;
-    final s = plan.startDate;
-    final end = DateTime(
-      s.year,
-      s.month,
-      s.day,
-    ).add(Duration(days: plan.days.length));
+    if (plan == null || plan.days.isEmpty) return null;
+    final last = plan.days.last.date;
+    final end = DateTime(last.year, last.month, last.day + 1);
     return end.isAfter(_today) ? end : null;
   }
 
@@ -153,9 +147,21 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
       _ticks = 0;
     });
     final repo = ref.read(repositoryProvider);
+    // 바로 만들기는 설정 화면을 안 거쳐서 아직 안 읽은 값이 있어요. 만드는 동안 붙들어 둬요.
+    final entSub = ref.listenManual(entitlementsProvider, (_, _) {});
+    final mealsSub = ref.listenManual(_mealsPerDayProvider, (_, _) {});
     try {
+      // 끼니 수를 모르면 "먹고 기록" 끼니 번호가 밀려서(하루 2끼면 점심이 아침 자리) 꼭 먼저 읽어요.
+      await ref.read(_mealsPerDayProvider.future);
+      Entitlements? ent;
+      try {
+        ent = await ref.read(entitlementsProvider.future);
+      } on ApiException {
+        // 광고가 필요한지 모르면 그대로 보내요. 필요하면 서버가 알려 줘요.
+      }
+      if (!mounted) return;
       String? adToken;
-      if (ref.read(entitlementsProvider).value?.adRequired ?? false) {
+      if (ent?.adRequired ?? false) {
         adToken = await _watchAd(repo);
         if (adToken == null) return;
       }
@@ -164,9 +170,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
         adToken,
         period: _isWeek ? 'week' : 'days3',
         startDate: _start,
-        note: (ref.read(entitlementsProvider).value?.aiPlanAvailable ?? true)
-            ? _note.text
-            : null,
+        note: (ent?.aiPlanAvailable ?? true) ? _note.text : null,
         mealPrep: _prep && (_prepSlots?.isNotEmpty ?? false)
             ? MealPrep(
                 slots: (_prepSlots!.toList()..sort()),
@@ -184,6 +188,9 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
       if (!mounted) return;
       setState(() => _working = false);
       _handleError(e);
+    } finally {
+      entSub.close();
+      mealsSub.close();
     }
   }
 
@@ -261,18 +268,36 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
     _timer = Timer.periodic(pollInterval, (t) async {
       if (!mounted) return t.cancel();
       setState(() => _ticks++);
+      if (_ticks > maxWaitTicks) {
+        t.cancel();
+        setState(() => _working = false);
+        showSnack(context, '식단이 아직 안 끝났어요. 잠시 뒤 설정의 "지난 식단"에서 확인해 주세요.');
+        return;
+      }
+      // 앞 확인이 아직 안 끝났으면(서버가 느릴 때) 겹쳐 묻지 않아요.
+      if (_checking) return;
+      _checking = true;
       try {
         final (plan, _) = await ref.read(repositoryProvider).plan(id);
-        if (!mounted) return;
+        if (!mounted || !t.isActive) return;
         if (plan.isReady) {
           t.cancel();
           ref.invalidate(entitlementsProvider); // 무료 AI 체험을 썼는지 다시 읽어요
-          await ref.read(currentPlanProvider.notifier).select(id);
-          if (mounted) context.go('/plan');
+          final joined = await ref
+              .read(currentPlanProvider.notifier)
+              .selectNew(id);
+          if (!mounted) return;
+          if (joined) {
+            showSnack(
+              context,
+              '${mdKo(plan.startDate)}부터 먹을 식단을 이어 붙였어요. 위 날짜를 눌러 보세요.',
+            );
+          }
+          context.go('/plan');
         } else if (plan.isFailed) {
           t.cancel();
           setState(() => _working = false);
-          showSnack(context, '식단을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+          showSnack(context, '식단을 만들지 못했어요. 한 번 더 만들어 주세요.');
         }
       } on ApiException catch (e) {
         // 잠깐 끊긴 건 다음 확인 때 다시 봐요. 계속 실패하면 멈춰요.
@@ -281,6 +306,8 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           setState(() => _working = false);
           showError(context, e);
         }
+      } finally {
+        _checking = false;
       }
     });
   }

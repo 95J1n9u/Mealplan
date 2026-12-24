@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from app.api.deps import SessionDep, UserDep, revenuecat
 from app.api.errors import ERROR_RESPONSES, ApiError, not_found, validation_error
 from app.auth.tokens import revoke_all
+from app.config import get_settings
 from app.display import food_label
 from app.models import Consent, Food, Profile, User
 from app.schemas.api import (
@@ -112,8 +113,10 @@ async def _entitlements(session, user_id) -> EntitlementsOut:
         and not user.provider_sub.startswith("dev:")
         else None
     )
+    contact = get_settings().legal_contact.strip()
     return EntitlementsOut(
         kakao_id=kakao_id,
+        contact=contact if "@" in contact else None,
         premium=premium,
         app_user_id=str(user_id),
         ai_plan_available=await ai_plan_available(session, user_id, premium),

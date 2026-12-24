@@ -517,6 +517,139 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('바로 만들기: 하루 2끼면 점심도 앱이 짜요', (tester) async {
+    final (repo, _) = await pumpApp(
+      tester,
+      now: DateTime(2026, 12, 15, 20),
+      profile: const Profile(
+        kcal: 1800,
+        proteinG: 110,
+        carbG: 200,
+        fatG: 55,
+        goalType: 'maintain',
+        mealsPerDay: 2,
+      ),
+    );
+    await tester.tap(find.text('다음 3일 식단 바로 만들기'));
+    await tester.pump();
+    await tester.pump();
+    expect(repo.logSlots, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('바로 만들기: 광고가 필요하면 광고부터 보여줘요', (tester) async {
+    final ads = FakeRewardedAds();
+    final (repo, _) = await pumpApp(
+      tester,
+      now: DateTime(2026, 12, 15, 20),
+      repo: FakeRepository()..adRequired = true,
+      ads: ads,
+    );
+    await tester.tap(find.text('다음 3일 식단 바로 만들기'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(ads.shown, ['ad-1']);
+    expect(repo.calls, contains('createPlan:days3:ad=ad-1'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('마지막 날 다음 식단을 만들어도 오늘 끼니·알림·기록은 그대로예요', (tester) async {
+    final repo = FakeRepository()
+      ..nextPlan = {
+        ...planJson(),
+        'id': 'p2',
+        'period': 'days3',
+        'start_date': '2026-12-16',
+        'days': [
+          dayJson('2026-12-16', 300),
+          dayJson('2026-12-17', 400),
+          dayJson('2026-12-18', 500),
+        ],
+      };
+    final reminders = FakeReminders();
+    final memory = MemoryStore();
+    await memory.setBool(Keys.mealReminders, true);
+    await pumpApp(
+      tester,
+      repo: repo,
+      reminders: reminders,
+      memory: memory,
+      now: DateTime(2026, 12, 15, 9),
+    );
+    await tester.tap(find.text('다음 3일 식단 바로 만들기'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    // 오늘이 열려 있고, 그 뒤로 새 식단 3일이 이어져요
+    expect(find.text('3일 식단'), findsOneWidget);
+    expect(find.text('오늘'), findsOneWidget);
+    for (final d in ['15', '16', '17', '18']) {
+      expect(find.text(d), findsOneWidget);
+    }
+    expect(find.textContaining('이어 붙였어요'), findsOneWidget);
+    // 이미 다음 식단이 있으니 또 만들라고 하지 않아요
+    expect(find.text('다음 3일 식단 바로 만들기'), findsNothing);
+    // 알림은 오늘 끼니(앞 식단)와 새 식단을 모두 예약해요
+    expect(reminders.synced!.days.map((d) => d.planId), [
+      'p1',
+      'p2',
+      'p2',
+      'p2',
+    ]);
+    // 오늘 끼니를 누르면 앞 식단에 기록해요
+    await tester.tap(find.bySemanticsLabel('아침 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(repo.mealPlanIds, ['p1']);
+
+    // 장보기는 새 식단을 보여 주고, 지금 식단으로 바꿔 볼 수 있어요
+    await tester.tap(find.text('냉장고·장보기'));
+    await tester.pumpAndSettle();
+    expect(repo.shoppingPlanIds.last, 'p2');
+    expect(find.text('12월 16일 ~ 18일 식단'), findsOneWidget);
+    await tester.tap(find.text('지금 식단'));
+    await tester.pumpAndSettle();
+    expect(repo.shoppingPlanIds.last, 'p1');
+    expect(find.text('12월 15일 식단'), findsOneWidget);
+  });
+
+  testWidgets('다음 날이 되면 끝난 식단은 빠지고 새 식단만 보여요', (tester) async {
+    final memory = MemoryStore();
+    final p2 = {
+      ...planJson(),
+      'id': 'p2',
+      'start_date': '2026-12-16',
+      'days': [dayJson('2026-12-16', 300), dayJson('2026-12-17', 400)],
+    };
+    await memory.setString(Keys.currentPlanId, 'p2');
+    await memory.setJson(Keys.earlierPlans, {
+      'ids': ['p1'],
+    });
+    await memory.setJson(Keys.planCache('p1'), planJson());
+    await memory.setJson(Keys.planCache('p2'), p2);
+    await pumpApp(
+      tester,
+      repo: FakeRepository()..planOffline = true,
+      memory: memory,
+      now: DateTime(2026, 12, 16, 8),
+    );
+    expect(find.text('15'), findsNothing);
+    expect(find.text('16'), findsOneWidget);
+    expect(memory.getJson(Keys.earlierPlans), isNull);
+  });
+
+  testWidgets('설정: 문의 주소가 있을 때만 문의하기를 보여줘요', (tester) async {
+    final repo = FakeRepository()..contact = 'help@example.com';
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('문의하기'), 200);
+    expect(find.text('문의하기'), findsOneWidget);
+  });
+
   testWidgets('저장한 식단이 있으면 서버를 기다리지 않고 먼저 보여줘요', (tester) async {
     final repo = FakeRepository()..planOffline = true;
     final memory = MemoryStore();
@@ -565,6 +698,7 @@ void main() {
     expect(find.text('10구'), findsOneWidget);
     expect(find.text('필요 9구 · 남는 양 1구'), findsOneWidget);
     expect(find.text('0 / 2 담음'), findsOneWidget);
+    expect(find.text('2개 남음'), findsOneWidget);
     expect(find.text('2개 남았어요'), findsOneWidget);
     // 지난 식단에서 남은 재료는 따로 모이고 담은 개수에서 빠져요.
     expect(find.text('지난 식단에서 남은 재료'), findsOneWidget);
@@ -574,6 +708,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.checked, {1: true});
     expect(find.text('1 / 2 담음'), findsOneWidget);
+    expect(find.text('1개 남음'), findsOneWidget);
     // 조금만 쓰는 재료는 진열대 안에서 "집에 있나요?"로 묻고, 담은 개수에서 빠져요.
     expect(find.text('쪽파'), findsOneWidget);
     expect(find.text('집에 있나요?'), findsOneWidget);
