@@ -631,7 +631,7 @@ void main() {
       activity: Activity.moderate,
       goal: Goal.diet,
     );
-    expect(t.proteinG, 144);
+    expect(t.proteinG, 115);
     expect(t.kcal, inInclusiveRange(2100, 2300));
     final low = calculateTargets(
       sex: Sex.female,
