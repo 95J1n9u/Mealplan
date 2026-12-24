@@ -35,6 +35,29 @@ API_PATHS = {
     "processed": "tn_pubr_public_nutri_process_info_api",
     "dish": "tn_pubr_public_nutri_food_info_api",
 }
+# Open API 항목 이름 → 한글 열 이름 (app/ingest/log_foods.COLUMNS가 찾는 이름).
+# 2026-12-24 실제 응답(가공식품)으로 맞췄어요. 여기 없는 항목은 파일 다운로드 열 목록으로 바꿔요.
+API_KOREAN = {
+    "foodCd": "식품코드",
+    "foodNm": "식품명",
+    "foodLv3Nm": "식품대분류명",
+    "foodLv4Nm": "대표식품명",
+    "nutConSrtrQua": "영양성분함량기준량",
+    "enerc": "에너지(kcal)",
+    "water": "수분(g)",
+    "prot": "단백질(g)",
+    "fatce": "지방(g)",
+    "ash": "회분(g)",
+    "chocdf": "탄수화물(g)",
+    "sugar": "당류(g)",
+    "fibtg": "식이섬유(g)",
+    "nat": "나트륨(mg)",
+    "servSize": "1회 섭취참고량",
+    "foodSize": "식품중량",
+    "mfrNm": "제조사명",
+    "imptNm": "수입업체명",
+    "distNm": "유통업체명",
+}
 PER_PAGE = 10000
 API_ROWS = 1000
 
@@ -109,7 +132,8 @@ def download_api(
         params = {"serviceKey": key, "pageNo": page, "numOfRows": API_ROWS, "type": "json"}
         data = get_json(client, url, params)
         assert isinstance(data, dict)
-        res = data.get("response", {})
+        # 응답이 {"response": {"header", "body"}}일 때도, 바로 {"header", "body"}일 때도 있어요
+        res = data.get("response", data)
         code = res.get("header", {}).get("resultCode")
         if code not in ("00", "0", None):
             msg = res.get("header", {}).get("resultMsg", "")
@@ -122,6 +146,8 @@ def download_api(
         if isinstance(page_items, dict):  # 응답 모양이 {"item": [...]}일 때
             page_items = page_items.get("item") or []
         if not page_items:
+            if not items:
+                sys.exit(f"API 응답에 데이터가 없어요 (전체 {total}건)")
             break
         items.extend(page_items)
         print(f"{len(items)}/{total}")
@@ -130,8 +156,9 @@ def download_api(
     item_keys = list(items[0]) if items else []
     try:
         names = korean_headers(item_keys, column_names(client, DATASETS[dataset]))
-    except SystemExit:
+    except (SystemExit, KeyError, AssertionError):
         names = item_keys
+    names = [API_KOREAN.get(k, n) for k, n in zip(item_keys, names, strict=True)]
     unmatched = [k for k, n in zip(item_keys, names, strict=True) if k == n]
     if unmatched:
         print(f"한글 열 이름으로 못 바꾼 항목: {unmatched}")
