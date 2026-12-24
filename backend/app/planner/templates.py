@@ -28,13 +28,13 @@ DAY_TEMPLATES: dict[int, tuple[SlotSpec, ...]] = {
         SlotSpec("아침", "breakfast", 0.22),
         SlotSpec("점심", "meal", 0.35),
         SlotSpec("저녁", "meal", 0.30),
-        SlotSpec("운동 후 간식", "snack", 0.13),
+        SlotSpec("간식", "snack", 0.13),
     ),
     5: (
         SlotSpec("아침", "breakfast", 0.20),
-        SlotSpec("간식", "snack", 0.10),
+        SlotSpec("오전 간식", "snack", 0.10),
         SlotSpec("점심", "meal", 0.30),
-        SlotSpec("운동 후 간식", "snack", 0.12),
+        SlotSpec("오후 간식", "snack", 0.12),
         SlotSpec("저녁", "meal", 0.28),
     ),
 }

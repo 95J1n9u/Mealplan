@@ -329,7 +329,7 @@ def test_meal_prep_followers():
 def test_picker_proposes_by_template():
     picker = RulePicker(by_role(CATALOG), random.Random(1))
     meals, choices = picker.propose_day(day_template(4))
-    assert [m.label for m in meals] == ["아침", "점심", "저녁", "운동 후 간식"]
+    assert [m.label for m in meals] == ["아침", "점심", "저녁", "간식"]
     snack_choices = [c for c in choices if c.meal_index == 3]
     assert snack_choices and all(
         d.slot_role == "snack" for c in snack_choices for d in c.candidates
