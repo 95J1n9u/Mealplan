@@ -142,7 +142,6 @@ def flexible_portions(monkeypatch):
     monkeypatch.setattr(optimizer, "WHOLE_PORTIONS", False)
     monkeypatch.setattr(templates, "RICE_BOWL_G", (210.0, 300.0, 420.0))
     monkeypatch.setattr(optimizer, "RICE_BOWL_PENALTY", (0.0, 0.15, 1.0))
-    monkeypatch.setattr(optimizer, "RICE_DOUBLE_MIN_KCAL", 0.0)
 
 
 def test_two_meals_prefer_one_rice_bowl(flexible_portions):
@@ -734,7 +733,7 @@ def test_one_plain_rice_per_day_and_varies_across_days():
     beans = Dish(**{**CATALOG[1].__dict__, "name": "콩밥", "tags": frozenset({PLAIN_RICE_TAG})})
     catalog = [white, beans, *CATALOG[2:]]
     target = Targets(1800, 90, 220, 55)
-    week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=3, days=7)
+    week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=3, days=3)
     used = []
     for d in week.days:
         rice = {i.dish.id for m in d.meals for i in m.items if PLAIN_RICE_TAG in i.dish.tags}

@@ -44,7 +44,7 @@ from app.planner.rebalance import rebalance_day
 from app.planner.rule_picker import RulePicker, seed_for, under_week_limit
 from app.planner.shopping import ShoppingLine, build_shopping_list, merge_needs, needs_for
 from app.planner.taste import build_taste
-from app.planner.templates import PROTEIN_BOOST_TAG, day_template, label_needs
+from app.planner.templates import PROTEIN_BOOST_TAG, day_template, label_needs, planned_meals
 from app.planner.types import (
     NEED_FREEZER,
     Dish,
@@ -143,7 +143,7 @@ def make_snapshot(
         "protein_g": profile.protein_g,
         "carb_g": profile.carb_g,
         "fat_g": profile.fat_g,
-        "meals_per_day": profile.meals_per_day,
+        "meals_per_day": planned_meals(profile.meals_per_day, profile.kcal),
         "household_size": profile.household_size,
         "allergen_codes": list(profile.allergen_codes or []),
         "dislike_food_ids": list(profile.dislike_food_ids or []),

@@ -21,7 +21,7 @@
 
 1. **영양 숫자는 `foods` 테이블에서만 계산해요.** 기준은 언제나 `foods`(재료 100g당 영양)이고, 메뉴·식단 영양은 `dish_ingredients × foods`로 계산한 값이에요 (`in_nutrition=false`인 재료는 장보기·알레르기에만 쓰고 영양 계산에서는 빼요). 레시피 DB의 열량 같은 외부 값은 참고로만 저장하고 앱에 보여주지 않아요.
 2. **LLM은 메뉴 id만 골라요.** 칼로리·그램·영양 숫자는 LLM이 만들지 않고, 서버(검사기, 최적화)가 모두 계산해요. LLM 응답의 id는 카탈로그·금지 목록·끼니 틀로 다시 검사하고, 실패하면 규칙 선택기로 대체해요.
-3. **단백질은 목표 아래로 내려가지 않아요.** 최적화에서 단백질 합계 ≥ 목표는 강한 조건이에요. 다른 목표: 하루 칼로리 ±5%, 탄수화물·지방 각 ±10g.
+3. **단백질은 목표 아래로 내려가지 않아요.** 최적화에서 단백질 합계 ≥ 목표는 강한 조건이에요. 다른 목표: 하루 칼로리 ±5%, 탄수화물 ±10%(최소 10g), 지방 ±10g (탄수화물은 2026-12-24 비율로 바꿈).
 4. **알레르기 재료는 어떤 경로로도 식단에 들어가지 않아요.** (AI, 규칙 선택기, 바꾸기, 먹은 걸로 고치기 모두)
 5. **비밀값은 서버 환경변수에만 둬요.** `ANTHROPIC_API_KEY`, JWT 키, RevenueCat·카카오·Apple·식약처·유튜브 키 모두. Flutter 코드, 앱 빌드 설정, 저장소 어디에도 넣지 않아요. `.env`는 git 제외, `backend/.env.example`에는 이름만 두고 값은 비워요. 앱은 우리 서버만 부르고, Claude는 서버만 불러요.
 6. **개인정보를 LLM에 보내지 않아요.** 이름, 몸무게, 키, 나이, user_id 등은 프롬프트에 넣지 않아요. 키·몸무게는 서버에 저장하지도 않아요(앱 안에서만 계산). `request_note`는 100자로 자르고, 로그에 키·요청 원문·건강 관련 값을 남기지 않아요. `llm_calls`에는 모델, 토큰 수, 캐시 토큰, 시간, 성공 여부만 남겨요.
@@ -62,7 +62,7 @@ backend/
                 # picker(후보 거르기·점수), sync(미리 찾은 후보 seed_videos.csv를 공식 API로 확인해 붙이고, 없으면 메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
-    services/   # plans, taste, revenuecat, usage, photo(사진 → Claude는 음식 이름만, 영양은 DB 값. 사진은 저장 안 함, 구독·하루 5번),
+    services/   # plans, taste, revenuecat, usage, photo(사진 → Claude는 음식 이름만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
                 # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,

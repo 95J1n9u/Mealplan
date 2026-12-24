@@ -81,12 +81,10 @@ PLAIN_RICE_TAG = "기본밥"
 # 넣은 뒤 2끼 식단의 두 개는 26% → 5%, 허용 오차 안인 날은 98.3% → 99.4%.
 # 2026-12-22: 메뉴는 1인분으로만 넣기로 해서 두 개(420g)는 뺐어요 (모자라면 메뉴를 하나 더).
 # 적게 먹는 목표(1400kcal 등)는 1인분 반찬만으로 넘치기 쉬워서 작은 공기(130g)를 더했어요.
-RICE_BOWL_G = (210.0, 300.0, 130.0, 420.0)
-# 크기마다 벌점 (칼로리 허용 오차 1 = ±5%). 한 개가 기본, 큰 공기·작은 공기는 조금, 두 개는 더.
-RICE_BOWL_PENALTY = (0.0, 0.15, 0.1, 0.3)
-# 즉석밥 두 개(마지막 크기)는 하루 목표가 이만큼 이상인 사람만
-# (두 끼로 열량을 못 채워서, 2026-12-24)
-RICE_DOUBLE_MIN_KCAL = 2400.0
+RICE_BOWL_G = (210.0, 300.0, 130.0)
+# 크기마다 벌점 (칼로리 허용 오차 1 = ±5%). 한 개가 기본, 큰 공기·작은 공기는 조금.
+# 즉석밥 두 개는 쓰지 않아요: 열량이 많은 사람은 간식 끼니를 더해요 (SNACK_AUTO_MIN_KCAL)
+RICE_BOWL_PENALTY = (0.0, 0.15, 0.1)
 
 
 def rice_portion_choices(tags, serving_g: float | None) -> tuple[float, ...]:
@@ -111,6 +109,16 @@ def label_needs(label: str, lunchbox: bool = False) -> frozenset[str]:
     if lunchbox and label == LUNCH_LABEL:
         return frozenset({NEED_LUNCHBOX})
     return frozenset()
+
+
+# 하루 세 끼에 이 열량 이상이면 간식 끼니를 하나 넣어요 (점심·저녁 한 끼가 1000kcal 가까이 몰려
+# 즉석밥 두 개가 되던 문제, 2026-12-24). 4끼 틀은 아침·점심·저녁 번호가 3끼와 같아요.
+SNACK_AUTO_MIN_KCAL = 2300.0
+
+
+def planned_meals(meals_per_day: int, kcal: float) -> int:
+    """식단에 쓸 끼니 수: 3끼인데 열량이 많으면 간식을 더해 4끼로."""
+    return 4 if meals_per_day == 3 and kcal >= SNACK_AUTO_MIN_KCAL else meals_per_day
 
 
 def day_template(meals_per_day: int) -> tuple[SlotSpec, ...]:

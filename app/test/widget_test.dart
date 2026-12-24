@@ -642,7 +642,7 @@ void main() {
       goal: Goal.diet,
     );
     expect(low.kcal, greaterThanOrEqualTo(minKcal));
-    // 방향에 따라 열량이 늘어요: 감량 < 유지 < 근력 < 벌크업
+    // 방향에 따라 열량이 늘어요: 감량 < 유지 < 근력
     final kcals = [
       for (final g in Goal.values)
         calculateTargets(

@@ -28,13 +28,14 @@ from app.planner.templates import (
     PLAIN_RICE_TAG,
     PROTEIN_BOOST_TAG,
     RICE_BOWL_PENALTY,
-    RICE_DOUBLE_MIN_KCAL,
     SHARE_BAND,
 )
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
 
 KCAL_TOL_RATIO = 0.05
 CARB_TOL_G = 10.0
+# 탄수화물 허용 오차는 목표의 10%와 10g 중 큰 쪽 (2026-12-24 정함). 하루 350g이면 ±35g이에요.
+CARB_TOL_RATIO = 0.10
 FAT_TOL_G = 10.0
 TIME_LIMIT_MS = 2000
 # 최적값과 2% 안이면 멈춰요 (허용 오차를 판단하기엔 충분하고 훨씬 빨라요)
@@ -89,11 +90,15 @@ class SolveResult:
     chosen: list[tuple[int, Dish, float]] = field(default_factory=list)
 
 
+def carb_tol(targets: Targets) -> float:
+    return max(CARB_TOL_G, CARB_TOL_RATIO * targets.carb)
+
+
 def within_tolerance(totals: Macros, targets: Targets) -> bool:
-    """칼로리 ±5%, 탄수화물·지방 ±10g, 단백질은 목표 이상."""
+    """칼로리 ±5%, 탄수화물 ±10%(최소 10g), 지방 ±10g, 단백질은 목표 이상."""
     return (
         abs(totals.kcal - targets.kcal) <= KCAL_TOL_RATIO * targets.kcal + 1e-6
-        and abs(totals.carb - targets.carb) <= CARB_TOL_G + 1e-6
+        and abs(totals.carb - targets.carb) <= carb_tol(targets) + 1e-6
         and abs(totals.fat - targets.fat) <= FAT_TOL_G + 1e-6
         and totals.protein >= targets.protein - 1e-6
     )
@@ -144,7 +149,7 @@ def _solve_all(day: PlanDay, choices: list[Choice], time_limit_ms: int, soft: bo
 class _Portion:
     """항목 하나의 양: 식에 쓰는 k(=양×10)와 풀고 난 뒤의 양."""
 
-    def __init__(self, solver, dish: Dish, y=None, big_eater: bool = False):
+    def __init__(self, solver, dish: Dish, y=None):
         self.choices = dish.portion_choices
         if WHOLE_PORTIONS and self.choices and PLAIN_RICE_TAG not in dish.tags:
             # 마리로 사는 메뉴 등도 1인분에 가장 가까운 크기 하나만
@@ -156,8 +161,6 @@ class _Portion:
             self.k = solver.Sum([b * (c * 10) for b, c in zip(self.bs, self.choices, strict=True)])
             # 즉석밥은 큰 공기·두 개에 벌점을 줘서, 반찬 양으로 맞출 수 있으면 한 개로 해요
             rice = PLAIN_RICE_TAG in dish.tags and len(self.bs) == len(RICE_BOWL_PENALTY)
-            if rice and not big_eater:
-                solver.Add(self.bs[-1] == 0)  # 즉석밥 두 개는 많이 먹는 사람만
             self.bigger = (
                 solver.Sum([b * p for b, p in zip(self.bs, RICE_BOWL_PENALTY, strict=True)])
                 if rice
@@ -199,7 +202,6 @@ def _solve(
     soft: bool = False,
 ) -> SolveResult:
     t = day.targets
-    big_eater = t.kcal >= RICE_DOUBLE_MIN_KCAL
     # 한 끼 무게 상한은 하루 열량에 맞춰 늘려요 (많이 먹는 사람은 한 끼가 더 무거워요)
     meal_max_g = MEAL_MAX_G * max(1.0, t.kcal / MEAL_MAX_BASE_KCAL)
     solver = pywraplp.Solver.CreateSolver("SCIP")
@@ -240,7 +242,7 @@ def _solve(
                 meal_grams_const[m_idx] += (item.dish.serving_g or 0.0) * item.portion
                 meal_counts[m_idx].append(1)
                 continue
-            portion = _Portion(solver, item.dish, big_eater=big_eater)
+            portion = _Portion(solver, item.dish)
             k = portion.k
             if portion.bigger is not None:
                 bigger_terms.append(portion.bigger)
@@ -264,7 +266,7 @@ def _solve(
             if dish.id in fixed_dish_ids:
                 continue
             y = solver.BoolVar("")
-            portion = _Portion(solver, dish, y, big_eater=big_eater)
+            portion = _Portion(solver, dish, y)
             k = portion.k
             if portion.bigger is not None:
                 bigger_terms.append(portion.bigger)
@@ -339,7 +341,7 @@ def _solve(
     kcal_tol = max(KCAL_TOL_RATIO * t.kcal, 1.0)
     objective = [
         (dk_p + dk_m) * (1 / kcal_tol),
-        (dc_p + dc_m) * (1 / CARB_TOL_G),
+        (dc_p + dc_m) * (1 / carb_tol(t)),
         (df_p + df_m) * (1 / FAT_TOL_G),
         solver.Sum(dev_terms) * (0.2 / 10),
         *pick_costs,
