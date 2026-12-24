@@ -7,8 +7,8 @@ import 'package:path_provider/path_provider.dart';
 
 /// 먹은 음식 사진은 이 휴대폰 안에만 둬요 (서버는 분석하고 바로 버려요).
 abstract class MealPhotos {
-  /// 사진을 찍어요. 취소하면 null. 긴 변 1024px로 줄여요.
-  Future<XFile?> take();
+  /// 사진을 찍거나(gallery=false) 앨범에서 골라요. 취소하면 null. 긴 변 1024px로 줄여요.
+  Future<XFile?> pick({bool gallery = false});
 
   /// 끼니 사진을 앱 폴더에 보관해요.
   Future<void> keep(int mealId, XFile photo);
@@ -30,8 +30,8 @@ class DeviceMealPhotos implements MealPhotos {
   }
 
   @override
-  Future<XFile?> take() => ImagePicker().pickImage(
-    source: ImageSource.camera,
+  Future<XFile?> pick({bool gallery = false}) => ImagePicker().pickImage(
+    source: gallery ? ImageSource.gallery : ImageSource.camera,
     maxWidth: 1024,
     maxHeight: 1024,
     imageQuality: 75,
