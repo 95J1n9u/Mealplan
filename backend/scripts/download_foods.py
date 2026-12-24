@@ -62,6 +62,22 @@ PER_PAGE = 10000
 API_ROWS = 1000
 
 
+def _key_help(url: str, key: str) -> str:
+    """키가 이 API에 등록 안 됐다는 오류: 어느 키를 보냈는지 앞뒤 4글자만 보여줘요."""
+    masked = f"{key[:4]}…{key[-4:]} ({len(key)}글자)" if len(key) > 8 else "(너무 짧아요)"
+    return (
+        f"요청 실패: {url}\n"
+        "공공데이터포털이 '등록되지 않은 서비스키'라고 해요.\n"
+        f"보낸 키: {masked} — backend/.env 의 DATA_GO_KR_API_KEY\n"
+        "확인할 것:\n"
+        "  1. 포털 마이페이지 > 데이터활용 > Open API > 활용신청 현황에서 이 API를 누르고,\n"
+        "     '일반 인증키(Decoding)'의 앞뒤 4글자가 위와 같은지 봐요.\n"
+        "     (식품안전나라 키 MFDS_API_KEY 와 다른 키예요)\n"
+        "  2. 웹에서 된 미리보기 주소의 serviceKey= 값과 같은 키인지 봐요.\n"
+        "  3. 키가 같으면 포털 쪽 동기화가 늦은 거라 1~2시간 뒤 다시 해요."
+    )
+
+
 def get_json(client: httpx.Client, url: str, params=None) -> dict | list:
     secret = str((params or {}).get("serviceKey", "")) or None
     for attempt in range(5):
@@ -78,6 +94,8 @@ def get_json(client: httpx.Client, url: str, params=None) -> dict | list:
                     if secret:
                         body = body.replace(secret, "***")
                     detail = f"{e.response.status_code}: {body}"
+                    if "SERVICE_KEY_IS_NOT_REGISTERED" in body and secret:
+                        sys.exit(_key_help(url, secret))
                 sys.exit(f"요청 실패: {url} ({detail})")
             time.sleep(3 * (attempt + 1))
     raise AssertionError("unreachable")
