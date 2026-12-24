@@ -35,6 +35,8 @@ SYSTEM = """너는 한국 음식 사진을 보고 음식을 알아보는 도우�
   콩나물무침 ↔ 숙주나물, 진미채볶음(붉은 양념 오징어채) ↔ 무생채, 시금치나물 ↔ 열무·얼갈이 나물.
   생선구이는 생김새로 종류를 골라 (고등어구이, 조기구이, 갈치구이, 삼치구이, 가자미구이).
 - name: 보이는 그대로 구체적인 이름 (예: 매운 돈코츠 라멘, 등심 돈카츠, 깍두기). 맞춤법은 표준어.
+  애매해도 가장 그럴듯한 이름 하나만 ("A 또는 B"처럼 쓰지 마).
+  box는 그 접시 하나만 꼭 맞게 감싸. 옆 접시와 겹치지 않게.
 - search: 음식 DB에서 찾을 흔한 음식 이름 하나 (예: 라면, 돈가스, 깍두기, 고등어구이, 시금치나물).
   상품 상표 이름은 쓰지 마. 편의점·배달 음식이면 흔한 상품 종류 이름 (예: 삼각김밥, 떡볶이).
 - amount: 한국 식당 1인분과 비교한 양. 적으면 small, 보통이면 normal, 많으면 large.
@@ -70,7 +72,9 @@ async def guess_names(llm: LLMClient, image_b64: str, media_type: str) -> LLMRes
 
 
 def _clean(raw: str) -> str:
-    return " ".join(_AMOUNT.sub(" ", raw.split("(")[0]).split())
+    # "장조림 또는 장아찌" → 앞의 이름 하나만
+    raw = re.split(r"\s*(?:또는|/|혹은)\s*", raw.split("(")[0])[0]
+    return " ".join(_AMOUNT.sub(" ", raw).split())
 
 
 def _box(raw: list[float]) -> list[float] | None:
