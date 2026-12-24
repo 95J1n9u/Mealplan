@@ -79,7 +79,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '운동하는 사람을 위한 탄단지 식단',
+                '건강한 식단을 매일 다양하게',
                 textAlign: TextAlign.center,
                 style: TossTextStyle.t6(color: AppColors.sub),
               ),
