@@ -11,6 +11,7 @@
 
 import math
 import re
+import unicodedata
 
 from app.videos.keys import CATEGORY, key_variants, required_words
 from app.videos.youtube import VideoInfo
@@ -50,7 +51,8 @@ GENERIC_FOODS = frozenset(
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text).lower()
+    # 어떤 제목은 자모가 풀린 글자(NFD)로 와서, 합쳐야 낱말이 맞아요
+    return re.sub(r"\s+", "", unicodedata.normalize("NFC", text)).lower()
 
 
 def search_query(key: str) -> str:
@@ -70,6 +72,64 @@ def other_protein(title: str, dish_name: str, foods: tuple[str, ...]) -> str | N
         hit = next((w for w in group if w in title), None)
         if hit and not any(w in mine for w in group):
             return hit
+    return None
+
+
+# 메뉴 이름에 이 재료가 있으면 영상 제목에도 있어야 해요 (두부 새우볶음 ← 두부볶음은 다른 요리).
+# 같은 재료를 부르는 다른 말은 한 묶음이에요. 긴 말이 먼저 맞아요 (양배추 > 배추).
+# 양념(간장·된장·고추장·마늘·버터 등)은 제목에 잘 안 적어서 넣지 않아요.
+NAME_FOODS: tuple[tuple[str, ...], ...] = (
+    ("소고기", "쇠고기", "한우", "차돌", "우삼겹", "채끝", "부채살", "비프", "소불고기"),
+    ("돼지", "삼겹", "목살", "앞다리", "제육", "수육", "돈"), ("닭", "치킨"),
+    ("오징어", "진미채"), ("새우", "대하"),
+    *(g for g in PROTEIN_GROUPS[3:] if g not in (("오징어",), ("새우",))),
+    ("가자미",), ("대구",), ("임연수",), ("동태",), ("멸치",), ("맛살", "크래미"), ("햄",),
+    ("달걀", "계란", "에그", "스크램블"), ("메추리알",), ("순두부", "연두부"), ("두부",), ("유부",),
+    ("김치",), ("고구마",), ("감자",), ("단호박",), ("애호박", "호박"), ("당근",), ("양파",),
+    ("대파", "파볶음", "파기름"), ("쪽파",), ("부추",), ("시금치",), ("콩나물",), ("숙주",),
+    ("깻잎",), ("상추",), ("양상추",), ("양배추",), ("배추",), ("청경채",), ("브로콜리",),
+    ("파프리카", "피망"), ("오이",), ("토마토",),
+    ("버섯", "양송이", "새송이", "팽이", "표고", "느타리"),
+    ("마늘종", "마늘쫑"), ("꽈리고추", "꽈리"), ("고사리",), ("도라지",), ("연근",), ("우엉",),
+    ("미역",), ("다시마",), ("가지",), ("미나리",), ("쑥갓",), ("냉이",), ("달래",), ("아욱",),
+    ("근대",), ("얼갈이",), ("봄동",), ("시래기", "우거지"), ("열무",), ("아스파라거스",),
+    ("셀러리", "샐러리"), ("케일",), ("곤약",), ("바나나",), ("사과",), ("딸기",), ("블루베리",),
+    ("아보카도",), ("옥수수", "콘"), ("오트밀", "귀리"), ("요거트", "요구르트"), ("치즈",),
+    ("병아리콩",), ("들깨",), ("카레", "커리"), ("크림",), ("짜장", "춘장"), ("유자",), ("레몬",),
+    ("바질",), ("우동",), ("당면",),
+)  # fmt: skip
+
+
+def _food_groups(name: str) -> list[tuple[str, ...]]:
+    """메뉴 이름에 든 재료 묶음들. 긴 말부터 지워 가며 찾아요 (양배추를 배추로 세지 않게)."""
+    rest = _squash(name)
+    out = []
+    pairs = sorted(((w, g) for g in NAME_FOODS for w in g), key=lambda t: -len(t[0]))
+    for word, group in pairs:
+        if word in rest:
+            rest = rest.replace(word, " ")
+            if group not in out:
+                out.append(group)
+    return out
+
+
+# 찌개는 보통 소·돼지고기나 채소를 넣어 끓여서, 제목에 '김치찌개'만 있어도 돼지고기 김치찌개로 봐요
+_STEW_OPTIONAL = ("소고기", "돼지", "두부", "애호박", "버섯", "쑥갓", "감자")
+
+
+def missing_food(title: str, dish_name: str) -> str | None:
+    """메뉴 이름에 든 재료 중 제목에 없는 것 (다 있으면 None).
+
+    모든 메뉴에 만드는 순서가 있어서, 재료가 다른 영상을 붙이기보다 영상 없이 두는 쪽이 나아요
+    (2026-12-25).
+    """
+    in_title = _food_groups(title)
+    stew = _squash(dish_name).endswith("찌개") and "찌개" in _squash(title)
+    for group in _food_groups(dish_name):
+        if stew and group[0] in _STEW_OPTIONAL:
+            continue
+        if not any(set(group) & set(g) for g in in_title):
+            return group[0]
     return None
 
 
@@ -136,11 +196,14 @@ def wrong_dish(key: str, dish_name: str, title: str, foods: tuple[str, ...]) -> 
     """제목으로 보아 다른 요리 영상인지.
 
     재료에 없는 고기·해물이 있거나, 메뉴 이름에 없는 한 그릇 요리(덮밥·샐러드 등)가 있거나,
+    메뉴 이름에 든 재료가 제목에 없거나(두부 새우볶음 ← 두부볶음),
     메뉴 이름·주재료가 하나도 없거나(끝말만 같음), 맨밥인데 밥 짓기가 아니면 다른 요리예요.
     """
     if other_protein(title, dish_name, foods):
         return True
     if other_dish_word(title, dish_name):
+        return True
+    if missing_food(title, dish_name):
         return True
     if _squash(key) in PLAIN_RICE:
         return "짓" not in _squash(title)

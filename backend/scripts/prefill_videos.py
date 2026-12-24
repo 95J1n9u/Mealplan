@@ -97,6 +97,8 @@ def main() -> None:
     print(f"찾을 메뉴 {len(names)}개", flush=True)
     found = 0
     fails = 0
+    # 비슷한 메뉴끼리 영상을 같이 쓰지 않아요: 다른 메뉴의 후보인 영상은 빼고 찾아요
+    used = {i for ids in seed.values() for i in ids}
     for i, name in enumerate(names, 1):
         key = video_key(name)
         scored = []
@@ -107,7 +109,8 @@ def main() -> None:
                     (
                         (s, v)
                         for v in ytdlp_search(query)
-                        if (s := score(key, name, v, foods=foods.get(name, ()))) is not None
+                        if (v.id not in used or v.id in seed.get(name, ()))
+                        and (s := score(key, name, v, foods=foods.get(name, ()))) is not None
                     ),
                     key=lambda t: -t[0],
                 )
@@ -126,6 +129,7 @@ def main() -> None:
         ids = [v.id for _, v in scored[:CANDIDATES]]
         if ids:
             seed[name] = ids
+            used.update(ids)
             found += 1
             print(f"  [{i}] {name}: {scored[0][1].title}", flush=True)
         else:

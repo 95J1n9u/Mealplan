@@ -1,6 +1,7 @@
 """요리 영상 자동 채우기: 가짜 유튜브로 고르기·채우기·점검·신고를 확인해요 (실제 API 안 불러요)."""
 # ruff: noqa: F811 — 픽스처(api, catalog)를 test_api에서 가져와 인자 이름으로 써요
 
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -10,7 +11,7 @@ from sqlalchemy import update
 
 from app.models import Dish, DishVideo, RecipeStep, VideoReport
 from app.videos.keys import needs_video, required_words, video_key
-from app.videos.picker import pick_video, search_query, wrong_dish
+from app.videos.picker import missing_food, pick_video, search_query, wrong_dish
 from app.videos.sync import (
     SyncReport,
     apply_pins,
@@ -292,6 +293,37 @@ async def test_seed_candidates_checked_with_official_api(db_session, dishes):
     assert (await db_session.get(DishVideo, tofu)).status == "ok"
 
 
+async def test_new_seed_retries_dishes_without_video(db_session, dishes):
+    """전에 찾았는데 영상이 없던 메뉴도, 서버가 새로 켜지면 새 후보로 다시 봐요."""
+    egg = dishes["by_name"]["테스트 계란말이"]
+    db_session.add(DishVideo(dish_id=egg, status="none", search_key="계란말이", searched_at=NOW))
+    await db_session.commit()
+    yt = _fake_for(dishes)
+    yt.by_id["good"] = vid("good", "계란말이 쉽게")
+    seed = {"테스트 계란말이": ["good"]}
+    assert (await apply_seed(db_session, yt, seed, now=NOW)).seeded == 0
+    assert (await apply_seed(db_session, yt, seed, now=NOW, retry_none=True)).seeded == 1
+    row = await db_session.get(DishVideo, egg)
+    assert row.youtube_id == "good" and row.status == "ok"
+
+
+def test_missing_food_in_title_is_another_dish():
+    """메뉴 이름에 든 재료가 제목에 없으면 다른 요리예요. 같은 재료의 다른 말은 괜찮아요."""
+    assert missing_food("두부볶음 만드는 법", "두부 새우볶음") == "새우"
+    assert missing_food("토마토 계란볶음", "당근 달걀볶음") == "당근"
+    assert missing_food("4가지 맛 스틱 쿠키 만들기", "오이 스틱과 쌈장") == "오이"
+    assert missing_food("부추 계란 볶음", "달걀 부추볶음") is None
+    assert missing_food("돼지고기마늘쫑볶음", "돼지안심 마늘종볶음") is None
+    # 양배추찜은 배추찜이 아니에요
+    assert missing_food("양배추찜 레시피", "돼지고기 배추찜") == "돼지"
+    assert missing_food("돼지고기 양배추찜", "돼지고기 배추찜") == "배추"
+    # 찌개의 고기·두부는 제목에 안 적는 일이 많아요. 생선은 적어야 해요
+    assert missing_food("김치찌개 황금레시피", "돼지고기 김치찌개") is None
+    assert missing_food("김치찌개 황금레시피", "꽁치 김치찌개") == "꽁치"
+    # 자모가 풀린 제목(NFD)도 읽어요
+    assert missing_food(unicodedata.normalize("NFD", "연어 구이"), "연어 구이") is None
+
+
 def test_wrong_dish_by_meat_and_plain_rice():
     seaweed = ("미역류_미역_전체_말린것", "참기름", "국간장")
     assert wrong_dish("미역국", "미역국", "[소고기 미역국] 끓이는 비법", seaweed)
@@ -306,7 +338,9 @@ def test_wrong_dish_by_meat_and_plain_rice():
     # 끝말(무침)만 같은 다른 요리는 빼요. 메뉴 이름이 그대로 있거나 주재료가 있으면 괜찮아요
     jjukkumi = ("문어류_주꾸미_생것", "돌나물_생것", "오이_생것")
     assert wrong_dish("주꾸미돌나물무침", "주꾸미돌나물무침", "인생반찬 콩나물 무침", jjukkumi)
-    assert not wrong_dish("주꾸미돌나물무침", "주꾸미돌나물무침", "돌나물무침 만들기", jjukkumi)
+    assert wrong_dish("주꾸미돌나물무침", "주꾸미돌나물무침", "돌나물무침 만들기", jjukkumi)
+    title = "쭈꾸미 돌나물 무침 만들기"
+    assert not wrong_dish("주꾸미돌나물무침", "주꾸미돌나물무침", title, jjukkumi)
     kimchi = ("배추김치", "쌀밥", "달걀")
     assert not wrong_dish("김치볶음밥", "김치볶음밥", "김치볶음밥 황금레시피", kimchi)
     # 돼지고기 메뉴에 돼지갈비찜 영상은 괜찮고, 소갈비찜 영상은 빼요

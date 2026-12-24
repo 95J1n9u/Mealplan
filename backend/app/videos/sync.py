@@ -81,13 +81,18 @@ def _needs_search(now: datetime):
     )
 
 
-async def dishes_to_search(session: AsyncSession, now: datetime) -> list[Dish]:
-    """영상이 필요한 검수 메뉴."""
+async def dishes_to_search(
+    session: AsyncSession, now: datetime, *, include_none: bool = False
+) -> list[Dish]:
+    """영상이 필요한 검수 메뉴. include_none이면 얼마 전 찾았는데 없던 메뉴도 넣어요."""
+    need = _needs_search(now)
+    if include_none:
+        need = or_(need, DishVideo.status == "none")
     stmt = (
         select(Dish)
         .outerjoin(DishVideo, DishVideo.dish_id == Dish.id)
         .where(Dish.status == "reviewed")
-        .where(or_(DishVideo.dish_id.is_(None), _needs_search(now)))
+        .where(or_(DishVideo.dish_id.is_(None), need))
         .order_by(Dish.id)
     )
     return [d for d in (await session.scalars(stmt)).all() if needs_video(d.name_ko)]
@@ -507,17 +512,19 @@ async def apply_seed(
     *,
     now: datetime | None = None,
     report: SyncReport | None = None,
+    retry_none: bool = False,
 ) -> SyncReport:
     """미리 찾아 둔 후보를 공식 API로 확인해서 붙여요 (검색 안 씀, 50개에 1단위).
 
     후보 중 공개·퍼가기 되는 첫 영상을 써요. 맞는 후보가 없으면 그 메뉴는 평소처럼 검색으로 찾아요.
+    retry_none: 전에 찾았는데 영상이 없던 메뉴도 새 후보로 다시 봐요 (후보 파일이 바뀌었을 때).
     """
     now = now or datetime.now(UTC)
     report = report or SyncReport()
     want: list[tuple[Dish, DishVideo | None, set[str], list[str]]] = []
-    for d in await dishes_to_search(session, now):
+    for d in await dishes_to_search(session, now, include_none=retry_none):
         row, rejected = await _row(session, d.id)
-        if row is not None and row.status == "none":
+        if row is not None and row.status == "none" and not retry_none:
             continue  # 후보를 이미 확인했는데 안 맞았어요
         ids = [i for i in seed.get(d.name_ko, []) if i not in rejected]
         if ids:
@@ -549,9 +556,17 @@ async def apply_seed(
 
 
 async def daily_sync(
-    session: AsyncSession, yt: YouTube, *, daily_searches: int, now: datetime | None = None
+    session: AsyncSession,
+    yt: YouTube,
+    *,
+    daily_searches: int,
+    now: datetime | None = None,
+    new_seed: bool = False,
 ) -> SyncReport:
-    """하루 몫: 점검 먼저(싸요), 오늘 남은 검색 수만큼 채우기."""
+    """하루 몫: 점검 먼저(싸요), 오늘 남은 검색 수만큼 채우기.
+
+    new_seed: 서버가 막 켜졌어요. 배포로 후보 파일이 바뀌었을 수 있어 영상이 없던 메뉴도 다시 봐요.
+    """
     now = now or datetime.now(UTC)
     report = await recheck(session, yt, now=now)
     if report.quota_hit:
@@ -560,7 +575,7 @@ async def daily_sync(
     await apply_pins(session, yt, load_pins(), report=report)
     if report.quota_hit:
         return report
-    await apply_seed(session, yt, load_seed(), now=now, report=report)
+    await apply_seed(session, yt, load_seed(), now=now, report=report, retry_none=new_seed)
     if report.quota_hit:
         return report
     await rematch(session, yt, load_seed(), report=report)
@@ -594,12 +609,15 @@ async def run_forever(session_factory, yt: YouTube, *, daily_searches: int, ever
     할당량에 걸리면 다음 태평양 자정까지 쉬어요. 서버가 잠들면(무료 호스팅) 깨어난 뒤 이어서 해요.
     """
     resume_at: datetime | None = None
+    new_seed = True
     while True:
         now = datetime.now(UTC)
         if resume_at is None or now >= resume_at:
             try:
                 async with session_factory() as session:
-                    report = await daily_sync(session, yt, daily_searches=daily_searches, now=now)
+                    report = await daily_sync(
+                        session, yt, daily_searches=daily_searches, now=now, new_seed=new_seed
+                    )
                 if (
                     report.searched
                     or report.checked
@@ -612,6 +630,8 @@ async def run_forever(session_factory, yt: YouTube, *, daily_searches: int, ever
                     log.warning("요리 영상: %s", report.line())
                 if report.quota_hit:
                     resume_at = quota_day_start(now) + timedelta(days=1, minutes=5)
+                else:
+                    new_seed = False
             except Exception:  # noqa: BLE001 — 영상은 부가 기능이라 서버를 멈추지 않아요
                 log.exception("요리 영상 채우기 실패")
         await asyncio.sleep(every_s)

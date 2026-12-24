@@ -69,7 +69,8 @@ backend/
                 # daily(미리 정한 3일 식단: "먹고 기록" 끼니(기본 아침)는 몫만 비워 두고 짜지 않아요. 기록해도 그날 메뉴는 그대로, 단백질 간식 권고만.
                 #   짜 준 끼니를 안 먹으면 내일부터만 남은 재료 먼저 다시 짜요)
     videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), keys(메뉴 이름 → 검색어, 꾸밈말만 빼요),
-                # picker(후보 거르기·점수), sync(미리 찾은 후보 seed_videos.csv를 공식 API로 확인해 붙이고, 없으면 메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요)
+                # picker(후보 거르기·점수), sync(미리 찾은 후보 seed_videos.csv를 공식 API로 확인해 붙이고, 없으면 메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요.
+                #   메뉴 이름에 든 재료가 제목에 없으면 다른 요리로 봐요(picker.missing_food). 틀린 영상보다 영상 없이 순서 글만 있는 쪽이 나아요, 2026-12-25)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
     services/   # plans(만들던 서버가 꺼져 멈춘 식단은 2분 뒤 실패로 끝내고 횟수를 돌려줘요), taste, revenuecat, usage, photo(PHOTO_LLM_MODEL로 사진만 큰 모델, 2026-12-24 Sonnet로 정확도 확인. 사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
