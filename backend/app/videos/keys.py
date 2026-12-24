@@ -413,12 +413,14 @@ _SIDE = ("곁들인", "낸", "넣은", "올린", "얹은", "이용한", "담은"
 
 
 # '사과 한 개', '견과류 한 줌'처럼 그냥 먹는 것은 영상을 찾지 않아요
-_AMOUNT_WORDS = ("줌", "개", "컵", "팩", "봉", "조각", "잔", "알", "장")
+_AMOUNT_WORDS = ("줌", "개", "컵", "팩", "봉", "조각", "잔", "알", "장", "접시")
+# 그냥 먹는 과일이거나, 이름만으로는 어떤 요리인지 몰라 엉뚱한 영상이 붙는 메뉴 (연못 꾸미기 등)
+_NO_VIDEO = frozenset(("바나나", "방울토마토", "봄날의 연못", "룰룰랄라", "상큼하자두"))
 
 
 def needs_video(name: str) -> bool:
     words = _PAREN.sub(" ", name).split()
-    return bool(words) and words[-1] not in _AMOUNT_WORDS
+    return bool(words) and words[-1] not in _AMOUNT_WORDS and " ".join(words) not in _NO_VIDEO
 
 
 def _words(name: str) -> list[str]:

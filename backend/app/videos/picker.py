@@ -19,7 +19,11 @@ from app.videos.youtube import VideoInfo
 MIN_SECONDS = 60
 MAX_SECONDS = 15 * 60
 MIN_VIEWS = 1000
-BAD_WORDS = ("먹방", "asmr", "리뷰", "광고", "shorts", "쇼츠", "mukbang", "브이로그", "vlog")
+# 강아지·사료: 사람이 먹는 요리가 아니에요 (강아지 화식, 강아지 케이크)
+BAD_WORDS = (
+    "먹방", "asmr", "리뷰", "광고", "shorts", "쇼츠", "mukbang", "브이로그", "vlog",
+    "강아지", "사료",
+)  # fmt: skip
 RECIPE_WORDS = ("레시피", "만들기", "만드는", "끓이는", "요리법", "황금")
 
 _PAREN = re.compile(r"\(.*?\)|\[.*?\]")

@@ -231,7 +231,10 @@ async def audit_existing(session: AsyncSession, report: SyncReport | None = None
     ).all()
     foods = await dish_foods(session, [r.dish_id for r, _ in rows])
     for r, name in rows:
-        if r.youtube_id and wrong_dish(video_key(name), name, r.title or "", foods[r.dish_id]):
+        if not r.youtube_id:
+            continue
+        title = r.title or ""
+        if not needs_video(name) or wrong_dish(video_key(name), name, title, foods[r.dish_id]):
             r.status = "reported"
             r.rejected_ids = sorted({*(r.rejected_ids or []), r.youtube_id})
             report.dropped += 1

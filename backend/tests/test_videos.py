@@ -75,7 +75,10 @@ def test_video_key_per_dish():
     assert required_words("새우 샐러드") == ["새우", "샐러드"]
     assert required_words("포항초사과샐러드") == ["샐러드"]
     assert needs_video("고등어구이") and not needs_video("사과 한 개")
-    assert not needs_video("견과류 한 줌")
+    assert not needs_video("견과류 한 줌") and not needs_video("딸기 한 접시")
+    # 이름만으로는 요리인지 모르는 메뉴는 엉뚱한 영상(연못 꾸미기)이 붙어서 찾지 않아요
+    assert not needs_video("봄날의 연못") and not needs_video("바나나")
+    assert needs_video("바나나 땅콩버터")
     assert search_query("김치찌개") == "김치찌개 레시피"
 
 
