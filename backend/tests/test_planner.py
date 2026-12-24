@@ -128,7 +128,7 @@ def test_plain_rice_only_in_bowl_sizes():
     grams = sorted(
         round(i.portion * 210) for m in day.meals for i in m.items if i.dish.portion_choices
     )
-    assert len(grams) == 2 and set(grams) <= {210, 300, 420}
+    assert len(grams) == 2 and set(grams) <= {130, 210, 300}
 
 
 @pytest.fixture
@@ -142,6 +142,7 @@ def flexible_portions(monkeypatch):
     monkeypatch.setattr(optimizer, "WHOLE_PORTIONS", False)
     monkeypatch.setattr(templates, "RICE_BOWL_G", (210.0, 300.0, 420.0))
     monkeypatch.setattr(optimizer, "RICE_BOWL_PENALTY", (0.0, 0.15, 1.0))
+    monkeypatch.setattr(optimizer, "RICE_DOUBLE_MIN_KCAL", 0.0)
 
 
 def test_two_meals_prefer_one_rice_bowl(flexible_portions):

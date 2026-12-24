@@ -28,6 +28,7 @@ from app.planner.templates import (
     PLAIN_RICE_TAG,
     PROTEIN_BOOST_TAG,
     RICE_BOWL_PENALTY,
+    RICE_DOUBLE_MIN_KCAL,
     SHARE_BAND,
 )
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
@@ -52,6 +53,8 @@ BREAKFAST_OVER_PENALTY = 2.0
 # 한 끼 무게 상한(먹는 무게, app/eaten_weight.py)과 100g 넘을 때마다의 벌점.
 # 벌점 1은 칼로리 허용 오차(±5%)를 다 쓰는 것과 같아요.
 MEAL_MAX_G = 900.0
+# MEAL_MAX_G를 그대로 쓰는 하루 열량. 이보다 많으면 비례해서 늘려요.
+MEAL_MAX_BASE_KCAL = 2200.0
 OVERWEIGHT_PENALTY_PER_100G = 1.0
 # 한 끼 안 어색한 조합 하나당 벌점 (칼로리 허용 오차 2번 쓰는 것과 같아요)
 COMBO_PENALTY = 2.0
@@ -141,7 +144,7 @@ def _solve_all(day: PlanDay, choices: list[Choice], time_limit_ms: int, soft: bo
 class _Portion:
     """항목 하나의 양: 식에 쓰는 k(=양×10)와 풀고 난 뒤의 양."""
 
-    def __init__(self, solver, dish: Dish, y=None):
+    def __init__(self, solver, dish: Dish, y=None, big_eater: bool = False):
         self.choices = dish.portion_choices
         if WHOLE_PORTIONS and self.choices and PLAIN_RICE_TAG not in dish.tags:
             # 마리로 사는 메뉴 등도 1인분에 가장 가까운 크기 하나만
@@ -153,6 +156,8 @@ class _Portion:
             self.k = solver.Sum([b * (c * 10) for b, c in zip(self.bs, self.choices, strict=True)])
             # 즉석밥은 큰 공기·두 개에 벌점을 줘서, 반찬 양으로 맞출 수 있으면 한 개로 해요
             rice = PLAIN_RICE_TAG in dish.tags and len(self.bs) == len(RICE_BOWL_PENALTY)
+            if rice and not big_eater:
+                solver.Add(self.bs[-1] == 0)  # 즉석밥 두 개는 많이 먹는 사람만
             self.bigger = (
                 solver.Sum([b * p for b, p in zip(self.bs, RICE_BOWL_PENALTY, strict=True)])
                 if rice
@@ -194,6 +199,9 @@ def _solve(
     soft: bool = False,
 ) -> SolveResult:
     t = day.targets
+    big_eater = t.kcal >= RICE_DOUBLE_MIN_KCAL
+    # 한 끼 무게 상한은 하루 열량에 맞춰 늘려요 (많이 먹는 사람은 한 끼가 더 무거워요)
+    meal_max_g = MEAL_MAX_G * max(1.0, t.kcal / MEAL_MAX_BASE_KCAL)
     solver = pywraplp.Solver.CreateSolver("SCIP")
     if solver is None:  # pragma: no cover - ortools 설치 문제
         raise RuntimeError("SCIP 솔버를 만들 수 없어요")
@@ -232,7 +240,7 @@ def _solve(
                 meal_grams_const[m_idx] += (item.dish.serving_g or 0.0) * item.portion
                 meal_counts[m_idx].append(1)
                 continue
-            portion = _Portion(solver, item.dish)
+            portion = _Portion(solver, item.dish, big_eater=big_eater)
             k = portion.k
             if portion.bigger is not None:
                 bigger_terms.append(portion.bigger)
@@ -256,7 +264,7 @@ def _solve(
             if dish.id in fixed_dish_ids:
                 continue
             y = solver.BoolVar("")
-            portion = _Portion(solver, dish, y)
+            portion = _Portion(solver, dish, y, big_eater=big_eater)
             k = portion.k
             if portion.bigger is not None:
                 bigger_terms.append(portion.bigger)
@@ -381,7 +389,7 @@ def _solve(
         if not meal_grams[m_idx]:
             continue
         over = solver.NumVar(0, inf, "")
-        solver.Add(over >= meal_grams_const[m_idx] + solver.Sum(meal_grams[m_idx]) - MEAL_MAX_G)
+        solver.Add(over >= meal_grams_const[m_idx] + solver.Sum(meal_grams[m_idx]) - meal_max_g)
         objective.append(over * (OVERWEIGHT_PENALTY_PER_100G / 100))
 
     if combo_terms:

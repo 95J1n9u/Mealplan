@@ -20,8 +20,7 @@ enum Activity {
 enum Goal {
   diet('diet', '체지방 줄이기', '열량은 조금 덜, 단백질은 넉넉히', '🥗', -400, 1.6),
   maintain('maintain', '지금 몸 유지하기', '먹는 만큼 쓰게 균형 있게', '⚖️', 0, 1.2),
-  muscle('muscle', '근육 늘리기', '살은 조금만 찌우고 단백질을 많이', '🏋️', 200, 2.0),
-  bulk('bulk', '체중 늘리기', '열량을 넉넉히 먹고 크게 키워요', '📈', 450, 1.6);
+  muscle('muscle', '근육 늘리기', '살은 조금만 찌우고 단백질을 많이', '🏋️', 200, 2.0);
 
   const Goal(
     this.key,
@@ -39,6 +38,8 @@ enum Goal {
   final double proteinPerKg;
 
   static Goal? fromKey(String? key) {
+    // 체중 늘리기(bulk)는 2026-12-24 뺐어요. 예전에 고른 사람은 근육 늘리기로 보여줘요.
+    if (key == 'bulk') return Goal.muscle;
     for (final g in values) {
       if (g.key == key) return g;
     }

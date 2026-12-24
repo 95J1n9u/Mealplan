@@ -118,7 +118,7 @@ class Profile {
   final double fatG;
   final int mealsPerDay;
 
-  /// 목표 방향: diet / maintain / muscle / bulk (없으면 숫자만 직접 넣은 거예요)
+  /// 목표 방향: diet / maintain / muscle (없으면 숫자만 직접 넣은 거예요)
   final String? goalType;
   final String? workoutTime;
   final int householdSize;
