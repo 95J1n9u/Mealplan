@@ -363,6 +363,7 @@ class DayView extends ConsumerWidget {
             !day.date.isBefore(DateTime(now.year, now.month, now.day)))
           AdviceCard(day: day, planId: plan.id),
         if (!readOnly && planEnding(plan, now)) PlanEndCard(plan: plan),
+        if (!readOnly && today) const TasteNudgeCard(),
         if (today && !readOnly && next == null) const _TodayDone(),
         for (final m in day.meals)
           MealCard(
@@ -771,6 +772,7 @@ class _MealCardState extends ConsumerState<MealCard> {
                 busy: _busy,
                 logPending: logPending,
                 onEdit: () => context.push('/meal/${meal.id}/edit'),
+                onOut: () => context.push('/meal/${meal.id}/edit?out=1'),
                 onSkip: () => _set('skipped'),
               ),
             ),
@@ -807,11 +809,15 @@ class _QuickLog extends StatelessWidget {
     required this.busy,
     required this.logPending,
     required this.onEdit,
+    required this.onOut,
     required this.onSkip,
   });
 
   final bool busy;
   final bool logPending;
+
+  /// 밖에서 먹었어요: 짜 준 메뉴는 비우고 바로 사진·검색으로 가요
+  final VoidCallback onOut;
   final VoidCallback onEdit;
   final VoidCallback onSkip;
 
@@ -845,8 +851,10 @@ class _QuickLog extends StatelessWidget {
           children: [
             if (logPending)
               chip('먹은 메뉴 고르기', onEdit, strong: true)
-            else
+            else ...[
               chip('다르게 먹었어요', onEdit),
+              chip('밖에서 먹었어요', onOut),
+            ],
             chip('안 먹었어요', onSkip),
           ],
         ),

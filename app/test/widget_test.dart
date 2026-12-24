@@ -58,29 +58,12 @@ void main() {
     expect(store.getJson(Keys.bodyInfo)!['weight_kg'], 72);
     expect(repo.profile!.toJson().keys, isNot(contains('weight_kg')));
 
-    // 이어서 입맛 고르기 3단계
-    expect(find.text('입맛 고르기 1/3'), findsOneWidget);
-    expect(find.text('좋아하는 메뉴를 2개 이상 골라 주세요'), findsOneWidget);
-    await tester.tap(find.text('입맛 메뉴 1'));
-    await tester.tap(find.text('입맛 메뉴 2'));
-    await tester.tap(find.text('입맛 메뉴 3'));
-    await tester.tap(find.text('입맛 메뉴 3')); // 두 번 누르면 별로예요
-    await tester.pump();
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
-    expect(find.text('입맛 고르기 2/3'), findsOneWidget);
-    expect(find.text('비슷한 메뉴 11'), findsOneWidget);
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
-    expect(find.text('이런 입맛이시군요'), findsOneWidget);
-    expect(find.text('닭가슴살 구이'), findsOneWidget);
-    await tester.tap(find.text('이대로 시작하기'));
-    await tester.pumpAndSettle();
-    expect(repo.calls, contains('saveTaste:1,2'));
+    // 입맛 고르기는 가입 때 묻지 않고 바로 식단표로 가요
+    expect(find.text('입맛 고르기 1/3'), findsNothing);
     expect(find.text('7일 식단'), findsOneWidget);
   });
 
-  testWidgets('예전 계정(목표 방향 없음)도 목표 → 입맛 고르기로 가요', (tester) async {
+  testWidgets('예전 계정(목표 방향 없음)도 목표 → 식단표, 입맛은 식단표 카드로 권해요', (tester) async {
     final (repo, _) = await pumpApp(
       tester,
       profile: const Profile(kcal: 1800, proteinG: 110, carbG: 200, fatG: 55),
@@ -98,11 +81,29 @@ void main() {
     await tester.tap(find.text('저장하고 식단 만들러 가기'));
     await tester.pumpAndSettle();
     expect(repo.profile!.goalType, 'muscle');
-    expect(find.text('입맛 고르기 1/3'), findsOneWidget);
-    // 건너뛰면 식단표로 가고, 다시 묻지 않아요.
-    await tester.tap(find.text('건너뛰기'));
-    await tester.pumpAndSettle();
+    expect(find.text('입맛 고르기 1/3'), findsNothing);
     expect(find.text('7일 식단'), findsOneWidget);
+    // 식단표에서 입맛을 권해요
+    await tester.scrollUntilVisible(
+      find.text('입맛을 알려 주실래요?'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('1분이면 돼요'));
+    await tester.pumpAndSettle();
+    expect(find.text('입맛 고르기 1/3'), findsOneWidget);
+    await tester.tap(find.text('입맛 메뉴 1'));
+    await tester.tap(find.text('입맛 메뉴 2'));
+    await tester.pump();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('이런 입맛이시군요'), findsOneWidget);
+    await tester.tap(find.text('이대로 시작하기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('saveTaste:1,2'));
+    expect(find.text('입맛을 알려 주실래요?'), findsNothing);
   });
 
   testWidgets('목표와 입맛을 이미 정한 계정은 바로 식단표로 가요', (tester) async {
@@ -488,9 +489,21 @@ void main() {
       findsOneWidget,
     );
     expect(repo.calls, contains('nextLeftovers:p1'));
-    await tester.tap(find.text('다음 식단 이어서 만들기'));
+    await tester.tap(find.text('설정을 바꿔서 만들기'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '식단 만들기'), findsOneWidget);
+  });
+
+  testWidgets('식단 마지막 날: 한 번 눌러 다음 3일 식단을 바로 만들어요', (tester) async {
+    final (repo, _) = await pumpApp(tester, now: DateTime(2026, 12, 15, 20));
+    await tester.tap(find.text('다음 3일 식단 바로 만들기'));
+    await tester.pump();
+    await tester.pump();
+    // 설정 화면 없이 바로 만드는 중이에요
+    expect(find.widgetWithText(FilledButton, '식단 만들기'), findsNothing);
+    expect(repo.calls, contains(startsWith('createPlan:days3')));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('저장한 식단이 있으면 서버를 기다리지 않고 먼저 보여줘요', (tester) async {

@@ -34,6 +34,8 @@ class Keys {
   static const bodyInfo = 'body_info';
   // 가입할 때 입맛 고르기를 건너뛰었는지 (다시 묻지 않으려고)
   static const tasteSkipped = 'taste_skipped';
+  // 식단표의 "입맛 알려 주기" 카드를 닫았는지
+  static const tasteNudgeHidden = 'taste_nudge_hidden';
   // 끼니 기록 알림을 켰는지, 켜자는 안내를 닫았는지
   static const mealReminders = 'meal_reminders';
   static const reminderAsked = 'reminder_asked';

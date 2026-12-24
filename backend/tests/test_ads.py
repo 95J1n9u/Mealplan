@@ -66,6 +66,9 @@ def ads_on(monkeypatch):
 async def test_free_plan_needs_verified_ad(api, ads_on):  # noqa: F811
     await api.login()
     await api.setup_profile()
+    # 첫 식단은 광고 없이 만들어요
+    assert (await api.c.get("/v1/me/entitlements")).json()["ad_required"] is False
+    await api.make_plan("days3")
     assert (await api.c.get("/v1/me/entitlements")).json()["ad_required"] is True
     start = today_kst().isoformat()
     body = {"period": "days3", "start_date": start}
@@ -104,6 +107,7 @@ async def test_other_users_token_is_refused(api, ads_on):  # noqa: F811
     await api.c.get(f"/v1/ads/ssv?{signed_query(token)}")
     await api.login("b")
     await api.setup_profile()
+    await api.make_plan("days3")  # 첫 식단은 광고 없이
     r = await api.c.post(
         "/v1/plans",
         json={"period": "days3", "start_date": today_kst().isoformat(), "ad_token": token},

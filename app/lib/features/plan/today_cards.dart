@@ -169,8 +169,99 @@ class PlanEndCard extends ConsumerWidget {
           ],
           const SizedBox(height: 12),
           FilledButton(
+            onPressed: () => context.push('/create?quick=1'),
+            child: const Text('다음 3일 식단 바로 만들기'),
+          ),
+          TextButton(
             onPressed: () => context.push('/create'),
-            child: const Text('다음 식단 이어서 만들기'),
+            child: const Text('설정을 바꿔서 만들기'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── 입맛 알려 주기 ─────────────────────────────────────────────
+
+/// 입맛(좋아요·별로)을 아직 하나도 안 골랐는지. 못 읽으면 묻지 않아요.
+final tasteEmptyProvider = FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    return (await ref.read(repositoryProvider).getTaste()).count == 0;
+  } catch (_) {
+    return false;
+  }
+});
+
+/// 가입 때는 입맛을 묻지 않고, 첫 식단을 본 뒤에 여기서 권해요. 닫으면 다시 안 보여요.
+class TasteNudgeCard extends ConsumerStatefulWidget {
+  const TasteNudgeCard({super.key});
+
+  @override
+  ConsumerState<TasteNudgeCard> createState() => _TasteNudgeCardState();
+}
+
+class _TasteNudgeCardState extends ConsumerState<TasteNudgeCard> {
+  late bool _hidden = ref
+      .read(localStoreProvider)
+      .getBool(Keys.tasteNudgeHidden);
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hidden || !(ref.watch(tasteEmptyProvider).value ?? false)) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '입맛을 알려 주실래요?',
+                  style: TossTextStyle.t5(
+                    color: AppColors.title,
+                    weight: TossFontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  wrapByWords('좋아하는 메뉴를 몇 개만 골라 주시면 다음 식단부터 더 잘 맞춰 드려요.'),
+                  style: TossTextStyle.st11(color: AppColors.body),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  ),
+                  onPressed: () async {
+                    await context.push('/taste');
+                    ref.invalidate(tasteEmptyProvider);
+                  },
+                  child: const Text('1분이면 돼요'),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: '닫기',
+            onPressed: () {
+              unawaited(
+                ref
+                    .read(localStoreProvider)
+                    .setBool(Keys.tasteNudgeHidden, true),
+              );
+              setState(() => _hidden = true);
+            },
+            icon: const Icon(Icons.close, size: 20, color: TossColors.grey400),
           ),
         ],
       ),

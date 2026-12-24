@@ -104,7 +104,8 @@ async def create_plan(
         if any(s < 0 or s >= n_slots for s in slots):
             raise validation_error("반복할 끼니를 확인해 주세요")
         prep = MealPrep(slots=tuple(slots), batch_days=body.meal_prep.batch_days)
-    if ads.ad_required(premium, is_dev_account(sub)):
+    first = await svc.is_first_plan(session, user.id)
+    if ads.ad_required(premium, is_dev_account(sub), first):
         await ads.use_token(session, user.id, body.ad_token)
     await usage.check_and_count_plan(session, user.id, premium, is_dev_account(sub))
 

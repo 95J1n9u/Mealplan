@@ -53,7 +53,8 @@ class SessionController extends Notifier<SessionPhase> {
         state = SessionPhase.needsProfile;
         return;
       }
-      state = await _tastePhase();
+      // 입맛 고르기는 가입 때 묻지 않아요. 첫 식단을 먼저 보여 주고 식단표 카드로 권해요.
+      state = SessionPhase.ready;
     } on ApiException catch (e) {
       if (e.status == 401) {
         state = SessionPhase.loggedOut;
@@ -85,26 +86,15 @@ class SessionController extends Notifier<SessionPhase> {
     state = SessionPhase.needsConsent;
   }
 
-  /// 목표를 처음 저장한 뒤: 입맛을 아직 안 골랐으면 입맛 고르기로 가요.
+  /// 목표를 처음 저장한 뒤: 바로 식단을 만들러 가요 (입맛 고르기는 나중에 권해요).
   Future<void> profileSaved() async {
-    try {
-      state = await _tastePhase();
-    } on ApiException {
-      state = SessionPhase.ready;
-    }
+    state = SessionPhase.ready;
   }
 
   /// 입맛 고르기를 마쳤거나 건너뛰었어요.
   Future<void> tasteDone({bool skipped = false}) async {
     if (skipped) await _store.setBool(Keys.tasteSkipped, true);
     state = SessionPhase.ready;
-  }
-
-  /// 좋아요·별로가 하나도 없고 건너뛰지도 않았으면 입맛 고르기 단계예요.
-  Future<SessionPhase> _tastePhase() async {
-    if (_store.getBool(Keys.tasteSkipped)) return SessionPhase.ready;
-    final taste = await _repo.getTaste();
-    return taste.count == 0 ? SessionPhase.needsTaste : SessionPhase.ready;
   }
 
   Future<void> logout({bool deleteAccount = false}) async {

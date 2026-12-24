@@ -62,7 +62,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             GoalScreen(editing: state.uri.queryParameters['edit'] == '1'),
       ),
-      GoRoute(path: '/create', builder: (_, _) => const PlanCreateScreen()),
+      GoRoute(
+        path: '/create',
+        builder: (_, state) =>
+            PlanCreateScreen(quick: state.uri.queryParameters['quick'] == '1'),
+      ),
       GoRoute(path: '/paywall', builder: (_, _) => const PaywallScreen()),
       GoRoute(
         path: '/taste',
@@ -79,6 +83,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'edit',
             builder: (_, state) => MealEditScreen(
               mealId: int.parse(state.pathParameters['mealId']!),
+              eatOut: state.uri.queryParameters['out'] == '1',
             ),
           ),
         ],

@@ -206,8 +206,9 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
         showSnack(context, '목표를 저장했어요. 다음에 만드는 식단부터 적용돼요.');
         context.pop();
       } else {
-        // 처음이면 이어서 입맛을 골라요 (건너뛸 수 있어요). 라우터가 보내줘요.
+        // 처음이면 바로 식단표로 가요. 입맛 고르기는 첫 식단을 본 뒤 식단표 카드로 권해요.
         await ref.read(sessionProvider.notifier).profileSaved();
+        if (mounted) context.go('/plan');
       }
     } on ApiException catch (e) {
       if (!mounted) return;

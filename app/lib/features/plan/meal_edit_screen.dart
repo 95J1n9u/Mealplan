@@ -56,9 +56,12 @@ class _Row {
 
 /// 8. 먹은 걸로 고치기: 메뉴 검색 또는 직접 입력, 양 조절, 바뀐 내용 안내
 class MealEditScreen extends ConsumerStatefulWidget {
-  const MealEditScreen({super.key, required this.mealId});
+  const MealEditScreen({super.key, required this.mealId, this.eatOut = false});
 
   final int mealId;
+
+  /// 밖에서 먹었어요: 짜 준 메뉴 없이 시작하고, 바로 사진(구독)이나 메뉴 검색을 열어요.
+  final bool eatOut;
 
   @override
   ConsumerState<MealEditScreen> createState() => _MealEditScreenState();
@@ -75,7 +78,16 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_ready) return;
-    final meal = ref.read(currentPlanProvider).value?.meal(widget.mealId);
+    final meal = widget.eatOut
+        ? null
+        : ref.read(currentPlanProvider).value?.meal(widget.mealId);
+    if (widget.eatOut) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final premium = ref.read(entitlementsProvider).value?.premium ?? false;
+        premium ? _addPhoto() : _addDish();
+      });
+    }
     if (meal != null) {
       for (final i in meal.items) {
         if (i.isCustom) {
@@ -146,6 +158,8 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
         replanText(r) ??
             (_rows.isEmpty
                 ? '안 먹은 걸로 기록했어요.'
+                : widget.eatOut
+                ? '밖에서 먹은 것도 잘 기록했어요. 식단대로 못 먹어도 괜찮아요.'
                 : '먹은 걸로 기록했어요. 다른 끼니 메뉴는 그대로예요.'),
         if (r.day.advice case final a?) a.message,
       ];
@@ -262,10 +276,11 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: [
-          const PageTitle(
-            '무엇을 먹었나요?',
-            description:
-                '먹은 메뉴만 골라 주세요. 양은 묻지 않고 1인분으로 쳐요.\n편의점·식당 메뉴도 찾을 수 있어요.',
+          PageTitle(
+            widget.eatOut ? '밖에서 무엇을 먹었나요?' : '무엇을 먹었나요?',
+            description: widget.eatOut
+                ? '식당·배달·편의점 메뉴도 찾을 수 있어요.\n식단대로 못 먹어도 괜찮아요. 기록만 해 두면 돼요.'
+                : '먹은 메뉴만 골라 주세요. 양은 묻지 않고 1인분으로 쳐요.\n편의점·식당 메뉴도 찾을 수 있어요.',
             padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
           ),
           SectionCard(

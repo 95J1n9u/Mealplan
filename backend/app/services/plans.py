@@ -380,6 +380,16 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     await sync_shopping(session, plan)
 
 
+async def is_first_plan(session: AsyncSession, user_id) -> bool:
+    """다 만든 식단이 아직 하나도 없는지 (첫 식단은 광고 없이 만들어요)."""
+    made = (
+        await session.execute(
+            select(Plan.id).where(Plan.user_id == user_id, Plan.status == "ready").limit(1)
+        )
+    ).first()
+    return made is None
+
+
 async def ai_plan_available(session: AsyncSession, user_id, premium: bool) -> bool:
     """AI 식단을 쓸 수 있는지. 유료는 언제나, 무료는 AI로 만든 식단이 아직 없을 때(첫 식단 체험)만.
 

@@ -25,6 +25,15 @@ final _mealsPerDayProvider = FutureProvider.autoDispose<int>(
       (await ref.read(repositoryProvider).getProfile())?.mealsPerDay ?? 3,
 );
 
+/// 식단을 만드는 동안 6초마다 바꿔 보여 줄 한마디
+const planTips = [
+  '남은 재료는 다음 식단으로 넘겨서 먼저 써요. 장보기가 줄어요.',
+  '식단대로 못 먹은 날도 괜찮아요. 기록하면 남은 끼니를 맞춰 드려요.',
+  '메뉴가 마음에 안 들면 "바꾸기"로 비슷한 열량의 다른 메뉴를 골라요.',
+  '단백질은 목표 아래로 내려가지 않게 짜요.',
+  '알레르기 재료는 어떤 메뉴에도 들어가지 않아요.',
+];
+
 /// 상태 확인 간격 (명세: 1.5초)
 const pollInterval = Duration(milliseconds: 1500);
 // 광고 시청 확인을 기다릴 때 다시 보내는 간격
@@ -43,7 +52,11 @@ final _mainIngredientsProvider = FutureProvider.autoDispose<List<String>>((
 });
 
 class PlanCreateScreen extends ConsumerStatefulWidget {
-  const PlanCreateScreen({super.key});
+  const PlanCreateScreen({super.key, this.quick = false});
+
+  /// 바로 만들기: 지난번 설정(끼니 방식·도시락·쉬운 요리)으로 지금 식단 다음 날부터
+  /// 이어서 바로 만들어요. 식단 끝 카드와 알림에서 한 번 눌러 오는 길이에요.
+  final bool quick;
 
   @override
   ConsumerState<PlanCreateScreen> createState() => _PlanCreateScreenState();
@@ -72,6 +85,21 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   late bool _easy = !ref.read(localStoreProvider).getBool(Keys.easyCookingOff);
   Timer? _timer;
   int _ticks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.quick) {
+      _working = true; // 설정 화면을 잠깐도 보여 주지 않고 바로 만드는 중으로
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // 광고가 필요한지 알아야 해서 권한 정보를 먼저 읽어요
+        try {
+          await ref.read(entitlementsProvider.future);
+        } catch (_) {}
+        if (mounted) await _create();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -450,6 +478,24 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: const LinearProgressIndicator(minHeight: 6),
+              ),
+            ),
+            const SizedBox(height: 40),
+            Text(
+              '알고 계셨나요?',
+              style: TossTextStyle.t6(
+                color: AppColors.title,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            AnimatedSwitcher(
+              duration: TossDuration.normal,
+              child: Text(
+                wrapByWords(planTips[(_ticks ~/ 4) % planTips.length]),
+                key: ValueKey(_ticks ~/ 4),
+                style: TossTextStyle.st11(color: AppColors.sub),
+                textAlign: TextAlign.center,
               ),
             ),
           ],

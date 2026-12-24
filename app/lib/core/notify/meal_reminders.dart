@@ -44,6 +44,12 @@ String reminderBody(String label, {required bool logMeal}) {
   return !kIsWeb && Platform.isIOS ? '$base (길게 눌러 기록)' : base;
 }
 
+/// 식단 마지막 날 이 시각에 다음 식단을 권해요 (저녁 기록 알림 뒤)
+const nextPlanTime = (20, 30);
+const nextPlanBody = '내일부터 먹을 식단이 아직 없어요. 눌러서 남은 재료로 3일 식단을 이어서 만들어요.';
+// 끼니 알림 id(1000부터)와 겹치지 않게
+const _nextPlanId = 7;
+
 const _channel = 'meal_reminders';
 const _catPlanned = 'meal_planned';
 const _catLog = 'meal_log';
@@ -128,6 +134,7 @@ String? _routeOf(NotificationResponse r) {
   final payload = r.payload;
   if (payload == null) return null;
   final p = jsonDecode(payload) as Map<String, dynamic>;
+  if (p['next'] == true) return '/create?quick=1';
   final meal = p['meal'];
   return switch (r.actionId) {
     actOther => '/meal/$meal/edit',
@@ -301,6 +308,37 @@ class LocalMealReminders implements MealReminders {
         );
       }
     }
+    await _scheduleNext(plan, now);
+  }
+
+  /// 식단 마지막 날 저녁: 다음 3일 식단을 이어서 만들자고 알려요 (누르면 바로 만들어요).
+  Future<void> _scheduleNext(Plan plan, tz.TZDateTime now) async {
+    final last = plan.days.last.date;
+    final at = tz.TZDateTime(
+      tz.local,
+      last.year,
+      last.month,
+      last.day,
+      nextPlanTime.$1,
+      nextPlanTime.$2,
+    );
+    if (!at.isAfter(now)) return;
+    await _plugin.zonedSchedule(
+      id: _nextPlanId,
+      scheduledDate: at,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel,
+          '끼니 기록 알림',
+          channelDescription: '끼니 뒤에 버튼으로 바로 기록하게 알려 줘요',
+        ),
+        iOS: const DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      title: '잇츠플랜',
+      body: nextPlanBody,
+      payload: jsonEncode({'next': true}),
+    );
   }
 
   @override

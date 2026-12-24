@@ -20,7 +20,7 @@ from app.schemas.api import (
     ProfileOut,
 )
 from app.services.ads import ad_required
-from app.services.plans import ai_plan_available
+from app.services.plans import ai_plan_available, is_first_plan
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium, save_state
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
@@ -117,7 +117,9 @@ async def _entitlements(session, user_id) -> EntitlementsOut:
         premium=premium,
         app_user_id=str(user_id),
         ai_plan_available=await ai_plan_available(session, user_id, premium),
-        ad_required=ad_required(premium, is_dev_account(sub)),
+        ad_required=ad_required(
+            premium, is_dev_account(sub), await is_first_plan(session, user_id)
+        ),
         expires_at=sub.expires_at if sub else None,
         product_id=sub.product_id if sub else None,
     )

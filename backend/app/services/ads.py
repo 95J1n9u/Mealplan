@@ -65,9 +65,12 @@ class AdmobKeys:
         return self._keys.get(key_id)
 
 
-def ad_required(premium: bool, unlimited: bool) -> bool:
-    """무료 사용자가 식단을 만들 때 광고를 봐야 하는지. 유료·개발용 계정은 광고 없이 만들어요."""
-    return get_settings().ad_reward_required and not premium and not unlimited
+def ad_required(premium: bool, unlimited: bool, first_plan: bool = False) -> bool:
+    """무료 사용자가 식단을 만들 때 광고를 봐야 하는지. 유료·개발용 계정은 광고 없이 만들어요.
+
+    첫 식단은 광고 없이 만들어요. 앱을 써 보기도 전에 광고부터 보면 떠나기 쉬워요.
+    """
+    return get_settings().ad_reward_required and not premium and not unlimited and not first_plan
 
 
 def _b64url(s: str) -> bytes:
