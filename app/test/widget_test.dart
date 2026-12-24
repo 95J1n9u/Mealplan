@@ -59,7 +59,7 @@ void main() {
     expect(repo.profile!.toJson().keys, isNot(contains('weight_kg')));
 
     // 입맛 고르기는 가입 때 묻지 않고 바로 식단표로 가요
-    expect(find.text('입맛 고르기 1/3'), findsNothing);
+    expect(find.text('입맛 고르기 1/2'), findsNothing);
     expect(find.text('7일 식단'), findsOneWidget);
   });
 
@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.text('저장하고 식단 만들러 가기'));
     await tester.pumpAndSettle();
     expect(repo.profile!.goalType, 'muscle');
-    expect(find.text('입맛 고르기 1/3'), findsNothing);
+    expect(find.text('입맛 고르기 1/2'), findsNothing);
     expect(find.text('7일 식단'), findsOneWidget);
     // 식단표에서 입맛을 권해요
     await tester.scrollUntilVisible(
@@ -91,16 +91,13 @@ void main() {
     );
     await tester.tap(find.text('1분이면 돼요'));
     await tester.pumpAndSettle();
-    expect(find.text('입맛 고르기 1/3'), findsOneWidget);
+    expect(find.text('입맛 고르기 1/2'), findsOneWidget);
     await tester.tap(find.text('입맛 메뉴 1'));
     await tester.tap(find.text('입맛 메뉴 2'));
     await tester.pump();
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
-    expect(find.text('이런 입맛이시군요'), findsOneWidget);
-    await tester.tap(find.text('이대로 시작하기'));
+    await tester.tap(find.text('다 골랐어요'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('saveTaste:1,2'));
     expect(find.text('입맛을 알려 주실래요?'), findsNothing);
@@ -109,7 +106,7 @@ void main() {
   testWidgets('목표와 입맛을 이미 정한 계정은 바로 식단표로 가요', (tester) async {
     await pumpApp(tester);
     expect(find.text('목표 입력'), findsNothing);
-    expect(find.text('입맛 고르기 1/3'), findsNothing);
+    expect(find.text('입맛 고르기 1/2'), findsNothing);
   });
 
   testWidgets('식단표: 끼니 카드와 하루 합계를 보여줘요', (tester) async {

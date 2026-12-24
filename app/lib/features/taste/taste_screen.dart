@@ -9,8 +9,8 @@ import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 
-/// 입맛 고르기 3단계. 가입할 때(first=true)와 설정에서 다시 고를 때 같이 써요.
-/// 1단계 골고루 섞은 메뉴 → 2단계 닮은 메뉴와 가려내는 메뉴 → 3단계 요약과 하루 식단 예시.
+/// 입맛 고르기 2단계. 가입할 때(first=true)와 설정에서 다시 고를 때 같이 써요.
+/// 1단계 골고루 섞은 메뉴 → 2단계 닮은 메뉴와 가려내는 메뉴 → 저장하고 반영했다고 알려 줘요.
 /// AI를 쓰지 않고 서버가 메뉴 특징으로 계산해요.
 class TasteScreen extends ConsumerStatefulWidget {
   const TasteScreen({super.key, this.first = false});
@@ -37,7 +37,6 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
   int _step = 0;
   List<TasteDish>? _round1;
   List<TasteDish>? _round2;
-  TasteSummary? _preview;
   final Map<int, TasteVote> _votes = {};
   Object? _error;
   bool _busy = false;
@@ -90,28 +89,15 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
     }
   });
 
-  Future<void> _toPreview() => _run(() async {
-    final p = await _repo.tastePreview(
-      liked: _ids(TasteVote.like),
-      disliked: _ids(TasteVote.dislike),
-    );
-    if (mounted) {
-      setState(() {
-        _preview = p;
-        _step = 2;
-      });
-    }
-  });
-
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
-      await _repo.saveTaste(
+      final saved = await _repo.saveTaste(
         liked: _ids(TasteVote.like),
         disliked: _ids(TasteVote.dislike),
       );
       if (!mounted) return;
-      await _leave(saved: true);
+      await _leave(saved: saved);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -119,12 +105,14 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
     }
   }
 
-  Future<void> _leave({bool saved = false}) async {
+  Future<void> _leave({TasteSummary? saved}) async {
+    if (saved != null) showSnack(context, savedMessage(saved));
     if (widget.first) {
-      await ref.read(sessionProvider.notifier).tasteDone(skipped: !saved);
+      await ref
+          .read(sessionProvider.notifier)
+          .tasteDone(skipped: saved == null);
       if (mounted) context.go('/plan');
     } else {
-      if (saved) showSnack(context, '입맛을 저장했어요. 다음에 만드는 식단부터 적용돼요.');
       context.pop();
     }
   }
@@ -158,7 +146,7 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
                   onPressed: _busy ? null : _back,
                 )
               : null,
-          title: Text('입맛 고르기 ${_step + 1}/3'),
+          title: Text('입맛 고르기 ${_step + 1}/2'),
           actions: [
             if (widget.first)
               TextButton(
@@ -192,14 +180,12 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
               '한 번 누르면 좋아요, 두 번 누르면 별로예요. '
               '좋아하는 메뉴를 $minLikes개 이상 골라 주세요.',
         );
-      case 1:
+      default:
         return _grid(
           _round2 ?? const [],
           title: '이런 메뉴는 어때요?',
           description: '비슷한 메뉴와 새로운 메뉴를 섞었어요. 모르면 그냥 넘어가도 돼요.',
         );
-      default:
-        return _summary(_preview!);
     }
   }
 
@@ -234,81 +220,6 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _summary(TasteSummary p) {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        const PageTitle(
-          '이런 입맛이시군요',
-          description: '이 입맛으로 메뉴를 더 자주 골라 드릴게요. 별로인 메뉴도 빼지 않고 덜 넣어요.',
-          padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-        ),
-        SectionCard(
-          title: '내 입맛',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _chips('좋아해요', p.likes, AppColors.primaryWeak, AppColors.primary),
-              if (p.dislikes.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _chips('별로예요', p.dislikes, AppColors.fill, AppColors.sub),
-              ],
-            ],
-          ),
-        ),
-        SectionCard(
-          title: '하루 식단 예시',
-          trailing: TextButton(
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            onPressed: _busy ? null : _toPreview,
-            child: const Text('다른 예시'),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final m in p.meals) ...[
-                Text(
-                  m.label,
-                  style: TossTextStyle.st11(
-                    color: AppColors.sub,
-                    weight: TossFontWeight.semiBold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                for (final i in m.items)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            i.name,
-                            style: TossTextStyle.t6(color: AppColors.title),
-                          ),
-                        ),
-                        if (i.grams != null)
-                          Text(
-                            '${i.grams!.round()}g',
-                            style: TossTextStyle.st11(color: AppColors.hint),
-                          ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 12),
-              ],
-              if (p.totals != null)
-                Text(
-                  '하루 ${p.totals!.kcal.round()}kcal · '
-                  '단백질 ${p.totals!.proteinG.round()}g',
-                  style: TossTextStyle.st11(color: AppColors.sub),
                 ),
             ],
           ),
@@ -364,8 +275,7 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
         _likes < minLikes ? '좋아하는 메뉴를 $minLikes개 이상 골라 주세요' : '다음',
         _likes < minLikes || _round1 == null ? null : _toRound2,
       ),
-      1 => ('다음', _toPreview),
-      _ => ('이대로 시작하기', _save),
+      _ => ('다 골랐어요', _save),
     };
     return BottomCta(
       child: FilledButton(
@@ -486,4 +396,12 @@ class TasteCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 저장한 뒤 알림 문구: 좋아하는 특징을 몇 개 보여 줘요.
+String savedMessage(TasteSummary t) {
+  final likes = t.likes.take(3).join(', ');
+  return likes.isEmpty
+      ? '입맛을 반영했어요. 다음 식단부터 적용돼요.'
+      : '입맛을 반영했어요. 다음 식단부터 $likes처럼 좋아하는 메뉴를 더 자주 넣을게요.';
 }
