@@ -255,7 +255,7 @@ void main() {
     await tester.tap(find.text('구독 관리'));
     await tester.pumpAndSettle();
     // 스토어 가격을 보여 줘요
-    expect(find.text('₩39,000 / 년'), findsOneWidget);
+    expect(find.text('₩49,000 / 년'), findsOneWidget);
 
     // 결제 창을 닫으면 아무 알림 없이 그대로예요
     await tester.tap(find.text('연간으로 시작하기'));

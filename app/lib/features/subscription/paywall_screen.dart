@@ -13,7 +13,7 @@ import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'purchase_flow.dart';
 
 /// 12. 구독 안내와 결제 (RevenueCat → Google Play·App Store).
-/// 가격: 월 4,900원, 연 39,000원. 스토어에서 받은 가격이 있으면 그걸 보여 줘요.
+/// 가격: 월 5,900원, 연 49,000원. 스토어에서 받은 가격이 있으면 그걸 보여 줘요.
 class PaywallScreen extends ConsumerStatefulWidget {
   const PaywallScreen({super.key});
 
@@ -163,13 +163,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           const SizedBox(height: 8),
           _plan(
             '연간',
-            '${_offer(true)?.price ?? '39,000원'} / 년',
-            '월 3,250원꼴',
+            '${_offer(true)?.price ?? '49,000원'} / 년',
+            '월 4,080원꼴',
             yearly: true,
           ),
           _plan(
             '월간',
-            '${_offer(false)?.price ?? '4,900원'} / 월',
+            '${_offer(false)?.price ?? '5,900원'} / 월',
             null,
             yearly: false,
           ),

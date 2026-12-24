@@ -13,7 +13,7 @@ class SubscriptionOffer {
 
   final bool yearly;
 
-  /// 스토어가 알려 준 가격 문구 (예: ₩39,000)
+  /// 스토어가 알려 준 가격 문구 (예: ₩49,000)
   final String price;
   final Object? raw;
 }
