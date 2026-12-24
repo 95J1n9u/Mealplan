@@ -13,7 +13,7 @@ from pathlib import Path
 
 from sqlalchemy.dialects.postgresql import insert
 
-from app.ingest.log_foods import iter_log_food_rows
+from app.ingest.log_foods import fill_dish_servings, iter_log_food_rows
 from app.models import LogFood
 from app.models.food import LOG_FOOD_KINDS
 from scripts._common import run_db
@@ -27,9 +27,10 @@ def main() -> None:
     parser.add_argument("--kind", choices=LOG_FOOD_KINDS, required=True)
     args = parser.parse_args()
     version = args.csv.stem
-    rows = [
-        asdict(r) | {"source_version": version} for r in iter_log_food_rows(args.csv, args.kind)
-    ]
+    parsed = list(iter_log_food_rows(args.csv, args.kind))
+    if args.kind == "dish":
+        print(f"1인분 무게를 비슷한 음식 중앙값으로 채운 음식: {fill_dish_servings(parsed)}개")
+    rows = [asdict(r) | {"source_version": version} for r in parsed]
 
     if not rows:
         raise SystemExit(

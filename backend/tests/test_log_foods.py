@@ -1,4 +1,4 @@
-from app.ingest.log_foods import iter_log_food_rows, parse_amount
+from app.ingest.log_foods import LogFoodRow, fill_dish_servings, iter_log_food_rows, parse_amount
 
 HEADER = (
     "식품코드,식품명,대표식품명,식품대분류명,영양성분함량기준량,에너지(kcal),단백질(g),"
@@ -43,3 +43,38 @@ def test_api_item_names_become_korean_headers():
         "에너지(kcal)",
         "newField",
     ]
+
+
+def _row(code, category, package, basis="100g"):
+    return LogFoodRow(
+        code,
+        "dish",
+        category,
+        category,
+        None,
+        None,
+        basis,
+        200,
+        10,
+        20,
+        8,
+        None,
+        None,
+        None,
+        package,
+    )
+
+
+def test_fill_dish_servings_uses_median_of_same_food():
+    rows = [
+        _row("1", "돈가스", 200),
+        _row("2", "돈가스", 250),
+        _row("3", "돈가스", 180),
+        _row("4", "돈가스", 100, basis="100ml"),  # 식품중량 = 기준량: 1인분을 몰라요
+        _row("5", "돈가스", None),
+        _row("6", "가래떡", 100),  # 같은 음식이 모자라면 그대로
+    ]
+    assert fill_dish_servings(rows) == 2
+    assert rows[3].serving_g == 200 and rows[4].serving_g == 200
+    assert rows[0].serving_g is None  # 식품중량을 아는 음식은 그대로 (식품중량을 1인분으로 써요)
+    assert rows[5].serving_g is None

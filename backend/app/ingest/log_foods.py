@@ -28,6 +28,10 @@ COLUMNS = {
     "seller": "유통업체명",
 }
 EMPTY = ("", "해당없음", "-")
+# 음식(dish) 데이터에는 1회 섭취참고량이 없고,
+# 식품중량이 비었거나 기준량(100g)과 같은 음식이 있어요.
+# 그런 음식은 같은 대표식품명 음식들의 식품중량 중앙값을 1인분으로 써요 (이만큼 있을 때만).
+SERVING_MIN_SAMPLES = 3
 
 
 @dataclass
@@ -92,3 +96,29 @@ def iter_log_food_rows(path: Path, kind: str) -> Iterator[LogFoodRow]:
             serving_g=parse_amount(r.get(COLUMNS["serving"])),
             package_g=parse_amount(r.get(COLUMNS["weight"])),
         )
+
+
+def fill_dish_servings(rows: list[LogFoodRow]) -> int:
+    """1인분 무게를 모르는 음식에 같은 대표식품명의 식품중량 중앙값을 넣어요. 채운 개수를 돌려줘요.
+
+    예: '돈가스'(식품중량 100ml = 기준량) → 돈가스 무리의 중앙값 250g.
+    영양은 그대로 100g당 DB 값이에요.
+    """
+    known: dict[str, list[float]] = {}
+    for r in rows:
+        if r.category and r.package_g and r.package_g != _basis_amount(r.basis):
+            known.setdefault(r.category, []).append(r.package_g)
+    filled = 0
+    for r in rows:
+        if r.serving_g or (r.package_g and r.package_g != _basis_amount(r.basis)):
+            continue
+        values = sorted(known.get(r.category or "", []))
+        if len(values) < SERVING_MIN_SAMPLES:
+            continue
+        r.serving_g = round(values[len(values) // 2], 1)
+        filled += 1
+    return filled
+
+
+def _basis_amount(basis: str) -> float:
+    return parse_amount(basis) or 100.0

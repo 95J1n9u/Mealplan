@@ -113,6 +113,7 @@ uv run python -m scripts.download_foods                        # 원재료 CSV �
 uv run python -m scripts.download_foods --dataset processed    # 가공식품 CSV 받기
 uv run python -m scripts.download_foods --dataset dish         # 음식(외식·가정식 완성 음식) CSV 받기
 # 공공데이터포털은 클라우드 세션에서 접속이 끊겨요. PC에선 맨 위 download_food_data.bat (두 CSV를 food_data.zip으로 묶어요)
+# 운영 DB(Render)에 넣기: PC에서 맨 위 load_food_data.bat (backend/.env의 PROD_DATABASE_URL). 음식은 1인분을 같은 대표식품명 식품중량 중앙값으로 채워요
 uv run python -m scripts.import_log_foods ../data/raw/foods_dish_<날짜>.csv --kind dish   # 기록용 log_foods 넣기 (--kind processed도). 엔진은 안 써요
 uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv --show-columns   # 열 이름 확인
 uv run python -m scripts.import_foods ../data/raw/foods_raw_<날짜>.csv                  # foods 넣기
