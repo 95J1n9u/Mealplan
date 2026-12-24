@@ -115,7 +115,8 @@ class Prefs:
     lunchbox: bool = False
     # 만들기 쉬운 요리 위주 (어려운 메뉴는 빼고, 쉬운 메뉴를 훨씬 자주 골라요)
     easy: bool = False
-    # 목표 방향 (diet / maintain / muscle. bulk는 예전 앱 호환으로만 받아요). 그 용도 메뉴를 더 자주 골라요.
+    # 목표 방향 (diet / maintain / muscle. bulk는 예전 앱 호환으로만 받아요).
+    # 그 용도 메뉴를 더 자주 골라요.
     goal: str | None = None
     # 입맛: 메뉴 id → 점수(-1~1). 만들 때의 값을 남겨요 (planner/taste.py).
     taste: dict[int, float] = field(default_factory=dict)

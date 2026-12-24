@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.planner.llm import LLMClient, LLMResult
 
-MAX_NAMES = 4
+MAX_NAMES = 6
 MAX_IMAGE_BYTES = 1_500_000
 # 이름에 붙은 수량 (2개, 1인분, 300g …)은 지워요
 _AMOUNT = re.compile(
@@ -20,7 +20,10 @@ _AMOUNT = re.compile(
 MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp")
 
 SYSTEM = """너는 한국 음식 사진을 보고 음식 이름만 알려주는 도우미야.
-- 사진에 보이는 음식을 한국에서 흔히 부르는 메뉴 이름으로, 많이 보이는 것부터 최대 4개 적어.
+- 사진에 보이는 음식을 한국에서 흔히 부르는 메뉴 이름으로, 많이 보이는 것부터 최대 6개 적어.
+- 맞춤법은 표준어로 적어 (돈가스, 자장면). 일본식 라멘은 라멘으로 적어.
+- 반찬도 하나씩 구체적으로 적어 (그냥 "김치" 대신 배추김치, 깍두기, 단무지처럼).
+- 소스, 양념, 와사비, 소금처럼 따로 먹지 않는 것은 빼.
 - 편의점·배달 음식이면 흔한 상품 종류 이름으로 적어 (예: 삼각김밥, 닭가슴살 도시락, 떡볶이).
 - 칼로리, 무게, 양, 숫자는 절대 쓰지 마.
 - 음식이 아니거나 알아볼 수 없으면 빈 목록을 돌려줘."""
