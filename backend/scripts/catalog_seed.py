@@ -14,7 +14,8 @@ sync는 운영 DB(Render)처럼 식단 기록이 있어 비울 수 없는 DB에 
   등)이 다를 때만 바꿔요. 숨김(hidden)이나 태그·재료 고침을 운영 DB에 옮길 때 써요. 씨앗 파일이
   draft면 검수 끝난 DB 메뉴를 되돌리지 않아요.
 메뉴 id는 그대로 두어서 식단 기록은 그대로 이어져요. 재료는 id와 이름이 모두 같은 DB 재료로만
-이어요. 이름이 다르면 그 메뉴는 건너뛰고 알려 줘요. 여러 번 돌려도 같은 결과예요.
+이어요. 이름이 다르면 그 메뉴는 건너뛰고 알려 줘요. 재료의 알레르기 표시는 빠진 것만 더하고
+지우지 않아요. 여러 번 돌려도 같은 결과예요.
 
 공개 저장소에 올라가는 파일이라 메뉴·재료 표만 담아요. 사용자·식단·동의·구독 같은 개인 데이터와
 비밀값은 절대 넣지 않아요. 클라우드 세션이나 새 DB(Render 무료 DB 만료 등)를 채울 때 써요.
@@ -210,8 +211,35 @@ async def _sync(session, seed: dict[str, list[dict]] | None = None) -> dict[str,
         if step_rows:
             await session.execute(insert(steps), [_decoder(steps)(r) for r in step_rows])
     report["units"] = await _sync_purchase_units(session, seed, db_food_names, seed_food_names)
+    report["allergens"] = await _sync_allergens(session, seed, db_food_names, seed_food_names)
     await session.flush()
     return report
+
+
+async def _sync_allergens(
+    session, seed: dict[str, list[dict]], db_food_names: dict, seed_food_names: dict
+) -> list[str]:
+    """재료 알레르기: 씨앗 파일에 있고 DB에 없는 표시를 더해요 (빼지는 않아요, 이름으로 맞춤).
+
+    규칙을 고쳐도(배추김치 → 새우·생선) 메뉴만 맞추면 운영 DB에는 옛 표시가 남아서 넣었어요.
+    """
+    table = _table("food_allergens")
+    # 이름이 같은 재료가 여러 줄이면 모두에 더해요 (빠뜨리는 쪽보다 안전해요)
+    by_name: dict[str, list[int]] = {}
+    for food_id, name in db_food_names.items():
+        by_name.setdefault(name, []).append(food_id)
+    pairs = select(table.c.food_id, table.c.allergen_code)
+    have = {tuple(r) for r in (await session.execute(pairs)).all()}
+    rows = {
+        (food_id, r["allergen_code"])
+        for r in seed.get("food_allergens", [])
+        for food_id in by_name.get(seed_food_names.get(r["food_id"]), [])
+    } - have
+    if rows:
+        await session.execute(
+            insert(table), [{"food_id": f, "allergen_code": c} for f, c in sorted(rows)]
+        )
+    return sorted({db_food_names[f] for f, _ in rows})
 
 
 async def _sync_purchase_units(
@@ -271,13 +299,15 @@ def main() -> None:
         print(
             f"{'저장함' if args.apply else '미리보기(저장 안 함, --apply로 저장)'}: "
             f"새 메뉴 {len(report['added'])}, 바꾼 메뉴 {len(report['updated'])}, "
-            f"건너뜀 {len(report['skipped'])}, 장보기 판매 단위 바꾼 재료 {len(report['units'])}"
+            f"건너뜀 {len(report['skipped'])}, 장보기 판매 단위 바꾼 재료 {len(report['units'])}, "
+            f"알레르기 표시를 더한 재료 {len(report['allergens'])}"
         )
         for key, title in (
             ("added", "새 메뉴"),
             ("updated", "바꾼 메뉴"),
             ("skipped", "건너뜀"),
             ("units", "판매 단위"),
+            ("allergens", "알레르기 더함"),
         ):
             for name in report[key][:50]:
                 print(f"  {title}: {name}")

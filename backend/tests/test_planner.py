@@ -1108,7 +1108,7 @@ def test_common_vegetables_are_not_counted_as_new_food():
 
 
 def test_recent_dishes_rest_before_they_come_back():
-    """최근 먹은 메인은 7일, 반찬은 3일 쉬어요. 기본 밥은 쉬지 않아요."""
+    """최근 먹은 메인은 14일, 반찬은 3일 쉬어요. 기본 밥은 쉬지 않아요."""
     from app.planner.candidates import drop_resting
 
     start = date(2026, 12, 24)
@@ -1116,8 +1116,8 @@ def test_recent_dishes_rest_before_they_come_back():
     sides = [dish(i, "side", 80, 3, 8, 4) for i in range(101, 121)]
     rice = dish(200, "staple", 300, 6, 65, 1, tags=frozenset({PLAIN_RICE_TAG}))
     eaten = {
-        1: start - timedelta(days=7),
-        2: start - timedelta(days=8),
+        1: start - timedelta(days=14),
+        2: start - timedelta(days=15),
         101: start - timedelta(days=3),
         102: start - timedelta(days=4),
         103: start + timedelta(days=1),  # 지우고 다시 만드는 식단

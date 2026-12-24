@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 
-from app.models import Dish, DishIngredient, Food, PurchaseUnit
+from app.models import Dish, DishIngredient, Food, FoodAllergen, PurchaseUnit
 from scripts.catalog_seed import _sync
 
 
@@ -70,7 +70,7 @@ async def test_sync_adds_then_is_idempotent(db_session):
     report = await _sync(db_session, seed)
     assert report["added"] == ["시험 메뉴 a"]
     again = await _sync(db_session, seed)
-    assert again == {"added": [], "updated": [], "skipped": [], "units": []}
+    assert again == {"added": [], "updated": [], "skipped": [], "units": [], "allergens": []}
 
 
 async def test_sync_updates_reviewed_dish_status_tags_and_ingredients(db_session):
@@ -150,3 +150,19 @@ async def test_sync_replaces_purchase_units_by_food_name(db_session):
     )
     assert list(labels) == ["1봉(200g)", "1봉(400g)"]
     assert (await _sync(db_session, seed))["units"] == []
+
+
+async def test_sync_adds_missing_allergens_but_never_removes(db_session):
+    food_id, foods = await _setup(db_session)
+    db_session.add(FoodAllergen(food_id=food_id, allergen_code="milk"))
+    await db_session.flush()
+    seed_foods = [{"id": 123_456, "name_ko": foods[0]["name_ko"]}]
+    seed = _seed(seed_foods, [], [])
+    seed["food_allergens"] = [{"food_id": 123_456, "allergen_code": "shrimp"}]
+    report = await _sync(db_session, seed)
+    assert report["allergens"] == [foods[0]["name_ko"]]
+    codes = await db_session.scalars(
+        select(FoodAllergen.allergen_code).where(FoodAllergen.food_id == food_id)
+    )
+    assert set(codes) == {"milk", "shrimp"}
+    assert (await _sync(db_session, seed))["allergens"] == []
