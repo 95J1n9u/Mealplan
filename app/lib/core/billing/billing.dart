@@ -8,6 +8,7 @@ class SubscriptionOffer {
   const SubscriptionOffer({
     required this.yearly,
     required this.price,
+    this.perMonth,
     this.raw,
   });
 
@@ -15,6 +16,9 @@ class SubscriptionOffer {
 
   /// 스토어가 알려 준 가격 문구 (예: ₩49,000)
   final String price;
+
+  /// 스토어가 계산해 준 한 달 가격 문구 (예: ₩4,083). 못 받으면 null
+  final String? perMonth;
   final Object? raw;
 }
 
@@ -105,6 +109,7 @@ class RevenueCatBilling implements Billing {
         SubscriptionOffer(
           yearly: true,
           price: p.storeProduct.priceString,
+          perMonth: p.storeProduct.pricePerMonthString,
           raw: p,
         ),
       if (current?.monthly case final p?)

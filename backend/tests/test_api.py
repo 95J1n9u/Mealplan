@@ -1471,3 +1471,10 @@ async def test_undo_one_tap_record_goes_back_to_log_slot(api, catalog):
     assert r.status_code == 200 and r.json()["replanned_from"] is None
     assert (await api.c.get(f"/v1/plans/{pid}")).json()["days"] == before
     assert (await api.c.get("/v1/eaten/recent")).json() == []
+    # 카드에서 체크를 풀면 planned를 보내요. 이때도 짜 준 끼니가 아니라 빈칸으로 돌아가요
+    await api.c.put(url, json={"state": "eaten", "items": [banana]})
+    r = await api.c.put(url, json={"state": "planned"})
+    assert r.json()["day"]["meals"][0]["state"] == "log"
+    assert (await api.c.get(f"/v1/plans/{pid}")).json()["days"] == before
+    r = await api.c.put(url, json={"state": "skipped"})
+    assert r.json()["replanned_from"] is None  # 안 먹어도 내일부터 다시 짜지 않아요

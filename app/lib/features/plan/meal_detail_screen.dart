@@ -5,6 +5,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/time/clock.dart';
 import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
@@ -27,6 +28,9 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
   bool _busy = false;
 
   Future<void> _setState(PlanView view, Meal meal, String state) async {
+    if (state == 'skipped') {
+      if (!await confirmSkip(context, ref, meal) || !mounted) return;
+    }
     setState(() => _busy = true);
     await setMealState(
       context,
@@ -49,6 +53,9 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
         body: const Center(child: Text('끼니를 찾을 수 없어요')),
       );
     }
+    final now = ref.watch(clockProvider)();
+    // 아직 오지 않은 날은 "먹었어요"를 누를 수 없어요
+    final future = day.date.isAfter(DateTime(now.year, now.month, now.day));
     final editable = meal.state == 'planned' || meal.state == 'locked';
     return Scaffold(
       backgroundColor: AppColors.page,
@@ -165,7 +172,7 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                     onPressed: _busy
                         ? null
                         : () => context.push('/meal/${meal.id}/edit'),
-                    child: const Text('다르게 먹었어요'),
+                    child: Text(future ? '다르게 먹을래요' : '다르게 먹었어요'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -174,7 +181,7 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                     onPressed: _busy || meal.state == 'skipped'
                         ? null
                         : () => _setState(view, meal, 'skipped'),
-                    child: const Text('안 먹었어요'),
+                    child: Text(future ? '안 먹을래요' : '안 먹었어요'),
                   ),
                 ),
               ],
@@ -186,6 +193,11 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                     ? null
                     : () => _setState(view, meal, 'planned'),
                 child: const Text('기록 되돌리기'),
+              )
+            else if (future)
+              const FilledButton(
+                onPressed: null,
+                child: Text('먹었어요는 그날부터 누를 수 있어요'),
               )
             else
               FilledButton(

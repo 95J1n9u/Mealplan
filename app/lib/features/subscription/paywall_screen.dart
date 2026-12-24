@@ -12,6 +12,14 @@ import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'purchase_flow.dart';
 
+// 스토어 가격을 받기 전에 보여 줄 가격
+const _yearlyWon = 49000;
+const _monthlyWon = 5900;
+
+/// 49000 → 49,000원
+String _won(int n) =>
+    '${n.toString().replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',')}원';
+
 /// 12. 구독 안내와 결제 (RevenueCat → Google Play·App Store).
 /// 가격: 월 5,900원, 연 49,000원. 스토어에서 받은 가격이 있으면 그걸 보여 줘요.
 class PaywallScreen extends ConsumerStatefulWidget {
@@ -52,6 +60,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       if (o.yearly == yearly) return o;
     }
     return null;
+  }
+
+  /// 연간 구독의 한 달 가격. 스토어 가격을 받았으면 스토어 값만 써요 (못 받으면 숨겨요).
+  String? _perMonth(SubscriptionOffer? offer) {
+    if (offer == null) return '월 ${_won(_yearlyWon ~/ 12 ~/ 10 * 10)}꼴';
+    final p = offer.perMonth;
+    return p == null ? null : '월 $p꼴';
   }
 
   Future<void> _buy() async {
@@ -163,13 +178,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           const SizedBox(height: 8),
           _plan(
             '연간',
-            '${_offer(true)?.price ?? '49,000원'} / 년',
-            '월 4,080원꼴',
+            '${_offer(true)?.price ?? _won(_yearlyWon)} / 년',
+            _perMonth(_offer(true)),
             yearly: true,
           ),
           _plan(
             '월간',
-            '${_offer(false)?.price ?? '5,900원'} / 월',
+            '${_offer(false)?.price ?? _won(_monthlyWon)} / 월',
             null,
             yearly: false,
           ),

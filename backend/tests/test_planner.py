@@ -838,6 +838,34 @@ def test_meal_combo_clashes():
     assert clash(pork, boost) == "two_meat_fish"  # 단백질 보충 닭가슴살도 고기로 세요
 
 
+def test_same_vegetable_and_starch_next_to_rice():
+    """청경채덮밥 + 청경채볶음, 밥 + 매시드 포테이토가 한 끼에 나왔어요 (2026-12-25)."""
+    from app.planner.combo import clash, is_starchy, key_foods
+
+    plain = frozenset({PLAIN_RICE_TAG})
+    rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"], tags=plain)
+    bowl = _named(2, "소고기 청경채덮밥", "one_dish", 600, 30, 80, 15, ["쌀밥", "소고기", "청경채"])
+    greens = _named(3, "청경채볶음", "side", 60, 3, 6, 3, ["청경채", "마늘"])
+    assert key_foods(bowl) == {"소고기", "청경채"}
+    assert clash(bowl, greens) == "same_food"
+    # 마늘이 둘째인 메뉴끼리는 겹친다고 안 봐요. 마늘이 첫째면 봐요
+    steak = _named(
+        4, "등심 스테이크", "main", 300, 30, 3, 18, ["소고기", "마늘"], cuisine="western"
+    )
+    greens_w = ["아스파라거스", "마늘"]
+    asparagus = _named(5, "아스파라거스볶음", "side", 60, 3, 6, 3, greens_w, cuisine="western")
+    assert key_foods(steak) == {"소고기"}
+    assert clash(steak, asparagus) is None
+    assert key_foods(_named(6, "마늘쫑볶음", "side", 60, 3, 6, 3, ["마늘", "간장"])) >= {"마늘"}
+    mashed = _named(7, "매시드 포테이토", "side", 180, 3, 28, 6, ["감자"], cuisine="western")
+    braised = _named(8, "감자조림", "side", 150, 3, 30, 2, ["감자"])
+    assert clash(rice, mashed) == "rice_with_starch"
+    assert clash(rice, braised) is None
+    assert clash(steak, mashed) is None  # 스테이크 옆에는 돼요
+    leaves = _named(9, "고구마잎무침", "side", 60, 3, 6, 3, ["고구마"])
+    assert not is_starchy(leaves)
+
+
 def test_optimizer_avoids_clashing_side():
     # 고기 반찬 다음 자리의 후보가 "같은 주재료 반찬"과 "나물" 둘이면 나물을 골라요.
     rice = _named(1, "흰쌀밥", "staple", 310, 6, 68, 1, ["쌀밥"])

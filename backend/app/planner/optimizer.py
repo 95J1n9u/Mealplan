@@ -65,6 +65,7 @@ DAY_REPEAT_PENALTY = 3.0
 # VEG_SHORT_PENALTY. 밥 + 고기뿐인 끼니가 30%였어요 (2026-12-24 점검)
 VEG_MEAL_MIN_G = 70.0
 VEG_SHORT_PENALTY = 5.0
+VEG_SHORT_PENALTY_HARD = 1.0
 # 하루 나트륨(WHO 권고 2000mg)을 고칠 수 있는 끼니의 열량 비율만큼 나눠, 넘으면 1000mg마다 벌점
 SODIUM_DAY_MG = 2000.0
 SODIUM_PENALTY_PER_1000MG = 1.5
@@ -418,21 +419,22 @@ def _solve(
         meal_kcal = meal_const[m_idx] + solver.Sum(meal_terms[m_idx])
         solver.Add(over >= meal_kcal - BREAKFAST_MAX_SHARE * t.kcal)
         objective.append(over * (BREAKFAST_OVER_PENALTY / kcal_tol))
-    if soft:
-        # 점심·저녁마다 채소가 VEG_MEAL_MIN_G보다 모자란 만큼 벌점
-        for m_idx, meal in enumerate(day.meals):
-            if not meal_veg[m_idx] or meal.label == BREAKFAST_LABEL or _is_snack(meal.label):
-                continue
-            short = solver.NumVar(0, inf, "")
-            veg = meal_veg_const[m_idx] + solver.Sum(meal_veg[m_idx])
-            solver.Add(short >= VEG_MEAL_MIN_G - veg)
-            objective.append(short * (VEG_SHORT_PENALTY / VEG_MEAL_MIN_G))
-        # 고칠 수 있는 끼니의 나트륨이 제 몫을 넘은 만큼 벌점
-        if sodium_terms:
-            over = solver.NumVar(0, inf, "")
-            limit = SODIUM_DAY_MG * sum(day.meals[i].kcal_share for i in open_idx)
-            solver.Add(over >= solver.Sum(sodium_terms) - limit)
-            objective.append(over * (SODIUM_PENALTY_PER_1000MG / 1000))
+    # 점심·저녁마다 채소가 VEG_MEAL_MIN_G보다 모자란 만큼 벌점. 목표가 먼저인 풀이(soft=False)에도
+    # 작게 남겨서, 목표를 비슷하게 맞추는 답끼리는 채소가 있는 쪽을 골라요 (2026-12-25)
+    veg_penalty = VEG_SHORT_PENALTY if soft else VEG_SHORT_PENALTY_HARD
+    for m_idx, meal in enumerate(day.meals):
+        if not meal_veg[m_idx] or meal.label == BREAKFAST_LABEL or _is_snack(meal.label):
+            continue
+        short = solver.NumVar(0, inf, "")
+        veg = meal_veg_const[m_idx] + solver.Sum(meal_veg[m_idx])
+        solver.Add(short >= VEG_MEAL_MIN_G - veg)
+        objective.append(short * (veg_penalty / VEG_MEAL_MIN_G))
+    # 고칠 수 있는 끼니의 나트륨이 제 몫을 넘은 만큼 벌점
+    if soft and sodium_terms:
+        over = solver.NumVar(0, inf, "")
+        limit = SODIUM_DAY_MG * sum(day.meals[i].kcal_share for i in open_idx)
+        solver.Add(over >= solver.Sum(sodium_terms) - limit)
+        objective.append(over * (SODIUM_PENALTY_PER_1000MG / 1000))
     # 한 끼 무게가 상한을 넘은 만큼 벌점
     for m_idx in range(n_meals):
         if not meal_grams[m_idx]:
@@ -481,7 +483,7 @@ def _combo_terms(solver, picks, meal_present: list[list[Dish]], strict: bool = F
             if strict and why in HARD_CLASHES:
                 solver.Add(y == 0)
             elif why:
-                terms.append(y)
+                terms.extend([y] * _clash_weight(why))
         for other, y2 in by_meal.get(meal_index, []):
             why = clash(dish, other) if other.id != dish.id else None
             if strict and why in HARD_CLASHES:
@@ -489,9 +491,14 @@ def _combo_terms(solver, picks, meal_present: list[list[Dish]], strict: bool = F
             elif why:
                 z = solver.NumVar(0, 1, "")
                 solver.Add(z >= y + y2 - 1)
-                terms.append(z)
+                terms.extend([z] * _clash_weight(why))
         by_meal.setdefault(meal_index, []).append((dish, y))
     return terms
+
+
+def _clash_weight(why: str) -> int:
+    """목표가 먼저인 풀이(strict=False)에서도 강한 조건이던 조합은 세 배로 피해요."""
+    return 3 if why in HARD_CLASHES else 1
 
 
 def _is_snack(label: str) -> bool:

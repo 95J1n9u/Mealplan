@@ -297,11 +297,13 @@ class EmptyState extends StatelessWidget {
 }
 
 /// "1,820kcal · 탄 205g · 단 112g · 지 54g" 한 줄 (탄단지 순서)
+/// 열량을 바로 옆에 이미 보여 주는 곳에서는 [showKcal]을 꺼요.
 class MacroLine extends StatelessWidget {
-  const MacroLine(this.n, {super.key, this.style});
+  const MacroLine(this.n, {super.key, this.style, this.showKcal = true});
 
   final Nutrition n;
   final TextStyle? style;
+  final bool showKcal;
 
   @override
   Widget build(BuildContext context) {
@@ -310,13 +312,14 @@ class MacroLine extends StatelessWidget {
       spacing: 10,
       runSpacing: 2,
       children: [
-        Text(
-          '${fmt(n.kcal)}kcal',
-          style: s.copyWith(
-            color: AppColors.body,
-            fontWeight: TossFontWeight.semiBold,
+        if (showKcal)
+          Text(
+            '${fmt(n.kcal)}kcal',
+            style: s.copyWith(
+              color: AppColors.body,
+              fontWeight: TossFontWeight.semiBold,
+            ),
           ),
-        ),
         _dot('탄', n.carbG, MacroColors.carb, s),
         _dot('단', n.proteinG, MacroColors.protein, s),
         _dot('지', n.fatG, MacroColors.fat, s),

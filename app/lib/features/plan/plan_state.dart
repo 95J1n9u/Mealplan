@@ -258,7 +258,7 @@ final currentPlanProvider = AsyncNotifierProvider<CurrentPlan, PlanView?>(
   CurrentPlan.new,
 );
 
-/// 오늘(또는 식단 첫날) 탭 위치
+/// 처음 보여 줄 날: 오늘. 아직 시작 전이면 첫날, 이미 끝난 식단이면 마지막 날
 int initialDayIndex(Plan plan, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   for (var i = 0; i < plan.days.length; i++) {
@@ -267,5 +267,6 @@ int initialDayIndex(Plan plan, DateTime now) {
       return i;
     }
   }
-  return 0;
+  final ended = plan.days.isNotEmpty && plan.days.last.date.isBefore(today);
+  return ended ? plan.days.length - 1 : 0;
 }

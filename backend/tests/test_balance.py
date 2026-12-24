@@ -5,9 +5,10 @@ import random
 from app.planner.candidates import by_role
 from app.planner.combo import protein_family
 from app.planner.optimizer import Choice, solve_day, target_miss
-from app.planner.rule_picker import VEG_SIDE_G, RulePicker, is_boost
+from app.planner.rule_picker import VEG_SIDE_G, RulePicker, boost_ok, is_boost, veg_sides
 from app.planner.templates import fits_template
-from app.planner.types import Dish, Macros, PlanDay, PlanMeal, Targets
+from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.week import solve_day_with_boost
 from app.vegetables import veg_grams
 
 
@@ -98,3 +99,65 @@ def test_target_miss_is_zero_inside_tolerance():
     t = Targets(2000, 120, 230, 60)
     assert target_miss(Macros(2050, 120, 230, 60), t) == 0
     assert target_miss(Macros(2300, 120, 230, 60), t) > 0
+
+
+def test_snack_never_gets_rice_side_dishes():
+    """멸치볶음·계란 장조림·두부 구이는 밥반찬이라 간식 끼니에 안 놓아요."""
+    tofu = dish(1, "side", 120, 11, 3, 7, tags=frozenset({"protein_boost"}))
+    yogurt = dish(2, "snack", 120, 12, 8, 3, tags=frozenset({"protein_boost"}))
+    assert not boost_ok(tofu, "간식", "muscle") and boost_ok(tofu, "저녁", "muscle")
+    assert boost_ok(yogurt, "간식", "muscle")
+    picker = RulePicker(by_role([tofu, yogurt]), random.Random(1), goal="muscle")
+    assert [d.id for d in picker.sample_boost(snack=True)] == [2]
+
+
+def _veg_picker(dishes):
+    picker = RulePicker(by_role(dishes), random.Random(1))
+    picker.start_day()
+    return picker
+
+
+def test_low_veg_meal_gets_one_more_vegetable_side():
+    main = dish(1, "main", 300, 30, 40, 9, main_foods=("닭고기",))
+    egg = dish(2, "side", 120, 11, 3, 5, main_foods=("달걀",))
+    greens = dish(3, "side", 40, 2, 5, 1, veg_g=80, main_foods=("시금치",))
+    day = PlanDay(
+        meals=[PlanMeal(0, "점심", 1.0, items=[PlanItem(main, 1.0), PlanItem(egg, 1.0)])],
+        targets=Targets(450, 40, 45, 15),
+    )
+    picker = _veg_picker([main, egg, greens])
+    assert [c.meal_index for c in picker.veg_choices(day)] == [0]
+    # 이미 채소가 있거나, 사용자가 고정한 끼니, 간식은 그대로 둬요
+    day.meals[0].items.append(PlanItem(greens, 1.0))
+    assert picker.veg_choices(day) == []
+    day.meals[0].items = [PlanItem(main, 1.0, fixed=True)]
+    assert picker.veg_choices(day) == []
+    day.meals[0] = PlanMeal(0, "오후 간식", 1.0, items=[PlanItem(egg, 1.0)])
+    assert picker.veg_choices(day) == []
+
+
+def test_vegetable_side_is_added_only_when_targets_still_fit():
+    main = dish(1, "main", 300, 30, 40, 9, main_foods=("닭고기",))
+    egg = dish(2, "side", 120, 11, 3, 5, main_foods=("달걀",))
+    greens = dish(3, "side", 40, 2, 5, 1, veg_g=80, main_foods=("시금치",))
+
+    def solve(targets):
+        picker = _veg_picker([main, egg, greens])
+        template = [PlanMeal(0, "점심", 1.0)]
+        choices = [Choice(0, [main]), Choice(0, [egg])]
+        day, _ = solve_day_with_boost(picker, template, {}, choices, targets)
+        return day.within_tolerance, {i.dish.id for i in day.meals[0].items}
+
+    assert solve(Targets(450, 40, 45, 15)) == (True, {1, 2, 3})
+    # 칼로리가 꽉 차서 더하면 벗어나는 날은 그대로예요
+    ok, ids = solve(Targets(410, 40, 43, 14))
+    assert ok and ids == {1, 2}
+
+
+def test_vegetable_side_outside_basket_is_used_when_basket_has_none():
+    egg = dish(1, "side", 80, 6, 5, 4)
+    greens = dish(2, "side", 60, 2, 8, 2, veg_g=VEG_SIDE_G)
+    picker = _veg_picker([egg])
+    assert 2 not in {d.id for d in picker.sample_role("side", frozenset(), None)}
+    picker.veg_pool = veg_sides([egg, greens])
+    assert 2 in {d.id for d in picker.sample_role("side", frozenset(), None)}

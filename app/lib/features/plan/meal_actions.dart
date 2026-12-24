@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/time/clock.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/widgets.dart';
 import 'plan_state.dart';
 import 'recent_meals.dart';
@@ -10,9 +12,55 @@ import 'recent_meals.dart';
 String mealDoneText(String state) => switch (state) {
   'eaten' => '먹은 걸로 기록했어요.',
   'skipped' => '안 먹은 걸로 기록했어요.',
+  'log' => '기록을 지웠어요. 먹은 메뉴를 다시 고를 수 있어요.',
   'locked' => '메뉴를 고정했어요. 다른 끼니를 고쳐도 이 메뉴는 그대로고 양만 맞춰요.',
   _ => '계획 상태로 되돌렸어요.',
 };
+
+/// 짜 준 끼니를 안 먹었다고 적으면 식단이 바뀌는 첫날. 바뀌지 않으면 null.
+/// 먹고 기록 끼니이거나, 이 식단에 다시 짤 날이 남지 않았으면 바뀌지 않아요 (서버와 같은 규칙).
+DateTime? replanDate(PlanView view, Meal meal, DateTime now) {
+  final day = view.dayOfMeal(meal.id);
+  final planned = meal.state == 'planned' || meal.state == 'locked';
+  if (day == null || !planned || meal.items.isEmpty) return null;
+  final today = DateTime(now.year, now.month, now.day);
+  final from = day.date.isAfter(today) ? day.date : today;
+  DateTime? first;
+  for (final d in view.plan.days) {
+    if (d.planId == day.planId && d.date.isAfter(from)) {
+      if (first == null || d.date.isBefore(first)) first = d.date;
+    }
+  }
+  return first;
+}
+
+/// "안 먹었어요"를 저장하기 전에 불러요. 앞으로의 식단이 바뀌면 먼저 물어보고, 안 바뀌면 바로 true예요.
+Future<bool> confirmSkip(BuildContext context, WidgetRef ref, Meal meal) async {
+  final view = ref.read(currentPlanProvider).value;
+  final now = ref.read(clockProvider)();
+  final from = view == null ? null : replanDate(view, meal, now);
+  if (from == null) return true;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('${meal.label}은 안 먹은 걸로 할까요?'),
+      content: Text(
+        wrapByWords(
+          '남은 재료를 먼저 쓰도록 ${mdKo(from)}부터 식단을 다시 짜요. '
+          '다시 짠 식단은 되돌릴 수 없어요.',
+        ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      actions: dialogActions(
+        context: ctx,
+        cancel: '취소',
+        confirm: '안 먹었어요',
+        onConfirm: () => Navigator.pop(ctx, true),
+      ),
+    ),
+  );
+  return ok ?? false;
+}
 
 /// 끼니 상태를 바꿔요 (먹음·안 먹음·고정·계획). 성공하면 true.
 ///
@@ -85,7 +133,9 @@ Future<bool> setMealState(
         },
       );
     } else {
-      showSnack(context, mealDoneText(state));
+      // 먹고 기록 끼니의 기록을 취소하면 서버가 빈칸(log)으로 되돌려요
+      final now = r.day.meals.where((m) => m.id == meal.id).firstOrNull;
+      showSnack(context, mealDoneText(now?.state ?? state));
     }
     return true;
   } catch (e) {

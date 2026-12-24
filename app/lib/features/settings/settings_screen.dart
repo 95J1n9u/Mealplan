@@ -293,7 +293,7 @@ class SettingsScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               TextButton(
-                onPressed: () => ref.read(sessionProvider.notifier).logout(),
+                onPressed: () => _confirmLogout(context, ref),
                 child: Text(
                   '로그아웃',
                   style: TossTextStyle.st11(color: AppColors.sub),
@@ -384,6 +384,27 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   /// 개발자 모드: 서버 계정과 이 폰의 기록(식단·사진·알림·설정)을 모두 지우고 처음 화면으로 가요.
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('로그아웃할까요?'),
+        content: const Text(
+          '식단과 기록은 계정에 남아 있어서 다시 로그인하면 볼 수 있어요. '
+          '기록 알림은 꺼져요.',
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: dialogActions(
+          context: ctx,
+          cancel: '취소',
+          confirm: '로그아웃',
+          onConfirm: () => ctx.pop(true),
+        ),
+      ),
+    );
+    if (ok == true) await ref.read(sessionProvider.notifier).logout();
+  }
+
   Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,

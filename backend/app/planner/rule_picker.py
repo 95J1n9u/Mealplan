@@ -53,6 +53,7 @@ from datetime import date
 
 from app.cook_effort import EASY, NORMAL
 from app.planner.combo import (
+    clash,
     cook_style,
     feature_foods,
     key_foods,
@@ -64,6 +65,7 @@ from app.planner.taste import Taste
 from app.planner.templates import (
     BREAKFAST_LABEL,
     LUNCH_LABEL,
+    MAX_ITEMS_PER_MEAL,
     PLAIN_RICE_TAG,
     PROTEIN_BOOST_TAG,
     Pattern,
@@ -74,6 +76,7 @@ from app.planner.types import (
     NEED_BREAKFAST,
     BuyAmount,
     Dish,
+    PlanDay,
     PlanMeal,
     SlotNeeds,
     fits,
@@ -268,12 +271,20 @@ BOOST_ALL_GOALS = ("muscle",)
 BOOST_LIGHT_GOALS = ("maintain",)
 
 
+def snack_ok(dish: Dish) -> bool:
+    """간식 끼니에 놓아도 되는 단백질 보충 메뉴: 간식 메뉴만. 멸치볶음·계란 장조림·두부 구이 같은
+    밥반찬은 밥이 없는 간식에 어색해요 (2026-12-25)."""
+    return dish.slot_role == "snack"
+
+
 def boost_ok(dish: Dish, label: str, goal: str | None = None) -> bool:
     """이 끼니에 넣어도 되는 단백질 보충 메뉴인지.
 
     식사 끼니는 언제나 보통 음식만 (고기·생선은 그 끼니 주반찬 하나로).
     간식 끼니는 목표 방향에 따라요.
     """
+    if label.endswith("간식") and not snack_ok(dish):
+        return False
     if not label.endswith("간식") or goal in BOOST_LIGHT_GOALS:
         return light_boost(dish)
     return goal in BOOST_ALL_GOALS or not is_drink(dish)
@@ -282,6 +293,11 @@ def boost_ok(dish: Dish, label: str, goal: str | None = None) -> bool:
 # 단백질 보충 후보로 같이 내놓는 보통 반찬: 달걀·두부 등이고 단백질이 넉넉하면서 열량이 낮은 것
 BOOST_SIDE_MIN_PROTEIN_G = 9.0
 BOOST_SIDE_MAX_KCAL = 220.0
+
+
+def veg_sides(dishes: Iterable[Dish]) -> list[Dish]:
+    """채소 반찬만 (RulePicker.veg_pool)."""
+    return [d for d in dishes if d.slot_role == "side" and d.veg_g >= VEG_SIDE_G]
 
 
 def is_boost(dish: Dish) -> bool:
@@ -341,6 +357,9 @@ class RulePicker:
         )
         # 1인 가구 식단: 한 끼 구성을 줄여요 (templates.SOLO_MEAL_PATTERNS)
         self.solo = solo
+        # 장바구니로 좁히기 전 채소 반찬 전체. 끼니와 같은 나라의 채소 반찬이 장바구니에 없을 때만
+        # 여기서 골라요 (양식·일식 끼니에 채소가 하나도 없었어요, 2026-12-25)
+        self.veg_pool: list[Dish] = []
         # 식단 날 수 (짧은 식단은 반찬도 한 번만, fresh_this_week)
         self.days = days
         self.rng = rng
@@ -629,7 +648,6 @@ class RulePicker:
         """
         # 다 내놓으면 최적화가 단백질이 가장 많은 닭가슴살만 골라 식단마다 닭가슴살이 나와요.
         # 가중치(최근 메뉴는 낮게)로 몇 개만 뽑아 내놓아요.
-        cands = self.sample_boost(k=k)
         skipped = set(skip)
         # 아침에는 단백질 보충을 얹지 않아요 (아침 한 끼에 단백질이 몰렸어요).
         # 다른 끼니로 못 맞출 때(with_breakfast)만 아침에도 둬요.
@@ -644,6 +662,7 @@ class RulePicker:
         # 간식이 없으면 저녁부터 모든 식사 끼니에 둘 수 있어요 (메뉴는 1인분으로만 넣어서
         # 단백질을 많이 먹는 목표는 보충이 한 끼로는 모자라요)
         rest = [m for m in open_meals if m not in dinners]
+        cands = self.sample_boost(k=k, snack=bool(snacks))
         for m in snacks or (dinners + rest) or open_meals[-1:]:
             need = (needs or {}).get(m.slot_index, frozenset())
             self.meal_at = m.slot_index
@@ -665,7 +684,39 @@ class RulePicker:
             taken = {d.id for d in cands}
             veg = self.sample(role, need=need, cuisine=cuisine, min_veg_g=VEG_SIDE_G)
             cands += [d for d in veg if d.id not in taken][:lack]
+            if self.veg_pool and not any(d.veg_g >= VEG_SIDE_G for d in cands):
+                cands += self.sample(
+                    role, MIN_VEG_SIDES, need, cuisine, VEG_SIDE_G, pool=self.veg_pool
+                )
         return cands
+
+    def veg_choices(self, day: PlanDay, needs: SlotNeeds | None = None) -> list[Choice]:
+        """다 짠 하루에서 채소가 거의 없는 점심·저녁에 더할 채소 반찬 후보 (고정한 끼니는 빼요)."""
+        used = {i.dish.id for m in day.meals for i in m.items}
+        out = []
+        for m in day.meals:
+            dishes = [i.dish for i in m.items]
+            if (
+                not dishes
+                or m.label == BREAKFAST_LABEL
+                or m.label.endswith("간식")
+                or any(i.fixed for i in m.items)
+                or len(dishes) >= MAX_ITEMS_PER_MEAL
+                or sum(d.veg_g for d in dishes) >= VEG_SIDE_G
+            ):
+                continue
+            cuisine = next((c for d in dishes if (c := meal_cuisine(d))), None)
+            need = (needs or {}).get(m.slot_index, frozenset())
+            cands = [
+                d
+                for d in self.sample_role("side", need, cuisine)
+                if d.veg_g >= VEG_SIDE_G
+                and d.id not in used
+                and not any(clash(d, o) for o in dishes)
+            ]
+            if cands:
+                out.append(Choice(m.slot_index, cands, False, self.costs_for(cands)))
+        return out
 
     def sample(
         self,
@@ -674,6 +725,7 @@ class RulePicker:
         need: frozenset[str] = frozenset(),
         cuisine: str | None = None,
         min_veg_g: float = 0.0,
+        pool: list[Dish] | None = None,
     ) -> list[Dish]:
         """후보 k개. 이번 주 기준(fresh_this_week)에 맞는 메뉴가 모자라면 넓은 기준으로 채워요.
 
@@ -684,7 +736,7 @@ class RulePicker:
         """
         dishes = [
             d
-            for d in self.by_role.get(role, [])
+            for d in (self.by_role.get(role, []) if pool is None else pool)
             if fits(d, need)
             and _cuisine_ok(d, cuisine)
             and self.chicken_ok(d)
@@ -716,13 +768,17 @@ class RulePicker:
             out += self._weighted_sample(more, k - len(out), need)
         return out
 
-    def sample_boost(self, k: int = CANDIDATES_PER_CHOICE) -> list[Dish]:
-        """단백질 보충 후보. 이번 식단에 이미 나온 메뉴는 모자랄 때만 다시 써요."""
+    def sample_boost(self, k: int = CANDIDATES_PER_CHOICE, snack: bool = False) -> list[Dish]:
+        """단백질 보충 후보. 이번 식단에 이미 나온 메뉴는 모자랄 때만 다시 써요.
+
+        snack이면 간식 끼니에 놓을 수 있는 것만 뽑아요.
+        """
         pool = [
             d
             for ds in self.by_role.values()
             for d in ds
             if is_boost(d)
+            and (not snack or snack_ok(d))
             and under_week_limit(d, self.week_counts[d.id])
             and self.chicken_ok(d)
             and self.egg_ok(d)

@@ -5,6 +5,7 @@ import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/ui/mascot.dart';
 import 'package:mealplan/core/ui/widgets.dart';
 import 'package:mealplan/features/profile/macro_calculator.dart';
+import 'package:mealplan/features/plan/plan_state.dart';
 import 'package:mealplan/features/plan/today_cards.dart';
 import 'package:mealplan/features/shopping/share_text.dart';
 import 'package:mealplan/features/taste/taste_screen.dart';
@@ -288,6 +289,7 @@ void main() {
     await tester.pumpAndSettle();
     // 스토어 가격을 보여 줘요
     expect(find.text('₩49,000 / 년'), findsOneWidget);
+    expect(find.text('월 ₩4,083꼴'), findsOneWidget);
 
     // 결제 창을 닫으면 아무 알림 없이 그대로예요
     await tester.tap(find.text('연간으로 시작하기'));
@@ -566,6 +568,73 @@ void main() {
     expect(find.text(' · 먹었어요'), findsOneWidget);
     // 다음 끼니로 넘어가서 고치는 글자는 여전히 하나예요.
     expect(find.text('다르게 먹었어요'), findsOneWidget);
+  });
+
+  testWidgets('끼니 카드에는 열량을 한 번만 적어요', (tester) async {
+    await pumpApp(tester);
+    // 점심 카드: 오른쪽 위에 한 번. 아래 줄은 탄단지만
+    expect(find.text('650kcal'), findsOneWidget);
+  });
+
+  testWidgets('안 먹었어요는 식단을 다시 짜기 전에 물어봐요', (tester) async {
+    final (repo, _) = await pumpApp(tester);
+    await tester.tap(find.text('안 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(find.text('아침은 안 먹은 걸로 할까요?'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(repo.calls.where((c) => c.startsWith('updateMeal')), isEmpty);
+
+    await tester.tap(find.text('안 먹었어요'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '안 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:skipped:null'));
+  });
+
+  testWidgets('식단 마지막 날에는 다시 짤 날이 없어서 묻지 않아요', (tester) async {
+    final (repo, _) = await pumpApp(tester, now: DateTime(2026, 12, 15, 9));
+    await tester.ensureVisible(find.text('안 먹었어요'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('안 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:201:skipped:null'));
+  });
+
+  testWidgets('아직 오지 않은 날의 끼니는 먹었어요를 누를 수 없어요', (tester) async {
+    final (repo, _) = await pumpApp(tester, now: DateTime(2026, 12, 13, 9));
+    await tester.tap(find.text('현미밥'));
+    await tester.pumpAndSettle();
+    expect(find.text('다르게 먹을래요'), findsOneWidget);
+    expect(find.text('안 먹을래요'), findsOneWidget);
+    await tester.tap(find.text('먹었어요는 그날부터 누를 수 있어요'));
+    await tester.pumpAndSettle();
+    expect(repo.calls.where((c) => c.startsWith('updateMeal')), isEmpty);
+  });
+
+  test('처음 보여 줄 날: 오늘, 시작 전이면 첫날, 끝난 식단이면 마지막 날', () {
+    final plan = Plan.fromJson(planJson()); // 12/14, 12/15
+    expect(initialDayIndex(plan, DateTime(2026, 12, 13, 9)), 0);
+    expect(initialDayIndex(plan, DateTime(2026, 12, 15, 9)), 1);
+    expect(initialDayIndex(plan, DateTime(2026, 12, 20, 9)), 1);
+  });
+
+  testWidgets('로그아웃은 한 번 물어봐요', (tester) async {
+    final (repo, _) = await pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('로그아웃'), 200);
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그아웃할까요?'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(repo.loggedIn, isTrue);
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '로그아웃'));
+    await tester.pumpAndSettle();
+    expect(repo.loggedIn, isFalse);
   });
 
   testWidgets('오늘 끼니를 다 기록하면 연속 기록을 알려줘요', (tester) async {

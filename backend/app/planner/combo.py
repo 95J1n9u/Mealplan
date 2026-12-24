@@ -13,6 +13,7 @@
   단백질 보충 메뉴(protein_boost)는 목표를 맞추려고 더하는 거라 빼요.
 - 탄수화물 겹침: 떡·면·감자·고구마처럼 탄수화물이 많은 반찬은 한 끼에 하나이고,
   한 그릇 요리와는 같이 안 놓아요 (떡볶이 + 감자채볶음). 영양 숫자나 주재료로 판정해요.
+  밥 옆의 양식·중식·일식 감자 요리(매시드 포테이토)도 겹친다고 봐요. 한식 밥반찬(감자조림)은 돼요.
 - 양식과 섞기: 양식 메뉴와 한식 국·찌개, 양식 메뉴와 다른 분류의 한 그릇 요리.
 - 나라 섞기: 한 끼에 한식·중식·일식·양식이 섞여요 (`mixed_cuisine`). 끼니마다 다른 건 괜찮아요.
   기본 밥·간식·'기타' 분류는 어디에나 놓여요.
@@ -70,6 +71,8 @@ STARCH_ANY_FOODS = (
     "떡", "가래떡", "당면", "국수", "소면", "우동", "라면", "쫄면", "스파게티", "파스타",
     "마카로니", "냉면", "메밀",
 )  # fmt: skip
+# 잎·줄기는 재료 이름이 "고구마"여도 채소예요 (고구마잎무침)
+STARCH_NOT_NAMES = ("고구마잎", "고구마줄기", "고구마순")
 KOREAN_SOUP_ROLES = ("soup",)
 # 고기·생선 이름으로 시작해도 고기·생선 반찬으로 치지 않는 것 (게맛살은 어묵처럼 가공품)
 NOT_MEAT_FISH_FOODS = ("게맛살",)
@@ -90,10 +93,16 @@ def cook_type(dish: Dish) -> str | None:
 
 
 def key_foods(dish: Dish) -> set[str]:
-    """많이 들어가는 재료 두 가지 (밥 빼고). 기본 밥(콩밥·잡곡밥 등)은 주재료가 없다고 봐요."""
+    """많이 들어가는 재료 두 가지 (밥 빼고). 기본 밥(콩밥·잡곡밥 등)은 주재료가 없다고 봐요.
+
+    밥을 먼저 빼고 두 가지를 세요. 밥까지 세면 소고기 청경채덮밥(밥, 소고기, 청경채)에서 청경채를
+    놓쳐 청경채볶음이 같이 나왔어요. 향신 채소는 첫째 재료일 때만 세요: 마늘이 둘째인 메뉴끼리
+    겹친다고 봐서 스테이크 옆에 채소볶음을 못 놓았어요 (2026-12-25).
+    """
     if PLAIN_RICE_TAG in dish.tags:
         return set()
-    return {f for f in dish.main_foods[:2] if f not in NOT_MAIN_FOODS}
+    foods = [f for f in dish.main_foods if f not in NOT_MAIN_FOODS]
+    return set([f for i, f in enumerate(foods) if i == 0 or f not in AROMATIC_FOODS][:2])
 
 
 def feature_foods(dish: Dish) -> set[str]:
@@ -163,7 +172,11 @@ def is_starchy(dish: Dish) -> bool:
     if n.kcal > 0 and n.carb >= STARCH_MIN_CARB_G and n.carb * 4 / n.kcal >= STARCH_RATIO:
         return True
     foods = dish.main_foods
-    if foods and foods[0].startswith(STARCH_FIRST_FOODS):
+    if (
+        foods
+        and foods[0].startswith(STARCH_FIRST_FOODS)
+        and not any(w in dish.name.replace(" ", "") for w in STARCH_NOT_NAMES)
+    ):
         return True
     return any(f.startswith(STARCH_ANY_FOODS) for f in foods[:2])
 
@@ -217,6 +230,9 @@ def clash(a: Dish, b: Dish) -> str | None:
         # 밥 + 양식 수프(미네스트로네)는 어색해요. 밥 + 스테이크는 괜찮아요
         if PLAIN_RICE_TAG in x.tags and y.cuisine == "western" and y.slot_role == "soup":
             return "rice_with_western_soup"
+        # 밥 + 매시드 포테이토는 탄수화물이 겹쳐요. 감자조림·잡채 같은 한식 밥반찬은 돼요
+        if PLAIN_RICE_TAG in x.tags and y.cuisine != "korean" and is_starchy(y):
+            return "rice_with_starch"
     return None
 
 

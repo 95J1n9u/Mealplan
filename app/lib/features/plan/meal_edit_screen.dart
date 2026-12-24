@@ -141,6 +141,11 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
   Future<void> _save() async {
     final view = ref.read(currentPlanProvider).value;
     if (view == null) return;
+    final meal = view.meal(widget.mealId);
+    if (_rows.isEmpty && meal != null) {
+      if (!await confirmSkip(context, ref, meal)) return;
+      if (!mounted) return;
+    }
     setState(() => _busy = true);
     try {
       final r = await ref

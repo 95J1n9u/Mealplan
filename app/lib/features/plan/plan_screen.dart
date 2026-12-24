@@ -633,6 +633,9 @@ class _MealCardState extends ConsumerState<MealCard> {
 
   Future<void> _set(String state, {List<MealItemInput>? items}) async {
     final meal = widget.meal;
+    if (state == 'skipped') {
+      if (!await confirmSkip(context, ref, meal) || !mounted) return;
+    }
     setState(() => _busy = true);
     await setMealState(
       context,
@@ -762,7 +765,7 @@ class _MealCardState extends ConsumerState<MealCard> {
                           ),
                       if (!skipped && !logPending) ...[
                         const SizedBox(height: 8),
-                        MacroLine(meal.totals),
+                        MacroLine(meal.totals, showKcal: false),
                       ],
                     ],
                   ),

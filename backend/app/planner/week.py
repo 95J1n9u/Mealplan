@@ -13,7 +13,7 @@ AI가 고른 식단(planner/ai_week.py)도 하루 풀기는 여기 `solve_day_wi
 
 import random
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from app.planner.basket import (
@@ -26,7 +26,7 @@ from app.planner.basket import (
 )
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day, target_miss
-from app.planner.rule_picker import CANDIDATES_PER_CHOICE, RulePicker
+from app.planner.rule_picker import CANDIDATES_PER_CHOICE, RulePicker, veg_sides
 from app.planner.taste import Taste
 from app.planner.templates import (
     PLAIN_RICE_TAG,
@@ -115,6 +115,7 @@ def plan_days(
         solo=solo,
         recent_pool=full or wide,
     )
+    picker.veg_pool = veg_sides(wide or [])
     # 목표를 못 맞춘 날에 차례로 넓혀 볼 메뉴 묶음
     pools = [picker.by_role]
     if wide is not None:
@@ -367,6 +368,33 @@ def solve_day_with_boost(
         d2, o2 = _solve_stages(picker, template, items, choices, targets, needs, soft=False)
         if _score(d2, o2) < _score(day, objective):
             day, objective = d2, o2
+    return _add_veg(picker, template, day, objective, targets, needs)
+
+
+def _add_veg(
+    picker: RulePicker,
+    template: list[PlanMeal],
+    day: PlanDay,
+    objective: float,
+    targets: Targets,
+    needs: SlotNeeds | None,
+) -> tuple[PlanDay, float]:
+    """채소가 거의 없는 점심·저녁에 채소 반찬을 하나 더해 봐요. 목표를 그대로 맞출 때만 받아요.
+
+    단백질을 맞추느라 반찬 자리를 달걀·두부로 채우면 채소가 없는 끼니가 열에 하나 나왔어요
+    (2026-12-25). 메뉴는 그대로 두고 밥 크기만 바꿔요.
+    """
+    choices = picker.veg_choices(day, needs)
+    # 두 끼니를 한 번에 못 더하면 한 끼니씩이라도
+    for some in [choices, *([c] for c in choices if len(choices) > 1)]:
+        if not some:
+            break
+        items = {m.slot_index: list(m.items) for m in day.meals if m.items}
+        need_all = [replace(c, required=True) for c in some]
+        d2, o2 = _solve_one(template, items, need_all, targets, soft=False)
+        better = not day.within_tolerance and _score(d2, o2) < _score(day, o2)
+        if d2.within_tolerance or better:
+            return d2, o2
     return day, objective
 
 

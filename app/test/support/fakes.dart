@@ -664,7 +664,7 @@ class FakeBilling implements Billing {
 
   @override
   Future<List<SubscriptionOffer>> offers(String appUserId) async => const [
-    SubscriptionOffer(yearly: true, price: '₩49,000'),
+    SubscriptionOffer(yearly: true, price: '₩49,000', perMonth: '₩4,083'),
     SubscriptionOffer(yearly: false, price: '₩5,900'),
   ];
 

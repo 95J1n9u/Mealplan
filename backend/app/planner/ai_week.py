@@ -26,7 +26,7 @@ from app.planner.llm_prompt import (
     core_food_menus,
 )
 from app.planner.optimizer import Choice
-from app.planner.rule_picker import RulePicker
+from app.planner.rule_picker import RulePicker, veg_sides
 from app.planner.taste import Taste, taste_ids
 from app.planner.templates import PLAIN_RICE_TAG, day_template
 from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, SlotNeeds, Targets, fits
@@ -193,6 +193,7 @@ async def plan_week_ai(
         taste,
         start_stock,
         solo,
+        veg_pool=allowed,
     )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
@@ -254,12 +255,14 @@ def _assemble(
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
     solo: bool = False,
+    veg_pool: list[Dish] | None = None,
 ) -> WeekPlan:
     """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
 
     밀프렙이면 묶음 첫날의 반복 끼니를 다른 날에 그대로 넣어요 (그 자리의 AI 메뉴는 버려요).
     끼니 조건(아침, 도시락 점심, 밀프렙 반복 끼니의 냉동 추천)에 안 맞는 메뉴가 있으면 그 끼니는
-    조건에 맞는 메뉴로 다시 채워요.
+    조건에 맞는 메뉴로 다시 채워요. veg_pool은 장바구니로 좁히기 전 메뉴예요 (어울리는 채소 반찬이
+    장바구니에 없을 때만 써요).
     """
     fixed = dict(fixed)
     picker = RulePicker(
@@ -273,6 +276,7 @@ def _assemble(
         days=len(dates),
         solo=solo,
     )
+    picker.veg_pool = veg_sides(veg_pool or [])
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
     for (di, _si), dishes in validation.accepted.items():
         picker.commit_dishes(dishes, day=di)

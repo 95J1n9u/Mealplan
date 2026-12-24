@@ -913,7 +913,10 @@ async def update_meal(
     그날 다른 끼니의 메뉴는 바꾸지 않아요 (합계와 간식 권고만 다시 계산해요, `day_advice`).
     짜 준 끼니(메뉴가 있던 끼니)를 안 먹었으면(skipped, 또는 다른 걸 먹음) 내일부터 남은
     재료를 먼저 쓰게 다시 짜요 (`replan_from`). 어제 끼니를 늦게 적어도 오늘과 지난 날은 그대로예요.
+    먹고 기록 끼니의 기록을 취소하면(planned) 짜 준 끼니가 아니라 빈칸(log)으로 돌아가요.
     """
+    if state == "planned" and meal_row.slot_index in prefs_of(plan).log_expect:
+        state, new_items = "log", []
     loaded = await load_day(session, plan, meal_row.date)
     meal = next(m for m in loaded.day.meals if m.slot_index == meal_row.slot_index)
     was_planned = meal.state in ("planned", "locked") and bool(meal.items)
