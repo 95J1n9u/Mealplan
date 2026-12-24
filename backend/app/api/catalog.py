@@ -54,7 +54,9 @@ EATEN_ALIASES: dict[str, tuple[str, ...]] = {
     "쌈": ("상추",),
     "편육": ("수육",),
     "구운 생선": ("생선구이",),
-    "김": ("구운김", "조미김", "재래김"),
+    # 식당 김은 대개 맛김(조미김). DB에는 맛김이라는 이름이 없어서 조미김으로 찾아요
+    "김": ("조미김", "구운김", "재래김", "도시락김"),
+    "맛김": ("조미김", "도시락김", "구운김"),
 }
 # 이 이름은 재료(생것)를 먼저 보여줘요: 식당에서 쌈으로 나오는 생채소
 RAW_FIRST = {
@@ -121,6 +123,14 @@ def _fits(name: str, terms: list[str]) -> bool:
         if len(t) == 1 and (name == t or name.endswith(t)):
             return True
     return False
+
+
+def _term_pos(name: str, terms: list[str]) -> int:
+    """이름이 몇 번째 찾는 이름에 걸렸는지 (앞에 둔 다른 이름을 먼저: 김 → 조미김, 구운김)."""
+    exact = next((i for i, t in enumerate(terms) if t == name), None)
+    if exact is not None:
+        return exact
+    return next((i for i, t in enumerate(terms) if t in name), len(terms))
 
 
 def _like(q: str) -> str:
@@ -211,7 +221,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     )
     rows = sorted(
         (r for r in homes.scalars() if _fits(r.name_ko, terms)),
-        key=lambda r: _rank(r.name_ko, terms),
+        key=lambda r: (_rank(r.name_ko, terms)[0], _term_pos(r.name_ko, terms), len(r.name_ko)),
     )[:limit]
     for r in rows:
         d = dish_out(r)
@@ -244,7 +254,12 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     # 같은 단계면 식당 음식(dish)을 회사 제품(processed)보다 먼저 보여줘요
     for f in sorted(
         (f for f in logs.scalars() if _fits(f.name_ko, terms)),
-        key=lambda f: (_rank(f.name_ko, terms)[0], f.kind == "processed", len(f.name_ko)),
+        key=lambda f: (
+            _rank(f.name_ko, terms)[0],
+            f.kind == "processed",
+            _term_pos(f.name_ko, terms),
+            len(f.name_ko),
+        ),
     ):
         key = (f.name_ko, f.maker if f.kind == "processed" else None)
         if key not in seen:
