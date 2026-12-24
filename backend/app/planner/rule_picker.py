@@ -399,7 +399,10 @@ class RulePicker:
         options = [c for c in weights if self.usable_patterns(kind, need, c)]
         if not options:
             return None
-        return self.rng.choices(options, weights=[weights[c] for c in options], k=1)[0]
+        w = [weights[c] for c in options]
+        if self.taste is not None:
+            w = [x * self.taste.cuisine_weight(c) for x, c in zip(w, options, strict=True)]
+        return self.rng.choices(options, weights=w, k=1)[0]
 
     def note_day(self, meals: list[PlanMeal]) -> None:
         """하루가 정해지면 그날 저녁 재료를 기억해요. 다음 날 아침을 고를 때 써요."""

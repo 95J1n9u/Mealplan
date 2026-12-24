@@ -34,9 +34,10 @@ SWAP_IN_DELTA = 0.3
 EATEN_DELTA = 0.2
 # 가중치 = exp(메뉴 점수 × DISH_WEIGHT + 특징 점수 평균 × FEATURE_WEIGHT), 범위 안으로 자름
 DISH_WEIGHT = 1.2
-FEATURE_WEIGHT = 1.0
-MIN_WEIGHT = 0.15
-MAX_WEIGHT = 4.0
+# (1.0은 너무 약해서 입맛을 골라도 식단이 거의 안 바뀌었어요: 좋아하는 특징 62%→63%. 2.5면 76%)
+FEATURE_WEIGHT = 2.5
+MIN_WEIGHT = 0.1
+MAX_WEIGHT = 6.0
 # 특징 점수를 0 쪽으로 줄이는 정도 (가상의 0점 메뉴 수)
 FEATURE_PRIOR = 2.0
 # 요약에 보여 줄 특징 점수 기준
@@ -124,6 +125,11 @@ class Taste:
     def feature_score(self, dish: Dish) -> float:
         values = [self.feature_scores[f] for f in features(dish) if f in self.feature_scores]
         return sum(values) / len(values) if values else 0.0
+
+    def cuisine_weight(self, cuisine: str) -> float:
+        """끼니 나라 고르기 가중치. 중식·일식·양식을 좋아하면 그 나라 끼니가 더 자주 나와요."""
+        score = self.feature_scores.get(f"cui:{cuisine}", 0.0)
+        return max(MIN_WEIGHT, min(MAX_WEIGHT, math.exp(FEATURE_WEIGHT * score)))
 
     def weight(self, dish: Dish) -> float:
         s = DISH_WEIGHT * self.dish_scores.get(dish.id, 0.0)
