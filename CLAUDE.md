@@ -81,6 +81,7 @@ app/            # Flutter
   tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦
   lib/core/ui/emoji.dart  # AppEmoji: 3D 이모지 PNG(assets/emoji/{코드포인트}.png). 토스페이스는 안 써요. 요리 탭 메뉴 아이콘은 features/cook/dish_emoji.dart
   lib/features/cook/dish_video.dart  # 요리 영상: 썸네일 → 누르면 그 자리에서 유튜브 플레이어(youtube_player_iframe), "영상이 이상해요" 신고
+  lib/core/ui/did_you_know.dart  # 기다리는 화면의 "알고 계셨나요?" 상식 (건강·보관·요리·음식 이야기. 앱 설명은 넣지 않아요)
   lib/core/ui/text_wrap.dart  # wrapByWords: 한글 문장을 낱말 단위로만 줄바꿈 (Flutter는 글자마다 끊어요)
   tool/emoji3d/render.py  # 3D 이모지 모델(Blender bpy)과 렌더. 새 이모지는 여기에 모델을 더해요
 .claude/skills/toss-design/  # 화면 디자인 규칙(토스식). 화면을 만들거나 고칠 때 따라요

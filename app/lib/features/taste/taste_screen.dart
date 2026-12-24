@@ -228,46 +228,6 @@ class _TasteScreenState extends ConsumerState<TasteScreen> {
     );
   }
 
-  Widget _chips(String label, List<String> items, Color bg, Color fg) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TossTextStyle.st11(color: AppColors.sub)),
-        const SizedBox(height: 6),
-        if (items.isEmpty)
-          Text(
-            '아직 뚜렷한 게 없어요. 식단을 쓰면서 알아갈게요.',
-            style: TossTextStyle.st11(color: AppColors.hint),
-          )
-        else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final t in items)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    t,
-                    style: TossTextStyle.st11(
-                      color: fg,
-                      weight: TossFontWeight.semiBold,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
   Widget? _cta() {
     if (_error != null && _step == 0 && _round1 == null) return null;
     final (label, onPressed) = switch (_step) {

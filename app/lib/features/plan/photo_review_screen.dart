@@ -9,7 +9,9 @@ import 'package:toss_design_system/toss_design_system.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/ui/did_you_know.dart';
 import '../../core/ui/mascot.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'meal_edit_screen.dart' show EatenSearchSheet;
@@ -60,14 +62,6 @@ String _amountLabel(double p) {
   return best.$2;
 }
 
-/// 기다리는 동안 보여줄 한마디
-const _tips = [
-  '기록이 쌓일수록 내 입맛에 맞는 식단을 더 잘 짜 드려요.',
-  '영양 숫자는 AI가 아니라 식약처·자체 음식 DB 값으로 계산해요.',
-  '양이 다르면 적게·보통·많이를 눌러 바꿀 수 있어요.',
-  '사진은 분석이 끝나면 서버에서 바로 지워요. 이 폰에만 남아요.',
-];
-
 class _Item {
   _Item(this.food)
     : option = food.options.isEmpty ? null : food.options.first,
@@ -98,12 +92,14 @@ class _PhotoReviewScreenState extends ConsumerState<PhotoReviewScreen> {
   Object? _error;
   double _progress = 0;
   int _tip = 0;
+
+  /// 기다리는 동안 보여줄 상식
+  final _tips = shuffledDidYouKnow();
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _tip = DateTime.now().second % _tips.length;
     // 응답이 올 때까지 95%까지 천천히 차요 (실제 진행률은 알 수 없어요)
     _timer = Timer.periodic(const Duration(milliseconds: 120), (t) {
       setState(() {
@@ -318,7 +314,7 @@ class _PhotoReviewScreenState extends ConsumerState<PhotoReviewScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          _tips[_tip],
+                          wrapByWords(_tips[_tip]),
                           style: TossTextStyle.st11(color: Colors.white),
                         ),
                       ],
