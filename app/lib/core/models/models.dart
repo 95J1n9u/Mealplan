@@ -1171,3 +1171,22 @@ class WeeklyReport {
   final int skippedMeals;
   final List<String> tips;
 }
+
+/// AI 코치 대화 한 줄 (user: 내가, assistant: 든든이가). 대화는 이 폰 메모리에만 있어요.
+class CoachMessage {
+  const CoachMessage({
+    required this.role,
+    required this.text,
+    this.used = const [],
+  });
+
+  final String role;
+  final String text;
+
+  /// 든든이가 답하려고 본 것 (예: 오늘 식단과 기록 참고)
+  final List<String> used;
+
+  bool get mine => role == 'user';
+
+  Map<String, dynamic> toJson() => {'role': role, 'text': text};
+}

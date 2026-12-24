@@ -81,6 +81,8 @@ class PlanEnv:
     catalog_loader: Callable = load_catalog
     # AI 클라이언트를 새로 만들어요. None이면 AI 없이 규칙 식단만 만들어요.
     llm_factory: Callable[[], LLMClient] | None = None
+    # AI 코치 대화 클라이언트 (도구를 쓰는 대화). None이면 코치를 쓸 수 없어요.
+    chat_factory: Callable | None = None
     # 백그라운드 실행. 테스트는 바로 기다려요.
     spawn: Callable | None = None
     tasks: set = field(default_factory=set)

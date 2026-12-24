@@ -251,6 +251,18 @@ class Repository {
     }) as Map<String, dynamic>,
   );
 
+  /// AI 코치 든든이에게 묻기 (구독). 최근 대화를 보내고 답 한 줄을 받아요.
+  Future<CoachMessage> coachChat(List<CoachMessage> history) async {
+    final j = await _api.post('/coach/chat', {
+      'messages': [for (final m in history) m.toJson()],
+    }) as Map<String, dynamic>;
+    return CoachMessage(
+      role: 'assistant',
+      text: j['reply'] as String,
+      used: [for (final u in (j['used'] as List?) ?? const []) u as String],
+    );
+  }
+
   /// 주간 리포트와 코치 한마디 (구독)
   Future<WeeklyReport> weeklyReport() async => WeeklyReport.fromJson(
     await _api.get('/report/weekly') as Map<String, dynamic>,

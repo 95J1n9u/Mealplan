@@ -497,3 +497,20 @@ class PhotoOut(BaseModel):
     foods: list[PhotoFoodOut] = []
     # 예전 앱 호환으로만 남겨요 (횟수 제한은 없어졌어요)
     left_today: int | None = None
+
+
+class CoachTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=4000)
+
+
+class CoachIn(BaseModel):
+    """앱이 가진 최근 대화. 서버는 저장하지 않아요."""
+
+    messages: list[CoachTurn] = Field(min_length=1, max_length=40)
+
+
+class CoachOut(BaseModel):
+    reply: str
+    # 답하려고 본 것 (예: 오늘 식단과 기록 참고). 말풍선 위에 작게 보여 줘요.
+    used: list[str] = []

@@ -25,6 +25,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.planner.llm import AnthropicLLM
 from app.services.ads import AdmobKeys
+from app.services.coach import AnthropicChat
 from app.services.plans import PlanEnv
 from app.services.revenuecat import RevenueCatRest
 from app.videos.sync import run_forever
@@ -89,7 +90,12 @@ def create_app() -> FastAPI:
         app.include_router(dev.router, prefix="/v1")
 
     # 테스트에서 바꿔 끼우는 외부 연결
-    app.state.plan_env = PlanEnv(session_factory=SessionLocal, llm_factory=_llm_factory())
+    llm = _llm_factory()
+    app.state.plan_env = PlanEnv(
+        session_factory=SessionLocal,
+        llm_factory=llm,
+        chat_factory=AnthropicChat if llm is not None else None,
+    )
     app.state.verifiers = {"kakao": KakaoVerifier(), "apple": AppleVerifier()}
     app.state.revenuecat = RevenueCatRest()
     app.state.admob_keys = AdmobKeys()

@@ -10,13 +10,20 @@ from sqlalchemy import select
 from app.api.catalog import eaten_candidates
 from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, ApiError, premium_required, validation_error
-from app.models import Plan
+from app.models import Plan, Profile
 from app.models import PlanMeal as MealRow
 from app.planner.llm_log import save_llm_call
 from app.planner.types import Macros
-from app.schemas.api import PhotoFoodOut, PhotoIn, PhotoOut, WeeklyReportOut
+from app.schemas.api import (
+    CoachIn,
+    CoachOut,
+    PhotoFoodOut,
+    PhotoIn,
+    PhotoOut,
+    WeeklyReportOut,
+)
+from app.services import coach, usage
 from app.services import plans as svc
-from app.services import usage
 from app.services.photo import MAX_IMAGE_BYTES, MEDIA_TYPES, clean_foods, guess_names
 from app.services.report import DayRecord, weekly_report
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
@@ -25,6 +32,7 @@ router = APIRouter(tags=["premium"], responses=ERROR_RESPONSES)
 
 PHOTO_PER_NAME = 6
 REPORT_DAYS = 7
+REFUSAL_REPLY = "그 질문에는 답하기 어려워요. 식단이나 음식 이야기라면 언제든 물어봐 주세요."
 
 
 async def _require_premium(session, user, message: str) -> None:
@@ -143,3 +151,30 @@ async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
         )
     r = weekly_report(days)
     return WeeklyReportOut(**r.__dict__)
+
+
+@router.post("/coach/chat", response_model=CoachOut)
+async def coach_chat(
+    body: CoachIn, user: UserDep, session: SessionDep, env: PlanEnvDep
+) -> CoachOut:
+    """AI 코치 든든이와 대화 (구독). 영양 숫자는 서버 도구가 DB에서 꺼내 준 값만 말해요."""
+    await _require_premium(session, user, "AI 코치는 구독에서 쓸 수 있어요")
+    if body.messages[-1].role != "user":
+        raise validation_error("물어볼 말을 적어 주세요")
+    if env.chat_factory is None:
+        raise ApiError(503, "ai_unavailable", "지금은 코치를 쓸 수 없어요. 잠시 뒤 다시 해 주세요")
+    profile = await session.get(Profile, user.id)
+    if profile is None:
+        raise ApiError(409, "profile_required", "먼저 목표를 입력해 주세요")
+    turns = [(m.role, m.text) for m in body.messages]
+    result = await coach.reply(env.chat_factory(), session, user.id, profile, turns)
+    await save_llm_call(session, result)
+    await session.commit()
+    if result.status == "refusal":
+        return CoachOut(
+            reply="그 질문에는 답하기 어려워요. 식단이나 음식 이야기라면 언제든 물어봐 주세요."
+        )
+    if not result.ok:
+        raise ApiError(503, "ai_unavailable", "지금은 답하기 어려워요. 잠시 뒤 다시 물어봐 주세요")
+    used = list(dict.fromkeys(coach.TOOL_LABELS.get(t, t) for t in result.tools_used))
+    return CoachOut(reply=result.text, used=used)

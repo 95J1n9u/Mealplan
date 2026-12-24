@@ -386,6 +386,16 @@ class FakeRepository implements Repository {
   }
 
   @override
+  Future<CoachMessage> coachChat(List<CoachMessage> history) async {
+    calls.add('coach:${history.length}');
+    return const CoachMessage(
+      role: 'assistant',
+      text: '오늘은 **단백질**을 조금 더 챙겨 봐요.',
+      used: ['오늘 식단과 기록 참고'],
+    );
+  }
+
+  @override
   Future<WeeklyReport> weeklyReport() async => const WeeklyReport(
     days: 3,
     recordedDays: 2,

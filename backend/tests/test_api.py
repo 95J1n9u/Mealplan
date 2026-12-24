@@ -1215,3 +1215,79 @@ async def test_tester_kakao_account_gets_premium_and_loses_it(api, monkeypatch):
     monkeypatch.setattr(get_settings(), "tester_kakao_ids", "")
     await api.login("tester")
     assert (await api.c.get("/v1/me/entitlements")).json()["premium"] is False
+
+
+async def test_coach_chat_uses_db_tools_and_sends_no_personal_info(api, db_session):
+    from app.models import LogFood
+    from app.services.coach import ChatResult
+
+    seen: dict = {}
+
+    class FakeChat:
+        model = "fake"
+
+        async def chat(self, system, messages, tools, run_tool):
+            seen["system"] = system
+            seen["messages"] = messages
+            seen["today"] = await run_tool("get_today", {})
+            seen["days"] = await run_tool("get_plan_days", {})
+            seen["food"] = await run_tool("find_food", {"name": "코치테스트바"})
+            return ChatResult(
+                status="ok",
+                model="fake",
+                text="오늘은 **단백질**을 조금 더 챙겨 봐요.",
+                tools_used=["get_today", "get_plan_days", "find_food", "get_today"],
+            )
+
+    db_session.add(
+        LogFood(
+            code="T-CO",
+            kind="processed",
+            name_ko="코치테스트바 땅콩",
+            kcal=300,
+            protein=30,
+            carb=20,
+            fat=10,
+            serving_g=50,
+        )
+    )
+    await db_session.commit()
+    body = await api.login("coach")
+    ask = {"messages": [{"role": "user", "text": "오늘 식단 분석해줘"}]}
+    r = await api.c.post("/v1/coach/chat", json=ask)
+    assert r.json()["error"]["code"] == "premium_required"
+    await _make_premium(api, body["user"]["id"])
+    await api.setup_profile(allergen_codes=["peanut"])
+    await api.make_plan("days3")
+    api.env.chat_factory = FakeChat
+    try:
+        hist = {
+            "messages": [
+                {"role": "assistant", "text": "안녕하세요"},  # 코치 말로 시작하면 버려요
+                {"role": "user", "text": "저녁 뭐 먹지?"},
+                {"role": "assistant", "text": "닭가슴살 어때요?"},
+                {"role": "user", "text": "오늘 식단 분석해줘"},
+            ]
+        }
+        r = await api.c.post("/v1/coach/chat", json=hist)
+        assert r.status_code == 200, r.text
+        out = r.json()
+        assert out["reply"].startswith("오늘은")
+        assert out["used"] == ["오늘 식단과 기록 참고", "3일 식단 참고", "음식 영양 찾기"]
+        assert [m["role"] for m in seen["messages"]] == ["user", "assistant", "user"]
+        today = seen["today"]
+        assert today["target"]["kcal"] > 0 and today["meals"]
+        assert all("kcal" in i for m in today["meals"] for i in m["items"])
+        assert len(seen["days"]["days"]) == 3
+        food = seen["food"]["foods"][0]
+        assert food["per_serving"]["kcal"] == 150  # 50g → DB 값
+        assert food["has_my_allergen"] is True  # 땅콩 알레르기 (무엇인지는 안 보내요)
+        # 개인정보(몸무게·키·나이·user_id)는 프롬프트와 도구 결과에 없어요
+        sent = repr(seen)
+        for secret in ("weight", "height", "'age'", "birth", body["user"]["id"], "peanut"):
+            assert secret not in sent
+    finally:
+        api.env.chat_factory = None
+    # AI가 없으면 503
+    r = await api.c.post("/v1/coach/chat", json=ask)
+    assert r.status_code == 503
