@@ -40,6 +40,8 @@ class _BottomBannerState extends ConsumerState<BottomBanner> {
     _started = true;
     final unit = _unitId();
     if (unit == null) return;
+    // 새 함수(getLargeAnchored…)는 배너가 더 커져서 화면을 가려요. 지금 크기를 지키려고 그대로 써요.
+    // ignore: deprecated_member_use
     final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
       width.truncate(),
     );
