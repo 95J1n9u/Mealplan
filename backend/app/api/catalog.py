@@ -48,7 +48,17 @@ EATEN_ALIASES: dict[str, tuple[str, ...]] = {
     "김치": ("배추김치", "깍두기"),
     "짜장면": ("자장면",),
     "자장면": ("짜장면",),
+    # 식당 반찬·쌈 (식약처 음식 표에 없어서 재료 이름으로 찾아요)
+    "쌈채소": ("상추", "깻잎"),
+    "상추쌈": ("상추",),
+    "쌈": ("상추",),
+    "편육": ("수육",),
+    "구운 생선": ("생선구이",),
 }
+# 이 이름은 재료(생것)를 먼저 보여줘요: 식당에서 쌈으로 나오는 생채소
+RAW_FIRST = {"쌈채소", "상추쌈", "쌈", "상추", "깻잎", "생채소"}
+# 메뉴·식약처 음식 표에 없을 때 재료(foods, 생것)로 찾을 때의 1인분 (쌈채소·생채소 한 접시)
+RAW_SERVING_G = 50.0
 
 
 def eaten_terms(q: str) -> list[str]:
@@ -196,7 +206,11 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     # 음식은 이름마다 하나, 가공식품은 회사마다 하나만 보여줘요
     seen: set[tuple[str, str | None]] = set()
     picked = []
-    for f in sorted(logs.scalars(), key=lambda f: _rank(f.name_ko, terms)):
+    # 같은 단계면 식당 음식(dish)을 회사 제품(processed)보다 먼저 보여줘요
+    for f in sorted(
+        logs.scalars(),
+        key=lambda f: (_rank(f.name_ko, terms)[0], f.kind == "processed", len(f.name_ko)),
+    ):
         key = (f.name_ko, f.maker if f.kind == "processed" else None)
         if key not in seen:
             seen.add(key)
@@ -218,7 +232,42 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
                 ),
             )
         )
+    if not out or q.strip() in RAW_FIRST:
+        out = await _raw_candidates(session, terms, limit) + out
     return out
+
+
+async def _raw_candidates(session, terms: list[str], limit: int) -> list[EatenSearchOut]:
+    """쌈채소·생채소처럼 완성 음식이 아닌 것: 재료 표(foods)의 생것을 반찬 한 접시로 보여줘요."""
+    rows = await session.execute(
+        select(Food)
+        .where(
+            or_(*(Food.name_ko.ilike(_like(t + "_"), escape="\\") for t in terms)),
+            Food.name_ko.ilike("%생것%"),
+            Food.kcal_100g.is_not(None),
+        )
+        .order_by(func.length(Food.name_ko))
+        .limit(limit * 10)
+    )
+    k = RAW_SERVING_G / 100.0
+    # 품종마다 줄이 여러 개라(상추_아담, 상추_천상 …) 이름마다 하나만 보여줘요
+    picked: dict[str, Food] = {}
+    for f in rows.scalars():
+        picked.setdefault(food_label(f.name_ko).split(" (")[0], f)
+    return [
+        EatenSearchOut(
+            group="dish",
+            name=name,
+            serving_g=RAW_SERVING_G,
+            per_serving=Nutrition(
+                kcal=round((f.kcal_100g or 0) * k, 1),
+                protein_g=round((f.protein_100g or 0) * k, 1),
+                carb_g=round((f.carb_100g or 0) * k, 1),
+                fat_g=round((f.fat_100g or 0) * k, 1),
+            ),
+        )
+        for name, f in picked.items()
+    ]
 
 
 @router.get("/dishes/{dish_id}", response_model=DishDetail)

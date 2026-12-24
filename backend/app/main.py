@@ -32,6 +32,15 @@ from app.videos.sync import run_forever
 from app.videos.youtube import YouTubeApi
 
 
+def _photo_llm_factory(llm):
+    """PHOTO_LLM_MODEL이 있으면 사진 기록만 그 모델로 불러요."""
+    model = get_settings().photo_llm_model.strip()
+    if llm is None or not model:
+        return None
+    logging.getLogger(__name__).warning("사진 기록 모델: %s", model)
+    return lambda: AnthropicLLM(model)
+
+
 def _llm_factory():
     """ANTHROPIC_API_KEY가 있을 때만 AI를 써요. 없으면 규칙 식단만 만들어요."""
     settings = get_settings()
@@ -94,6 +103,7 @@ def create_app() -> FastAPI:
     app.state.plan_env = PlanEnv(
         session_factory=SessionLocal,
         llm_factory=llm,
+        photo_llm_factory=_photo_llm_factory(llm),
         chat_factory=AnthropicChat if llm is not None else None,
     )
     app.state.verifiers = {"kakao": KakaoVerifier(), "apple": AppleVerifier()}

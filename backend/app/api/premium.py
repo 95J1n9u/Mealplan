@@ -64,7 +64,8 @@ async def eaten_photo(
         )
     await usage.count_photo(session, user.id)
     await session.commit()
-    result = await guess_names(env.llm_factory(), body.image_b64, body.media_type)
+    photo_llm = env.photo_llm_factory or env.llm_factory
+    result = await guess_names(photo_llm(), body.image_b64, body.media_type)
     await save_llm_call(session, result)
     guesses = clean_foods(result.parsed) if result.ok else []
     foods: list[PhotoFoodOut] = []

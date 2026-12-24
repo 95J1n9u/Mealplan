@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://mealplan:mealplan@localhost:5432/mealplan"
 
     llm_model: str = "claude-haiku-5-5"
+    # 사진 기록만 다른 모델로 (비우면 llm_model). 한국 반찬 알아보기는 큰 모델이 훨씬 정확해요
+    photo_llm_model: str = ""
     anthropic_api_key: SecretStr | None = None
 
     # 로그인과 결제
