@@ -4,14 +4,25 @@
 """
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from datetime import date
 
 from app.cook_effort import EASY
+from app.planner.templates import PLAIN_RICE_TAG
 from app.planner.types import Dish
 
 # 어려운 메뉴·낯선 메뉴를 뺄 때, 역할마다 남는 메뉴가 이보다 적으면 그 역할은 그대로 둬요.
 # (알레르기·분류로 많이 걸러진 사용자도 식단이 나오게)
 MIN_KEPT_PER_ROLE = 4
+# 먹은 메뉴를 쉬게 하는 날 수 (역할별). 이 안에 먹은 메뉴는 다음 식단 후보에서 빼요.
+# 가중치로만 낮출 때는 남은 재료 보너스가 더 커서 7일 안에 같은 메인이 한 달에 22번 나왔어요.
+# 남은 재료는 그대로 이어 쓰되 다른 요리로 쓰게 해요 (2026-12-24).
+# 반찬까지 6일 쉬게 하면 장보기가 3일에 3가지 늘어서, 바로 앞 식단(3일)만 쉬게 해요 (1~2가지).
+# 간식은 쉬게 하지 않아요: 단백질을 채우는 간식이 몇 가지뿐이라, 쉬게 하면 단백질 목표가 높은
+# 식단은 열량이 넘쳤어요 (30일 중 16일).
+REST_DAYS = {"main": 7, "one_dish": 7, "side": 3, "soup": 3}
+# 쉬게 한 뒤 역할마다 이만큼은 남아야 해요 (알레르기 등으로 후보가 적으면 그 역할은 쉬지 않아요)
+MIN_KEPT_AFTER_REST = 15
 
 
 def filter_candidates(
@@ -49,13 +60,31 @@ def filter_candidates(
     return out
 
 
-def drop_where(dishes: list[Dish], drop: Callable[[Dish], bool]) -> list[Dish]:
+def drop_resting(dishes: list[Dish], last_eaten: Mapping[int, date], start: date) -> list[Dish]:
+    """start부터 짤 식단에서 최근 먹은 메뉴(REST_DAYS)를 빼요. 기본 밥과 간식은 그대로 둬요.
+
+    last_eaten: 메뉴 id → 마지막으로 먹은(짜 둔) 날. start 뒤의 날(지우고 다시 만드는 식단)도 빼요.
+    """
+
+    def resting(d: Dish) -> bool:
+        day = last_eaten.get(d.id)
+        rest = REST_DAYS.get(d.slot_role)
+        if day is None or rest is None or PLAIN_RICE_TAG in d.tags:
+            return False
+        return (start - day).days <= rest
+
+    return drop_where(dishes, resting, MIN_KEPT_AFTER_REST)
+
+
+def drop_where(
+    dishes: list[Dish], drop: Callable[[Dish], bool], min_kept: int = MIN_KEPT_PER_ROLE
+) -> list[Dish]:
     """drop에 걸리는 메뉴를 빼요. 역할마다 남는 메뉴가 너무 적으면 그 역할은 그대로 둬요."""
     kept: dict[str, int] = defaultdict(int)
     for d in dishes:
         if not drop(d):
             kept[d.slot_role] += 1
-    return [d for d in dishes if not drop(d) or kept[d.slot_role] < MIN_KEPT_PER_ROLE]
+    return [d for d in dishes if not drop(d) or kept[d.slot_role] < min_kept]
 
 
 def by_role(dishes: Iterable[Dish]) -> dict[str, list[Dish]]:

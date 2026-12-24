@@ -3,7 +3,7 @@
 import random
 from collections import Counter
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -1070,12 +1070,13 @@ def _bought(i, role, keys, kcal=200, p=20):
 def test_basket_prefers_dishes_sharing_ingredients():
     """닭·양파 두 재료로 만드는 메뉴가 많으면, 저마다 다른 재료가 드는 메뉴보다 먼저 골라요."""
     from app.planner.basket import Need, pick_basket
+    from app.planner.types import COMMON_KEYS
 
     shared = [_bought(100 + n, "main", {"닭", "양파"}) for n in range(4)]
     lonely = [_bought(200 + n, "main", {f"재료{n}", f"채소{n}"}) for n in range(4)]
     picker = RulePicker({}, random.Random(1))
     keys, dishes = pick_basket(shared + lonely, picker, [Need("main", 4)], random.Random(1))
-    assert keys == {"닭", "양파"}
+    assert keys - COMMON_KEYS == {"닭"}  # 양파는 흔한 양념 채소라 늘 있어요
     assert {d.id for d in dishes} == {d.id for d in shared}
 
 
@@ -1091,6 +1092,93 @@ def test_basket_keeps_leftovers_and_two_rice_types():
     )
     assert "두부" not in keys  # 남은 시금치로 만드는 메뉴로 채워요
     assert sum(1 for d in dishes if d.slot_role == "staple") == 2
+
+
+def test_common_vegetables_are_not_counted_as_new_food():
+    """마늘·양파·대파·참깨는 새로 살 재료로 세지 않아요 (양념한 요리가 불리하지 않게)."""
+    from app.planner.basket import Need, pick_basket
+
+    picker = RulePicker({}, random.Random(1), week_foods={"두부"})
+    plain = dish(410, "main", 200, 20, 10, 8, buy_keys=frozenset({"두부"}))
+    seasoned = dish(411, "main", 200, 20, 10, 8, buy_keys=frozenset({"두부", "대파", "마늘"}))
+    assert picker.weight(seasoned) == picker.weight(plain)
+    # 장바구니에서도 두부만 담으면 두 메뉴를 다 만들 수 있어요
+    _, dishes = pick_basket([plain, seasoned], picker, [Need("main", 2)], random.Random(1))
+    assert {d.id for d in dishes} == {410, 411}
+
+
+def test_recent_dishes_rest_before_they_come_back():
+    """최근 먹은 메인은 7일, 반찬은 3일 쉬어요. 기본 밥은 쉬지 않아요."""
+    from app.planner.candidates import drop_resting
+
+    start = date(2026, 12, 24)
+    mains = [dish(i, "main", 250, 25, 5, 12) for i in range(1, 21)]
+    sides = [dish(i, "side", 80, 3, 8, 4) for i in range(101, 121)]
+    rice = dish(200, "staple", 300, 6, 65, 1, tags=frozenset({PLAIN_RICE_TAG}))
+    eaten = {
+        1: start - timedelta(days=7),
+        2: start - timedelta(days=8),
+        101: start - timedelta(days=3),
+        102: start - timedelta(days=4),
+        103: start + timedelta(days=1),  # 지우고 다시 만드는 식단
+        200: start - timedelta(days=1),
+    }
+    gone = {d.id for d in [*mains, *sides, rice]} - {
+        d.id for d in drop_resting([*mains, *sides, rice], eaten, start)
+    }
+    assert gone == {1, 101, 103}
+
+
+def test_resting_dishes_come_back_only_when_targets_need_them():
+    """쉬는 메뉴는 목표를 못 맞춘 날에만 다시 써요."""
+    start = date(2027, 1, 4)
+    strong = [d for d in CATALOG if d.per_serving.protein >= 15]  # 단백질이 넉넉한 메뉴가 쉬는 중
+    weak = [d for d in CATALOG if d not in strong]
+    weak += [dish(90 + n, "main", 180, 8, 12, 10) for n in range(3)]
+    resting = {d.id for d in strong}
+
+    def used(target: Targets, full) -> tuple[set[int], bool]:
+        week = plan_days(weak, target, 3, start, seed=7, days=1, full=full)
+        day = week.days[0]
+        return {i.dish.id for m in day.meals for i in m.items}, day.within_tolerance
+
+    hard = Targets(1700, 110, 190, 55)
+    assert not used(hard, None)[1]
+    ids, ok = used(hard, weak + strong)
+    assert ok and ids & resting
+    easy = Targets(1400, 35, 220, 38)
+    ids, ok = used(easy, weak + strong)
+    assert ok and not ids & resting
+
+
+def test_resting_is_skipped_when_few_dishes_are_left():
+    """알레르기 등으로 고를 메뉴가 적으면 그 역할은 쉬게 하지 않아요 (식단이 나와야 해요)."""
+    from app.planner.candidates import MIN_KEPT_AFTER_REST, drop_resting
+
+    start = date(2026, 12, 24)
+    mains = [dish(i, "main", 250, 25, 5, 12) for i in range(1, MIN_KEPT_AFTER_REST + 1)]
+    assert drop_resting(mains, {1: start - timedelta(days=1)}, start) == mains
+
+
+def test_picker_uses_unseen_dish_before_repeating():
+    """재료·조리법이 비슷한 메뉴만 남아도, 이미 나온 메뉴보다 안 나온 메뉴를 먼저 내놓아요."""
+    names = ("돼지안심 간장볶음", "돼지안심 고추장볶음", "돼지안심 된장볶음")
+    pork = [
+        Dish(
+            id=700 + n,
+            name=name,
+            slot_role="main",
+            per_serving=Macros(250, 25, 5, 12),
+            main_foods=("돼지고기",),
+        )
+        for n, name in enumerate(names)
+    ]
+    picker = RulePicker({"main": pork}, random.Random(1), days=3)
+    picker.start_day()
+    picker.commit_dishes([pork[0]])
+    picker.start_day()
+    picker.start_day()  # 이틀 뒤라 간격(MIN_REPEAT_GAP_DAYS)만 보면 다시 나올 수 있는 날
+    assert {d.id for d in picker.sample("main")} == {701, 702}
 
 
 def test_low_use_keys_finds_big_packs_used_a_little():

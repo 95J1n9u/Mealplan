@@ -77,6 +77,7 @@ from app.planner.types import (
     PlanMeal,
     SlotNeeds,
     fits,
+    new_shop_keys,
     shop_keys,
 )
 
@@ -676,8 +677,10 @@ class RulePicker:
     ) -> list[Dish]:
         """후보 k개. 이번 주 기준(fresh_this_week)에 맞는 메뉴가 모자라면 넓은 기준으로 채워요.
 
-        새 메뉴가 MIN_FRESH_CANDIDATES개도 안 될 때만 넓혀요. 넓힐 때도 며칠 띄운 메뉴(spaced)를
-        먼저 채우고, 그래도 모자랄 때만 가까운 날 메뉴를 써요.
+        새 메뉴가 MIN_FRESH_CANDIDATES개도 안 될 때만 넓혀요. 넓힐 때는 이번 식단에 아직 안 나온
+        메뉴(재료·조리법이 비슷해서 빠진 것), 며칠 띄운 메뉴(spaced), 가까운 날 메뉴 순서예요.
+        안 나온 메뉴가 하나라도 있으면 이미 나온 메뉴는 섞지 않아요 (사흘 안에 같은 메인이
+        두 번 나왔어요, 2026-12-24).
         """
         dishes = [
             d
@@ -694,18 +697,21 @@ class RulePicker:
             if fresh_this_week(d, self.used_count(d), self.days) and self.spaced(d)
         ]
         out = self._weighted_sample(fresh, k, need)
-        for spaced_only in (True, False):
-            # 새 메뉴가 MIN_FRESH_CANDIDATES개 이상이면 이미 나온 메뉴는 후보에 섞지 않아요
+        steps = (
+            (min(k, MIN_FRESH_CANDIDATES), lambda d: not self.week_counts[d.id]),
+            (1, self.spaced),
+            (1, lambda d: True),
+        )
+        for enough, ok in steps:
+            # 후보가 넉넉하면 이미 나온 메뉴는 섞지 않아요
             # (k개를 채우려고 섞으면 최적화가 이미 나온 반찬을 또 골라요)
-            if len(out) >= min(k, MIN_FRESH_CANDIDATES):
+            if len(out) >= enough:
                 break
             taken = {d.id for d in out}
             more = [
                 d
                 for d in dishes
-                if d.id not in taken
-                and under_week_limit(d, self.week_counts[d.id])
-                and (self.spaced(d) or not spaced_only)
+                if d.id not in taken and under_week_limit(d, self.week_counts[d.id]) and ok(d)
             ]
             out += self._weighted_sample(more, k - len(out), need)
         return out
@@ -938,7 +944,7 @@ class RulePicker:
             w *= GOAL_OPPOSITE_WEIGHT
         if self.taste is not None and not plain_rice:
             w *= self.taste.weight(dish)
-        keys = shop_keys(dish)
+        keys = new_shop_keys(dish)
         if keys and self.week_foods:
             overlap = len(keys & self.week_foods) / len(keys)
             w *= 1 + OVERLAP_BONUS * overlap

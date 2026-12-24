@@ -5,7 +5,8 @@
 만들 수 있는 메뉴 안에서 식단을 짜요.
 
 고르는 방법 (욕심쟁이):
-- 앞 식단에서 남은 재료와 이번 주 기본 밥(BASKET_RICE_TYPES가지)은 처음부터 넣어요.
+- 앞 식단에서 남은 재료, 흔한 양념 채소(COMMON_KEYS), 이번 주 기본 밥(BASKET_RICE_TYPES가지)은
+  처음부터 넣어요.
 - 역할(주반찬·반찬·국·한 그릇·간식)마다, 끼니 조건(아침·도시락·밀프렙)마다 한 주에 필요한 만큼
   서로 다른 메뉴를 만들 수 있을 때까지, "새로 사야 할 재료는 적고 쓸모(아직 모자란 역할을 채우고,
   덤으로 만들 수 있게 되는 메뉴)는 큰" 메뉴의 재료를 하나씩 더해요.
@@ -32,7 +33,14 @@ from app.planner.rule_picker import (
     light_boost,
 )
 from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG, SlotSpec
-from app.planner.types import NEED_BREAKFAST, NEED_FREEZER, NEED_LUNCHBOX, Dish, SlotNeeds
+from app.planner.types import (
+    COMMON_KEYS,
+    NEED_BREAKFAST,
+    NEED_FREEZER,
+    NEED_LUNCHBOX,
+    Dish,
+    SlotNeeds,
+)
 
 # 이번 주에 먹는 기본 밥 가짓수 (흰쌀밥 + 잡곡밥 하나)
 BASKET_RICE_TYPES = 2
@@ -154,7 +162,7 @@ def pick_basket(
     rice = _pick_rice(rice_pool, picker, rng)
     rice_ids = {d.id for d in rice}
     usable = [d for d in candidates if PLAIN_RICE_TAG not in d.tags or d.id in rice_ids]
-    basket: set[str] = set(start_keys)
+    basket: set[str] = set(start_keys) | COMMON_KEYS
     for d in rice:
         basket |= keys[d.id]
     weight = {d.id: picker.weight(d) * math.exp(rng.gauss(0, JITTER)) for d in usable}

@@ -529,6 +529,45 @@ async def test_late_skip_keeps_today_and_past(api):
     assert r.json()["replanned_from"] is None
 
 
+async def test_next_plan_rests_recent_dishes(api, monkeypatch):
+    """다음 식단은 최근 먹은 메뉴를 빼고 골라요. 안 먹은 끼니의 메뉴는 다시 나와도 돼요."""
+    from app.services import plans as svc
+
+    await api.login()
+    await api.setup_profile()
+    plan = await api.make_plan("days3")
+    last = plan["days"][-1]["meals"][-1]
+    r = await api.c.put(f"/v1/plans/{plan['id']}/meals/{last['id']}", json={"state": "skipped"})
+    assert r.status_code == 200
+    plan = (await api.c.get(f"/v1/plans/{plan['id']}")).json()
+    days: dict[int, str] = {}  # 메뉴 → 마지막으로 먹은 날
+    for d in plan["days"]:
+        for m in d["meals"]:
+            if m["state"] != "skipped":
+                days |= {i["dish_id"]: d["date"] for i in m["items"]}
+    victim = next(iter(days))
+
+    rested, used = [], []
+    real = svc.plan_days_with_basket
+
+    def fake_rest(dishes, eaten, start):
+        rested.append(({k: v.isoformat() for k, v in eaten.items()}, start))
+        return [d for d in dishes if d.id != victim]
+
+    def spy(allowed, *args, **kw):
+        used.append({d.id for d in allowed})
+        return real(allowed, *args, **kw)
+
+    monkeypatch.setattr(svc, "drop_resting", fake_rest)
+    monkeypatch.setattr(svc, "plan_days_with_basket", spy)
+    start = today_kst() + timedelta(days=3)
+    r = await api.c.post("/v1/plans", json={"period": "days3", "start_date": start.isoformat()})
+    assert r.status_code == 202, r.text
+    await api.run_pending()
+    assert rested == [(days, start)]
+    assert len(used) == 1 and victim not in used[0]
+
+
 async def test_plan_left_by_dead_server_fails_and_gives_count_back(api, db_session):
     """만들던 서버가 꺼지면 앱이 끝없이 기다리지 않게 실패로 끝내고 횟수를 돌려줘요."""
     from app.services import plans as svc

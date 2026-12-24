@@ -84,10 +84,12 @@ async def plan_week_ai(
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
     use_basket: bool = False,
     solo: bool = False,
+    full: list[Dish] | None = None,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
-    allowed는 이 사용자가 쓸 수 있는 메뉴예요.
+    allowed는 이 사용자가 쓸 수 있는 메뉴예요. full은 최근 먹어서 쉬는 메뉴까지 든 전체이고,
+    규칙 선택기로 대신 짤 때 목표를 못 맞춘 날에만 써요.
 
     use_basket이면 이번 주 장바구니(planner/basket.py) 재료로 만들 수 있는 메뉴 안에서만
     고르게 해요. 그 밖의 메뉴를 고른 끼니는 검사에서 걸려 장바구니 메뉴로 다시 채워요.
@@ -107,6 +109,7 @@ async def plan_week_ai(
             goal=goal,
             taste=taste,
             start_keys=(start_stock or {}).keys(),
+            full=full,
         )
     slots = day_template(meals_per_day)
     dates = [start_date + timedelta(days=i) for i in range(days)]
@@ -148,6 +151,7 @@ async def plan_week_ai(
             taste=taste,
             start_stock=start_stock,
             solo=solo,
+            full=full,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)

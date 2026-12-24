@@ -108,9 +108,20 @@ def fits(dish: Dish, need: frozenset[str]) -> bool:
     )
 
 
+# 어느 집에나 있고 여러 요리에 두루 쓰는 양념 채소 (장보기 이름). 메뉴를 고를 때 "새로 살 재료"로
+# 세지 않아요. 세면 양념한 요리가 불리해서 두부 구이·양배추찜처럼 재료 하나짜리 메뉴만 되풀이해서
+# 나왔어요 (2026-12-24). 장보기 목록에는 쓰는 만큼 그대로 나와요.
+COMMON_KEYS = frozenset({"마늘", "양파", "대파", "참깨"})
+
+
 def shop_keys(dish: Dish) -> frozenset:
     """장보기 재료 열쇠. 카탈로그에서 읽은 메뉴는 장보기 이름, 아니면(시험용) 재료 id예요."""
     return dish.buy_keys or dish.food_ids
+
+
+def new_shop_keys(dish: Dish) -> frozenset:
+    """새로 사는 값을 매길 재료: 흔한 양념 채소(COMMON_KEYS)는 빼요."""
+    return shop_keys(dish) - COMMON_KEYS
 
 
 @dataclass(frozen=True)

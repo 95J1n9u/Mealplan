@@ -18,7 +18,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.allergens import guess_allergens
@@ -27,7 +27,7 @@ from app.models import Aisle, Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.planner.ai_week import pick_alternatives, plan_week_ai
-from app.planner.candidates import by_role, filter_candidates
+from app.planner.candidates import REST_DAYS, by_role, drop_resting, filter_candidates
 from app.planner.catalog import ShoppingRefs, load_catalog, load_dishes, load_shopping_refs
 from app.planner.combo import clash
 from app.planner.daily import (
@@ -284,6 +284,9 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     allowed = allowed_dishes(catalog, prefs)
     taste = build_taste(prefs.taste, catalog)
     recent = await _recent_dish_ids(session, plan)
+    last_eaten = await _last_eaten(
+        session, plan.user_id, plan.start_date, plan.start_date + timedelta(days=plan.days)
+    )
     carried = await carried_leftovers(session, plan)
     start_stock = stock_of(carried, plan.start_date)
     for key, batches in have_stock(plan.targets_snapshot.get("have") or [], catalog).items():
@@ -316,15 +319,18 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
             llm = env.llm_factory() if use_ai else None
             out = []
             recent_ids = list(recent)
+            eaten = dict(last_eaten)
             for w, (offset, n_days) in enumerate(chunks):
                 start = plan.start_date + timedelta(days=offset)
                 # 식단 id로 섞어서, 지우고 다시 만들어도 다른 식단이 나와요.
                 seed = seed_for(plan.id, start)
+                # 최근 먹은 메뉴는 며칠 쉬게 해요 (AI도 규칙 선택기도 이 안에서만 골라요)
+                rested = drop_resting(allowed, eaten, start)
                 if llm is not None:
                     r = await plan_week_ai(
                         llm,
                         catalog=catalog,
-                        allowed=allowed,
+                        allowed=rested,
                         targets=prefs.targets,
                         meals_per_day=prefs.meals_per_day,
                         start_date=start,
@@ -344,6 +350,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         taste=taste,
                         fixed=log_fixed(n_days, log_slots),
                         solo=prefs.solo,
+                        full=allowed,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan
@@ -371,7 +378,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         )
                 else:
                     week = plan_days_with_basket(
-                        allowed,
+                        rested,
                         prefs.targets,
                         prefs.meals_per_day,
                         start,
@@ -386,9 +393,12 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         start_stock=start_stock if w == 0 else None,
                         fixed=log_fixed(n_days, log_slots),
                         solo=prefs.solo,
+                        full=allowed,
                     )
                     out.append((week, None))
                 recent_ids = [i.dish.id for d in week.days for m in d.meals for i in m.items]
+                for di, d in enumerate(week.days):
+                    eaten |= {i.dish.id: week.date_of(di) for m in d.meals for i in m.items}
             return out
 
         return asyncio.run(inner())
@@ -483,6 +493,29 @@ async def _recent_dish_ids(session: AsyncSession, plan: Plan) -> tuple[int, ...]
         .where(MealRow.plan_id.in_(prev), ItemRow.dish_id.is_not(None))
     )
     return tuple({r[0] for r in rows})
+
+
+async def _last_eaten(session: AsyncSession, user_id, start: date, until: date) -> dict[int, date]:
+    """start에 가까운 날(REST_DAYS 안)부터 until 전까지 식단에 든 메뉴 → 마지막 날 (drop_resting용).
+
+    지운 식단과 같은 날짜의 앞 식단도 셈해요 (다시 만들면 다른 메뉴가 나오게).
+    안 먹은 끼니는 빼요 (산 재료로 다시 짜도 돼요).
+    """
+    rows = await session.execute(
+        select(ItemRow.dish_id, func.max(MealRow.date))
+        .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
+        .join(Plan, Plan.id == MealRow.plan_id)
+        .where(
+            Plan.user_id == user_id,
+            Plan.status == "ready",
+            ItemRow.dish_id.is_not(None),
+            MealRow.state != "skipped",
+            MealRow.date >= start - timedelta(days=max(REST_DAYS.values())),
+            MealRow.date < until,
+        )
+        .group_by(ItemRow.dish_id)
+    )
+    return {dish_id: day for dish_id, day in rows}
 
 
 # 이만큼보다 적게 남은 재료는 넘기지 않아요 (양념처럼 조금 남은 것)
@@ -1063,10 +1096,14 @@ async def replan_from(
             # 산 지 하루쯤 지났다고 보고 하루 덜 쳐요
             stock[a.key].append((max(0, a.keep_days - 2), a.grams * item.portion))
     catalog = await catalog_loader(session)
+    # 앞서 먹은 메뉴는 쉬게 해요. 안 먹은 메뉴와 앞으로 짜 둔 메뉴는 재료를 샀으니 다시 골라도 돼요.
+    eaten = await _last_eaten(session, plan.user_id, start, start)
+    for i in skipped_ids:
+        eaten.pop(i, None)
     allowed = allowed_dishes(catalog, prefs)
     week = await asyncio.to_thread(
         plan_days,
-        allowed,
+        drop_resting(allowed, eaten, start),
         prefs.targets,
         prefs.meals_per_day,
         start,
@@ -1079,6 +1116,7 @@ async def replan_from(
         taste=build_taste(prefs.taste, catalog),
         start_stock=dict(stock),
         solo=prefs.solo,
+        full=allowed,
     )
     for ld, day in zip(loaded, week.days, strict=True):
         strip_log_items(day)

@@ -84,6 +84,7 @@ def plan_days(
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
     solo: bool = False,
     wide: list[Dish] | None = None,
+    full: list[Dish] | None = None,
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
 
@@ -95,7 +96,9 @@ def plan_days(
     도시락으로 싸기 좋은 메뉴만 넣어요. prefer_easy면 쉬운 메뉴를 훨씬 자주 골라요.
     goal(목표 방향)이 있으면 그 용도 메뉴를, taste(입맛)가 있으면 좋아하는 메뉴를 더 자주 골라요.
     wide(장바구니로 좁히기 전 메뉴 전체)가 있으면, 장바구니 메뉴로 목표를 못 맞춘 날만 그 안에서
-    다시 골라요 (다른 날은 장바구니를 지켜요).
+    다시 골라요 (다른 날은 장바구니를 지켜요). full(최근 먹어서 쉬는 메뉴까지 든 전체,
+    candidates.drop_resting)이 있으면, 그래도 못 맞춘 날만 쉬는 메뉴까지 풀어서 다시 골라요
+    (단백질 목표가 높으면 메뉴가 모자라요).
     start_stock(앞 식단에서 남은 재료)이 있으면 그 재료를 쓰는 메뉴를 앞쪽 날에 먼저 골라요.
     """
     fixed = dict(fixed or {})
@@ -110,20 +113,22 @@ def plan_days(
         start_stock=start_stock,
         days=days,
         solo=solo,
-        recent_pool=wide,
+        recent_pool=full or wide,
     )
-    narrow_roles = picker.by_role
-    wide_roles = by_role(wide) if wide is not None else None
+    # 목표를 못 맞춘 날에 차례로 넓혀 볼 메뉴 묶음
+    pools = [picker.by_role]
+    if wide is not None:
+        pools.append(by_role(wide))
+    if full is not None and len(full) > len(wide if wide is not None else candidates):
+        pools.append(by_role(full))  # 쉬는 메뉴가 없으면 앞 묶음과 같으니 다시 풀지 않아요
     out: list[PlanDay] = []
     for d in range(days):
         day_fixed = {s: items for (di, s), items in fixed.items() if di == d}
         needs = slot_needs(specs, d, days, prep, lunchbox)
         picker.start_day(day_rice(day_fixed.values()))
         best: tuple[tuple[bool, bool, float, float], PlanDay] | None = None
-        tries = attempts if wide_roles is None else attempts * 2
-        for attempt in range(tries):
-            if attempt == attempts:
-                picker.by_role = wide_roles
+        for attempt in range(attempts * len(pools)):
+            picker.by_role = pools[attempt // attempts]
             # 처음에는 단백질 재료를 고르게 나눠 보고, 목표를 못 맞추면 다음 시도부터는 같은 단백질
             # (닭가슴살 등)을 또 써도 되게 해요: 단백질 목표가 아주 높으면 그래야 맞아요.
             picker.spread_families = attempt % attempts == 0
@@ -144,7 +149,7 @@ def plan_days(
             if day.within_tolerance:
                 break
         picker.spread_families = True
-        picker.by_role = narrow_roles
+        picker.by_role = pools[0]
         assert best is not None
         picker.commit_day(best[1].meals)
         picker.note_day(best[1].meals)
@@ -166,8 +171,12 @@ def basket_dishes(
     goal: str | None = None,
     taste: Taste | None = None,
     start_keys: Iterable[str] = (),
+    full: list[Dish] | None = None,
 ) -> list[Dish]:
-    """이번 주 장바구니 재료로 만들 수 있는 메뉴 (AI 식단도 이 안에서 골라요)."""
+    """이번 주 장바구니 재료로 만들 수 있는 메뉴 (AI 식단도 이 안에서 골라요).
+
+    full: 쉬는 메뉴까지 든 전체. 최근 메뉴의 재료를 찾아볼 때만 써요.
+    """
     specs = day_template(meals_per_day)
     picker = RulePicker(
         by_role(candidates),
@@ -176,6 +185,7 @@ def basket_dishes(
         prefer_easy=prefer_easy,
         goal=goal,
         taste=taste,
+        recent_pool=full,
     )
     needs = [slot_needs(specs, d, days, prep, lunchbox) for d in range(days)]
     _, dishes = pick_basket(
@@ -205,8 +215,11 @@ def plan_days_with_basket(
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
     solo: bool = False,
+    full: list[Dish] | None = None,
 ) -> WeekPlan:
     """장바구니를 먼저 정하고 짜요. 하루 목표를 다 맞출 때까지 장바구니를 넓혀요.
+
+    full: 최근 먹어서 쉬는 메뉴까지 든 전체 (plan_days).
 
     다 맞춘 식단에서 판매 단위로 사서 조금만 쓰는 재료(basket.low_use_keys)가 있으면 그 재료를
     쓰는 메뉴를 빼고 한 번 더 짜서, 그래도 목표를 다 맞추면 그 식단을 써요.
@@ -228,6 +241,7 @@ def plan_days_with_basket(
                 goal,
                 taste,
                 start_keys=(start_stock or {}).keys(),
+                full=full,
             )
         week = plan_days(
             pool,
@@ -246,6 +260,7 @@ def plan_days_with_basket(
             start_stock=start_stock,
             solo=solo,
             wide=candidates if scale is not None else None,
+            full=full,
         )
         missed = sum(1 for d in week.days if not d.within_tolerance)
         if best is None or missed < best[0]:
