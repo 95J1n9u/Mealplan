@@ -16,6 +16,8 @@ class HealthResponse(BaseModel):
     db: Literal["ok", "unavailable"]
     # 요리 영상이 붙은 메뉴 수 (배포 뒤 영상 자동 채우기가 도는지 밖에서 확인용). 표가 없으면 없음
     videos: int | None = None
+    # 식단에 쓰는 메뉴 수 (배포 때 catalog_seed sync가 새 메뉴를 넣었는지 밖에서 확인용)
+    menus: int | None = None
 
 
 async def check_db(session: Annotated[AsyncSession, Depends(get_session)]) -> bool:
@@ -38,8 +40,9 @@ async def health(
         return HealthResponse(status="degraded", db="unavailable")
     try:
         videos = await session.scalar(text("SELECT count(*) FROM dish_videos WHERE status = 'ok'"))
+        menus = await session.scalar(text("SELECT count(*) FROM dishes WHERE status = 'reviewed'"))
     except Exception:  # noqa: BLE001 — 마이그레이션 전이면 표가 없어요
         with contextlib.suppress(Exception):
             await session.rollback()
-        videos = None
-    return HealthResponse(status="ok", db="ok", videos=videos)
+        videos = menus = None
+    return HealthResponse(status="ok", db="ok", videos=videos, menus=menus)

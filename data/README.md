@@ -117,7 +117,7 @@
   1인분 재료를 다시 적었어요. 그래서 참고 열량과 다를 수 있어요 (`review_note`에 적음).
 - 검수: `review/dishes_lg_01.csv`, `review/dish_ingredients_lg_01.csv` (`source_ref`로 찾아요. 우려내고 건지는 멸치는 `in_nutrition=0`).
 
-운영 DB에는 PC에서 `sync_menus.bat`로 옮겨요. 재료의 알레르기 표시도 빠진 것만 더해요(지우지 않아요).
+운영 DB에는 main에 올리면 배포 때 자동으로 옮겨져요(Render 시작 명령의 `catalog_seed sync --apply`). 안 됐을 때만 PC에서 `sync_menus.bat`로 옮겨요. 재료의 알레르기 표시도 빠진 것만 더해요(지우지 않아요).
 
 ### 기본 밥 (M2)
 

@@ -19,12 +19,13 @@ async def test_health_ok():
     body = res.json()
     assert body["status"] == "ok" and body["db"] == "ok"
     assert body["videos"] is None or isinstance(body["videos"], int)
+    assert body["menus"] is None or isinstance(body["menus"], int)
 
 
 async def test_health_db_down():
     res = await _get_health(db_ok=False)
     assert res.status_code == 503
-    assert res.json() == {"status": "degraded", "db": "unavailable", "videos": None}
+    assert res.json() == {"status": "degraded", "db": "unavailable", "videos": None, "menus": None}
 
 
 async def test_legal_pages_fill_operator(monkeypatch):
