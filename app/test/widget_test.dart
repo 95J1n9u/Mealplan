@@ -109,6 +109,16 @@ void main() {
     expect(find.text('입맛 고르기 1/2'), findsNothing);
   });
 
+  testWidgets('든든이 코치 버튼: 처음엔 말풍선, 구독이면 코치 화면으로 가요', (tester) async {
+    final repo = FakeRepository()..premium = true;
+    final (_, store) = await pumpApp(tester, repo: repo);
+    expect(find.text('식단 궁금한 거 물어보세요'), findsOneWidget);
+    await tester.tap(find.byTooltip('든든이 코치에게 묻기'));
+    await tester.pumpAndSettle();
+    expect(find.text('무엇이든 물어보세요'), findsOneWidget);
+    expect(store.getBool(Keys.coachTipSeen), isTrue);
+  });
+
   testWidgets('식단표: 끼니 카드와 하루 합계를 보여줘요', (tester) async {
     await pumpApp(tester);
     expect(find.text('7일 식단'), findsOneWidget);

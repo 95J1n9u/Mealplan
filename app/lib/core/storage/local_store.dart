@@ -47,6 +47,8 @@ class Keys {
   static const lunchbox = 'lunchbox';
   // 끼니마다 어떻게 할지: 끼니 이름 → plan(앱이 짜요) / log(먹고 기록) / skip(거의 안 먹어요)
   static const mealModes = 'meal_modes';
+  // 든든이 코치 버튼 말풍선을 한 번 보여 줬는지
+  static const coachTipSeen = 'coach_tip_seen';
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }

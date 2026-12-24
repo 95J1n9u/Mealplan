@@ -14,7 +14,7 @@ import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plans/saved_plans_screen.dart';
-import '../settings/settings_screen.dart' show entitlementsProvider;
+import '../coach/coach_button.dart';
 import 'meal_actions.dart';
 import 'meal_photos.dart';
 import 'plan_state.dart';
@@ -99,20 +99,23 @@ class _PlanTabs extends ConsumerWidget {
                   : null,
             ),
             Expanded(
-              child: _ScrollShadow(
-                child: TabBarView(
-                  children: [
-                    for (final d in plan.days)
-                      RefreshIndicator(
-                        onRefresh: () =>
-                            ref.read(currentPlanProvider.notifier).reload(),
-                        child: DayView(
-                          day: d,
-                          plan: plan,
-                          readOnly: view.offline,
+              child: CoachFabArea(
+                enabled: !view.offline,
+                child: _ScrollShadow(
+                  child: TabBarView(
+                    children: [
+                      for (final d in plan.days)
+                        RefreshIndicator(
+                          onRefresh: () =>
+                              ref.read(currentPlanProvider.notifier).reload(),
+                          child: DayView(
+                            day: d,
+                            plan: plan,
+                            readOnly: view.offline,
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -206,11 +209,6 @@ class _PlanHeader extends ConsumerWidget {
           ? HeaderChip('$streak일 연속', icon: Icons.local_fire_department)
           : null,
       actions: [
-        HeaderIconButton(
-          tooltip: '든든이 코치에게 묻기',
-          icon: Icons.chat_bubble_outline_rounded,
-          onPressed: view.offline ? null : () => openCoach(context, ref),
-        ),
         HeaderIconButton(
           tooltip: '새 식단 만들기',
           icon: Icons.add,
@@ -1063,18 +1061,4 @@ class MealStateChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// AI 코치 열기 (구독). 구독이 아니면 구독 안내를 보여 줘요.
-Future<void> openCoach(BuildContext context, WidgetRef ref) async {
-  final premium = ref.read(entitlementsProvider).value?.premium ?? false;
-  if (!premium) {
-    await askUpgrade(
-      context,
-      'AI 코치 든든이는 구독에서 쓸 수 있어요. 오늘 식단과 기록을 보고 무엇이든 답해 드려요.',
-      action: '구독 알아보기',
-    );
-    return;
-  }
-  await context.push('/coach');
 }
