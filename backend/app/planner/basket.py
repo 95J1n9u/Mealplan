@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.planner.combo import protein_family
-from app.planner.rule_picker import RulePicker, _bought
+from app.planner.rule_picker import BOOST_ALL_GOALS, RulePicker, _bought, light_boost
 from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG, SlotSpec
 from app.planner.types import NEED_BREAKFAST, NEED_FREEZER, NEED_LUNCHBOX, Dish, SlotNeeds
 
@@ -58,11 +58,14 @@ class Need:
     count: int
     need: str | None = None  # NEED_BREAKFAST 등. None이면 조건 없음
     tag: str | None = None  # 이 태그가 붙은 메뉴 (단백질 보충)
+    light: bool = False  # 보통 음식 보충만 (rule_picker.light_boost)
 
     def ok(self, dish: Dish) -> bool:
         if self.role != "*" and dish.slot_role != self.role:
             return False
         if self.tag is not None and self.tag not in dish.tags:
+            return False
+        if self.light and not light_boost(dish):
             return False
         if self.need == NEED_BREAKFAST:
             return dish.breakfast_ok
@@ -74,9 +77,17 @@ class Need:
 
 
 def basket_needs(
-    specs: tuple[SlotSpec, ...], needs: Iterable[SlotNeeds], days: int, scale: float = 1.0
+    specs: tuple[SlotSpec, ...],
+    needs: Iterable[SlotNeeds],
+    days: int,
+    scale: float = 1.0,
+    goal: str | None = None,
 ) -> list[Need]:
-    """한 주 끼니 수로 역할별로 필요한 메뉴 가짓수를 어림해요. scale로 넉넉하게 늘려요."""
+    """한 주 끼니 수로 역할별로 필요한 메뉴 가짓수를 어림해요. scale로 넉넉하게 늘려요.
+
+    단백질 보충 메뉴 재료는 근육 늘리기만 아무거나, 다른 목표는 보통 음식(달걀·두부·요거트)만
+    미리 담아요. 늘 닭가슴살을 담아서 닭가슴살 요리가 자주 나왔어요 (2026-12-24).
+    """
     meals = sum(1 for s in specs if s.kind == "meal") * days
     breakfasts = sum(1 for s in specs if s.kind == "breakfast") * days
     snacks = sum(1 for s in specs if s.kind == "snack") * days
@@ -90,7 +101,7 @@ def basket_needs(
         # 국은 끼니마다 다른 국이 되게 넉넉히 (국 재료는 미역·두부·무처럼 다른 요리에도 써요)
         Need("soup", n(meals * 0.45 + breakfasts * 0.5 + 1)),
         Need("one_dish", n(meals * 0.2 + 2)),
-        Need("*", 2, tag=PROTEIN_BOOST_TAG),
+        Need("*", 2, tag=PROTEIN_BOOST_TAG, light=goal not in BOOST_ALL_GOALS),
     ]
     if snacks:
         out.append(Need("snack", n(snacks / 3 + 2)))

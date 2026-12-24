@@ -234,13 +234,31 @@ DRINK_WORDS = ("음료", "쉐이크", "셰이크")
 MEAL_BOOST_FAMILIES = ("egg", "tofu", None)
 
 
-def _meal_ok(dish: Dish, label: str) -> bool:
-    """이 끼니에 넣어도 되는 단백질 보충 메뉴인지: 음료와 고기·생선 보충은 간식 끼니에만."""
-    if label.endswith("간식"):
-        return True
-    if any(w in dish.name for w in DRINK_WORDS):
-        return False
-    return protein_family(dish) in MEAL_BOOST_FAMILIES
+def is_drink(dish: Dish) -> bool:
+    return any(w in dish.name for w in DRINK_WORDS)
+
+
+def light_boost(dish: Dish) -> bool:
+    """보통 음식 보충(삶은 달걀, 두부, 요거트 등): 음료도 고기·생선도 아니에요."""
+    return not is_drink(dish) and protein_family(dish) in MEAL_BOOST_FAMILIES
+
+
+# 목표 방향별 간식 끼니의 단백질 보충 (건강한 식단을 다양하게 주는 앱, 2026-12-24)
+# 근육 늘리기: 모두 (프로틴 음료 포함) · 유지: 보통 음식만
+# 그 밖(감량·벌크업·숫자 직접 입력): 음료만 빼요
+BOOST_ALL_GOALS = ("muscle",)
+BOOST_LIGHT_GOALS = ("maintain",)
+
+
+def boost_ok(dish: Dish, label: str, goal: str | None = None) -> bool:
+    """이 끼니에 넣어도 되는 단백질 보충 메뉴인지.
+
+    식사 끼니는 언제나 보통 음식만 (고기·생선은 그 끼니 주반찬 하나로).
+    간식 끼니는 목표 방향에 따라요.
+    """
+    if not label.endswith("간식") or goal in BOOST_LIGHT_GOALS:
+        return light_boost(dish)
+    return goal in BOOST_ALL_GOALS or not is_drink(dish)
 
 
 def fresh_this_week(dish: Dish, count: int, days: int = 7) -> bool:
@@ -314,6 +332,7 @@ class RulePicker:
         # 오늘이 이 식단의 몇째 날인지 (start_day마다 하루씩)
         self.day = -1
         self.prefer_easy = prefer_easy
+        self.goal = goal
         self.goal_tag = GOAL_TAGS.get(goal or "")
         self.goal_opposite_tag = GOAL_OPPOSITE_TAGS.get(goal or "")
         self.taste = taste
@@ -529,7 +548,7 @@ class RulePicker:
                     self.note_chicken(m.slot_index, cands)
                     out.append(Choice(m.slot_index, cands, False, self.costs_for(cands)))
             pool = (
-                [d for d in boost if fits(d, need) and _meal_ok(d, m.label) and self.chicken_ok(d)]
+                [d for d in boost if fits(d, need) and self.boost_fits(d, m.label)]
                 if with_boost
                 else []
             )
@@ -571,9 +590,7 @@ class RulePicker:
         for m in snacks or (dinners + rest) or open_meals[-1:]:
             need = (needs or {}).get(m.slot_index, frozenset())
             self.meal_at = m.slot_index
-            pool = [
-                d for d in cands if fits(d, need) and _meal_ok(d, m.label) and self.chicken_ok(d)
-            ]
+            pool = [d for d in cands if fits(d, need) and self.boost_fits(d, m.label)]
             self.meal_at = None
             if pool:
                 self.note_chicken(m.slot_index, pool)
@@ -653,6 +670,9 @@ class RulePicker:
             if family:
                 seen[family] += 1
         return out
+
+    def boost_fits(self, dish: Dish, label: str) -> bool:
+        return boost_ok(dish, label, self.goal) and self.chicken_ok(dish)
 
     def chicken_left(self) -> int:
         """이번 식단에 닭고기 요리를 더 내놓을 수 있는 끼니 수 (오늘 후보를 내놓은 끼니도 빼요)."""

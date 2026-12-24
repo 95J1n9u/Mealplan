@@ -162,7 +162,7 @@ def basket_dishes(
     _, dishes = pick_basket(
         candidates,
         picker,
-        basket_needs(specs, needs, days, scale),
+        basket_needs(specs, needs, days, scale, goal),
         random.Random(seed),
         start_keys,
         min_families=MIN_FAMILIES_LONG if days >= LONG_DAYS else MIN_FAMILIES,
