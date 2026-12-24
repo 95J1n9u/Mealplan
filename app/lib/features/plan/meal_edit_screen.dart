@@ -15,6 +15,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'meal_actions.dart';
+import 'meal_camera_screen.dart';
 import 'meal_photos.dart';
 import 'plan_state.dart';
 
@@ -202,52 +203,15 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     });
   }
 
-  /// 사진으로 찾기 (구독): 찍거나 앨범에서 고르면 AI가 음식 이름만 알아내고, 영양은 서버 DB 값으로 후보를 보여 줘요.
+  /// 사진으로 찾기 (구독): 앱 카메라로 찍거나 앨범에서 고르면 AI가 음식 이름만 알아내고, 영양은 서버 DB 값으로 후보를 보여 줘요.
   Future<void> _addPhoto() async {
     final premium = ref.read(entitlementsProvider).value?.premium ?? false;
     if (!premium) {
       await askUpgrade(context, '사진으로 기록하기는 구독에서 쓸 수 있어요', action: '구독 알아보기');
       return;
     }
-    // 지금 찍거나, 앨범에 있는 사진을 골라요
-    final gallery = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('사진 찍기'),
-              onTap: () => Navigator.pop(context, false),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('앨범에서 고르기'),
-              onTap: () => Navigator.pop(context, true),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (gallery == null || !mounted) return;
-    final photos = ref.read(mealPhotosProvider);
-    final XFile? photo;
-    try {
-      photo = await photos.pick(gallery: gallery);
-    } catch (_) {
-      if (mounted) {
-        showSnack(
-          context,
-          gallery
-              ? '앨범을 열지 못했어요. 휴대폰 설정에서 사진 접근을 허용해 주세요.'
-              : '카메라를 열지 못했어요. 휴대폰 설정에서 카메라를 허용해 주세요.',
-        );
-      }
-      return;
-    }
+    // 앱 안 카메라 화면 (갤러리 버튼으로 앨범 사진도 골라요)
+    final photo = await openMealCamera(context, ref.read(mealPhotosProvider));
     if (photo == null || !mounted) return;
     setState(() => _busy = true);
     PhotoResult result;

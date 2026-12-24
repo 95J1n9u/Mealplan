@@ -55,6 +55,7 @@ dependencies:
   youtube_player_iframe: ^6.0.4
   image_picker: ^1.2.4
   path_provider: ^2.1.7
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
