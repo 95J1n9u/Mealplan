@@ -358,7 +358,7 @@ class DayView extends ConsumerWidget {
       }
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 96), // 든든이 코치 버튼에 가리지 않게
       children: [
         DaySummary(day: day),
         const SizedBox(height: 12),

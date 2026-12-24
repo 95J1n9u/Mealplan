@@ -463,7 +463,11 @@ void main() {
       await tester.tap(eat);
       await tester.pumpAndSettle();
     }
-    await tester.drag(find.text(' · 먹었어요').first, const Offset(0, 1200));
+    await tester.scrollUntilVisible(
+      find.text('오늘 기록 끝!'),
+      -300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     expect(find.text('오늘 기록 끝!'), findsOneWidget);
     expect(find.textContaining('3일째 빠짐없이'), findsOneWidget);
