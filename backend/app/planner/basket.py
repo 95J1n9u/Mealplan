@@ -23,7 +23,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.planner.combo import protein_family
-from app.planner.rule_picker import BOOST_ALL_GOALS, RulePicker, _bought, light_boost
+from app.planner.rule_picker import (
+    BOOST_ALL_GOALS,
+    VEG_SIDE_G,
+    RulePicker,
+    _bought,
+    is_boost,
+    light_boost,
+)
 from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG, SlotSpec
 from app.planner.types import NEED_BREAKFAST, NEED_FREEZER, NEED_LUNCHBOX, Dish, SlotNeeds
 
@@ -59,6 +66,8 @@ class Need:
     need: str | None = None  # NEED_BREAKFAST 등. None이면 조건 없음
     tag: str | None = None  # 이 태그가 붙은 메뉴 (단백질 보충)
     light: bool = False  # 보통 음식 보충만 (rule_picker.light_boost)
+    boost_no_egg: bool = False  # 달걀 말고 단백질을 채울 메뉴 (두부 반찬 등)
+    min_veg_g: float = 0.0  # 1인분에 채소가 이만큼 이상인 메뉴
 
     def ok(self, dish: Dish) -> bool:
         if self.role != "*" and dish.slot_role != self.role:
@@ -66,6 +75,10 @@ class Need:
         if self.tag is not None and self.tag not in dish.tags:
             return False
         if self.light and not light_boost(dish):
+            return False
+        if self.boost_no_egg and not (is_boost(dish) and protein_family(dish) != "egg"):
+            return False
+        if dish.veg_g < self.min_veg_g:
             return False
         if self.need == NEED_BREAKFAST:
             return dish.breakfast_ok
@@ -98,11 +111,15 @@ def basket_needs(
     out = [
         Need("main", n(meals * 0.45 + breakfasts * 0.3 + 2)),
         Need("side", n((meals + breakfasts) * 0.45 + 3)),
+        # 끼니마다 채소 반찬 하나쯤 (optimizer.VEG_MEAL_MIN_G)
+        Need("side", n(meals * 0.6 + 1), min_veg_g=VEG_SIDE_G),
         # 국은 끼니마다 다른 국이 되게 넉넉히 (국 재료는 미역·두부·무처럼 다른 요리에도 써요)
         Need("soup", n(meals * 0.45 + breakfasts * 0.5 + 1)),
         Need("one_dish", n(meals * 0.2 + 2)),
         Need("*", 2, tag=PROTEIN_BOOST_TAG, light=goal not in BOOST_ALL_GOALS),
     ]
+    # 장바구니에 달걀만 있으면 날마다 달걀로 단백질을 채워요
+    out.append(Need("*", 2, light=True, boost_no_egg=True))
     if snacks:
         out.append(Need("snack", n(snacks / 3 + 2)))
     slot_needs = {need for day in needs for ns in day.values() for need in ns}

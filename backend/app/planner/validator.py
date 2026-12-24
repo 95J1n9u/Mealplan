@@ -74,6 +74,7 @@ def validate_week(
     fixed: dict[tuple[int, int], list[Dish]] | None = None,
     lunchbox: bool = False,
     catalog: dict[int, Dish] | None = None,
+    solo: bool = False,
 ) -> ValidatedWeek:
     """allowed는 이 사용자가 쓸 수 있는 메뉴(후보 거르기를 통과한 것)예요.
 
@@ -81,6 +82,8 @@ def validate_week(
     allowed 메뉴로 바꿔서 끼니를 살려요. 카탈로그에도 없는 번호는 빼요.
 
     끼니 조건도 강한 조건으로 봐요: 아침은 아침에 맞는 메뉴, lunchbox면 점심은 싸 가기 좋은 메뉴만.
+
+    solo(1인 가구)면 한 끼 구성을 줄인 끼니 틀로 봐요 (넘치는 국·반찬은 고치기에서 빼요).
 
     fixed는 고정한 끼니의 메뉴로, 같은 날 중복과 한 주 횟수에 같이 셈해요.
     """
@@ -124,11 +127,13 @@ def validate_week(
             reason = (
                 "missing"
                 if ids is None
-                else _check_meal(ids, spec, allowed, banned, day_used, week_counts, has_rice, need)
+                else _check_meal(
+                    ids, spec, allowed, banned, day_used, week_counts, has_rice, need, solo
+                )
             )
             if reason in REPAIRABLE:
                 assert ids is not None
-                ctx = (allowed, banned, day_used, week_counts, has_rice, need)
+                ctx = (allowed, banned, day_used, week_counts, has_rice, need, solo)
                 fixed_ids = _repair_meal(ids, spec, ctx, by_role, catalog)
                 if fixed_ids is not None:
                     out.issues.append(Issue(d.isoformat(), si, f"{reason}_repaired"))
@@ -205,10 +210,10 @@ def _repair_meal(
     ids: list[int], spec: SlotSpec, ctx, by_role, catalog: dict[int, Dish] | None = None
 ) -> list[int] | None:
     """고친 메뉴 번호 목록을 돌려줘요. 모든 검사를 넘는 걸 못 찾으면 None."""
-    allowed, banned, day_used, week_counts, has_rice, need = ctx
+    allowed, banned, day_used, week_counts, _has_rice, need, _solo = ctx
 
     def ok(cand: list[int]) -> bool:
-        return not _check_meal(cand, spec, allowed, banned, day_used, week_counts, has_rice, need)
+        return not _check_meal(cand, spec, *ctx)
 
     if any(i not in allowed for i in ids):
         if catalog is None:
@@ -393,6 +398,7 @@ def _check_meal(
     week_counts: Counter[int],
     has_rice: bool = False,
     need: frozenset[str] = frozenset(),
+    solo: bool = False,
 ) -> str | None:
     if not ids:
         return "empty"
@@ -410,7 +416,7 @@ def _check_meal(
         return "same_day_repeat"
     if not all(fresh_this_week(allowed[i], week_counts[i]) for i in ids):
         return "weekly_repeat"
-    if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind):
+    if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind, solo):
         return "template"
     if sum(allowed[i].liquid for i in ids) > 1:
         return "two_liquids"  # 국물 요리는 한 끼에 하나만

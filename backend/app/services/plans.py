@@ -307,6 +307,7 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
                         goal=prefs.goal,
                         taste=taste,
                         fixed=log_fixed(n_days, log_slots),
+                        solo=prefs.solo,
                     )
                     out.append((r.plan, r.call))
                     week = r.plan

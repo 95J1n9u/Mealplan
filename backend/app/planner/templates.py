@@ -135,12 +135,12 @@ def patterns_for(kind: str, solo: bool = False) -> tuple[Pattern, ...]:
     return SOLO_MEAL_PATTERNS if solo else MEAL_PATTERNS
 
 
-def fits_pattern(roles: list[str], kind: str) -> bool:
+def fits_pattern(roles: list[str], kind: str, solo: bool = False) -> bool:
     """메뉴 역할 목록이 끼니 틀의 역할 조합 중 하나에 맞는지 봐요."""
     if not 1 <= len(roles) <= MAX_ITEMS_PER_MEAL:
         return False
     counts = Counter(roles)
-    for pattern in patterns_for(kind):
+    for pattern in patterns_for(kind, solo):
         allowed = {role: (lo, hi) for role, lo, hi in pattern}
         if all(role in allowed for role in counts) and all(
             lo <= counts.get(role, 0) <= hi for role, (lo, hi) in allowed.items()
@@ -149,17 +149,19 @@ def fits_pattern(roles: list[str], kind: str) -> bool:
     return False
 
 
-def fits_template(roles_and_tags: list[tuple[str, frozenset[str]]], kind: str) -> bool:
+def fits_template(
+    roles_and_tags: list[tuple[str, frozenset[str]]], kind: str, solo: bool = False
+) -> bool:
     """끼니 틀에 맞는지. 단백질 보충 메뉴 하나는 틀 밖에 더 넣어도 돼요.
 
     최적화가 단백질 보충 자리를 더하는 것과 같은 규칙이에요.
     """
     roles = [role for role, _ in roles_and_tags]
-    if fits_pattern(roles, kind):
+    if fits_pattern(roles, kind, solo):
         return True
     for i, (_, tags) in enumerate(roles_and_tags):
         if PROTEIN_BOOST_TAG in tags and len(roles) <= MAX_ITEMS_PER_MEAL:
             rest = roles[:i] + roles[i + 1 :]
-            if rest and fits_pattern(rest, kind):
+            if rest and fits_pattern(rest, kind, solo):
                 return True
     return False

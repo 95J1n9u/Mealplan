@@ -86,6 +86,9 @@ class Dish:
     effort: int = 2
     # 요리 대회 레시피처럼 집에서 잘 안 해 먹는 메뉴 (app/familiar.py). 아주 가끔만 골라요.
     unusual: bool = False
+    # 1인분에 든 채소(g, app/vegetables.py)와 나트륨(mg, 재료 표 값). 영양을 고르게 볼 때 써요.
+    veg_g: float = 0.0
+    sodium_mg: float = 0.0
 
 
 # 끼니 자리에 붙는 조건: 이 조건을 모두 만족하는 메뉴만 그 끼니에 넣어요.

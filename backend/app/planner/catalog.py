@@ -27,6 +27,7 @@ from app.planner.shopping import SKIP_FOOD_NAMES, BuyUnit, FoodInfo, smallest_pi
 from app.planner.templates import PLAIN_RICE_TAG, rice_portion_choices
 from app.planner.types import BuyAmount, Dish, Macros
 from app.shelf_life import shelf_life
+from app.vegetables import veg_grams
 
 
 @dataclass
@@ -76,6 +77,8 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
     ):
         allergens[dish_id].add(code)
     ingredients: dict[int, list[tuple[str, float]]] = defaultdict(list)
+    veg_rows: dict[int, list[tuple[str, str, float]]] = defaultdict(list)
+    sodium: dict[int, float] = defaultdict(float)
     buy_keys: dict[int, set[str]] = defaultdict(set)
     buy_grams: dict[int, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     buy_pack: dict[int, dict[str, float]] = defaultdict(dict)
@@ -84,7 +87,7 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
     packs = await _smallest_packs(session)
     pieces = await _piece_sizes(session)
     buy_piece: dict[int, dict[str, float]] = defaultdict(dict)
-    for dish_id, food_id, name, grams, pantry, aisle in await session.execute(
+    for dish_id, food_id, name, grams, pantry, aisle, na, counted in await session.execute(
         select(
             DishIngredient.dish_id,
             Food.id,
@@ -92,11 +95,16 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
             DishIngredient.grams_per_serving,
             Food.is_pantry,
             Food.aisle_code,
+            Food.sodium_mg_100g,
+            DishIngredient.in_nutrition,
         )
         .join(Food, Food.id == DishIngredient.food_id)
         .where(DishIngredient.dish_id.in_(ids))
     ):
         ingredients[dish_id].append((name, grams))
+        veg_rows[dish_id].append((name, aisle, grams))
+        if counted:
+            sodium[dish_id] += (na or 0.0) * (grams or 0.0) / 100
         label = buy_label(name)
         if not pantry and label not in SKIP_FOOD_NAMES:
             buy_keys[dish_id].add(label)
@@ -162,6 +170,8 @@ async def _load(session: AsyncSession, where) -> list[Dish]:
                 tags=r.tags or [],
             ),
             unusual=is_unusual(r.name_ko, r.slot_role or "", r.source, r.tags or []),
+            veg_g=round(veg_grams(veg_rows[r.id]), 1),
+            sodium_mg=round(sodium[r.id]),
         )
         for r in rows
         if r.slot_role and r.kcal

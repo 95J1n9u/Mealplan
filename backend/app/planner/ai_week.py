@@ -13,6 +13,7 @@ from datetime import date, timedelta
 
 from app.planner import llm as llm_mod
 from app.planner.candidates import by_role
+from app.planner.combo import meal_cuisine
 from app.planner.llm import LLMClient, LLMResult
 from app.planner.llm_prompt import (
     SWAP_SYSTEM,
@@ -24,10 +25,11 @@ from app.planner.llm_prompt import (
     build_user_message,
     core_food_menus,
 )
+from app.planner.optimizer import Choice
 from app.planner.rule_picker import RulePicker
 from app.planner.taste import Taste, taste_ids
-from app.planner.templates import day_template
-from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, Targets, fits
+from app.planner.templates import PLAIN_RICE_TAG, day_template
+from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, SlotNeeds, Targets, fits
 from app.planner.validator import Issue, ValidatedWeek, validate_week
 from app.planner.week import (
     DAY_ATTEMPTS,
@@ -44,6 +46,8 @@ from app.planner.week import (
 
 # SDK 제한 시간(30초) × 재시도까지 기다리지 않도록 전체 호출에도 30초를 걸어요.
 CALL_TIMEOUT_S = 30.0
+# AI 메뉴 일부를 바꿔 목표를 맞춰 보는 횟수 (바꿀 후보를 매번 새로 뽑아요)
+SWAP_ATTEMPTS = 2
 
 
 @dataclass
@@ -79,6 +83,7 @@ async def plan_week_ai(
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
     use_basket: bool = False,
+    solo: bool = False,
     timeout_s: float = CALL_TIMEOUT_S,
 ) -> AiWeekResult:
     """catalog는 검수된 메뉴 전체(캐시되는 시스템 프롬프트용),
@@ -118,6 +123,7 @@ async def plan_week_ai(
         cuisines=list(cuisines),
         lunchbox=lunchbox,
         easy_cooking=prefer_easy,
+        solo=solo,
         goal=goal,
         taste_like=taste_ids(taste, liked=True),
         taste_avoid=taste_ids(taste, liked=False),
@@ -141,6 +147,7 @@ async def plan_week_ai(
             goal=goal,
             taste=taste,
             start_stock=start_stock,
+            solo=solo,
         )
         issues = validation.issues if validation else []
         return AiWeekResult(plan, call, validation, fallback_reason=reason, issues=issues)
@@ -161,6 +168,7 @@ async def plan_week_ai(
         fixed={k: [i.dish for i in items] for k, items in fixed.items()},
         lunchbox=lunchbox,
         catalog={d.id: d for d in catalog},
+        solo=solo,
     )
     if validation.too_many_failed:
         return rules("too_many_invalid", call, validation)
@@ -180,6 +188,7 @@ async def plan_week_ai(
         goal,
         taste,
         start_stock,
+        solo,
     )
     return AiWeekResult(plan, call, validation, issues=validation.issues)
 
@@ -240,6 +249,7 @@ def _assemble(
     goal: str | None = None,
     taste: Taste | None = None,
     start_stock: dict[str, list[tuple[int, float]]] | None = None,
+    solo: bool = False,
 ) -> WeekPlan:
     """통과한 AI 끼니는 메뉴를 그대로 두고 양만 맞춰요. 걸린 끼니는 규칙 선택기 후보로 채워요.
 
@@ -256,6 +266,8 @@ def _assemble(
         goal=goal,
         taste=taste,
         start_stock=start_stock,
+        days=len(dates),
+        solo=solo,
     )
     # 다시 채울 때 한 주 2번 제한을 지키도록 AI 메뉴와 고정 메뉴를 먼저 세어 둬요.
     for (di, _si), dishes in validation.accepted.items():
@@ -290,6 +302,7 @@ def _assemble(
         # 다시 채우는 끼니의 밥도 이날 AI·고정 끼니의 밥과 같게 해요.
         picker.start_day(day_rice(items[si] for si in sorted(items)))
         best = None
+        choices: list[Choice] = []
         for _attempt in range(DAY_ATTEMPTS if refill else 1):
             choices = [c for si in refill for c in picker.propose_meal(slots[si], si, needs[si])]
             day, objective = solve_day_with_boost(picker, template, items, choices, targets, needs)
@@ -299,6 +312,17 @@ def _assemble(
             if day.within_tolerance:
                 break
         assert best is not None
+        if not best[1].within_tolerance:
+            # 메뉴는 1인분 고정이라 AI가 고른 그대로는 목표를 못 맞추는 날이 있어요.
+            # AI 메뉴를 되도록 두고, 꼭 필요한 메뉴만 같은 역할의 다른 메뉴로 바꿔 봐요.
+            free = [si for si in range(len(slots)) if (di, si) not in fixed]
+            keep = {si: its for si, its in items.items() if si not in free}
+            for _attempt in range(SWAP_ATTEMPTS):
+                swaps = _swap_choices(picker, items, free, refill, needs, choices_of=choices)
+                day, objective = solve_day_with_boost(picker, template, keep, swaps, targets, needs)
+                if day.within_tolerance:
+                    best = ((0, objective), day)
+                    break
         day = best[1]
         # AI·고정 메뉴는 이미 셌으니, 새로 들어간 메뉴(다시 채운 끼니, 단백질 보충)만 더해요.
         before = {si: {i.dish.id for i in items.get(si, [])} for si in range(len(slots))}
@@ -314,3 +338,33 @@ def _assemble(
     return WeekPlan(
         start_date=dates[0], days=out, generator="llm", refilled=sorted(validation.failed)
     )
+
+
+def _swap_choices(
+    picker: RulePicker,
+    items: dict[int, list[PlanItem]],
+    free: list[int],
+    refill: list[int],
+    needs: SlotNeeds,
+    choices_of: list[Choice],
+) -> list[Choice]:
+    """AI가 고른 메뉴마다 그대로 두거나(KEEP_BONUS) 같은 역할의 다른 메뉴로 바꾸는 자리."""
+    out = [c for c in choices_of if c.meal_index in refill]
+    ai_ids = {i.dish.id for its in items.values() for i in its}
+    for si in free:
+        dishes = [i.dish for i in items.get(si, [])]
+        cuisine = next((c for d in dishes if (c := meal_cuisine(d))), None)
+        picker.meal_cuisines[si] = cuisine
+        for dish in dishes:
+            if PLAIN_RICE_TAG in dish.tags:
+                out.append(Choice(si, [dish], True))
+                continue
+            others = [
+                d
+                for d in picker.sample_role(dish.slot_role, needs[si], cuisine)
+                if d.id not in ai_ids and PLAIN_RICE_TAG not in d.tags
+            ]
+            costs = {d.id: picker.feature_cost(d) for d in others}
+            required = dish.slot_role in ("main", "one_dish")
+            out.append(Choice(si, [dish, *others], required, costs, keep=dish.id))
+    return out

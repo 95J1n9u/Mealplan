@@ -14,7 +14,13 @@ from app.planner.candidates import by_role, filter_candidates
 from app.planner.combo import feature_foods
 from app.planner.optimizer import Choice, solve_day, within_tolerance
 from app.planner.rebalance import next_day_targets, rebalance_day
-from app.planner.rule_picker import MAX_PER_WEEK, RulePicker, seed_for, under_week_limit
+from app.planner.rule_picker import (
+    MAX_PER_WEEK,
+    RulePicker,
+    is_boost,
+    seed_for,
+    under_week_limit,
+)
 from app.planner.shopping import (
     BuyUnit,
     FoodInfo,
@@ -334,7 +340,7 @@ def test_picker_proposes_by_template():
     assert snack_choices and all(
         d.slot_role == "snack" for c in snack_choices for d in c.candidates
     )
-    assert all(d.slot_role == "snack" for c in picker.boost_choices(meals) for d in c.candidates)
+    assert all(is_boost(d) for c in picker.boost_choices(meals) for d in c.candidates)
 
 
 def test_rebalance_keeps_eaten_and_carries_protein():

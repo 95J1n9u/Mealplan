@@ -118,6 +118,12 @@ lunchbox가 true면 점심은 도시락으로 싸 가는 끼니야. 태그에 "�
 점심에 넣지 마.
 easy_cooking이 true면 사용자가 만들기 쉬운 요리를 원해. 태그에 "쉬움"이 있는 메뉴 위주로 고르고, \
 "쉬움"이 없는 메뉴는 꼭 필요할 때만 넣어.
+solo가 true면 혼자 만들어 먹는 사람이야. 식사(meal) 끼니는 "staple 1개 + main 1개 + side 0~1개" \
+또는 "one_dish 1개 + side 0~1개"로만 하고 국(soup)은 아침에만 넣어.
+점심과 저녁에는 채소가 꼭 들어가게 해: main이나 one_dish에 채소가 적으면 side는 나물·무침·쌈·샐러드\
+ 같은 채소 반찬으로 골라 (달걀·두부·멸치 반찬 말고).
+여러 날에 걸쳐 main의 단백질 재료(닭·돼지·소·생선·해물·두부·달걀)를 고루 돌리고, 생선이나 해물을 \
+3일에 한 번은 넣어. 짠 메뉴(장아찌·젓갈·찌개·간장조림)는 하루에 두 개를 넘기지 마.
 goal은 사용자의 목표 방향이야 (diet 감량, maintain 유지, muscle 근력, bulk 벌크업). 태그에 \
 "용도_다이어트"·"용도_유지"·"용도_근력"·"용도_벌크업" 중 goal에 맞는 메뉴를 더 자주 골라. \
 goal이 없으면 신경 쓰지 마.
@@ -206,6 +212,7 @@ class WeekRequest:
     cuisines: list[str] = field(default_factory=list)
     lunchbox: bool = False
     easy_cooking: bool = False
+    solo: bool = False
     goal: str | None = None
     taste_like: list[int] = field(default_factory=list)
     taste_avoid: list[int] = field(default_factory=list)
@@ -263,6 +270,7 @@ def build_user_message(req: WeekRequest) -> str:
         "cuisines": sorted(req.cuisines),
         "lunchbox": req.lunchbox,
         "easy_cooking": req.easy_cooking,
+        "solo": req.solo,
         "goal": req.goal,
         "taste_like": sorted(req.taste_like),
         "taste_avoid": sorted(req.taste_avoid),

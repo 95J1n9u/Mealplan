@@ -127,12 +127,16 @@ async def test_valid_answer_is_used_as_is():
     assert result.plan.generator == "llm"
     assert result.fallback_reason is None
     assert result.plan.refilled == []
+    kept = total = 0
     for d, day in enumerate(pick.days):
-        for m in day.meals:
-            got = ai_ids(result.plan, d, m.slot_index)
-            # AI 메뉴는 그대로 앞에 두고, 모자라면 메뉴(단백질 보충 포함)가 뒤에 더해질 수 있어요
-            # (메뉴는 1인분으로만 넣어요).
-            assert got[: len(m.dish_ids)] == m.dish_ids
+        got = [ai_ids(result.plan, d, m.slot_index) for m in day.meals]
+        # 목표를 맞추려고 AI 메뉴를 바꾼 날은 반드시 목표에 들어야 해요. 못 맞추면 그대로 둬요.
+        same = all(g[: len(m.dish_ids)] == m.dish_ids for g, m in zip(got, day.meals, strict=True))
+        assert same or result.plan.days[d].within_tolerance
+        kept += sum(i in g for g, m in zip(got, day.meals, strict=True) for i in m.dish_ids)
+        total += sum(len(m.dish_ids) for m in day.meals)
+    # 꼭 필요한 만큼만 바꿔요
+    assert kept / total >= 0.8, (kept, total)
     for day in result.plan.days:
         for meal in day.meals:
             for item in meal.items:
