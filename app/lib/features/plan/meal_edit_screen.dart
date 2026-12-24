@@ -17,6 +17,7 @@ import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'meal_actions.dart';
 import 'meal_camera_screen.dart';
 import 'meal_photos.dart';
+import 'photo_review_screen.dart';
 import 'plan_state.dart';
 
 /// 편집 중인 한 줄: 카탈로그 메뉴(양 조절) 또는 직접 입력
@@ -213,31 +214,30 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     // 앱 안 카메라 화면 (갤러리 버튼으로 앨범 사진도 골라요)
     final photo = await openMealCamera(context, ref.read(mealPhotosProvider));
     if (photo == null || !mounted) return;
-    setState(() => _busy = true);
-    PhotoResult result;
-    try {
-      result = await ref
-          .read(repositoryProvider)
-          .photoEaten(await photoBase64(photo));
-    } catch (e) {
-      if (mounted) {
-        setState(() => _busy = false);
-        showError(context, e);
-      }
-      return;
-    }
-    if (!mounted) return;
+    final picks = await openPhotoReview(context, photo);
+    if (picks == null || !mounted) return;
     setState(() {
-      _busy = false;
       _photo = photo;
+      for (final p in picks) {
+        final o = p.option;
+        if (o.dishId != null) {
+          _rows.add(_Row.dish(p.label, o.dishId, p.portion, o.perServing));
+        } else {
+          final t = p.total;
+          _rows.add(
+            _Row.custom(
+              CustomItemInput(
+                name: p.label,
+                kcal: t.kcal,
+                proteinG: t.proteinG,
+                carbG: t.carbG,
+                fatG: t.fatG,
+              ),
+            ),
+          );
+        }
+      }
     });
-    final picked = await showModalBottomSheet<EatenOption>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => EatenSearchSheet(photo: result),
-    );
-    if (picked != null) _addOption(picked);
   }
 
   Future<void> _addCustom() async {

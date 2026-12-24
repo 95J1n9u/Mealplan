@@ -1124,7 +1124,7 @@ async def test_photo_finds_names_then_db_numbers(api, db_session):
 
     from app.models import LogFood
     from app.planner.llm import LLMResult
-    from app.services.photo import PhotoGuess
+    from app.services.photo import PhotoFood, PhotoGuess
 
     class FakeVision:
         model = "fake"
@@ -1133,7 +1133,18 @@ async def test_photo_finds_names_then_db_numbers(api, db_session):
             # 사진(이미지 블록)이 들어오고, 이름만 돌려줘요. 숫자는 서버가 지워요.
             assert user[0]["type"] == "image"
             return LLMResult(
-                status="ok", model="fake", parsed=PhotoGuess(names=["사진테스트바 2개"])
+                status="ok",
+                model="fake",
+                parsed=PhotoGuess(
+                    foods=[
+                        PhotoFood(
+                            name="초코 사진테스트바 2개",
+                            search="사진테스트바",
+                            amount="large",
+                            box=[0.1, 0.2, 0.5, 0.6],
+                        )
+                    ]
+                ),
             )
 
     db_session.add(
@@ -1159,7 +1170,11 @@ async def test_photo_finds_names_then_db_numbers(api, db_session):
         r = await api.c.post("/v1/eaten/photo", json={"image_b64": img})
         assert r.status_code == 200, r.text
         out = r.json()
-        assert out["names"] == ["사진테스트바"]
+        assert out["names"] == ["초코 사진테스트바"]
+        food = out["foods"][0]
+        assert food["search"] == "사진테스트바" and food["portion"] == 1.5
+        assert food["box"] == [0.1, 0.2, 0.5, 0.6]
+        assert food["options"][0]["name"] == "사진테스트바"
         bar = next(o for o in out["options"] if o["name"] == "사진테스트바")
         assert bar["per_serving"]["kcal"] == 100.0  # 50g → DB 값으로 계산
         for _ in range(6):  # 구독 기능은 횟수 제한이 없어요

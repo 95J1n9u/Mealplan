@@ -14,16 +14,16 @@ from app.models import Plan
 from app.models import PlanMeal as MealRow
 from app.planner.llm_log import save_llm_call
 from app.planner.types import Macros
-from app.schemas.api import PhotoIn, PhotoOut, WeeklyReportOut
+from app.schemas.api import PhotoFoodOut, PhotoIn, PhotoOut, WeeklyReportOut
 from app.services import plans as svc
 from app.services import usage
-from app.services.photo import MAX_IMAGE_BYTES, MEDIA_TYPES, clean_names, guess_names
+from app.services.photo import MAX_IMAGE_BYTES, MEDIA_TYPES, clean_foods, guess_names
 from app.services.report import DayRecord, weekly_report
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
 
 router = APIRouter(tags=["premium"], responses=ERROR_RESPONSES)
 
-PHOTO_PER_NAME = 3
+PHOTO_PER_NAME = 6
 REPORT_DAYS = 7
 
 
@@ -58,17 +58,24 @@ async def eaten_photo(
     await session.commit()
     result = await guess_names(env.llm_factory(), body.image_b64, body.media_type)
     await save_llm_call(session, result)
-    names = clean_names(result.parsed) if result.ok else []
+    guesses = clean_foods(result.parsed) if result.ok else []
+    foods: list[PhotoFoodOut] = []
     options = []
     seen: set[tuple[str, str]] = set()
-    for name in names:
-        for o in await eaten_candidates(session, name, PHOTO_PER_NAME):
+    for g in guesses:
+        found = await eaten_candidates(session, g.search, PHOTO_PER_NAME)
+        if not found and g.search != g.name:
+            found = await eaten_candidates(session, g.name, PHOTO_PER_NAME)
+        foods.append(
+            PhotoFoodOut(name=g.name, search=g.search, portion=g.portion, box=g.box, options=found)
+        )
+        for o in found:  # 예전 앱용: 모든 후보를 한 목록으로
             key = (o.group, o.name)
             if key not in seen:
                 seen.add(key)
                 options.append(o)
     await session.commit()
-    return PhotoOut(names=names, options=options)
+    return PhotoOut(names=[g.name for g in guesses], options=options, foods=foods)
 
 
 @router.get("/report/weekly", response_model=WeeklyReportOut)

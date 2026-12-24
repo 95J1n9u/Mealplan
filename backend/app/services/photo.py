@@ -6,6 +6,8 @@
 """
 
 import re
+from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,18 +21,31 @@ _AMOUNT = re.compile(
 )
 MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp")
 
-SYSTEM = """너는 한국 음식 사진을 보고 음식 이름만 알려주는 도우미야.
-- 사진에 보이는 음식을 한국에서 흔히 부르는 메뉴 이름으로, 많이 보이는 것부터 최대 6개 적어.
-- 맞춤법은 표준어로 적어 (돈가스, 자장면). 일본식 라멘은 라멘으로 적어.
-- 반찬도 하나씩 구체적으로 적어 (그냥 "김치" 대신 배추김치, 깍두기, 단무지처럼).
-- 소스, 양념, 와사비, 소금처럼 따로 먹지 않는 것은 빼.
-- 편의점·배달 음식이면 흔한 상품 종류 이름으로 적어 (예: 삼각김밥, 닭가슴살 도시락, 떡볶이).
-- 칼로리, 무게, 양, 숫자는 절대 쓰지 마.
+SYSTEM = """너는 한국 음식 사진을 보고 음식을 알아보는 도우미야.
+- 사진에 보이는 음식을 많이 보이는 것부터 최대 6개 적어.
+- 소스·양념·와사비·소금처럼 따로 먹지 않는 것은 빼.
+- name: 보이는 그대로 구체적인 이름 (예: 매운 돈코츠 라멘, 등심 돈카츠, 깍두기).
+  맞춤법은 표준어.
+- search: 음식 DB에서 찾을 흔한 이름 하나 (예: 라면, 돈가스, 깍두기, 단무지, 양배추 샐러드).
+  편의점·배달 음식이면 흔한 상품 종류 이름 (예: 삼각김밥, 닭가슴살 도시락, 떡볶이).
+- amount: 한국 식당 1인분과 비교한 양. 적으면 small, 보통이면 normal, 많으면 large.
+- box: 사진에서 그 음식이 있는 곳 [왼쪽, 위, 오른쪽, 아래], 사진 너비·높이를 1로 친 0~1 사이 비율.
+- 칼로리, 그램, 영양 숫자는 절대 쓰지 마.
 - 음식이 아니거나 알아볼 수 없으면 빈 목록을 돌려줘."""
+
+# 양 단계 → 인분 (AI는 단계만 고르고, 영양은 언제나 DB 1인분 × 이 값이에요. 2026-12-24 허용)
+AMOUNT_PORTION = {"small": 0.7, "normal": 1.0, "large": 1.5}
+
+
+class PhotoFood(BaseModel):
+    name: str
+    search: str = ""
+    amount: Literal["small", "normal", "large"] = "normal"
+    box: list[float] = Field(default_factory=list)
 
 
 class PhotoGuess(BaseModel):
-    names: list[str] = Field(default_factory=list, max_length=MAX_NAMES)
+    foods: list[PhotoFood] = Field(default_factory=list)
 
 
 async def guess_names(llm: LLMClient, image_b64: str, media_type: str) -> LLMResult[PhotoGuess]:
@@ -39,16 +54,40 @@ async def guess_names(llm: LLMClient, image_b64: str, media_type: str) -> LLMRes
             "type": "image",
             "source": {"type": "base64", "media_type": media_type, "data": image_b64},
         },
-        {"type": "text", "text": "이 사진 속 음식 이름을 알려줘."},
+        {"type": "text", "text": "이 사진 속 음식을 알려줘."},
     ]
     return await llm.complete(SYSTEM, content, PhotoGuess)
 
 
-def clean_names(guess: PhotoGuess | None) -> list[str]:
-    """이름만 남겨요: 숫자·괄호 설명은 빼고, 겹치는 이름은 하나로."""
-    out: list[str] = []
-    for raw in (guess.names if guess else [])[:MAX_NAMES]:
-        name = " ".join(_AMOUNT.sub(" ", raw.split("(")[0]).split())
-        if 1 <= len(name) <= 30 and name not in out:
-            out.append(name)
+def _clean(raw: str) -> str:
+    return " ".join(_AMOUNT.sub(" ", raw.split("(")[0]).split())
+
+
+def _box(raw: list[float]) -> list[float] | None:
+    """0~1 비율 네 개이고 왼쪽<오른쪽, 위<아래일 때만 써요."""
+    if len(raw) != 4:
+        return None
+    x0, y0, x1, y1 = (min(max(float(v), 0.0), 1.0) for v in raw)
+    if x1 - x0 < 0.02 or y1 - y0 < 0.02:
+        return None
+    return [round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3)]
+
+
+@dataclass(frozen=True)
+class FoodGuess:
+    name: str
+    search: str
+    portion: float
+    box: list[float] | None
+
+
+def clean_foods(guess: PhotoGuess | None) -> list[FoodGuess]:
+    """이름만 남기고(숫자·괄호 설명은 빼요) 겹치는 음식은 하나로. 양 단계는 인분으로 바꿔요."""
+    out: list[FoodGuess] = []
+    for f in (guess.foods if guess else [])[:MAX_NAMES]:
+        name = _clean(f.name)
+        search = _clean(f.search) or name
+        if not 1 <= len(name) <= 30 or len(search) > 30 or any(o.name == name for o in out):
+            continue
+        out.append(FoodGuess(name, search, AMOUNT_PORTION.get(f.amount, 1.0), _box(f.box)))
     return out

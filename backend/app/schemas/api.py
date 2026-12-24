@@ -481,8 +481,19 @@ class PantryIn(BaseModel):
     food_ids: list[int] = Field(max_length=200)
 
 
+class PhotoFoodOut(BaseModel):
+    """사진에서 찾은 음식 하나. 이름·양 단계·위치는 AI, 영양은 options의 DB 값이에요."""
+
+    name: str  # 보이는 그대로의 이름 (예: 매운 돈코츠 라멘)
+    search: str  # DB에서 찾은 이름 (예: 라면)
+    portion: float  # AI가 고른 양 단계(적게 0.7·보통 1·많이 1.5)를 인분으로
+    box: list[float] | None = None  # 사진 위 위치 [왼, 위, 오른, 아래] 0~1
+    options: list[EatenSearchOut]  # 맞는 DB 메뉴 후보, 첫째가 가장 맞아요
+
+
 class PhotoOut(BaseModel):
     names: list[str]
     options: list[EatenSearchOut]
+    foods: list[PhotoFoodOut] = []
     # 예전 앱 호환으로만 남겨요 (횟수 제한은 없어졌어요)
     left_today: int | None = None

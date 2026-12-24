@@ -1068,7 +1068,11 @@ class NextLeftovers {
 
 /// 사진으로 찾은 먹은 메뉴 후보 (이름은 AI, 영양은 서버 DB 값)
 class PhotoResult {
-  const PhotoResult({required this.names, required this.options});
+  const PhotoResult({
+    required this.names,
+    required this.options,
+    this.foods = const [],
+  });
 
   factory PhotoResult.fromJson(Map<String, dynamic> j) => PhotoResult(
     names: [for (final n in j['names'] as List) n as String],
@@ -1076,9 +1080,58 @@ class PhotoResult {
       for (final o in j['options'] as List)
         EatenOption.fromJson(o as Map<String, dynamic>),
     ],
+    foods: [
+      for (final f in (j['foods'] as List?) ?? const [])
+        PhotoFood.fromJson(f as Map<String, dynamic>),
+    ],
   );
 
   final List<String> names;
+  final List<EatenOption> options;
+
+  /// 음식마다: AI가 본 이름·양 단계·위치 + DB 후보
+  final List<PhotoFood> foods;
+}
+
+/// 사진에서 찾은 음식 하나. 이름·양 단계·위치는 AI, 영양은 options의 DB 값이에요.
+class PhotoFood {
+  const PhotoFood({
+    required this.name,
+    required this.search,
+    required this.portion,
+    required this.box,
+    required this.options,
+  });
+
+  factory PhotoFood.fromJson(Map<String, dynamic> j) => PhotoFood(
+    name: j['name'] as String,
+    search: j['search'] as String,
+    portion: (j['portion'] as num).toDouble(),
+    box: switch (j['box']) {
+      final List b when b.length == 4 => [
+        for (final v in b) (v as num).toDouble(),
+      ],
+      _ => null,
+    },
+    options: [
+      for (final o in j['options'] as List)
+        EatenOption.fromJson(o as Map<String, dynamic>),
+    ],
+  );
+
+  /// 보이는 그대로의 이름 (예: 매운 돈코츠 라멘)
+  final String name;
+
+  /// DB에서 찾은 이름 (예: 라면)
+  final String search;
+
+  /// 양 (인분): 적게 0.7 · 보통 1 · 많이 1.5
+  final double portion;
+
+  /// 사진 위 위치 [왼, 위, 오른, 아래] (0~1)
+  final List<double>? box;
+
+  /// 맞는 DB 메뉴 후보 (첫째가 가장 맞아요)
   final List<EatenOption> options;
 }
 
