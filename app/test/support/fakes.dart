@@ -368,11 +368,8 @@ class FakeRepository implements Repository {
   Future<List<String>> mainIngredients() async => const ['닭가슴살', '두부'];
 
   @override
-  Future<PhotoResult> photoEaten(String imageB64) async => PhotoResult(
-    names: const ['샌드위치'],
-    options: await searchEaten('샌드위치'),
-    leftToday: 4,
-  );
+  Future<PhotoResult> photoEaten(String imageB64) async =>
+      PhotoResult(names: const ['샌드위치'], options: await searchEaten('샌드위치'));
 
   @override
   Future<WeeklyReport> weeklyReport() async => const WeeklyReport(

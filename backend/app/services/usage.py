@@ -17,7 +17,7 @@ from app.models import UsageCounter
 KST = timezone(timedelta(hours=9))
 # 무료 3일 식단: 하루 이만큼까지 (AD_REWARD_REQUIRED를 켜면 한 번마다 보상형 광고를 봐요)
 FREE_PLANS_PER_DAY = 2
-PREMIUM_PLANS_PER_DAY = 10
+# 구독자는 식단 만들기·바꾸기·사진 찾기 모두 횟수 제한 없음 (2026-12-24 정함). 세기만 해요.
 FREE_SWAPS_PER_DAY = 3
 # 밀프렙을 유료 전용으로 할지 (무료·유료 미정, 바꾸려면 True)
 MEAL_PREP_PREMIUM_ONLY = False
@@ -45,12 +45,7 @@ async def check_plan_left(
 ) -> UsageCounter:
     """오늘 식단을 더 만들 수 있는지 보기만 해요 (세지 않아요)."""
     row = await counter(session, user_id, today_kst())
-    if unlimited:
-        pass
-    elif premium:
-        if row.plans_generated >= PREMIUM_PLANS_PER_DAY:
-            raise limit_reached("오늘은 식단을 더 만들 수 없어요. 내일 다시 해 주세요")
-    elif row.plans_generated >= FREE_PLANS_PER_DAY:
+    if not unlimited and not premium and row.plans_generated >= FREE_PLANS_PER_DAY:
         raise limit_reached("오늘 무료 식단을 다 만들었어요. 내일 다시 만들 수 있어요")
     return row
 
@@ -76,14 +71,10 @@ async def count_llm_call(session: AsyncSession, user_id: uuid.UUID) -> None:
     row.llm_calls += 1
 
 
-# 사진으로 먹은 메뉴 찾기: 하루 5번 (Claude 호출 비용을 묶어 둬요)
-PHOTOS_PER_DAY = 5
+# 사진으로 먹은 메뉴 찾기: 구독 기능이라 횟수 제한 없음 (2026-12-24 정함). 쓴 횟수만 세요.
 
 
-async def check_and_count_photo(session: AsyncSession, user_id: uuid.UUID) -> int:
-    """오늘 사진 찾기를 한 번 쓰고 남은 횟수를 돌려줘요. 다 썼으면 limit_reached."""
+async def count_photo(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """오늘 사진 찾기를 쓴 횟수를 하나 더해요 (비용 확인용)."""
     row = await counter(session, user_id, today_kst())
-    if row.photos >= PHOTOS_PER_DAY:
-        raise limit_reached(f"사진 찾기는 하루 {PHOTOS_PER_DAY}번까지예요. 검색으로 골라 주세요")
     row.photos += 1
-    return PHOTOS_PER_DAY - row.photos

@@ -484,4 +484,5 @@ class PantryIn(BaseModel):
 class PhotoOut(BaseModel):
     names: list[str]
     options: list[EatenSearchOut]
-    left_today: int
+    # 예전 앱 호환으로만 남겨요 (횟수 제한은 없어졌어요)
+    left_today: int | None = None

@@ -1068,11 +1068,7 @@ class NextLeftovers {
 
 /// 사진으로 찾은 먹은 메뉴 후보 (이름은 AI, 영양은 서버 DB 값)
 class PhotoResult {
-  const PhotoResult({
-    required this.names,
-    required this.options,
-    required this.leftToday,
-  });
+  const PhotoResult({required this.names, required this.options});
 
   factory PhotoResult.fromJson(Map<String, dynamic> j) => PhotoResult(
     names: [for (final n in j['names'] as List) n as String],
@@ -1080,12 +1076,10 @@ class PhotoResult {
       for (final o in j['options'] as List)
         EatenOption.fromJson(o as Map<String, dynamic>),
     ],
-    leftToday: (j['left_today'] as num).toInt(),
   );
 
   final List<String> names;
   final List<EatenOption> options;
-  final int leftToday;
 }
 
 /// 주간 리포트와 코치 한마디 (구독)

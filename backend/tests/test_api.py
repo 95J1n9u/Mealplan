@@ -807,12 +807,15 @@ async def test_dev_login_issues_tokens(db_session, monkeypatch):
     uid = uuid.UUID(again["user"]["id"])
     assert is_dev_account(await get_subscription(db_session, uid))
     row = await usage.counter(db_session, uid, today_kst())
-    row.plans_generated = usage.PREMIUM_PLANS_PER_DAY
+    row.plans_generated = usage.FREE_PLANS_PER_DAY
     row.swaps = 99
     with pytest.raises(ApiError):
-        await usage.check_and_count_plan(db_session, uid, premium=True)
-    await usage.check_and_count_plan(db_session, uid, premium=True, unlimited=True)
-    assert row.plans_generated == usage.PREMIUM_PLANS_PER_DAY + 1
+        await usage.check_and_count_plan(db_session, uid, premium=False)
+    await usage.check_and_count_plan(db_session, uid, premium=False, unlimited=True)
+    assert row.plans_generated == usage.FREE_PLANS_PER_DAY + 1
+    # 구독자는 횟수 제한이 없어요
+    row.plans_generated = 500
+    await usage.check_and_count_plan(db_session, uid, premium=True)
     with pytest.raises(ApiError):
         await usage.check_swap(db_session, uid, premium=False)
     await usage.check_swap(db_session, uid, premium=False, unlimited=True)
@@ -1159,10 +1162,9 @@ async def test_photo_finds_names_then_db_numbers(api, db_session):
         assert out["names"] == ["사진테스트바"]
         bar = next(o for o in out["options"] if o["name"] == "사진테스트바")
         assert bar["per_serving"]["kcal"] == 100.0  # 50g → DB 값으로 계산
-        for _ in range(out["left_today"]):
-            await api.c.post("/v1/eaten/photo", json={"image_b64": img})
-        r = await api.c.post("/v1/eaten/photo", json={"image_b64": img})
-        assert r.json()["error"]["code"] == "limit_reached"
+        for _ in range(6):  # 구독 기능은 횟수 제한이 없어요
+            r = await api.c.post("/v1/eaten/photo", json={"image_b64": img})
+            assert r.status_code == 200, r.text
     finally:
         api.env.llm_factory = None
 

@@ -54,7 +54,7 @@ async def eaten_photo(
         raise ApiError(
             503, "ai_unavailable", "지금은 사진 찾기를 쓸 수 없어요. 검색으로 골라 주세요"
         )
-    left = await usage.check_and_count_photo(session, user.id)
+    await usage.count_photo(session, user.id)
     await session.commit()
     result = await guess_names(env.llm_factory(), body.image_b64, body.media_type)
     await save_llm_call(session, result)
@@ -68,7 +68,7 @@ async def eaten_photo(
                 seen.add(key)
                 options.append(o)
     await session.commit()
-    return PhotoOut(names=names, options=options, left_today=left)
+    return PhotoOut(names=names, options=options)
 
 
 @router.get("/report/weekly", response_model=WeeklyReportOut)

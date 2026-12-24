@@ -447,7 +447,7 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
                 child: Text(
                   p.names.isEmpty
                       ? '사진에서 음식을 못 찾았어요. 이름으로 찾아 주세요.'
-                      : '사진에서 찾았어요: ${p.names.join(', ')} · 오늘 ${p.leftToday}번 남음',
+                      : '사진에서 찾았어요: ${p.names.join(', ')}',
                   style: TossTextStyle.st11(color: AppColors.sub),
                 ),
               ),
