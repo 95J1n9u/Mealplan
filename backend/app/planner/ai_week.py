@@ -29,7 +29,17 @@ from app.planner.optimizer import Choice
 from app.planner.rule_picker import RulePicker, veg_sides
 from app.planner.taste import Taste, taste_ids
 from app.planner.templates import PLAIN_RICE_TAG, day_template
-from app.planner.types import Dish, MealPrep, PlanItem, PlanMeal, SlotNeeds, Targets, fits
+from app.planner.types import (
+    NEED_STEW,
+    Dish,
+    MealPrep,
+    PlanItem,
+    PlanMeal,
+    SlotNeeds,
+    Targets,
+    fits,
+    is_stew,
+)
 from app.planner.validator import Issue, ValidatedWeek, validate_week
 from app.planner.week import (
     DAY_ATTEMPTS,
@@ -110,6 +120,7 @@ async def plan_week_ai(
             taste=taste,
             start_keys=(start_stock or {}).keys(),
             full=full,
+            solo=solo,
         )
     slots = day_template(meals_per_day)
     dates = [start_date + timedelta(days=i) for i in range(days)]
@@ -348,6 +359,10 @@ def _assemble(
     )
 
 
+def _has_main(dishes: list[Dish]) -> bool:
+    return any(d.slot_role in ("main", "one_dish") for d in dishes)
+
+
 def _swap_choices(
     picker: RulePicker,
     items: dict[int, list[PlanItem]],
@@ -363,16 +378,22 @@ def _swap_choices(
         dishes = [i.dish for i in items.get(si, [])]
         cuisine = next((c for d in dishes if (c := meal_cuisine(d))), None)
         picker.meal_cuisines[si] = cuisine
+        # 주반찬 없이 "밥 + 찌개"인 끼니의 찌개는 빼지 않고, 든든한 찌개끼리만 바꿔요
+        stew = [d for d in dishes if is_stew(d)] if not _has_main(dishes) else []
         for dish in dishes:
             if PLAIN_RICE_TAG in dish.tags:
                 out.append(Choice(si, [dish], True))
                 continue
             others = [
                 d
-                for d in picker.sample_role(dish.slot_role, needs[si], cuisine)
+                for d in picker.sample_role(
+                    dish.slot_role,
+                    needs[si] | {NEED_STEW} if dish in stew else needs[si],
+                    cuisine,
+                )
                 if d.id not in ai_ids and PLAIN_RICE_TAG not in d.tags
             ]
             costs = {d.id: picker.feature_cost(d) for d in others}
-            required = dish.slot_role in ("main", "one_dish")
+            required = dish.slot_role in ("main", "one_dish") or dish in stew
             out.append(Choice(si, [dish, *others], required, costs, keep=dish.id))
     return out

@@ -10,12 +10,14 @@ from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
 from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
+from app.kitchen_units import kitchen_unit
 from app.models import Dish as DishRow
 from app.models import (
     DishIngredient,
     DishVideo,
     Food,
     FoodAllergen,
+    FoodUnit,
     LogFood,
     RecipeStep,
     VideoReport,
@@ -373,6 +375,13 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
         .distinct()
     )
     ings = ings.all()
+    one_g_rows = await session.execute(
+        select(FoodUnit.food_id, FoodUnit.grams).where(
+            FoodUnit.unit == "개", FoodUnit.food_id.in_([f.id for _, f in ings])
+        )
+    )
+    one_g = {food_id: grams for food_id, grams in one_g_rows}
+    units = {f.id: kitchen_unit(f.name_ko, one_g.get(f.id)) for _, f in ings}
     steps = list(
         await session.scalars(
             select(RecipeStep.text)
@@ -406,6 +415,8 @@ async def get_dish(dish_id: int, _: UserDep, session: SessionDep) -> DishDetail:
                 name=food_label(f.name_ko),
                 grams=round(i.grams_per_serving, 1),
                 eaten=i.in_nutrition,
+                unit=units[f.id][0] if units[f.id] else None,
+                unit_g=units[f.id][1] if units[f.id] else None,
             )
             for i, f in ings
         ],

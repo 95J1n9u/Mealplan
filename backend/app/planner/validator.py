@@ -31,7 +31,7 @@ from app.planner.templates import (
     fits_template,
     label_needs,
 )
-from app.planner.types import Dish, fits
+from app.planner.types import NEED_STEW, Dish, fits
 
 
 @dataclass(frozen=True)
@@ -418,6 +418,16 @@ def _check_meal(
         return "weekly_repeat"
     if not fits_template([(allowed[i].slot_role, allowed[i].tags) for i in ids], spec.kind, solo):
         return "template"
+    roles = {d.slot_role for d in (allowed[i] for i in ids)}
+    if (
+        solo
+        and spec.kind == "meal"
+        and "soup" in roles
+        and not roles & {"main", "one_dish"}
+        and not all(fits(allowed[i], frozenset({NEED_STEW})) for i in ids)
+    ):
+        # 1인 가구의 "밥 + 찌개" 끼니는 건더기가 든든한 찌개만 (콩나물국 하나로는 모자라요)
+        return "template"
     if sum(allowed[i].liquid for i in ids) > 1:
         return "two_liquids"  # 국물 요리는 한 끼에 하나만
     dishes = [allowed[i] for i in ids]
@@ -427,7 +437,6 @@ def _check_meal(
         BREAKFAST_MAX_DISHES
     ):
         return "heavy_breakfast"  # 아침은 밥 + 메뉴 2개까지
-    roles = {d.slot_role for d in dishes}
     if (
         has_rice
         and "main" in roles

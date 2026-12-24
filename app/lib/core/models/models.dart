@@ -231,17 +231,25 @@ class DishIngredient {
     required this.name,
     required this.grams,
     required this.eaten,
+    this.unit,
+    this.unitG,
   });
 
   factory DishIngredient.fromJson(Map<String, dynamic> j) => DishIngredient(
     name: j['name'] as String,
     grams: _d(j['grams']),
     eaten: j['eaten'] as bool? ?? true,
+    unit: j['unit'] as String?,
+    unitG: _dn(j['unit_g']),
   );
 
   final String name;
   final double grams;
   final bool eaten;
+
+  /// 부엌 단위(큰술·개·쪽·장)와 그 단위 하나의 g (없으면 그램만 보여줘요)
+  final String? unit;
+  final double? unitG;
 }
 
 /// 메뉴 요리 영상 (유튜브). 서버가 매일 영상이 없는 메뉴를 찾아 붙여요.

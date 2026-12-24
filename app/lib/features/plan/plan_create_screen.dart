@@ -183,6 +183,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
       _poll(id);
       final store = ref.read(localStoreProvider);
       unawaited(store.setBool(Keys.lunchbox, _lunchbox));
+      unawaited(store.setBool(Keys.easyCookingOff, !_easy));
       unawaited(store.setJson(Keys.mealModes, _modes));
     } on ApiException catch (e) {
       if (!mounted) return;

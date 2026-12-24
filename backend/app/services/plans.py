@@ -48,6 +48,7 @@ from app.planner.taste import build_taste
 from app.planner.templates import PROTEIN_BOOST_TAG, day_template, label_needs, planned_meals
 from app.planner.types import (
     NEED_FREEZER,
+    NEED_STEW,
     Dish,
     Macros,
     MealPrep,
@@ -56,6 +57,7 @@ from app.planner.types import (
     PlanMeal,
     Targets,
     fits,
+    is_stew,
     shop_keys,
 )
 from app.planner.week import WeekPlan, plan_days, plan_days_with_basket
@@ -1218,6 +1220,10 @@ async def alternatives(
             for _ in range(n):
                 picker.note_foods(by_id[dish_id])
     need = _slot_need(prefs, meal_row)
+    if is_stew(current) and not any(
+        i.dish.slot_role in ("main", "one_dish") for i in loaded.day.meals[meal_i].items
+    ):
+        need |= {NEED_STEW}  # "밥 + 찌개" 끼니의 찌개는 든든한 찌개로만 바꿔요
     pool = [d for d in picker.sample(role, ALT_POOL, need=need) if d.id not in used_today]
     # 같은 끼니의 다른 메뉴와 어색한 조합(planner/combo.py)이 되는 후보는 뒤로 미뤄요.
     others = [i.dish for j, i in enumerate(loaded.day.meals[meal_i].items) if j != item_i]

@@ -3,17 +3,28 @@
 import random
 
 from app.planner.candidates import by_role
-from app.planner.combo import protein_family
+from app.planner.combo import clash, day_same_family, day_same_side_protein, protein_family
 from app.planner.optimizer import Choice, solve_day, target_miss
 from app.planner.rule_picker import VEG_SIDE_G, RulePicker, boost_ok, is_boost, veg_sides
-from app.planner.templates import fits_template
-from app.planner.types import Dish, Macros, PlanDay, PlanItem, PlanMeal, Targets
+from app.planner.templates import SlotSpec, fits_template
+from app.planner.types import (
+    NEED_STEW,
+    Dish,
+    Macros,
+    PlanDay,
+    PlanItem,
+    PlanMeal,
+    Targets,
+    fits,
+    is_stew,
+)
 from app.planner.week import solve_day_with_boost
 from app.vegetables import veg_grams
 
 
 def dish(i, role, kcal, p, c, f, **kw):
-    return Dish(id=i, name=f"메뉴{i}", slot_role=role, per_serving=Macros(kcal, p, c, f), **kw)
+    kw.setdefault("name", f"메뉴{i}")
+    return Dish(id=i, slot_role=role, per_serving=Macros(kcal, p, c, f), **kw)
 
 
 def lunch(choices, targets=None):
@@ -93,6 +104,59 @@ def test_solo_template_has_no_lunch_soup():
     solo = [("staple", none), ("main", none), ("side", none)]
     assert fits_template(solo, "meal", solo=True)
     assert not fits_template([*solo, ("soup", none)], "meal", solo=True)
+
+
+def test_solo_meal_can_be_rice_and_a_hearty_stew():
+    """1인 가구 점심·저녁에도 "밥 + 든든한 찌개 (+ 반찬)"는 돼요. 맑은 콩나물국은 안 돼요."""
+    none = frozenset()
+    assert fits_template([("staple", none), ("soup", none), ("side", none)], "meal", solo=True)
+    stew = dish(1, "soup", 250, 20, 10, 12, name="순두부찌개", main_foods=("순두부",))
+    clear = dish(2, "soup", 40, 3, 4, 1, name="콩나물국", main_foods=("콩나물",))
+    need = frozenset({NEED_STEW})
+    assert is_stew(stew) and fits(stew, need)
+    assert not is_stew(clear) and not fits(clear, need)
+    # 찌개도 끼니의 중심이라 같은 날 두부 주반찬과는 겹친다고 봐요
+    tofu_main = dish(3, "main", 250, 18, 8, 14, name="두부조림", main_foods=("두부",))
+    assert day_same_family(stew, tofu_main) and not day_same_family(clear, tofu_main)
+
+
+def test_solo_picker_proposes_stew_meals_without_a_main():
+    """찌개 틀을 고른 끼니의 국 자리는 든든한 찌개뿐이고, 더하는 자리에도 주반찬이 없어요."""
+    rice = dish(1, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    stews = [dish(10 + i, "soup", 250, 20, 10, 12, main_foods=(f"찌개{i}",)) for i in range(4)]
+    clear = [dish(20 + i, "soup", 40, 3, 4, 1, main_foods=(f"맑은국{i}",)) for i in range(4)]
+    sides = [dish(30 + i, "side", 60, 3, 6, 2, main_foods=(f"나물{i}",)) for i in range(4)]
+    mains = [dish(40 + i, "main", 250, 25, 5, 12, main_foods=(f"고기{i}",)) for i in range(4)]
+    dishes = by_role([rice, *stews, *clear, *sides, *mains])
+    spec = SlotSpec("저녁", "meal", 1.0)
+    seen = 0
+    for seed in range(30):
+        picker = RulePicker(dishes, random.Random(seed), solo=True, days=3)
+        picker.start_day()
+        choices = picker.propose_meal(spec, 0)
+        soups = [d for c in choices for d in c.candidates if d.slot_role == "soup"]
+        if not soups:
+            continue
+        seen += 1
+        assert all(is_stew(d) for d in soups)
+        more = picker.extra_choices([PlanMeal(0, "저녁", 1.0)])
+        assert not any(d.slot_role == "main" for c in [*choices, *more] for d in c.candidates)
+    assert 3 <= seen <= 20
+
+
+def test_tofu_twice_a_day_is_avoided_even_as_side_dishes():
+    boost = frozenset({"protein_boost"})
+    a = dish(1, "side", 90, 7, 4, 5, name="두부조림", main_foods=("두부",))
+    b = dish(2, "side", 170, 13, 3, 11, name="두부 구이", main_foods=("두부",), tags=boost)
+    egg = dish(3, "side", 90, 7, 1, 6, name="달걀프라이", main_foods=("달걀",))
+    assert day_same_side_protein(a, b)
+    assert not day_same_side_protein(a, egg) and not day_same_side_protein(a, a)
+
+
+def test_dried_pollack_names_are_the_same_food():
+    soup = dish(1, "soup", 128, 15, 5, 5, name="북엇국", main_foods=("북어",))
+    side = dish(2, "side", 90, 10, 6, 3, name="황태채볶음", main_foods=("황태",))
+    assert clash(soup, side) == "same_food"
 
 
 def test_target_miss_is_zero_inside_tolerance():

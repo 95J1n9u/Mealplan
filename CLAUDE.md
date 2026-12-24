@@ -42,8 +42,11 @@ backend/
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
                   # log_foods(식약처 음식·가공식품)는 먹은 걸 기록할 때 완성 음식·제품을 찾는 용도. 식단 엔진은 안 써요
     eaten_weight.py  # 먹는 무게 추정(끓여 날아가는 물 빼기)과 국물 요리 판정. 한 끼 무게 제한·국물 하나만에 씀
-    cook_effort.py   # 만들기 난이도(쉬움·보통·어려움) 판정. 쉬운 요리 위주 식단(기본 켜짐)에 씀, 태그 쉬운요리·어려운요리로 바로잡음
+    cook_effort.py   # 만들기 난이도(쉬움·보통·어려움) 판정. 쉬운 요리 위주 식단(기본 켜짐)에 씀, 태그 쉬운요리·어려운요리로 바로잡음.
+                     # 콩·쌀 불리기처럼 담가 두는 시간은 어려움으로 안 쳐요
     amount_text.py   # 먹는 양을 생활 단위로 적어요 (밥 → 즉석밥 N개, 통닭 → 반 마리, 달걀 2개, 1인분 반). 그램은 옆에 같이 보여줘요
+    kitchen_units.py # 재료 양의 부엌 단위 (간장 1큰술 17g, 마늘 1쪽 5g). 메뉴 상세 API가 재료마다 unit·unit_g로 알려주고
+                     # 앱(cook/kitchen_amount.dart)이 먹을 양에 맞춰 적어요. 영양 계산에는 안 써요
     vegetables.py    # 메뉴에 든 채소 양(향신 채소·감자·과일 빼고, 해조류·김치 포함). 재료 표에 식이섬유·비타민이 없어 채소로 대신 봐요.
                      # 엔진이 점심·저녁마다 채소 70g, 하루 나트륨 2000mg을 되도록 지켜요 (벌점, 2026-12-24).
                      # 다 짠 뒤에도 채소가 거의 없는 점심·저녁에는 목표가 안 깨지는 만큼 채소 반찬을 하나 더해요 (week._add_veg, 2026-12-25)
@@ -61,6 +64,8 @@ backend/
                 # basket(이번 주 장바구니: 적은 재료로 여러 메뉴를 만들 수 있게 재료를 먼저 정하고 그 안에서 짜요. AI도 그 안에서 골라요)
                 #   마늘·양파·대파·참깨(types.COMMON_KEYS)는 새로 살 재료로 안 세요. 최근 먹은 메인은 14일, 반찬·국은 3일 쉬고
                 #   (candidates.REST_DAYS), 쉬는 메뉴는 목표를 못 맞춘 날에만 다시 써요. 남은 재료는 다른 요리로 이어 써요 (2026-12-24)
+                # 1인 가구 점심·저녁은 "밥+주반찬", "밥+든든한 찌개(단백질 12g 이상, types.is_stew)", 한 그릇 요리 중 하나예요 (templates.SOLO_MEAL_PATTERNS).
+                #   찌개도 주반찬처럼 14일 쉬고, 같은 날 두부·달걀 메뉴는 되도록 한 번만 넣어요 (combo.day_same_side_protein, 2026-12-25)
                 # daily(미리 정한 3일 식단: "먹고 기록" 끼니(기본 아침)는 몫만 비워 두고 짜지 않아요. 기록해도 그날 메뉴는 그대로, 단백질 간식 권고만.
                 #   짜 준 끼니를 안 먹으면 내일부터만 남은 재료 먼저 다시 짜요)
     videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), keys(메뉴 이름 → 검색어, 꾸밈말만 빼요),
@@ -89,6 +94,8 @@ app/            # Flutter
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌
   tool/mascot3d/render.py  # 든든이 3D 모델(Blender bpy)과 렌더. 표정 PNG와 앱 아이콘을 만듦
   lib/core/ui/emoji.dart  # AppEmoji: 3D 이모지 PNG(assets/emoji/{코드포인트}.png). 토스페이스는 안 써요. 요리 탭 메뉴 아이콘은 features/cook/dish_emoji.dart
+  lib/features/cook/cook_detail_screen.dart  # 요리 상세: 재료 부엌 단위 + 그램, 누르면 끝낸 단계로 흐려지는 큰 글씨 순서(cook_steps.dart),
+                # 보는 동안 화면이 안 꺼져요 (wakelock_plus)
   lib/features/cook/dish_video.dart  # 요리 영상: 썸네일 → 누르면 그 자리에서 유튜브 플레이어(youtube_player_iframe), "영상이 이상해요" 신고
   lib/core/ui/did_you_know.dart  # 기다리는 화면의 "알고 계셨나요?" 상식 (건강·보관·요리·음식 이야기. 앱 설명은 넣지 않아요)
   lib/core/ui/text_wrap.dart  # wrapByWords: 한글 문장을 낱말 단위로만 줄바꿈 (Flutter는 글자마다 끊어요)
@@ -180,6 +187,7 @@ dart format lib test
 - 테스트에서 Claude API는 FakeLLM으로 바꿔요. 실제 호출 평가는 `scripts/eval_llm.py`로 따로 손으로 실행해요(비용 발생).
 - DB 스키마 변경은 항상 Alembic 마이그레이션으로 해요. CI가 `alembic check`로 모델과 마이그레이션이 맞는지 봐요.
 - 메뉴는 `check_dish()`(app/ingest/review.py) 검수 기준을 모두 넘어야 reviewed가 돼요. reviewed 메뉴는 다시 파싱해도 덮어쓰지 않아요.
+- 검수한 메뉴에는 모두 만드는 순서(`data/own_steps.csv` 등)가 있어야 하고, 순서에 나오는 알레르기 재료는 재료 표에도 있어야 해요 (`tests/test_seed_steps.py`가 씨앗 파일을 검사해요).
 - 알레르기는 자동으로 넓게 붙이고 지우지 않아요. 빠뜨리는 쪽보다 더 붙는 쪽이 안전해요.
 - 식약처 재료명은 `파_대파_생것`처럼 밑줄로 단계를 나눠요. 매칭은 앞 두 단계를 열쇠로 쓰고, 이름이 비슷해서(유사도·꾸밈말 제거) 맞춘 재료는 `[유사도 확인]`으로 표시돼 사람이 확인하기 전엔 reviewed가 안 돼요.
 - 오류 응답 모양은 `{"error": {"code": "...", "message": "..."}}`.

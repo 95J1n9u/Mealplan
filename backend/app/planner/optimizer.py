@@ -21,7 +21,13 @@ from dataclasses import dataclass, field
 
 from ortools.linear_solver import pywraplp
 
-from app.planner.combo import clash, day_clash, day_same_family, day_same_food
+from app.planner.combo import (
+    clash,
+    day_clash,
+    day_same_family,
+    day_same_food,
+    day_same_side_protein,
+)
 from app.planner.templates import (
     BREAKFAST_LABEL,
     MAX_ITEMS_PER_MEAL,
@@ -536,7 +542,12 @@ def _day_terms(
 
 
 def _day_repeat(a: Dish, b: Dish) -> bool:
-    return day_clash(a, b) or day_same_food(a, b) or day_same_family(a, b)
+    return (
+        day_clash(a, b)
+        or day_same_food(a, b)
+        or day_same_family(a, b)
+        or day_same_side_protein(a, b)
+    )
 
 
 def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:

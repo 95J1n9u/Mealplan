@@ -58,9 +58,13 @@ BREAKFAST_PATTERNS: tuple[Pattern, ...] = (
 SNACK_PATTERNS: tuple[Pattern, ...] = ((("snack", 1, 2),),)
 
 # 1인 가구 식단(solo): 혼자 매 끼니 여러 가지를 만들기 어려워서 한 끼에 밥 + 메인 하나
-# (+ 간단한 반찬 하나), 또는 한 그릇 요리예요. 국은 아침에만 둬요.
+# (+ 간단한 반찬 하나), 밥 + 든든한 찌개 하나(+ 반찬 하나), 또는 한 그릇 요리예요.
+# 주반찬과 국을 같이 두지는 않아요. 찌개 틀은 2026-12-25에 더했어요: 국을 아침에만 두는데 아침은
+# "먹고 기록"이라, 국·찌개 201개가 한 번도 안 나왔어요. 만드는 가짓수는 그대로예요.
+STEW_PATTERN: Pattern = (("staple", 1, 1), ("soup", 1, 1), ("side", 0, 1))
 SOLO_MEAL_PATTERNS: tuple[Pattern, ...] = (
     (("staple", 1, 1), ("main", 1, 1), ("side", 0, 1)),
+    STEW_PATTERN,
     (("one_dish", 1, 1), ("side", 0, 1)),
 )
 SOLO_BREAKFAST_PATTERNS: tuple[Pattern, ...] = (

@@ -68,12 +68,14 @@ from app.planner.templates import (
     MAX_ITEMS_PER_MEAL,
     PLAIN_RICE_TAG,
     PROTEIN_BOOST_TAG,
+    STEW_PATTERN,
     Pattern,
     SlotSpec,
     patterns_for,
 )
 from app.planner.types import (
     NEED_BREAKFAST,
+    NEED_STEW,
     BuyAmount,
     Dish,
     PlanDay,
@@ -154,6 +156,8 @@ SAME_RICE_AS_YESTERDAY_WEIGHT = 0.2
 PLAIN_RICE_ONLY = 0.8
 # 한 그릇 요리 틀(덮밥·면 등)을 고르는 가중치. "밥 + 반찬" 틀은 1이에요.
 ONE_DISH_PATTERN_WEIGHT = 0.4
+# 1인 가구 점심·저녁 "밥 + 든든한 찌개" 틀의 가중치 (다섯 끼에 한 번쯤)
+STEW_PATTERN_WEIGHT = 0.4
 RECENT_WEIGHT = 0.15
 # 요리 종류별 가중치. 메뉴 목록은 한식이 4분의 3이라 그대로 뽑으면 한식만 나와요.
 # 선호 요리 종류를 고르지 않았으면 한식 절반, 양식·중식·일식을 고루 섞이게 해요 (2026-12-22).
@@ -419,6 +423,8 @@ class RulePicker:
         self.cooking_together = False
         # 오늘 닭고기 후보를 내놓은 끼니들과, 지금 후보를 뽑는 끼니 (닭고기 횟수 제한)
         self.chicken_meals: set[int] = set()
+        # 오늘 "밥 + 든든한 찌개" 틀로 고른 끼니들
+        self.stew_meals: set[int] = set()
         self.meal_at: int | None = None
         # 오늘 먹을 기본 밥 (start_day가 정해요). 없으면 끼니마다 기본 밥 후보에서 골라요.
         self.day_rice: Dish | None = None
@@ -459,7 +465,10 @@ class RulePicker:
         return [
             p
             for p in patterns_for(kind, self.solo)
-            if all(lo == 0 or self._available(role, need, cuisine) for role, lo, _ in p)
+            if all(
+                lo == 0 or self._available(role, self._role_need(role, need, kind), cuisine)
+                for role, lo, _ in p
+            )
             # 양식 끼니는 "밥 + 수프" 틀을 쓰지 않아요 (밥과 양식 수프는 어색해요)
             and not (cuisine == "western" and any(r == "soup" and lo > 0 for r, lo, _ in p))
         ]
@@ -493,6 +502,10 @@ class RulePicker:
         ]
         self.together_foods = frozenset(f for d in mains for f in feature_foods(d) | key_foods(d))
         self.together_ids = frozenset(d.id for d in mains)
+
+    def _role_need(self, role: str, need: frozenset[str], kind: str) -> frozenset[str]:
+        """자리 조건: 1인 가구 점심·저녁의 국은 밥과 먹으면 한 끼가 되는 든든한 찌개만."""
+        return need | {NEED_STEW} if self.solo and kind == "meal" and role == "soup" else need
 
     def _available(
         self, role: str, need: frozenset[str] = frozenset(), cuisine: str | None = None
@@ -566,15 +579,20 @@ class RulePicker:
             if _is_one_dish(p)
             else BREAKFAST_SOUP_PATTERN_WEIGHT
             if spec.kind == "breakfast" and any(r == "soup" for r, _, _ in p)
+            else STEW_PATTERN_WEIGHT
+            if p == STEW_PATTERN
             else 1.0
             for p in patterns
         ]
         pattern = self.rng.choices(patterns, weights=weights, k=1)[0]
+        self.stew_meals.discard(meal_index)
+        if spec.kind == "meal" and pattern == STEW_PATTERN:
+            self.stew_meals.add(meal_index)
         for role, lo, hi in pattern:
             for n in range(hi):
-                cands = self.sample_role(role, need, cuisine)
+                cands = self.sample_role(role, self._role_need(role, need, spec.kind), cuisine)
                 # 고기·생선 반찬과 같이 먹는 주식은 기본 밥만 (볶음밥 + 고기 반찬은 어색해요)
-                with_main = any(r == "main" for r, _, _ in pattern)
+                with_main = any(r == "main" for r, _, _ in pattern) or meal_index in self.stew_meals
                 if role == "staple":
                     rice_only = with_main or self.rng.random() < PLAIN_RICE_ONLY
                     cands = self._staple_candidates(cands, need, rice_only)
@@ -618,7 +636,8 @@ class RulePicker:
             need = (needs or {}).get(m.slot_index, frozenset())
             cuisine = self.meal_cuisines.get(m.slot_index)
             self.meal_at = m.slot_index
-            for role in ("side", "main"):
+            # 찌개 끼니에는 주반찬을 더 얹지 않아요 (만드는 가짓수를 그대로)
+            for role in ("side",) if m.slot_index in self.stew_meals else ("side", "main"):
                 cands = self.sample_role(role, need, cuisine)
                 if cands:
                     self.note_chicken(m.slot_index, cands)

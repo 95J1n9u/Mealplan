@@ -31,7 +31,7 @@ AI가 고른 끼니도 같은 규칙으로 검사해요.
 from itertools import combinations
 
 from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG
-from app.planner.types import Dish
+from app.planner.types import Dish, is_stew
 
 # 이름이 이걸로 끝나면 그 조리 종류예요. 나물·무침은 두 개여도 흔해서 넣지 않아요.
 COOK_TYPES = ("샐러드", "구이", "조림", "찜", "전", "볶음", "튀김")
@@ -43,6 +43,8 @@ MEAT_FISH_FOODS = (
     "오징어", "새우", "게", "꽃게", "낙지", "주꾸미", "문어", "홍합", "바지락", "굴", "전복",
     "관자",
 )  # fmt: skip
+# 이름만 다른 같은 재료: 북엇국 옆에 황태채볶음이 나왔어요
+SAME_FOOD_PREFIXES = (("북어", "황태"),)
 # 단백질 재료 종류: 주재료 이름(식약처 이름 첫 단계)이 이걸로 시작하면 그 종류
 PROTEIN_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("chicken", ("닭", "오리")),
@@ -56,7 +58,7 @@ PROTEIN_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("tofu", ("두부", "유부", "순두부")),
     ("egg", ("달걀", "계란", "메추리")),
 )  # fmt: skip
-# 하루 안 끼니끼리 단백질 재료를 비교하는 역할 (주반찬, 한 그릇 요리)
+# 하루 안 끼니끼리 단백질 재료를 비교하는 역할 (주반찬, 한 그릇 요리. 든든한 찌개도 같이 봐요)
 DAY_PROTEIN_ROLES = ("main", "one_dish")
 # 같은 주재료로 치지 않는 것 (밥)
 NOT_MAIN_FOODS = ("쌀밥", "현미밥", "멥쌀", "찹쌀", "보리밥")
@@ -203,7 +205,11 @@ def clash(a: Dish, b: Dish) -> str | None:
     """두 메뉴를 한 끼에 같이 놓으면 어색한 이유. 괜찮으면 None."""
     if a.id == b.id:
         return None
-    if key_foods(a) & key_foods(b):
+    foods_a, foods_b = key_foods(a), key_foods(b)
+    if foods_a & foods_b or any(
+        any(f.startswith(names) for f in foods_a) and any(f.startswith(names) for f in foods_b)
+        for names in SAME_FOOD_PREFIXES
+    ):
         return "same_food"
     # 고기·생선 두 개를 조리법 겹침보다 먼저 봐요: 최적화가 two_meat_fish만 강한 조건으로
     # 막아서, 볶음 + 볶음이면 same_cook_type으로 나와 벌점만 받고 통과했어요 (2026-12-24)
@@ -254,6 +260,13 @@ def same_side_protein(a: Dish, b: Dish) -> bool:
     return family in ONE_PER_MEAL_FAMILIES and family == protein_family(b)
 
 
+def is_day_main(dish: Dish) -> bool:
+    """끼니의 중심이 되는 메뉴: 주반찬, 한 그릇 요리, 든든한 찌개 (단백질 보충 메뉴는 빼요)."""
+    if PROTEIN_BOOST_TAG in dish.tags:
+        return False
+    return dish.slot_role in DAY_PROTEIN_ROLES or is_stew(dish)
+
+
 def day_clash(a: Dish, b: Dish) -> bool:
     """하루 안 다른 두 끼니에 놓으면 단조로운 두 메뉴.
 
@@ -261,7 +274,7 @@ def day_clash(a: Dish, b: Dish) -> bool:
     같은 재료라도 요리가 다르면(연어회 + 연어 구이) 괜찮아요.
     """
     for d in (a, b):
-        if d.slot_role not in DAY_PROTEIN_ROLES or PROTEIN_BOOST_TAG in d.tags:
+        if not is_day_main(d):
             return False
     if a.id == b.id:
         return False
@@ -278,12 +291,23 @@ def day_same_family(a: Dish, b: Dish) -> bool:
     재료를 고르게 나눠서(RulePicker._weighted_sample) 덜 겹치게 해요.
     """
     for d in (a, b):
-        if d.slot_role not in DAY_PROTEIN_ROLES or PROTEIN_BOOST_TAG in d.tags:
+        if not is_day_main(d):
             return False
     if a.id == b.id:
         return False
     family = protein_family(a)
     return family is not None and family == protein_family(b)
+
+
+def day_same_side_protein(a: Dish, b: Dish) -> bool:
+    """하루 안 다른 두 끼니에 두부 메뉴(또는 달걀 메뉴)가 또 있어요 (두부조림 + 두부 구이).
+
+    반찬과 단백질 보충 메뉴까지 봐요. 막지는 않고 되도록 피해요: 단백질 목표가 높으면 필요해요.
+    """
+    if a.id == b.id:
+        return False
+    family = protein_family(a)
+    return family in ONE_PER_MEAL_FAMILIES and family == protein_family(b)
 
 
 def day_same_food(a: Dish, b: Dish) -> bool:

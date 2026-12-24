@@ -133,6 +133,8 @@ NOT_EASY_NAME_WORDS = (
 NOT_EASY_ENDINGS = ("전", "적")
 # 조리 순서에 "2시간", "1시간 30분"처럼 한 시간 이상 걸리는 말이 있으면 어려움
 LONG_TIME = re.compile(r"(\d+)\s*시간")
+# 콩·쌀을 불리거나 핏물을 빼느라 담가 두는 시간은 손이 안 가서 난이도에 안 세요
+SOAKING = re.compile(r"(?:\d+\s*시간|하룻밤|반나절)[^.,/]{0,8}(?:불[리려린]|담[가그])")
 
 HARD_PREP_MINUTES = 50
 EASY_PREP_MINUTES = 30
@@ -156,7 +158,7 @@ def hard_by_name(name: str) -> bool:
 
 
 def hard_by_steps(steps: Iterable[str]) -> bool:
-    text = " ".join(steps)
+    text = SOAKING.sub(" ", " ".join(steps))
     if any(word in text for word in HARD_STEP_WORDS):
         return True
     return any(int(m.group(1)) >= 1 for m in LONG_TIME.finditer(text))

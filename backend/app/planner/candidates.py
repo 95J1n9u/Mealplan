@@ -9,7 +9,7 @@ from datetime import date
 
 from app.cook_effort import EASY
 from app.planner.templates import PLAIN_RICE_TAG
-from app.planner.types import Dish
+from app.planner.types import Dish, is_stew
 
 # 어려운 메뉴·낯선 메뉴를 뺄 때, 역할마다 남는 메뉴가 이보다 적으면 그 역할은 그대로 둬요.
 # (알레르기·분류로 많이 걸러진 사용자도 식단이 나오게)
@@ -70,7 +70,7 @@ def drop_resting(dishes: list[Dish], last_eaten: Mapping[int, date], start: date
 
     def resting(d: Dish) -> bool:
         day = last_eaten.get(d.id)
-        rest = REST_DAYS.get(d.slot_role)
+        rest = REST_DAYS["main"] if is_stew(d) else REST_DAYS.get(d.slot_role)
         if day is None or rest is None or PLAIN_RICE_TAG in d.tags:
             return False
         return (start - day).days <= rest

@@ -220,6 +220,9 @@ class DishIngredientOut(BaseModel):
     grams: float
     # False면 국물만 내고 건지는 재료처럼 먹지 않는 재료예요 (영양 계산에서 빠짐)
     eaten: bool
+    # 부엌 단위(큰술·개·쪽·장)와 그 단위 하나의 g. 앱이 먹을 양에 맞춰 "간장 1큰술"처럼 적어요
+    unit: str | None = None
+    unit_g: float | None = None
 
 
 class DishVideoOut(BaseModel):
@@ -238,7 +241,7 @@ class DishDetail(DishOut):
     effort: Literal["easy", "normal", "hard"] = "normal"
     # 요리 영상. 아직 못 찾았으면 없음(앱은 '준비 중'을 보여줘요)
     video: DishVideoOut | None = None
-    # 만드는 순서 글 (식약처 레시피에만 있어요). 앱은 영상이 없을 때 이 글을 보여줘요
+    # 만드는 순서 글. 검수한 메뉴에는 모두 있어요
     steps: list[str] = []
 
 

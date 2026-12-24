@@ -361,6 +361,23 @@ def test_combo_without_replacement_fails():
     assert "combo" in [i.reason for i in v.issues]
 
 
+def test_solo_meal_accepts_hearty_stew_but_not_clear_soup():
+    """1인 가구 식사는 "밥 + 든든한 찌개 + 반찬"도 돼요. 맑은국 하나로는 한 끼가 안 돼요."""
+    rice = dish(931, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))
+    stew = dish(932, "soup", 300, 22, 10, 15, main_foods=("돼지고기",))
+    clear = dish(933, "soup", 40, 3, 4, 1, main_foods=("콩나물",))
+    side = dish(934, "side", 60, 3, 6, 2, main_foods=("시금치",))
+
+    def check(soup):
+        allowed = {d.id: d for d in (rice, soup, side)}
+        meal = MealPick(slot_index=0, dish_ids=[931, soup.id, 934])
+        pick = WeekPick(days=[DayPick(date=START.isoformat(), meals=[meal])])
+        return validate_week(pick, dates=[START], slots=day_template(2), allowed=allowed, solo=True)
+
+    assert check(stew).accepted[(0, 0)] == [rice, stew, side]
+    assert (0, 0) in check(clear).failed
+
+
 def test_day_rice_is_unified_to_most_picked():
     """하루 안의 기본 밥은 AI가 가장 많이 고른 밥으로 맞춰요."""
     white = dish(921, "staple", 300, 6, 65, 1, tags=frozenset({"기본밥"}))

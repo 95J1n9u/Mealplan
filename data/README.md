@@ -130,3 +130,11 @@
     uv run python -m scripts.import_own_dishes --apply
     uv run python -m scripts.apply_review ../data/review/dishes_m2_rice.csv --ingredients ../data/review/dish_ingredients_m2_rice.csv --apply
 
+
+## 만드는 순서를 모든 메뉴에 채움 (2026-12-25)
+
+- 순서가 없던 검수 메뉴 673개(직접 작성 566개, 농식품부 107개)의 순서를 `own_steps.csv`에 썼어요. 이제 검수 메뉴는 모두 순서가 있어요.
+- 순서를 쓰면서 재료 표에 빠진 재료를 찾아 고쳤어요: 닭가슴살샌드스테이크 +생크림, 숙주라면 +건새우·마늘, 효종갱 +전복·표고버섯, 유자 치킨 꿔바로우 +간장.
+  알레르기는 재료 표로 거르니까 빠지면 안 돼요. `backend/tests/test_seed_steps.py`가 계속 검사해요.
+- 야채 과일 돌구이는 달군 돌이 있어야 해서 숨겼어요 (검수 메뉴 1,510 → 1,509).
+- 검수: `review/dishes_al_01.csv`, `review/dish_ingredients_al_01.csv`.

@@ -173,6 +173,7 @@ def basket_dishes(
     taste: Taste | None = None,
     start_keys: Iterable[str] = (),
     full: list[Dish] | None = None,
+    solo: bool = False,
 ) -> list[Dish]:
     """이번 주 장바구니 재료로 만들 수 있는 메뉴 (AI 식단도 이 안에서 골라요).
 
@@ -192,7 +193,7 @@ def basket_dishes(
     _, dishes = pick_basket(
         candidates,
         picker,
-        basket_needs(specs, needs, days, scale, goal),
+        basket_needs(specs, needs, days, scale, goal, solo),
         random.Random(seed),
         start_keys,
         min_families=MIN_FAMILIES_LONG if days >= LONG_DAYS else MIN_FAMILIES,
@@ -243,6 +244,7 @@ def plan_days_with_basket(
                 taste,
                 start_keys=(start_stock or {}).keys(),
                 full=full,
+                solo=solo,
             )
         week = plan_days(
             pool,

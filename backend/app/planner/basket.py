@@ -38,8 +38,10 @@ from app.planner.types import (
     NEED_BREAKFAST,
     NEED_FREEZER,
     NEED_LUNCHBOX,
+    NEED_STEW,
     Dish,
     SlotNeeds,
+    is_stew,
 )
 
 # 이번 주에 먹는 기본 밥 가짓수 (흰쌀밥 + 잡곡밥 하나)
@@ -94,6 +96,8 @@ class Need:
             return dish.lunchbox_ok
         if self.need == NEED_FREEZER:
             return dish.freezable
+        if self.need == NEED_STEW:
+            return is_stew(dish)
         return True
 
 
@@ -103,6 +107,7 @@ def basket_needs(
     days: int,
     scale: float = 1.0,
     goal: str | None = None,
+    solo: bool = False,
 ) -> list[Need]:
     """한 주 끼니 수로 역할별로 필요한 메뉴 가짓수를 어림해요. scale로 넉넉하게 늘려요.
 
@@ -122,7 +127,10 @@ def basket_needs(
         # 끼니마다 채소 반찬 하나쯤 (optimizer.VEG_MEAL_MIN_G)
         Need("side", n(meals * 0.6 + 1), min_veg_g=VEG_SIDE_G),
         # 국은 끼니마다 다른 국이 되게 넉넉히 (국 재료는 미역·두부·무처럼 다른 요리에도 써요)
-        Need("soup", n(meals * 0.45 + breakfasts * 0.5 + 1)),
+        # 1인 가구는 국을 밥과 먹는 든든한 찌개로만 넣으니(templates.STEW_PATTERN) 찌개만 몇 가지
+        Need("soup", n(meals * 0.15), need=NEED_STEW)
+        if solo
+        else Need("soup", n(meals * 0.45 + breakfasts * 0.5 + 1)),
         Need("one_dish", n(meals * 0.2 + 2)),
         Need("*", 2, tag=PROTEIN_BOOST_TAG, light=goal not in BOOST_ALL_GOALS),
     ]

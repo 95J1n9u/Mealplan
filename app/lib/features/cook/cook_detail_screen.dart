@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/models/models.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'cook_screen.dart';
+import 'cook_steps.dart';
 import 'dish_video.dart';
+import 'kitchen_amount.dart';
 
-/// 요리 상세: 요리 영상(유튜브), 조리 시간·난이도·단백질·열량, 오늘 먹을 양에 맞춘 재료 체크리스트, 만드는 순서.
-/// 레시피 단계 글은 보여 주지 않고 메뉴마다 영상 1개를 붙일 거예요 (2026-12-14 결정).
+/// 요리 상세: 요리 영상(유튜브), 조리 시간·난이도·단백질·열량, 오늘 먹을 양에 맞춘 재료 체크리스트
+/// (부엌 단위와 그램), 누르면 한 단계씩 지워지는 만드는 순서. 보는 동안 화면이 꺼지지 않아요.
 class CookDetailScreen extends ConsumerStatefulWidget {
   const CookDetailScreen({super.key, required this.dishId, this.item});
 
@@ -24,6 +29,19 @@ class CookDetailScreen extends ConsumerStatefulWidget {
 
 class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
   final _have = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // 요리하는 동안 화면이 꺼지지 않게 해요 (못 켜도 화면은 그대로 써요)
+    unawaited(WakelockPlus.enable().catchError((_) {}));
+  }
+
+  @override
+  void dispose() {
+    unawaited(WakelockPlus.disable().catchError((_) {}));
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,9 +128,10 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
                           : AppColors.body,
                     ),
                   ),
-                  secondary: Text(
-                    '${_grams(i.grams * portion)}g',
-                    style: TossTextStyle.st11(color: AppColors.sub),
+                  secondary: _Amount(
+                    grams: i.grams * portion,
+                    unit: i.unit,
+                    unitG: i.unitG,
                   ),
                 ),
             ],
@@ -127,10 +146,7 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
             ),
           ),
         if (d.steps.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: RecipeSteps(steps: d.steps),
-          )
+          CookSteps(steps: d.steps)
         else if (d.video == null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -143,5 +159,36 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
   }
 }
 
-String _grams(double g) =>
-    g >= 10 ? g.round().toString() : g.toStringAsFixed(1);
+/// 재료 양: 부엌 단위(간장 1큰술)를 먼저, 그램은 옆에 작게
+class _Amount extends StatelessWidget {
+  const _Amount({required this.grams, this.unit, this.unitG});
+
+  final double grams;
+  final String? unit;
+  final double? unitG;
+
+  @override
+  Widget build(BuildContext context) {
+    final kitchen = kitchenAmount(grams, unit, unitG);
+    // 10g보다 적으면 소수 한 자리 (5.0g은 5g으로)
+    final rounded = grams >= 10
+        ? '${grams.round()}'
+        : grams.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+    final g = '${rounded}g';
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (kitchen != null)
+            TextSpan(
+              text: '$kitchen  ',
+              style: TossTextStyle.t6(color: AppColors.body),
+            ),
+          TextSpan(
+            text: g,
+            style: TossTextStyle.st11(color: AppColors.sub),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -95,8 +95,17 @@ class Dish:
 NEED_FREEZER = "freezer"  # 밀프렙 반복 끼니 (냉동 추천)
 NEED_BREAKFAST = "breakfast"  # 아침
 NEED_LUNCHBOX = "lunchbox"  # 점심 도시락
+NEED_STEW = "stew"  # 주반찬 없이 "밥 + 찌개"로 먹는 끼니: 국은 건더기가 든든한 것만
+# 국·찌개 1인분 단백질이 이만큼 이상이면 주반찬 없이 밥과 먹어도 한 끼가 돼요
+# (순두부찌개·김치찌개·대구탕은 되고, 콩나물국·미역국은 안 돼요)
+STEW_MIN_PROTEIN_G = 12.0
 # 끼니 번호 → 조건
 SlotNeeds = dict[int, frozenset[str]]
+
+
+def is_stew(dish: Dish) -> bool:
+    """밥과 먹으면 한 끼가 되는 든든한 국·찌개."""
+    return dish.slot_role == "soup" and dish.per_serving.protein >= STEW_MIN_PROTEIN_G
 
 
 def fits(dish: Dish, need: frozenset[str]) -> bool:
@@ -105,6 +114,7 @@ def fits(dish: Dish, need: frozenset[str]) -> bool:
         (NEED_FREEZER not in need or dish.freezable)
         and (NEED_BREAKFAST not in need or dish.breakfast_ok)
         and (NEED_LUNCHBOX not in need or dish.lunchbox_ok)
+        and (NEED_STEW not in need or dish.slot_role != "soup" or is_stew(dish))
     )
 
 

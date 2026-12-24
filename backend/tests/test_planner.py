@@ -562,6 +562,10 @@ def test_cook_effort_rules():
     assert cook_effort("양배추버섯말이", buy_count=4) == HARD
     assert cook_effort("단호박구이", buy_count=2, steps=["단호박을 기름에 튀겨 낸다."]) == HARD
     assert cook_effort("고구마빵", buy_count=3, steps=["반죽을 1시간 둔다."]) == HARD
+    assert cook_effort("소꼬리국", buy_count=3, steps=["약불에서 2시간 끓여요."]) == HARD
+    # 불리거나 담가 두는 시간은 손이 안 가서 어렵다고 보지 않아요
+    assert cook_effort("콩밥", buy_count=2, steps=["콩은 하룻밤 불리고 쌀은 씻어요."]) == EASY
+    assert cook_effort("보리밥", buy_count=2, steps=["보리는 1시간 넘게 불려요."]) == EASY
     assert cook_effort("채소비빔밥", buy_count=13) == HARD
     assert cook_effort("사골우거지탕", buy_count=4) == HARD
     assert cook_effort("버섯찌개", buy_count=5, prep_minutes=60) == HARD

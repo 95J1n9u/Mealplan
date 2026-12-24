@@ -99,8 +99,21 @@ def main() -> None:
     fails = 0
     for i, name in enumerate(names, 1):
         key = video_key(name)
+        scored = []
         try:
-            videos = ytdlp_search(search_query(key))
+            # 꾸밈말을 뺀 이름으로 먼저 찾고, 맞는 게 없으면 메뉴 이름 그대로 한 번 더 찾아요
+            for query in dict.fromkeys((search_query(key), f"{name} 만들기")):
+                scored = sorted(
+                    (
+                        (s, v)
+                        for v in ytdlp_search(query)
+                        if (s := score(key, name, v, foods=foods.get(name, ()))) is not None
+                    ),
+                    key=lambda t: -t[0],
+                )
+                if scored:
+                    break
+                time.sleep(a.sleep)
         except Exception as e:  # noqa: BLE001
             fails += 1
             print(f"  [{i}] {name}: 검색 실패 {e}", file=sys.stderr, flush=True)
@@ -110,14 +123,6 @@ def main() -> None:
             time.sleep(60)
             continue
         fails = 0
-        scored = sorted(
-            (
-                (s, v)
-                for v in videos
-                if (s := score(key, name, v, foods=foods.get(name, ()))) is not None
-            ),
-            key=lambda t: -t[0],
-        )
         ids = [v.id for _, v in scored[:CANDIDATES]]
         if ids:
             seed[name] = ids
