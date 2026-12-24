@@ -21,6 +21,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.allergens import guess_allergens
 from app.display import buy_label
 from app.models import Aisle, Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
@@ -931,6 +932,72 @@ async def log_history(session: AsyncSession, user_id, label: str) -> list[Macros
                 t.get("fat_g", 0.0),
             )
         )
+    return out
+
+
+RECENT_DAYS = 30
+RECENT_LIMIT = 8
+
+
+async def recent_meals(
+    session: AsyncSession, user_id, label: str | None = None
+) -> list[tuple[MealRow, list[tuple[ItemRow, str]]]]:
+    """최근에 먹었다고 적은 끼니 (한 번에 다시 기록하기). 같은 메뉴 묶음은 최근 것 하나만.
+
+    직접 고른 끼니(먹고 기록, 직접 입력) → 같은 끼니(label) → 최근 순서예요.
+    지금 프로필의 알레르기 재료가 든 끼니는 빼요 (직접 적은 이름은 넓게 짐작해요).
+    """
+    rows = (
+        await session.execute(
+            select(MealRow, Plan)
+            .join(Plan, Plan.id == MealRow.plan_id)
+            .where(
+                Plan.user_id == user_id,
+                MealRow.state == "eaten",
+                MealRow.date >= usage.today_kst() - timedelta(days=RECENT_DAYS),
+            )
+        )
+    ).all()
+    items: dict[int, list[ItemRow]] = defaultdict(list)
+    for item in await session.scalars(
+        select(ItemRow)
+        .where(ItemRow.plan_meal_id.in_([meal.id for meal, _ in rows]))
+        .order_by(ItemRow.id)
+    ):
+        items[item.plan_meal_id].append(item)
+    dishes = await load_dishes(session, {i.dish_id for v in items.values() for i in v if i.dish_id})
+    profile = await session.get(Profile, user_id)
+    mine = set(profile.allergen_codes or []) if profile else set()
+
+    def codes(i: ItemRow) -> set[str]:
+        return set(dishes[i.dish_id].allergens) if i.dish_id else guess_allergens(i.custom_name)
+
+    def order(row) -> tuple:
+        meal, plan = row
+        own = str(meal.slot_index) in (plan.targets_snapshot.get("log_expect") or {}) or any(
+            i.dish_id is None for i in items[meal.id]
+        )
+        return (not own, meal.slot_label != label, -meal.date.toordinal(), -meal.slot_index)
+
+    out = []
+    seen: set[tuple] = set()
+    for meal, _ in sorted(rows, key=order):
+        mine_items = items[meal.id]
+        key = tuple(sorted((i.dish_id or 0, i.custom_name or "") for i in mine_items))
+        if not mine_items or key in seen or any(codes(i) & mine for i in mine_items):
+            continue
+        seen.add(key)
+        out.append(
+            (
+                meal,
+                [
+                    (i, dishes[i.dish_id].name if i.dish_id else i.custom_name or "")
+                    for i in mine_items
+                ],
+            )
+        )
+        if len(out) == RECENT_LIMIT:
+            break
     return out
 
 

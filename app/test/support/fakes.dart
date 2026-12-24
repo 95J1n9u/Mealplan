@@ -187,6 +187,7 @@ class FakeRepository implements Repository {
   int tasteCount = 0;
   Map<String, dynamic> planData = planJson();
   bool hasPlan = true;
+  Object? createError;
 
   /// 새로 만들면 생길 다른 식단 (있으면 createPlan이 이 식단을 만들어요)
   Map<String, dynamic>? nextPlan;
@@ -327,6 +328,12 @@ class FakeRepository implements Repository {
     makeDish(9, '편의점 샌드위치', 420),
   ];
 
+  /// 최근에 먹은 끼니 (기본은 없음)
+  List<RecentMeal> recent = [];
+
+  @override
+  Future<List<RecentMeal>> recentEaten(String label) async => recent;
+
   @override
   Future<List<EatenOption>> searchEaten(String q) async => [
     EatenOption(
@@ -447,6 +454,7 @@ class FakeRepository implements Repository {
     List<int> skipSlots = const [],
     List<String> haveItems = const [],
   }) async {
+    if (createError != null) throw createError!;
     if (adToken != null && adPending > 0) {
       adPending--;
       throw const ApiException(409, 'ad_pending', '광고 확인을 기다리고 있어요');
@@ -516,7 +524,20 @@ class FakeRepository implements Repository {
     day['meals'] = [
       for (final m in day['meals'] as List)
         (m as Map<String, dynamic>)['id'] == mealId
-            ? <String, dynamic>{...m, 'state': state}
+            ? <String, dynamic>{
+                ...m,
+                'state': state,
+                if (items != null)
+                  'items': [
+                    for (final (i, v) in items.indexed)
+                      itemJson(
+                        9000 + i,
+                        v is DishItemInput ? v.dishId : 0,
+                        v is CustomItemInput ? v.name : '메뉴',
+                        100,
+                      ),
+                  ],
+              }
             : m,
     ];
     days[i] = day;

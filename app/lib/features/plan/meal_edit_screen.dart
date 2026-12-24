@@ -19,6 +19,7 @@ import 'meal_camera_screen.dart';
 import 'meal_photos.dart';
 import 'photo_review_screen.dart';
 import 'plan_state.dart';
+import 'recent_meals.dart';
 
 /// 편집 중인 한 줄: 카탈로그 메뉴(양 조절) 또는 직접 입력
 class _Row {
@@ -70,6 +71,8 @@ class MealEditScreen extends ConsumerStatefulWidget {
 class _MealEditScreenState extends ConsumerState<MealEditScreen> {
   final List<_Row> _rows = [];
   bool _ready = false;
+  // 메뉴를 직접 넣거나 뺐는지 (아직이면 최근 먹은 것을 골랐을 때 짜 준 메뉴를 비워요)
+  bool _touched = false;
   bool _busy = false;
   // 이번에 찍은 사진 (저장하면 이 폰에만 보관해요)
   XFile? _photo;
@@ -149,6 +152,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
             items: _rows.isEmpty ? null : [for (final r in _rows) r.toInput()],
           );
       ref.read(currentPlanProvider.notifier).replaceDay(r.day);
+      ref.invalidate(recentMealsProvider);
       if (!mounted) return;
       if (r.replannedFrom != null) {
         await ref.read(currentPlanProvider.notifier).reload();
@@ -187,14 +191,31 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const EatenSearchSheet(),
+      builder: (_) => EatenSearchSheet(label: _label),
     );
     if (picked == null) return;
     _addOption(picked);
   }
 
+  String? get _label =>
+      ref.read(currentPlanProvider).value?.meal(widget.mealId)?.label;
+
+  /// 최근 먹은 끼니를 그대로 담아요.
+  void _addRecent(RecentMeal m) => setState(() {
+    if (!_touched) _rows.clear();
+    _touched = true;
+    for (final i in m.items) {
+      _rows.add(
+        i.dishId != null
+            ? _Row.dish(i.name, i.dishId, i.portion, i.perServing)
+            : _Row.custom(i.toInput() as CustomItemInput),
+      );
+    }
+  });
+
   void _addOption(EatenOption picked) {
     setState(() {
+      _touched = true;
       if (picked.dishId != null) {
         _rows.add(
           _Row.dish(picked.name, picked.dishId, 1.0, picked.perServing),
@@ -232,6 +253,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     if (picks == null || !mounted) return;
     setState(() {
       _photo = photo;
+      _touched = true;
       for (final p in picks) {
         final o = p.option;
         if (o.dishId != null) {
@@ -261,12 +283,20 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       showDragHandle: true,
       builder: (_) => const _CustomSheet(),
     );
-    if (c != null) setState(() => _rows.add(_Row.custom(c)));
+    if (c == null) return;
+    setState(() {
+      _touched = true;
+      _rows.add(_Row.custom(c));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final sum = _sum;
+    final label = _label;
+    final recent = label == null
+        ? const <RecentMeal>[]
+        : ref.watch(recentMealsProvider(label)).value ?? const <RecentMeal>[];
     return Scaffold(
       backgroundColor: AppColors.page,
       appBar: AppBar(
@@ -315,7 +345,10 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                             ),
                             IconButton(
                               tooltip: '빼기',
-                              onPressed: () => setState(() => _rows.remove(r)),
+                              onPressed: () => setState(() {
+                                _touched = true;
+                                _rows.remove(r);
+                              }),
                               icon: const Icon(
                                 Icons.close,
                                 size: 20,
@@ -363,6 +396,14 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
               ],
             ),
           ),
+          if (recent.isNotEmpty)
+            SectionCard(
+              title: '최근 먹은 것',
+              child: RecentMealList(
+                meals: recent.take(5).toList(),
+                onTap: _busy ? null : _addRecent,
+              ),
+            ),
           SectionCard(
             child: Row(
               children: [
@@ -397,7 +438,10 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
 
 /// 먹은 메뉴 검색 시트: 편의점·가공식품 / 식당·배달 / 집밥 메뉴를 같이 찾아요
 class EatenSearchSheet extends ConsumerStatefulWidget {
-  const EatenSearchSheet({super.key, this.photo});
+  const EatenSearchSheet({super.key, this.photo, this.label});
+
+  /// 지금 적는 끼니 이름 (있으면 찾기 전에 최근 먹은 메뉴를 보여 줘요)
+  final String? label;
 
   /// 사진으로 찾은 후보 (있으면 검색 전에 보여 줘요)
   final PhotoResult? photo;
@@ -414,7 +458,16 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
   void _search(String q) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
-      if (q.trim().isEmpty) return;
+      if (q.trim().isEmpty) {
+        // 다 지우면 다시 최근 먹은 메뉴를 보여 줘요
+        if (mounted && widget.photo == null) {
+          setState(() {
+            _results = [];
+            _searched = false;
+          });
+        }
+        return;
+      }
       try {
         final r = await ref.read(repositoryProvider).searchEaten(q.trim());
         if (mounted) {
@@ -438,6 +491,16 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
   @override
   Widget build(BuildContext context) {
     final groups = <String, List<EatenOption>>{};
+    if (widget.label case final label? when !_searched) {
+      final recent = ref.watch(recentMealsProvider(label)).value ?? const [];
+      final options = <String, EatenOption>{
+        for (final m in recent)
+          for (final i in m.items) i.toOption().key: i.toOption(),
+      };
+      if (options.isNotEmpty) {
+        groups['recent'] = options.values.take(10).toList();
+      }
+    }
     for (final g in eatenGroupNames.keys) {
       final list = [
         for (final r in _results)
@@ -491,7 +554,7 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
                       child: Text(
-                        eatenGroupNames[e.key]!,
+                        eatenGroupNames[e.key] ?? '최근 먹은 것',
                         style: TossTextStyle.st11(
                           color: AppColors.sub,
                           weight: TossFontWeight.semiBold,

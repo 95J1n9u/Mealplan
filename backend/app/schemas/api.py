@@ -197,6 +197,23 @@ class EatenSearchOut(BaseModel):
     serving_g: float | None = None
 
 
+class RecentItemOut(BaseModel):
+    """최근에 먹은 메뉴 하나. 우리 메뉴는 dish_id, 나머지는 그때 적은 이름과 영양이에요."""
+
+    dish_id: int | None = None
+    name: str
+    portion: float
+    nutrition: Nutrition
+
+
+class RecentMealOut(BaseModel):
+    """최근에 먹은 끼니. 누르면 이 메뉴 그대로 다시 기록해요."""
+
+    slot_label: str
+    date: date
+    items: list[RecentItemOut]
+
+
 class DishIngredientOut(BaseModel):
     food_id: int
     name: str

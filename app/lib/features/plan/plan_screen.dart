@@ -18,6 +18,7 @@ import '../coach/coach_button.dart';
 import 'meal_actions.dart';
 import 'meal_photos.dart';
 import 'plan_state.dart';
+import 'recent_meals.dart';
 import 'reminder_prompt.dart';
 import 'today_cards.dart';
 
@@ -630,7 +631,7 @@ class _MealCardState extends ConsumerState<MealCard> {
     return !day.date.isAfter(today);
   }
 
-  Future<void> _set(String state) async {
+  Future<void> _set(String state, {List<MealItemInput>? items}) async {
     final meal = widget.meal;
     setState(() => _busy = true);
     await setMealState(
@@ -640,6 +641,7 @@ class _MealCardState extends ConsumerState<MealCard> {
       meal: meal,
       state: state,
       undo: state == 'eaten',
+      items: items,
     );
     if (mounted) setState(() => _busy = false);
   }
@@ -768,6 +770,31 @@ class _MealCardState extends ConsumerState<MealCard> {
               ),
             ],
           ),
+          // 최근에 먹은 걸 누르면 찾지 않고 한 번에 기록해요 (먹고 기록 끼니)
+          if (current && !readOnlyCard && logPending)
+            if (ref.watch(recentMealsProvider(meal.label)).value
+                case final recent? when recent.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(52, 12, 0, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '최근 먹은 것 · 누르면 바로 기록돼요',
+                      style: TossTextStyle.st13(color: AppColors.hint),
+                    ),
+                    RecentMealList(
+                      meals: recent.take(3).toList(),
+                      onTap: _busy
+                          ? null
+                          : (m) => _set(
+                              'eaten',
+                              items: [for (final i in m.items) i.toInput()],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
           if (current && !readOnlyCard) ...[
             const SizedBox(height: 10),
             Padding(

@@ -14,7 +14,11 @@ import 'support/fakes.dart';
 
 void main() {
   testWidgets('처음 열면 안내 → 로그인 → 동의 → 목표 입력 순서로 가요', (tester) async {
-    final (repo, store) = await pumpApp(tester, ready: false);
+    final (repo, store) = await pumpApp(
+      tester,
+      ready: false,
+      repo: FakeRepository()..hasPlan = false,
+    );
     expect(find.textContaining('의학적 조언이 아니에요'), findsOneWidget);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('다음'));
@@ -35,8 +39,29 @@ void main() {
     expect(repo.consents, {'terms': true, 'privacy': true, 'sensitive': true});
 
     expect(find.text('목표 입력'), findsOneWidget);
+    // 꼭 필요한 것만 묻고, 나머지는 접어 둬요. 운동 시간대는 묻지 않아요.
+    await tester.scrollUntilVisible(
+      find.text('더 맞추기 (안 골라도 돼요)'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('알레르기'), findsOneWidget);
+    expect(find.text('싫어하는 재료'), findsNothing);
+    expect(find.text('운동 시간대'), findsNothing);
+    await tester.tap(find.text('더 맞추기 (안 골라도 돼요)'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('좋아하는 음식 종류'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.scrollUntilVisible(
+      find.text('지금 몸 유지하기'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
     // 목표를 안 고르면 저장하지 않아요.
-    await tester.tap(find.text('저장하고 식단 만들러 가기'));
+    await tester.tap(find.text('저장하고 식단 받기'));
     await tester.pump();
     expect(repo.calls, isNot(contains(startsWith('saveProfile'))));
     await tester.tap(find.text('지금 몸 유지하기'));
@@ -50,9 +75,16 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('하루 2310kcal'), findsOneWidget);
-    await tester.tap(find.text('저장하고 식단 만들러 가기'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('저장하고 식단 받기'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(repo.calls, contains('saveProfile:2310'));
+    // 더 묻지 않고 바로 첫 식단을 만들어요
+    expect(repo.calls, contains('createPlan:days3'));
+    expect(find.text('알고 계셨나요?'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
     expect(repo.profile!.goalType, 'maintain');
     // 몸 정보는 기기에만 있고 서버로 보내는 값에는 없어요.
     expect(store.getJson(Keys.bodyInfo)!['weight_kg'], 72);
@@ -78,7 +110,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, '키'), '175');
     await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');
     await tester.pump();
-    await tester.tap(find.text('저장하고 식단 만들러 가기'));
+    await tester.tap(find.text('저장하고 식단 받기'));
     await tester.pumpAndSettle();
     expect(repo.profile!.goalType, 'muscle');
     expect(find.text('입맛 고르기 1/2'), findsNothing);
@@ -303,6 +335,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.calls, contains('updateMeal:101:eaten:3'));
     expect(find.textContaining('다른 끼니 메뉴는 그대로'), findsOneWidget);
+  });
+
+  Map<String, dynamic> planWithLogBreakfast() {
+    final plan = planJson();
+    final meal = ((plan['days'] as List).first as Map)['meals'][0] as Map;
+    meal['state'] = 'log';
+    meal['items'] = <dynamic>[];
+    return plan;
+  }
+
+  const recent = [
+    RecentMeal(
+      label: '아침',
+      items: [
+        RecentItem(
+          dishId: 9,
+          name: '달걀 샌드위치',
+          portion: 1,
+          nutrition: Nutrition(kcal: 420, proteinG: 20, carbG: 40, fatG: 15),
+        ),
+        RecentItem(
+          dishId: null,
+          name: '그릭요거트',
+          portion: 1,
+          nutrition: Nutrition(kcal: 150, proteinG: 12, carbG: 8, fatG: 6),
+        ),
+      ],
+    ),
+  ];
+
+  testWidgets('먹고 기록: 최근 먹은 것을 누르면 한 번에 기록하고 되돌릴 수 있어요', (tester) async {
+    final repo = FakeRepository()
+      ..planData = planWithLogBreakfast()
+      ..recent = recent;
+    await pumpApp(tester, repo: repo);
+    expect(find.text('570kcal'), findsOneWidget);
+    await tester.tap(find.text('달걀 샌드위치, 그릭요거트'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:eaten:2'));
+    expect(find.text('달걀 샌드위치, 그릭요거트'), findsNothing);
+    await tester.tap(find.text('되돌리기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:log:0'));
+    expect(find.text('먹은 메뉴 고르기'), findsOneWidget);
+  });
+
+  testWidgets('다르게 먹었어요: 최근 먹은 것을 고르면 짜 준 메뉴 대신 담겨요', (tester) async {
+    final repo = FakeRepository()..recent = recent;
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('다르게 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(find.text('현미밥'), findsOneWidget);
+    await tester.ensureVisible(find.text('달걀 샌드위치, 그릭요거트'));
+    await tester.tap(find.text('달걀 샌드위치, 그릭요거트'));
+    await tester.pumpAndSettle();
+    expect(find.text('현미밥'), findsNothing);
+    expect(find.text('그릭요거트'), findsOneWidget);
+    // 검색창은 찾기 전에 최근 먹은 메뉴를 하나씩 보여줘요
+    await tester.ensureVisible(find.text('메뉴 검색'));
+    await tester.tap(find.text('메뉴 검색'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('그릭요거트').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이걸로 기록하기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:eaten:3'));
+  });
+
+  testWidgets('첫 식단 만들기가 실패하면 뒤로 눌러 식단표로 갈 수 있어요', (tester) async {
+    final repo = FakeRepository()
+      ..hasPlan = false
+      ..createError = const ApiException(500, 'server', '서버 오류');
+    await pumpApp(
+      tester,
+      repo: repo,
+      profile: const Profile(kcal: 1800, proteinG: 110, carbG: 200, fatG: 55),
+    );
+    await tester.tap(find.text('지금 몸 유지하기'));
+    await tester.enterText(find.widgetWithText(TextField, '나이'), '28');
+    await tester.enterText(find.widgetWithText(TextField, '키'), '175');
+    await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');
+    await tester.pump();
+    await tester.tap(find.text('저장하고 식단 받기'));
+    await tester.pumpAndSettle();
+    expect(find.text('어떤 식단을 만들까요?'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 식단이 없어요'), findsOneWidget);
   });
 
   testWidgets('저장한 식단: 지우면 목록과 식단표에서 사라져요', (tester) async {

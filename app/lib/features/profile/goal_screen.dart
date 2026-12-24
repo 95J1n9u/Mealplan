@@ -14,6 +14,7 @@ import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/ui/emoji.dart';
+import '../plan/plan_state.dart';
 import 'macro_calculator.dart';
 import '../../core/ui/text_wrap.dart';
 
@@ -42,11 +43,12 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
   final _carb = TextEditingController(text: '220');
   final _fat = TextEditingController(text: '60');
   int _meals = 3;
-  String? _workout;
   int _household = 1;
   final Set<String> _allergens = {};
   final List<FoodRef> _dislikes = [];
   final Set<String> _cuisines = {};
+  // 처음 설정에서 덜 중요한 칸(함께 먹는 사람·싫어하는 재료·음식 종류)을 펼쳤는지
+  bool _more = false;
   bool _loading = true;
   bool _saving = false;
 
@@ -85,7 +87,6 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
               body != null &&
               !body.targets(goal).sameAs(p.kcal, p.proteinG, p.carbG, p.fatG);
           _meals = p.mealsPerDay;
-          _workout = p.workoutTime;
           _household = p.householdSize;
           _allergens.addAll(p.allergenCodes);
           _cuisines.addAll(p.cuisines);
@@ -194,7 +195,6 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
               fatG: f,
               mealsPerDay: _meals,
               goalType: _goal?.key,
-              workoutTime: _workout,
               householdSize: _household,
               allergenCodes: _allergens.toList(),
               dislikeFoodIds: [for (final d in _dislikes) d.id],
@@ -206,9 +206,16 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
         showSnack(context, '목표를 저장했어요. 다음에 만드는 식단부터 적용돼요.');
         context.pop();
       } else {
-        // 처음이면 바로 식단표로 가요. 입맛 고르기는 첫 식단을 본 뒤 식단표 카드로 권해요.
+        // 처음이면 다른 걸 묻지 않고 바로 첫 식단을 만들어요 (기본 설정: 아침은 먹고 기록, 쉬운 요리).
+        // 입맛 고르기는 첫 식단을 본 뒤 식단표 카드로 권해요. 식단이 이미 있으면 식단표로 가요.
         await ref.read(sessionProvider.notifier).profileSaved();
-        if (mounted) context.go('/plan');
+        var first = false;
+        try {
+          first = await ref.read(currentPlanProvider.future) == null;
+        } on ApiException {
+          // 못 받았으면 식단표가 다시 시도하는 길을 보여 줘요
+        }
+        if (mounted) context.go(first ? '/create?quick=1' : '/plan');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -250,8 +257,8 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
               children: [
                 if (!widget.editing)
                   const PageTitle(
-                    '어떤 몸을 만들고 싶나요?',
-                    description: '목표와 몸 정보로 하루에 먹을 양을 계산해 드려요.',
+                    '하루에 얼마나 먹으면 좋을까요?',
+                    description: '몇 가지만 알려 주시면 양을 계산해서\n바로 3일 식단을 짜 드려요.',
                     padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
                   ),
                 SectionCard(
@@ -279,63 +286,6 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
                     ],
                     selected: {_meals},
                     onSelectionChanged: (s) => setState(() => _meals = s.first),
-                  ),
-                ),
-                SectionCard(
-                  title: '운동 시간대',
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final e in workoutTimes.entries)
-                        ChoiceChip(
-                          label: Text(e.value),
-                          selected: _workout == e.key,
-                          onSelected: (v) =>
-                              setState(() => _workout = v ? e.key : null),
-                        ),
-                    ],
-                  ),
-                ),
-                SectionCard(
-                  title: '함께 먹는 사람 (나 포함)',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '장보기 양에만 반영돼요.\n가족 몫은 1인분으로 계산해요.',
-                              style: TossTextStyle.st11(color: AppColors.sub),
-                            ),
-                          ),
-                          _stepButton(
-                            Icons.remove,
-                            _household > 1
-                                ? () => setState(() => _household--)
-                                : null,
-                          ),
-                          SizedBox(
-                            width: 44,
-                            child: Text(
-                              '$_household명',
-                              textAlign: TextAlign.center,
-                              style: TossTextStyle.t5(
-                                color: AppColors.title,
-                                weight: TossFontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          _stepButton(
-                            Icons.add,
-                            _household < 6
-                                ? () => setState(() => _household++)
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ],
                   ),
                 ),
                 SectionCard(
@@ -367,70 +317,123 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
                     ],
                   ),
                 ),
-                SectionCard(
-                  title: '싫어하는 재료',
-                  trailing: TextButton.icon(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                // 처음에는 꼭 필요한 것만 물어요. 나머지는 펼치거나 나중에 설정에서 골라요.
+                if (!widget.editing && !_more)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _more = true),
+                      icon: const Icon(Icons.expand_more, size: 20),
+                      label: const Text('더 맞추기 (안 골라도 돼요)'),
                     ),
-                    onPressed: _addDislike,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('추가'),
+                  )
+                else ...[
+                  SectionCard(
+                    title: '함께 먹는 사람 (나 포함)',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '장보기 양에만 반영돼요.\n가족 몫은 1인분으로 계산해요.',
+                                style: TossTextStyle.st11(color: AppColors.sub),
+                              ),
+                            ),
+                            _stepButton(
+                              Icons.remove,
+                              _household > 1
+                                  ? () => setState(() => _household--)
+                                  : null,
+                            ),
+                            SizedBox(
+                              width: 44,
+                              child: Text(
+                                '$_household명',
+                                textAlign: TextAlign.center,
+                                style: TossTextStyle.t5(
+                                  color: AppColors.title,
+                                  weight: TossFontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            _stepButton(
+                              Icons.add,
+                              _household < 6
+                                  ? () => setState(() => _household++)
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  child: _dislikes.isEmpty
-                      ? Text(
-                          '아직 없어요. 빼고 싶은 재료를 추가해 보세요.',
-                          style: TossTextStyle.st11(color: AppColors.hint),
-                        )
-                      : Wrap(
+                  SectionCard(
+                    title: '싫어하는 재료',
+                    trailing: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _addDislike,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('추가'),
+                    ),
+                    child: _dislikes.isEmpty
+                        ? Text(
+                            '아직 없어요. 빼고 싶은 재료를 추가해 보세요.',
+                            style: TossTextStyle.st11(color: AppColors.hint),
+                          )
+                        : Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final d in _dislikes)
+                                InputChip(
+                                  label: Text(d.name),
+                                  deleteIconColor: TossColors.grey500,
+                                  onDeleted: () =>
+                                      setState(() => _dislikes.remove(d)),
+                                ),
+                            ],
+                          ),
+                  ),
+                  SectionCard(
+                    title: '좋아하는 음식 종류',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '고르지 않으면 전부 섞어서 만들어요.',
+                          style: TossTextStyle.st11(color: AppColors.sub),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            for (final d in _dislikes)
-                              InputChip(
-                                label: Text(d.name),
-                                deleteIconColor: TossColors.grey500,
-                                onDeleted: () =>
-                                    setState(() => _dislikes.remove(d)),
+                            for (final e in cuisineNames.entries)
+                              FilterChip(
+                                label: Text(e.value),
+                                selected: _cuisines.contains(e.key),
+                                onSelected: (v) => setState(
+                                  () => v
+                                      ? _cuisines.add(e.key)
+                                      : _cuisines.remove(e.key),
+                                ),
                               ),
                           ],
                         ),
-                ),
-                SectionCard(
-                  title: '좋아하는 음식 종류',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '고르지 않으면 전부 섞어서 만들어요.',
-                        style: TossTextStyle.st11(color: AppColors.sub),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final e in cuisineNames.entries)
-                            FilterChip(
-                              label: Text(e.value),
-                              selected: _cuisines.contains(e.key),
-                              onSelected: (v) => setState(
-                                () => v
-                                    ? _cuisines.add(e.key)
-                                    : _cuisines.remove(e.key),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
       bottomNavigationBar: BottomCta(
         child: FilledButton(
           onPressed: _saving || _loading ? null : _save,
-          child: Text(widget.editing ? '저장하기' : '저장하고 식단 만들러 가기'),
+          child: Text(widget.editing ? '저장하기' : '저장하고 식단 받기'),
         ),
       ),
     );

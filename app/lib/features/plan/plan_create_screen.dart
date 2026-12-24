@@ -443,12 +443,20 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 가입하고 바로 온 길이면 뒤에 화면이 없어요. 뒤로 가면 식단표로 보내요.
+    final canPop = context.canPop();
     return PopScope(
-      canPop: !_working,
+      canPop: !_working && canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_working) context.go('/plan');
+      },
       child: Scaffold(
         backgroundColor: _working ? AppColors.surface : AppColors.page,
         appBar: AppBar(
           backgroundColor: _working ? AppColors.surface : AppColors.page,
+          leading: _working || canPop
+              ? null
+              : BackButton(onPressed: () => context.go('/plan')),
           title: const Text('식단 만들기'),
         ),
         body: _working ? _progress() : _form(),

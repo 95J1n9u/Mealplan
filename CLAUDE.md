@@ -79,6 +79,8 @@ app/            # Flutter
                 # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
                 # 다음 식단을 미리 만들면 아직 안 끝난 앞 식단의 오늘부터 남은 날을 앞에 이어 보여줘요 (plan_state.dart `_withEarlier`).
                 #   그래서 기록·바꾸기·알림은 plan.id가 아니라 그날의 PlanDay.planId로 보내요
+                # 가입: 목표 화면에서 저장하면 묻지 않고 바로 첫 식단을 만들어요(/create?quick=1). 덜 중요한 칸은 "더 맞추기"에 접어 둬요. 운동 시간대는 묻지 않아요
+                # 최근 먹은 것(plan/recent_meals.dart, 서버 /v1/eaten/recent): 먹고 기록 끼니 카드에서 한 번에, 고치기 화면·검색창에서도 골라요
                 # 탭 화면 맨 위는 파란 머리(core/ui/blue_header.dart: BlueHeader, HeaderChip, HeaderTile)
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)
   lib/core/ui/mascot.dart  # 든든이(파란 밥공기+밥 위 햄 한 장) 위젯. 표정별 3D 렌더 PNG(assets/mascot/)를 보여줌

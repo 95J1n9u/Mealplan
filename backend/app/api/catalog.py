@@ -28,6 +28,8 @@ from app.schemas.api import (
     EatenSearchOut,
     FoodOut,
     Nutrition,
+    RecentItemOut,
+    RecentMealOut,
     SlotRole,
 )
 
@@ -200,6 +202,35 @@ async def search_eaten(
     가공식품 전체 자료는 나중에 들어올 수 있어요. 없으면 있는 것만 나와요.
     """
     return await eaten_candidates(session, q, EATEN_LIMIT)
+
+
+@router.get("/eaten/recent", response_model=list[RecentMealOut])
+async def recent_eaten(
+    user: UserDep,
+    session: SessionDep,
+    label: Annotated[str | None, Query(max_length=16)] = None,
+) -> list[RecentMealOut]:
+    """최근에 먹은 끼니: 찾지 않고 한 번에 다시 기록해요. label은 지금 적는 끼니 이름."""
+    from app.services.plans import recent_meals
+
+    return [
+        RecentMealOut(
+            slot_label=meal.slot_label,
+            date=meal.date,
+            items=[
+                RecentItemOut(
+                    dish_id=i.dish_id,
+                    name=name,
+                    portion=i.portion,
+                    nutrition=Nutrition(
+                        kcal=i.kcal, protein_g=i.protein_g, carb_g=i.carb_g, fat_g=i.fat_g
+                    ),
+                )
+                for i, name in items
+            ],
+        )
+        for meal, items in await recent_meals(session, user.id, label)
+    ]
 
 
 async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:

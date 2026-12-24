@@ -36,13 +36,6 @@ class Nutrition {
 
 // ── 내 정보 ──────────────────────────────────────────────────────────
 
-const workoutTimes = {
-  'morning': '아침',
-  'afternoon': '오후',
-  'evening': '저녁',
-  'none': '운동 안 함',
-};
-
 const cuisineNames = {
   'korean': '한식',
   'western': '양식',
@@ -84,7 +77,6 @@ class Profile {
     required this.fatG,
     this.mealsPerDay = 3,
     this.goalType,
-    this.workoutTime,
     this.householdSize = 1,
     this.allergenCodes = const [],
     this.dislikeFoodIds = const [],
@@ -99,7 +91,6 @@ class Profile {
     fatG: _d(j['fat_g']),
     mealsPerDay: (j['meals_per_day'] as num?)?.toInt() ?? 3,
     goalType: j['goal_type'] as String?,
-    workoutTime: j['workout_time'] as String?,
     householdSize: (j['household_size'] as num?)?.toInt() ?? 1,
     allergenCodes: List<String>.from(j['allergen_codes'] as List? ?? []),
     dislikeFoodIds: [
@@ -120,7 +111,6 @@ class Profile {
 
   /// 목표 방향: diet / maintain / muscle (없으면 숫자만 직접 넣은 거예요)
   final String? goalType;
-  final String? workoutTime;
   final int householdSize;
   final List<String> allergenCodes;
   final List<int> dislikeFoodIds;
@@ -136,7 +126,6 @@ class Profile {
     'fat_g': fatG,
     'meals_per_day': mealsPerDay,
     'goal_type': goalType,
-    'workout_time': workoutTime,
     'household_size': householdSize,
     'allergen_codes': allergenCodes,
     'dislike_food_ids': dislikeFoodIds,
@@ -396,6 +385,17 @@ class PlanItem {
     if (amountText == null) return g;
     return g == null ? amountText : '$amountText · $g';
   }
+
+  /// 이 메뉴 그대로 서버에 다시 적을 때
+  MealItemInput toInput() => isCustom
+      ? CustomItemInput(
+          name: name,
+          kcal: nutrition.kcal,
+          proteinG: nutrition.proteinG,
+          carbG: nutrition.carbG,
+          fatG: nutrition.fatG,
+        )
+      : DishItemInput(dishId: dishId!, portion: portion <= 0 ? 1 : portion);
 }
 
 /// 먹음으로 표시한 끼니의 합계. 먹은 끼니가 없으면 null이에요.
@@ -707,6 +707,79 @@ class EatenOption {
   final double? servingG;
 
   String get key => dishId != null ? 'd$dishId' : 'f$group$name${maker ?? ''}';
+}
+
+/// 최근에 먹은 메뉴 하나. 우리 메뉴는 dishId, 나머지는 그때 적은 이름과 영양이에요.
+class RecentItem {
+  const RecentItem({
+    required this.dishId,
+    required this.name,
+    required this.portion,
+    required this.nutrition,
+  });
+
+  factory RecentItem.fromJson(Map<String, dynamic> j) => RecentItem(
+    dishId: (j['dish_id'] as num?)?.toInt(),
+    name: j['name'] as String,
+    portion: _d(j['portion']),
+    nutrition: Nutrition.fromJson(j['nutrition'] as Map<String, dynamic>),
+  );
+
+  final int? dishId;
+  final String name;
+  final double portion;
+
+  /// 먹은 양([portion])만큼의 영양
+  final Nutrition nutrition;
+
+  Nutrition get perServing {
+    final p = portion <= 0 ? 1.0 : portion;
+    return Nutrition(
+      kcal: nutrition.kcal / p,
+      proteinG: nutrition.proteinG / p,
+      carbG: nutrition.carbG / p,
+      fatG: nutrition.fatG / p,
+    );
+  }
+
+  MealItemInput toInput() => dishId != null
+      ? DishItemInput(dishId: dishId!, portion: portion)
+      : CustomItemInput(
+          name: name,
+          kcal: nutrition.kcal,
+          proteinG: nutrition.proteinG,
+          carbG: nutrition.carbG,
+          fatG: nutrition.fatG,
+        );
+
+  /// 검색창에서 하나만 고를 때
+  EatenOption toOption() => EatenOption(
+    group: dishId != null ? 'home' : 'dish',
+    dishId: dishId,
+    name: name,
+    maker: null,
+    perServing: perServing,
+    servingG: null,
+  );
+}
+
+/// 최근에 먹은 끼니 (메뉴 묶음). 누르면 그대로 다시 기록해요.
+class RecentMeal {
+  const RecentMeal({required this.label, required this.items});
+
+  factory RecentMeal.fromJson(Map<String, dynamic> j) => RecentMeal(
+    label: j['slot_label'] as String,
+    items: [
+      for (final i in j['items'] as List)
+        RecentItem.fromJson(i as Map<String, dynamic>),
+    ],
+  );
+
+  final String label;
+  final List<RecentItem> items;
+
+  String get names => items.map((i) => i.name).join(', ');
+  double get kcal => items.fold(0, (a, i) => a + i.nutrition.kcal);
 }
 
 const eatenGroupNames = {

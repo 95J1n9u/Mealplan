@@ -1361,3 +1361,74 @@ async def test_coach_chat_uses_db_tools_and_sends_no_personal_info(api, db_sessi
     # AI가 없으면 503
     r = await api.c.post("/v1/coach/chat", json=ask)
     assert r.status_code == 503
+
+
+async def test_recent_eaten_meals_for_one_tap_record(api, catalog):
+    await api.login()
+    await api.setup_profile(meals_per_day=3, allergen_codes=[])
+    start = today_kst()
+    r = await api.c.post(
+        "/v1/plans",
+        json={"period": "days3", "start_date": start.isoformat(), "log_slots": [0]},
+    )
+    assert r.status_code == 202, r.text
+    pid = r.json()["plan_id"]
+    await api.run_pending()
+    assert (await api.c.get("/v1/eaten/recent")).json() == []
+
+    async def eat(day: int, slot: int, items=None):
+        plan = (await api.c.get(f"/v1/plans/{pid}")).json()
+        meal = plan["days"][day]["meals"][slot]
+        body = {"state": "eaten"} | ({"items": items} if items else {})
+        r = await api.c.put(f"/v1/plans/{pid}/meals/{meal['id']}", json=body)
+        assert r.status_code == 200, r.text
+        return meal["label"]
+
+    egg = catalog["by_name"]["테스트 계란말이"]
+    yogurt = {"custom_name": "그릭요거트", "kcal": 150, "protein_g": 12}
+    breakfast = await eat(0, 0, [{"dish_id": egg, "portion": 1}, yogurt])
+    await eat(1, 0, [yogurt, {"dish_id": egg, "portion": 1}])  # 순서만 다른 같은 끼니
+    await eat(2, 0, [{"custom_name": "바나나", "kcal": 90}])
+    lunch = await eat(0, 1)  # 짜 준 대로 먹은 끼니는 뒤로
+    dinner = await eat(0, 2, [{"custom_name": "비빔국수", "kcal": 500}])
+
+    def names(rows):
+        return [sorted(i["name"] for i in m["items"]) for m in rows]
+
+    got = (await api.c.get("/v1/eaten/recent", params={"label": breakfast})).json()
+    assert names(got)[:3] == [["바나나"], ["그릭요거트", "테스트 계란말이"], ["비빔국수"]]
+    assert got[-1]["slot_label"] == lunch
+    item = next(i for i in got[1]["items"] if i["dish_id"] is None)
+    assert item["nutrition"]["kcal"] == 150 and item["portion"] == 1
+    # 저녁을 적을 때는 저녁에 먹은 것부터
+    got = (await api.c.get("/v1/eaten/recent", params={"label": dinner})).json()
+    assert names(got)[0] == ["비빔국수"]
+
+    # 나중에 알레르기를 적으면 그 재료가 든 끼니는 권하지 않아요 (우리 메뉴와 직접 적은 이름 모두)
+    await api.setup_profile(meals_per_day=3, allergen_codes=["egg", "wheat"])
+    got = names((await api.c.get("/v1/eaten/recent", params={"label": breakfast})).json())
+    assert ["바나나"] in got
+    assert not any("테스트 계란말이" in n or "비빔국수" in n for n in got)
+
+    # 다른 사람 기록은 안 보여요
+    await api.login("u2")
+    assert (await api.c.get("/v1/eaten/recent")).json() == []
+
+
+async def test_undo_one_tap_record_goes_back_to_log_slot(api, catalog):
+    """한 번에 기록하고 되돌리면 다시 비어 있는 "먹고 기록" 끼니가 돼요."""
+    await api.login()
+    await api.setup_profile()
+    start = today_kst().isoformat()
+    body = {"period": "days3", "start_date": start, "log_slots": [0]}
+    pid = (await api.c.post("/v1/plans", json=body)).json()["plan_id"]
+    await api.run_pending()
+    before = (await api.c.get(f"/v1/plans/{pid}")).json()["days"]
+    url = f"/v1/plans/{pid}/meals/{before[0]['meals'][0]['id']}"
+    banana = {"custom_name": "바나나", "kcal": 90}
+    r = await api.c.put(url, json={"state": "eaten", "items": [banana]})
+    assert r.json()["day"]["meals"][0]["items"][0]["name"] == "바나나"
+    r = await api.c.put(url, json={"state": "log", "items": []})
+    assert r.status_code == 200 and r.json()["replanned_from"] is None
+    assert (await api.c.get(f"/v1/plans/{pid}")).json()["days"] == before
+    assert (await api.c.get("/v1/eaten/recent")).json() == []

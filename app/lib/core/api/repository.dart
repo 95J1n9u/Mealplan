@@ -274,6 +274,13 @@ class Repository {
   ];
 
   /// 먹은 메뉴 고르기: 우리 메뉴 + 식당·배달 + 편의점·가공식품
+  /// 최근에 먹은 끼니. [label]은 지금 적는 끼니 이름 (같은 끼니에 먹은 것부터 와요).
+  Future<List<RecentMeal>> recentEaten(String label) async => [
+    for (final e
+        in await _api.get('/eaten/recent', query: {'label': label}) as List)
+      RecentMeal.fromJson(e as Map<String, dynamic>),
+  ];
+
   Future<List<EatenOption>> searchEaten(String q) async => [
     for (final e in await _api.get('/eaten/search', query: {'q': q}) as List)
       EatenOption.fromJson(e as Map<String, dynamic>),
