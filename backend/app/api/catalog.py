@@ -3,8 +3,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
-from sqlalchemy import case, func, or_, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Text, and_, case, func, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy.orm import aliased
 
 from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
@@ -22,6 +23,7 @@ from app.models import (
     RecipeStep,
     VideoReport,
 )
+from app.name_search import name_grams, norm_name, typing_forms
 from app.schemas.api import (
     DishDetail,
     DishIngredientOut,
@@ -90,7 +92,7 @@ RAW_SERVING_G = 50.0
 
 
 def eaten_terms(q: str) -> list[str]:
-    """찾을 이름들: 그대로 + 다른 이름 (부분 바꾸기도: 치즈돈카츠 → 치즈돈가스)."""
+    """찾을 이름들: 그대로 + 다른 이름 (부분 바꾸기도: 치즈돈카츠 → 치즈돈가스). 띄어쓰기는 빼요."""
     q = " ".join(q.split())
     out = [q]
     for k, alts in EATEN_ALIASES.items():
@@ -98,9 +100,7 @@ def eaten_terms(q: str) -> list[str]:
             out += list(alts)
         elif k in q and len(k) >= 2:
             out += [q.replace(k, a) for a in alts]
-    if " " in q:
-        out.append(q.replace(" ", ""))
-    return list(dict.fromkeys(t for t in out if t))
+    return list(dict.fromkeys(t for t in map(norm_name, out) if t))
 
 
 def _rank(name: str, terms: list[str]) -> tuple[int, int]:
@@ -108,6 +108,7 @@ def _rank(name: str, terms: list[str]) -> tuple[int, int]:
 
     같은 단계면 짧은 이름 먼저.
     """
+    name = norm_name(name)
     best = 3
     for t in terms:
         if name == t:
@@ -121,6 +122,7 @@ def _rank(name: str, terms: list[str]) -> tuple[int, int]:
 
 def _fits(name: str, terms: list[str]) -> bool:
     """한 글자 이름(김)은 같거나 끝이 같은 이름만 (김 → 구운김 O, 김밥·김치 X)."""
+    name = norm_name(name)
     for t in terms:
         if len(t) >= 2 and t in name:
             return True
@@ -131,10 +133,16 @@ def _fits(name: str, terms: list[str]) -> bool:
 
 def _term_pos(name: str, terms: list[str]) -> int:
     """이름이 몇 번째 찾는 이름에 걸렸는지 (앞에 둔 다른 이름을 먼저: 김 → 조미김, 구운김)."""
+    name = norm_name(name)
     exact = next((i for i, t in enumerate(terms) if t == name), None)
     if exact is not None:
         return exact
     return next((i for i, t in enumerate(terms) if t in name), len(terms))
+
+
+def _norm_sql(col):
+    """norm_name의 SQL판."""
+    return func.replace(func.lower(col), " ", "")
 
 
 def _like(q: str) -> str:
@@ -159,16 +167,18 @@ def dish_out(r: DishRow) -> DishOut:
 async def search_foods(
     _: UserDep, session: SessionDep, q: Annotated[str, Query(min_length=1, max_length=50)]
 ) -> list[FoodOut]:
-    rows = await session.execute(
-        select(Food)
-        .where(Food.name_ko.ilike(_like(q.strip()), escape="\\"))
-        .order_by(Food.name_ko.ilike(f"{q.strip()}%").desc(), Food.name_ko)
-        .limit(SEARCH_LIMIT)
-    )
-    return [
-        FoodOut(id=f.id, name=food_label(f.name_ko), aisle_code=f.aisle_code)
-        for f in rows.scalars()
-    ]
+    for form in typing_forms(q):
+        rows = await session.scalars(
+            select(Food)
+            .where(Food.name_ko.ilike(_like(form), escape="\\"))
+            .order_by(Food.name_ko.istartswith(form, autoescape=True).desc(), Food.name_ko)
+            .limit(SEARCH_LIMIT)
+        )
+        if found := rows.all():
+            return [
+                FoodOut(id=f.id, name=food_label(f.name_ko), aisle_code=f.aisle_code) for f in found
+            ]
+    return []
 
 
 @router.get("/dishes/search", response_model=list[DishOut])
@@ -179,12 +189,16 @@ async def search_dishes(
     role: SlotRole | None = None,
 ) -> list[DishOut]:
     stmt = select(DishRow).where(DishRow.status == "reviewed")
-    if q.strip():
-        stmt = stmt.where(DishRow.name_ko.ilike(_like(q.strip()), escape="\\"))
     if role:
         stmt = stmt.where(DishRow.slot_role == role)
-    rows = await session.execute(stmt.order_by(DishRow.name_ko).limit(SEARCH_LIMIT))
-    return [dish_out(r) for r in rows.scalars()]
+    stmt = stmt.order_by(DishRow.name_ko).limit(SEARCH_LIMIT)
+    if not q.strip():
+        return [dish_out(r) for r in await session.scalars(stmt)]
+    for form in typing_forms(q):
+        like = _norm_sql(DishRow.name_ko).like(_like(norm_name(form)), escape="\\")
+        if found := (await session.scalars(stmt.where(like))).all():
+            return [dish_out(r) for r in found]
+    return []
 
 
 @router.get("/main-ingredients", response_model=list[str])
@@ -203,7 +217,10 @@ async def search_eaten(
 
     가공식품 전체 자료는 나중에 들어올 수 있어요. 없으면 있는 것만 나와요.
     """
-    return await eaten_candidates(session, q, EATEN_LIMIT)
+    for form in typing_forms(q):
+        if found := await eaten_candidates(session, form, EATEN_LIMIT):
+            return found
+    return []
 
 
 @router.get("/eaten/recent", response_model=list[RecentMealOut])
@@ -237,26 +254,28 @@ async def recent_eaten(
 
 async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     """이름으로 먹은 메뉴 후보를 찾아요. 영양은 우리 메뉴(foods 계산)나 식약처 표 값이에요."""
-    terms = eaten_terms(q.strip())
+    terms = eaten_terms(q)
+    if not terms:
+        return []
     out: list[EatenSearchOut] = []
+    home_name = _norm_sql(DishRow.name_ko)
     homes = await session.execute(
         select(DishRow)
         .where(
             DishRow.status == "reviewed",
-            or_(*(DishRow.name_ko.ilike(_like(t), escape="\\") for t in terms)),
+            or_(*(home_name.like(_like(t), escape="\\") for t in terms)),
         )
         .order_by(
-            case((DishRow.name_ko.in_(terms), 0), else_=1),
-            func.length(DishRow.name_ko),
-            DishRow.name_ko,
+            case((home_name.in_(terms), 0), else_=1), func.length(DishRow.name_ko), DishRow.name_ko
         )
         .limit(limit * 5)
     )
     rows = sorted(
         (r for r in homes.scalars() if _fits(r.name_ko, terms)),
         key=lambda r: (_rank(r.name_ko, terms)[0], _term_pos(r.name_ko, terms), len(r.name_ko)),
-    )[:limit]
-    for r in rows:
+    )
+    # 이름이 같은 메뉴(재료만 조금 다른 것)는 하나만 보여줘요
+    for r in list({norm_name(r.name_ko): r for r in reversed(rows)}.values())[::-1][:limit]:
         d = dish_out(r)
         out.append(
             EatenSearchOut(
@@ -267,19 +286,40 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
                 serving_g=d.serving_g,
             )
         )
-    logs = await session.execute(
-        select(LogFood)
+    # 음식(dish)과 제품(processed)을 따로 앞에서 끊어요: 이름이 같은 제품이 많으면(콜라, 우유)
+    # 식당 음식이 밀려서 안 나와요
+    log_name = _norm_sql(LogFood.name_ko)
+    found = (
+        select(
+            LogFood,
+            func.row_number()
+            .over(
+                partition_by=LogFood.kind,
+                order_by=(
+                    case((log_name.in_(terms), 0), else_=1),
+                    func.length(LogFood.name_ko),
+                    LogFood.name_ko,
+                    LogFood.id,
+                ),
+            )
+            .label("no"),
+        )
         .where(
-            or_(*(LogFood.name_ko.ilike(_like(t), escape="\\") for t in terms)),
+            or_(
+                *(
+                    and_(
+                        func.name_grams(LogFood.name_ko, type_=ARRAY(Text)).contains(name_grams(t)),
+                        log_name.like(_like(t), escape="\\"),
+                    )
+                    for t in terms
+                )
+            ),
             LogFood.kcal.is_not(None),
         )
-        .order_by(
-            case((LogFood.name_ko.in_(terms), 0), else_=1),
-            func.length(LogFood.name_ko),
-            LogFood.name_ko,
-        )
-        .limit(limit * 10)
+        .subquery()
     )
+    log = aliased(LogFood, found)
+    logs = await session.execute(select(log).where(found.c.no <= limit * 5))
     # 식약처 표에는 같은 이름이 여러 줄이에요 (조사마다).
     # 음식은 이름마다 하나, 가공식품은 회사마다 하나만 보여줘요
     seen: set[tuple[str, str | None]] = set()
@@ -292,6 +332,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
             f.kind == "processed",
             _term_pos(f.name_ko, terms),
             len(f.name_ko),
+            f.id,
         ),
     ):
         key = (f.name_ko, f.maker if f.kind == "processed" else None)
@@ -304,7 +345,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
         out.append(
             EatenSearchOut(
                 group="processed" if f.kind == "processed" else "dish",
-                name=f.name_ko,
+                name=f.name_ko.replace("_", " "),
                 maker=f.maker,
                 serving_g=grams,
                 per_serving=Nutrition(

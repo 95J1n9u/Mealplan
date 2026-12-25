@@ -52,6 +52,8 @@ backend/
                      # 다 짠 뒤에도 채소가 거의 없는 점심·저녁에는 목표가 안 깨지는 만큼 채소 반찬을 하나 더해요 (week._add_veg, 2026-12-25)
     shelf_life.py    # 재료 보관 기간(냉장 며칠, 냉동 되는지) 규칙. 엔진이 남은 재료를 언제까지 쓸 수 있는지, 다음 식단에 넘길지,
                      # 장보기 보관 안내(keep_tip)에 써요. 다음 식단은 앞 식단에서 산다고 체크하고 남은 재료(shopping_items.bought_on)부터 써요
+    name_search.py   # 먹은 메뉴 이름 찾기: 두 글자 조각 색인(log_foods 41만 줄, 마이그레이션 0018의 name_grams), 띄어쓰기 무시,
+                     # 치는 중인 한글(감잦, 감자졸)도 찾기 (2026-12-25)
     familiar.py      # 낯선 메뉴(요리 대회 레시피 같은 창작 요리) 판정. 엔진이 고를 때 빼요, 태그 익숙한메뉴·낯선메뉴로 바로잡음
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)

@@ -195,7 +195,11 @@ class LogFood(Base):
     """
 
     __tablename__ = "log_foods"
-    __table_args__ = (CheckConstraint(in_values("kind", LOG_FOOD_KINDS), name="kind"),)
+    __table_args__ = (
+        CheckConstraint(in_values("kind", LOG_FOOD_KINDS), name="kind"),
+        # 이름 찾기 (app/name_search.py). name_grams 함수는 마이그레이션 0018이 만들어요
+        Index("ix_log_foods_name_grams", text("name_grams(name_ko)"), postgresql_using="gin"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(40), unique=True)

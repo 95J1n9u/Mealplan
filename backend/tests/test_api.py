@@ -1152,6 +1152,31 @@ async def test_search_eaten_mixes_home_and_mfds(api, db_session):
     assert soup["serving_g"] == 100 and soup["dish_id"] is None
 
 
+async def test_eaten_search_while_typing_and_spacing(api, db_session):
+    """치는 중인 한글(감잦, 감자졸)과 띄어쓰기가 달라도 감자조림이 나와요 (2026-12-25)."""
+    from app.models import LogFood
+
+    db_session.add_all(
+        LogFood(code=f"T-S{i}", kind=kind, name_ko=name, kcal=100, protein=2, carb=20, fat=1)
+        for i, (kind, name) in enumerate(
+            [("dish", "검색용 감자조림"), ("processed", "검색용감자칩"), ("dish", "반찬_검색감자")]
+        )
+    )
+    await db_session.commit()
+    await api.login()
+
+    async def names(q):
+        r = await api.c.get("/v1/eaten/search", params={"q": q})
+        assert r.status_code == 200, r.text
+        return [g["name"] for g in r.json()]
+
+    for q in ("검색용감자조림", "검색용 감자 조림", "검색용감자조ㄹ", "검색용감자졸"):
+        assert await names(q) == ["검색용 감자조림"], q
+    assert set(await names("검색용 감잦")) == {"검색용 감자조림", "검색용감자칩"}
+    assert await names("검색감자") == ["반찬 검색감자"]  # 표의 밑줄은 띄어쓰기로 보여줘요
+    assert await names("없는음식이름") == [] and await names("ㄱ") == []
+
+
 async def test_fridge_estimate_and_mark_gone(api):
     await api.login()
     await api.setup_profile()
