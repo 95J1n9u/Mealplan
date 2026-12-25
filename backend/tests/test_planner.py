@@ -1140,25 +1140,30 @@ def test_common_vegetables_are_not_counted_as_new_food():
 
 
 def test_recent_dishes_rest_before_they_come_back():
-    """최근 먹은 메인은 14일, 반찬은 3일 쉬어요. 기본 밥은 쉬지 않아요."""
+    """최근 먹은 메인은 14일, 반찬은 7일 쉬어요. 기본 밥은 쉬지 않아요."""
     from app.planner.candidates import drop_resting
 
     start = date(2026, 12, 24)
     mains = [dish(i, "main", 250, 25, 5, 12) for i in range(1, 21)]
     sides = [dish(i, "side", 80, 3, 8, 4) for i in range(101, 121)]
     rice = dish(200, "staple", 300, 6, 65, 1, tags=frozenset({PLAIN_RICE_TAG}))
+    boost = frozenset({PROTEIN_BOOST_TAG})
+    snacks = [dish(i, "snack", 150, 12, 5, 8, tags=boost) for i in range(301, 320)]
+    snacks.append(dish(320, "snack", 150, 2, 30, 1))
     eaten = {
         1: start - timedelta(days=14),
         2: start - timedelta(days=15),
-        101: start - timedelta(days=3),
-        102: start - timedelta(days=4),
+        101: start - timedelta(days=7),
+        102: start - timedelta(days=8),
         103: start + timedelta(days=1),  # 지우고 다시 만드는 식단
         200: start - timedelta(days=1),
+        301: start - timedelta(days=3),  # 단백질 보충 간식은 바로 앞 식단만
+        302: start - timedelta(days=4),
+        320: start - timedelta(days=1),  # 보통 간식은 안 쉬어요
     }
-    gone = {d.id for d in [*mains, *sides, rice]} - {
-        d.id for d in drop_resting([*mains, *sides, rice], eaten, start)
-    }
-    assert gone == {1, 101, 103}
+    dishes = [*mains, *sides, rice, *snacks]
+    gone = {d.id for d in dishes} - {d.id for d in drop_resting(dishes, eaten, start)}
+    assert gone == {1, 101, 103, 301}
 
 
 def test_resting_dishes_come_back_only_when_targets_need_them():

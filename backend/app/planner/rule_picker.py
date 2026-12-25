@@ -47,6 +47,7 @@
 import hashlib
 import math
 import random
+import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date
@@ -72,6 +73,7 @@ from app.planner.templates import (
     STEW_PATTERN,
     Pattern,
     SlotSpec,
+    max_dishes,
     patterns_for,
 )
 from app.planner.types import (
@@ -214,6 +216,9 @@ BREAKFAST_CUISINE_WEIGHTS = {"korean": 0.75, "western": 0.25}
 CANDIDATES_PER_CHOICE = 5
 # 단백질 보충 자리 후보 수
 BOOST_CANDIDATES = 3
+# 다 짠 하루에서 메뉴 하나를 바꿔 볼 때의 후보 수 (한 자리만 푸니 많아도 빨라요)
+SWAP_CANDIDATES = 12
+SWAP_NEW_KEYS = 1
 # 최근 식단에 나온 단백질 보충 메뉴를 또 고르면 최적화 벌점 (달걀흰자 스크램블이 사흘에 한 번꼴로
 # 나왔어요, 2026-12-24)
 BOOST_RECENT_COST = 1.5
@@ -280,6 +285,20 @@ BOOST_ALL_GOALS = ("muscle",)
 BOOST_LIGHT_GOALS = ("maintain",)
 
 
+# 식단 하나에서 흠을 고치는 데 쓰는 시간 (초)
+POLISH_S = 15.0
+# 근육 늘리기에만 권하는 보충 메뉴: 달걀흰자 500g을 따로 사서 150g만 쓰게 돼요 (식단 열에 넷꼴로
+# 나왔어요, 2026-12-25)
+GYM_FOOD_WORDS = ("흰자",)
+# 밥 먹는 점심·저녁에는 안 얹는 보충 메뉴
+NOT_WITH_RICE_WORDS = ("요거트",)
+
+
+def _few_new(dish: Dish, have: set[str]) -> bool:
+    """이미 사는 재료(have)로 거의 만들 수 있는 메뉴."""
+    return sum(k not in have for k in new_shop_keys(dish)) <= SWAP_NEW_KEYS
+
+
 def snack_ok(dish: Dish) -> bool:
     """간식 끼니에 놓아도 되는 단백질 보충 메뉴: 간식 메뉴만. 멸치볶음·계란 장조림·두부 구이 같은
     밥반찬은 밥이 없는 간식에 어색해요 (2026-12-25)."""
@@ -293,6 +312,10 @@ def boost_ok(dish: Dish, label: str, goal: str | None = None) -> bool:
     간식 끼니는 목표 방향에 따라요.
     """
     if label.endswith("간식") and not snack_ok(dish):
+        return False
+    if goal not in BOOST_ALL_GOALS and any(w in dish.name for w in GYM_FOOD_WORDS):
+        return False
+    if label in (LUNCH_LABEL, "저녁") and any(w in dish.name for w in NOT_WITH_RICE_WORDS):
         return False
     if not label.endswith("간식") or goal in BOOST_LIGHT_GOALS:
         return light_boost(dish)
@@ -369,9 +392,14 @@ class RulePicker:
         # 장바구니로 좁히기 전 채소 반찬 전체. 끼니와 같은 나라의 채소 반찬이 장바구니에 없을 때만
         # 여기서 골라요 (양식·일식 끼니에 채소가 하나도 없었어요, 2026-12-25)
         self.veg_pool: list[Dish] = []
+        # 다 짠 하루에서 한두 메뉴를 바꿔 볼 때 보는 메뉴 (장바구니로 좁히기 전 전체)
+        self.swap_pool: dict[str, list[Dish]] = {}
         # 식단 날 수 (짧은 식단은 반찬도 한 번만, fresh_this_week)
         self.days = days
         self.rng = rng
+        # 이 시각이 지나면 흠을 고치려고 하루를 더 짜 보지 않아요 (week.build_day). 느린 서버에서
+        # 식단 만들기가 한없이 길어지지 않게 해요
+        self.polish_until = time.monotonic() + POLISH_S
         self.recent = set(recent_ids)
         # 오늘 끼니마다 정한 나라 (끼니 번호 → 나라). 메뉴를 더 넣을 때도 같은 나라로 해요.
         self.meal_cuisines: dict[int, str | None] = {}
@@ -528,7 +556,7 @@ class RulePicker:
         """빈 끼니들과, 끼니 자리마다 후보 메뉴 몇 개를 만들어요. 최적화가 그중에서 골라요."""
         self.chicken_meals = set()
         meals = [
-            PlanMeal(slot_index=i, label=spec.label, kcal_share=spec.kcal_share)
+            PlanMeal(i, spec.label, spec.kcal_share, max_dishes=max_dishes(self.solo))
             for i, spec in enumerate(specs)
         ]
         choices: list[Choice] = []
@@ -745,6 +773,42 @@ class RulePicker:
             if cands:
                 out.append(Choice(m.slot_index, cands, False, self.costs_for(cands)))
         return out
+
+    def swap_candidates(
+        self, dish: Dish, meal: PlanMeal, need: frozenset[str], today: list[Dish]
+    ) -> list[Dish]:
+        """다 짠 하루에서 이 메뉴 자리에 바꿔 넣을 후보 (planner/polish.py). today: 오늘 메뉴.
+
+        장바구니 안에는 한 자리에 맞는 메뉴가 한두 개뿐일 때가 많아서, 모든 메뉴(swap_pool)에서
+        새로 살 재료가 SWAP_NEW_KEYS개까지인 메뉴도 봐요 (흠 점수가 새 재료를 값으로 쳐요).
+        """
+        self.meal_at = meal.slot_index
+        have = self.week_foods | {k for d in today if d is not dish for k in shop_keys(d)}
+        try:
+            if PROTEIN_BOOST_TAG in dish.tags:
+                cands = [
+                    d
+                    for d in self.sample_boost(SWAP_CANDIDATES)
+                    if fits(d, need) and self.boost_fits(d, meal.label)
+                ]
+                # 보충 메뉴 대신 보통 반찬으로 목표가 맞으면 그쪽이 나아요
+                role = "side"
+            else:
+                cands, role = [], dish.slot_role
+            kind = "breakfast" if meal.label == BREAKFAST_LABEL else "meal"
+            role_need = self._role_need(role, need, kind)
+            cuisine = self.meal_cuisines.get(meal.slot_index)
+            near = [d for d in self.swap_pool.get(role, []) if _few_new(d, have)]
+            for pool in (None, near):
+                cands += self.sample(role, SWAP_CANDIDATES, role_need, cuisine, pool=pool)
+                if role == "side":
+                    cands += self.sample(
+                        role, SWAP_CANDIDATES // 2, role_need, cuisine, VEG_SIDE_G, pool
+                    )
+        finally:
+            self.meal_at = None
+        used = {d.id for d in today}
+        return list({d.id: d for d in cands if d.id not in used}.values())
 
     def sample(
         self,
@@ -972,6 +1036,10 @@ class RulePicker:
             len(self.food_uses.get(f, ())) + (extra[f] if extra else 0) for f in feature_foods(dish)
         )
         return max(0, max(uses, default=0) - free + 1)
+
+    def uses_over(self, food: str, more: int = 0) -> int:
+        """주재료가 이번 식단에 질리지 않을 횟수(food_uses_free)를 넘은 만큼. more: 오늘 쓴 횟수."""
+        return max(0, len(self.food_uses.get(food, ())) + more - food_uses_free(self.days))
 
     def family_over(self, dish: Dish) -> int:
         """같은 단백질 재료(닭·돼지·달걀 등) 요리가 이번 식단에 넉넉히 나온 뒤 몇 번째인지.

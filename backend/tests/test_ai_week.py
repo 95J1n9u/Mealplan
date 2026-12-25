@@ -50,7 +50,11 @@ CATALOG = (
         )
         for i in range(21)
     ]
-    + [dish(301 + i, "side", 60 + 9 * i, 2 + i % 4, 6 + i % 5, 2 + i % 3) for i in range(11)]
+    # 채소 반찬 (채소 양이 없으면 모든 끼니가 채소 없는 끼니라 엔진이 AI 메뉴를 자꾸 바꿔요)
+    + [
+        dish(301 + i, "side", 60 + 9 * i, 2 + i % 4, 6 + i % 5, 2 + i % 3, veg_g=80.0)
+        for i in range(11)
+    ]
     + [dish(401 + i, "soup", 80 + 6 * i, 5 + i % 4, 5 + i % 6, 3 + i % 4) for i in range(21)]
     + [dish(501 + i, "one_dish", 540 + 20 * i, 26 + i, 72 + 2 * i, 14 + i) for i in range(4)]
     + [dish(601 + i, "snack", 180 + 15 * i, 6 + i, 26 + i, 5 + i % 2) for i in range(4)]
@@ -59,7 +63,8 @@ CATALOG = (
 )
 BY_ID = {d.id: d for d in CATALOG}
 START = date(2027, 1, 4)
-TARGETS = Targets(2200, 120, 250, 60)
+# 위 메뉴들로 만들기 쉬운 가운데 값 (지방 60g은 7일째에 늘 12g 모자랐어요)
+TARGETS = Targets(2250, 120, 255, 55)
 
 
 def good_week(days=7, meals=3) -> WeekPick:

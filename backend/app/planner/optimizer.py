@@ -80,6 +80,10 @@ VEG_SHORT_PENALTY_HARD = 1.0
 # 하루 나트륨(WHO 권고 2000mg)을 고칠 수 있는 끼니의 열량 비율만큼 나눠, 넘으면 1000mg마다 벌점
 SODIUM_DAY_MG = 2000.0
 SODIUM_PENALTY_PER_1000MG = 1.5
+# 한 끼 메뉴(밥 빼고)가 PlanMeal.max_dishes를 넘은 하나마다 벌점. 1인 가구 한 끼에 반찬이
+# 네 가지까지 붙었어요 (2026-12-25)
+MANY_DISHES_PENALTY = 3.0
+MANY_DISHES_PENALTY_HARD = 1.0
 # AI가 고른 메뉴를 그대로 두면 받는 점수 (목표 때문에 꼭 필요한 만큼만 바꾸게)
 KEEP_BONUS = 2.0
 # 메뉴는 1인분으로만 (기본 밥은 즉석밥 크기 중에서)
@@ -351,6 +355,14 @@ def _solve(
     for counts in meal_counts:
         if any(not isinstance(c, int) for c in counts):
             solver.Add(solver.Sum(counts) <= MAX_ITEMS_PER_MEAL)
+    many_terms = []
+    for m_idx, meal in enumerate(day.meals):
+        ys = [y for mi, d, y, _ in picks if mi == m_idx and PLAIN_RICE_TAG not in d.tags]
+        have = sum(PLAIN_RICE_TAG not in d.tags for d in meal_present[m_idx])
+        if len(ys) + have > meal.max_dishes:
+            many = solver.NumVar(0, inf, "")
+            solver.Add(many >= solver.Sum(ys) + have - meal.max_dishes)
+            many_terms.append(many)
     # 주반찬을 고른 끼니는 밥도 (밥을 고를 수 있는 끼니만, 단백질 보충 메뉴는 빼고).
     # 아침 열량 상한 때문에 아침에 밥 없이 주반찬만 남는 일이 있었어요.
     for m_idx in range(n_meals):
@@ -455,6 +467,9 @@ def _solve(
         solver.Add(over >= meal_grams_const[m_idx] + solver.Sum(meal_grams[m_idx]) - meal_max_g)
         objective.append(over * (OVERWEIGHT_PENALTY_PER_100G / 100))
 
+    if many_terms:
+        many_cost = MANY_DISHES_PENALTY if soft else MANY_DISHES_PENALTY_HARD
+        objective.append(solver.Sum(many_terms) * many_cost)
     if combo_terms:
         objective.append(solver.Sum(combo_terms) * COMBO_PENALTY)
     if day_terms:

@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 
 from app.cook_effort import EASY
-from app.planner.templates import PLAIN_RICE_TAG
+from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG
 from app.planner.types import Dish, is_stew
 
 # 어려운 메뉴·낯선 메뉴를 뺄 때, 역할마다 남는 메뉴가 이보다 적으면 그 역할은 그대로 둬요.
@@ -17,12 +17,16 @@ MIN_KEPT_PER_ROLE = 4
 # 먹은 메뉴를 쉬게 하는 날 수 (역할별). 이 안에 먹은 메뉴는 다음 식단 후보에서 빼요.
 # 가중치로만 낮출 때는 남은 재료 보너스가 더 커서 7일 안에 같은 메인이 한 달에 22번 나왔어요.
 # 남은 재료는 그대로 이어 쓰되 다른 요리로 쓰게 해요 (2026-12-24).
-# 반찬까지 6일 쉬게 하면 장보기가 3일에 3가지 늘어서, 바로 앞 식단(3일)만 쉬게 해요 (1~2가지).
 # 간식은 쉬게 하지 않아요: 단백질을 채우는 간식이 몇 가지뿐이라, 쉬게 하면 단백질 목표가 높은
 # 식단은 열량이 넘쳤어요 (30일 중 16일).
 # 메인은 메뉴가 1,510개(쉬운 요리 956개)로 늘어서 7일 → 14일로 늘렸어요: 한 달에 나오는 메인이
 # 48 → 55가지, 장보기 줄 수와 목표 달성은 그대로 (2026-12-24).
-REST_DAYS = {"main": 14, "one_dish": 14, "side": 3, "soup": 3}
+# 반찬·국은 3일 → 7일로 늘렸어요: 3일이면 단백질이 많은 멸치볶음·황태채볶음이 식단마다 돌아왔어요.
+# 쉬운 반찬만 240가지라 목표 달성은 그대로고, 보름에 나오는 메뉴가 늘었어요 (2026-12-25).
+REST_DAYS = {"main": 14, "one_dish": 14, "side": 7, "soup": 7}
+# 단백질을 채우려고 점심·저녁에 얹는 간식(구운 두부, 삶은 달걀)은 바로 앞 식단에 나왔으면 쉬어요:
+# "구운 두부와 간장"이 식단마다 나왔어요. 이제 두부·달걀·멸치 반찬도 단백질을 채워 줘요 (2026-12-25)
+BOOST_REST_DAYS = 3
 # 쉬게 한 뒤 역할마다 이만큼은 남아야 해요 (알레르기 등으로 후보가 적으면 그 역할은 쉬지 않아요)
 MIN_KEPT_AFTER_REST = 15
 
@@ -63,7 +67,9 @@ def filter_candidates(
 
 
 def drop_resting(dishes: list[Dish], last_eaten: Mapping[int, date], start: date) -> list[Dish]:
-    """start부터 짤 식단에서 최근 먹은 메뉴(REST_DAYS)를 빼요. 기본 밥과 간식은 그대로 둬요.
+    """start부터 짤 식단에서 최근 먹은 메뉴(REST_DAYS)를 빼요.
+
+    기본 밥과 간식은 그대로 둬요 (단백질 보충 간식만 BOOST_REST_DAYS 쉬어요).
 
     last_eaten: 메뉴 id → 마지막으로 먹은(짜 둔) 날. start 뒤의 날(지우고 다시 만드는 식단)도 빼요.
     """
@@ -71,6 +77,8 @@ def drop_resting(dishes: list[Dish], last_eaten: Mapping[int, date], start: date
     def resting(d: Dish) -> bool:
         day = last_eaten.get(d.id)
         rest = REST_DAYS["main"] if is_stew(d) else REST_DAYS.get(d.slot_role)
+        if d.slot_role == "snack" and PROTEIN_BOOST_TAG in d.tags:
+            rest = BOOST_REST_DAYS
         if day is None or rest is None or PLAIN_RICE_TAG in d.tags:
             return False
         return (start - day).days <= rest

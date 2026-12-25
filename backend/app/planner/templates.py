@@ -139,6 +139,11 @@ def patterns_for(kind: str, solo: bool = False) -> tuple[Pattern, ...]:
     return SOLO_MEAL_PATTERNS if solo else MEAL_PATTERNS
 
 
+def max_dishes(solo: bool) -> int:
+    """한 끼에 밥을 뺀 메뉴 수 (목표를 맞추느라 더 넣을 때도 되도록 이만큼까지)."""
+    return 3 if solo else 4
+
+
 def fits_pattern(roles: list[str], kind: str, solo: bool = False) -> bool:
     """메뉴 역할 목록이 끼니 틀의 역할 조합 중 하나에 맞는지 봐요."""
     if not 1 <= len(roles) <= MAX_ITEMS_PER_MEAL:

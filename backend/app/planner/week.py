@@ -12,7 +12,8 @@ AI가 고른 식단(planner/ai_week.py)도 하루 풀기는 여기 `solve_day_wi
 """
 
 import random
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
@@ -26,6 +27,8 @@ from app.planner.basket import (
 )
 from app.planner.candidates import by_role
 from app.planner.optimizer import Choice, solve_day, target_miss
+from app.planner.polish import polish_day
+from app.planner.quality import day_flaws
 from app.planner.rule_picker import CANDIDATES_PER_CHOICE, RulePicker, veg_sides
 from app.planner.taste import Taste
 from app.planner.templates import (
@@ -43,9 +46,16 @@ from app.planner.types import (
     PlanMeal,
     SlotNeeds,
     Targets,
+    new_shop_keys,
 )
 
 DAY_ATTEMPTS = 3
+# 목표를 맞춘 하루에 흠이 있을 때 후보를 새로 뽑아 짜 보는 횟수 (첫 번까지 세요)
+GOOD_TRIES = 2
+# 하루를 견줄 때 새로 사는 재료 하나의 값 (흠 1 = 반찬 하나 더)
+NEW_KEY_FLAW = 0.15
+# 조금만 쓰는 재료를 뺀 식단이 이만큼까지 흠이 많아져도 그 식단을 써요
+TRIM_FLAWS = 1.0
 # 장바구니를 이만큼씩 넓혀 봐요. None은 장바구니 없이 모든 메뉴로 짜요.
 # 목표를 못 맞춘 날은 그날만 모든 메뉴에서 다시 골라서(plan_days의 wide), 넓히기는 한 번이면 돼요.
 BASKET_SCALES: tuple[float | None, ...] = (1.0, 1.5)
@@ -85,6 +95,7 @@ def plan_days(
     solo: bool = False,
     wide: list[Dish] | None = None,
     full: list[Dish] | None = None,
+    swap_from: list[Dish] | None = None,
 ) -> WeekPlan:
     """fixed에 있는 끼니(고정한 끼니)는 그대로 두고 나머지만 채워요.
 
@@ -100,6 +111,7 @@ def plan_days(
     candidates.drop_resting)이 있으면, 그래도 못 맞춘 날만 쉬는 메뉴까지 풀어서 다시 골라요
     (단백질 목표가 높으면 메뉴가 모자라요).
     start_stock(앞 식단에서 남은 재료)이 있으면 그 재료를 쓰는 메뉴를 앞쪽 날에 먼저 골라요.
+    swap_from(없으면 wide)은 다 짠 하루에서 한두 메뉴를 바꿔 볼 때 보는 메뉴예요 (polish.py).
     """
     fixed = dict(fixed or {})
     specs = day_template(meals_per_day)
@@ -116,6 +128,7 @@ def plan_days(
         recent_pool=full or wide,
     )
     picker.veg_pool = veg_sides(wide or [])
+    picker.swap_pool = by_role(swap_from or wide or [])
     # 목표를 못 맞춘 날에 차례로 넓혀 볼 메뉴 묶음
     pools = [picker.by_role]
     if wide is not None:
@@ -127,36 +140,66 @@ def plan_days(
         day_fixed = {s: items for (di, s), items in fixed.items() if di == d}
         needs = slot_needs(specs, d, days, prep, lunchbox)
         picker.start_day(day_rice(day_fixed.values()))
-        best: tuple[tuple[bool, bool, float, float], PlanDay] | None = None
-        for attempt in range(attempts * len(pools)):
-            picker.by_role = pools[attempt // attempts]
-            # 처음에는 단백질 재료를 고르게 나눠 보고, 목표를 못 맞추면 다음 시도부터는 같은 단백질
-            # (닭가슴살 등)을 또 써도 되게 해요: 단백질 목표가 아주 높으면 그래야 맞아요.
-            picker.spread_families = attempt % attempts == 0
-            meals, choices = picker.propose_day(specs, needs)
-            choices = [c for c in choices if c.meal_index not in day_fixed]
-            day, objective = solve_day_with_boost(
-                picker,
-                meals,
-                day_fixed,
-                choices,
-                targets,
-                needs,
-                allow_hard=attempt % attempts == attempts - 1,
-            )
-            score = _score(day, objective)  # 허용 오차 안, 단백질 채움, 벌점 순
-            if best is None or score < best[0]:
-                best = (score, day)
-            if day.within_tolerance:
-                break
-        picker.spread_families = True
-        picker.by_role = pools[0]
-        assert best is not None
-        picker.commit_day(best[1].meals)
-        picker.note_day(best[1].meals)
-        carry_prep(fixed, prep, d, days, best[1])
-        out.append(best[1])
+        day = build_day(picker, specs, needs, day_fixed, targets, pools, attempts)
+        picker.commit_day(day.meals)
+        picker.note_day(day.meals)
+        carry_prep(fixed, prep, d, days, day)
+        out.append(day)
     return WeekPlan(start_date=start_date, days=out)
+
+
+def build_day(
+    picker: RulePicker,
+    specs: tuple[SlotSpec, ...],
+    needs: SlotNeeds,
+    items: dict[int, list[PlanItem]],
+    targets: Targets,
+    pools: list[dict[str, list[Dish]]],
+    attempts: int = DAY_ATTEMPTS,
+    propose: Callable[[], tuple[list[PlanMeal], list[Choice]]] | None = None,
+    score: Callable[[PlanDay, float], tuple] | None = None,
+    ok_flaws: float = 0.0,
+    quick: bool = False,
+) -> PlanDay:
+    """규칙 선택기로 하루를 짜요. items(고정한 끼니)는 그대로 둬요.
+
+    목표를 맞춘 답에 흠(planner/quality.py)이 있으면 후보를 새로 뽑아 GOOD_TRIES번까지 더 짜 보고
+    가장 흠이 적은 답을 써요. 목표를 못 맞추면 같은 단백질(닭가슴살 등)을 또 써도 되게 풀고
+    (단백질 목표가 아주 높으면 그래야 맞아요), 그래도 안 되면 다음 메뉴 묶음(pools)으로 넓혀요.
+    propose(자리마다 후보), score(하루 견주기)는 AI 메뉴를 바꿔 볼 때 바꿔 끼워요 (ai_week).
+    """
+    propose = propose or (lambda: picker.propose_day(specs, needs))
+    score = score or (lambda day, objective: day_score(picker, day, objective))
+    best: tuple[tuple, PlanDay] | None = None
+    basket = picker.by_role
+    try:
+        for n, pool in enumerate(pools):
+            picker.by_role = pool
+            tries = [(True, False)] * (GOOD_TRIES if n == 0 else 1)
+            tries += [(False, i == attempts - 2) for i in range(attempts - 1)]
+            for spread, hard in tries:
+                # 목표를 맞춘 답이 있으면 조건을 더 풀지 않고, 흠 고치기도 시간 안에서만 해요
+                met = best is not None and best[1].within_tolerance
+                if met and (not spread or time.monotonic() > picker.polish_until):
+                    break
+                picker.spread_families = spread
+                meals, choices = propose()
+                choices = [c for c in choices if c.meal_index not in items]
+                day, objective = solve_day_with_boost(
+                    picker, meals, items, choices, targets, needs, allow_hard=hard, quick=quick
+                )
+                key, day = polish_day(picker, day, objective, needs, score)
+                if best is None or key < best[0]:
+                    best = (key, day)
+                if day.within_tolerance and day.flaws <= ok_flaws:
+                    return best[1]
+            if best is not None and best[1].within_tolerance:
+                break
+    finally:
+        picker.spread_families = True
+        picker.by_role = basket
+    assert best is not None
+    return best[1]
 
 
 def basket_dishes(
@@ -300,8 +343,15 @@ def plan_days_with_basket(
         taste=taste,
         start_stock=start_stock,
         solo=solo,
+        swap_from=[d for d in candidates if not (d.buy_keys & drop)],
     )
-    return again if all(d.within_tolerance for d in again.days) else week
+    if not all(d.within_tolerance for d in again.days):
+        return week
+    return again if plan_flaws(again) <= plan_flaws(week) + TRIM_FLAWS else week
+
+
+def plan_flaws(week: WeekPlan) -> float:
+    return sum(d.flaws for d in week.days)
 
 
 def day_rice(meals: Iterable[Iterable[PlanItem]]) -> Dish | None:
@@ -406,6 +456,21 @@ def _add_veg(
     return day, objective
 
 
+def day_score(picker: RulePicker, day: PlanDay, objective: float) -> tuple:
+    """작을수록 좋은 하루: 목표가 먼저, 목표를 맞춘 답끼리는 흠이 적고 새로 살 재료가 적은 쪽."""
+    day.flaws = day_flaws(picker, day)
+    off, short, miss, _ = _score(day, objective)
+    new = {
+        k
+        for m in day.meals
+        for i in m.items
+        if not i.fixed
+        for k in new_shop_keys(i.dish)
+        if k not in picker.week_foods
+    }
+    return (off, short, miss, day.flaws + NEW_KEY_FLAW * len(new), objective)
+
+
 def _score(day: PlanDay, objective: float) -> tuple[bool, bool, float, float]:
     """작을수록 좋은 하루: 허용 오차 안, 단백질 목표 채움, 목표에서 벗어난 만큼, 벌점 순.
 
@@ -487,6 +552,7 @@ def _solve_one(
                 for i in items.get(m.slot_index, [])
             ],
             state="locked" if any(i.fixed for i in items.get(m.slot_index, [])) else "planned",
+            max_dishes=m.max_dishes,
         )
         for m in template
     ]

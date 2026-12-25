@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from app.cook_effort import EASY
 from app.planner.combo import cook_style, feature_foods
 from app.planner.templates import DAY_TEMPLATES, PLAIN_RICE_TAG, PROTEIN_BOOST_TAG, SlotSpec
-from app.planner.types import Dish, Targets
+from app.planner.types import Dish, Macros, Targets
 
 REQUEST_NOTE_MAX = 100
 
@@ -102,7 +102,11 @@ leftover_foods가 있으면 그 재료를 core_foods에 꼭 넣고 앞쪽 날짜
 한 끼 안 조합도 자연스럽게 짜: 주재료(주재료 칸)가 겹치는 메뉴 두 개, 고기·생선 반찬 두 개, \
 이름 끝이 같은 샐러드·구이·조림·찜·전·볶음 두 개, 떡·면·감자처럼 탄수화물이 많은 반찬 두 개나 \
 한 그릇 요리 + 탄수화물 반찬, 양식 메뉴 + 한식 국·찌개는 한 끼에 같이 넣지 마.
-7. 하루 영양 목표(daily_target)에 가까워지는 조합을 골라. 양은 메뉴마다 1인분으로 고정이야 \
+7. slots의 kcal·protein_g는 그 끼니에서 채울 몫이야 (서버가 계산한 값이니 그대로 써). 끼니마다 \
+밥까지 더한 메뉴들의 합이 kcal는 90~105%, 단백질은 95% 이상이 되게 골라. main 하나로 단백질이 \
+모자라면 단백질이 더 많은 main으로 바꾸고, 열량이 넘치면 더 가벼운 메뉴로 바꿔. 이 몫에서 많이 \
+벗어난 날은 서버가 메뉴를 바꿔 버려. 하루 영양 목표(daily_target)에도 가까워지게 해. \
+양은 메뉴마다 1인분으로 고정이야 \
 ("기본밥"만 즉석밥 한 개나 큰 공기). 양이 모자라면 같은 분류의 메뉴를 하나 더 넣어. \
 단백질 목표가 높으면 단백질이 많은 main을 고르고, 그래도 모자라 보이면 \
 간식 끼니(없으면 점심이나 저녁)에 태그가 protein_boost인 메뉴를 하나 더 넣어도 돼 (끼니 틀 밖으로 \
@@ -218,6 +222,8 @@ class WeekRequest:
     easy_cooking: bool = False
     solo: bool = False
     goal: str | None = None
+    # 끼니 번호 → 그 끼니에서 채울 몫 (slot_targets). 없으면 kcal_share로만 알려 줘요
+    slot_targets: dict[int, Macros] = field(default_factory=dict)
     taste_like: list[int] = field(default_factory=list)
     taste_avoid: list[int] = field(default_factory=list)
     # 이번 주 장바구니 재료로 만들 수 있는 메뉴 (planner/basket.py). 비어 있으면 제한 없어요.
@@ -257,12 +263,30 @@ def core_food_menus(dishes: Iterable[Dish]) -> list[dict]:
     ]
 
 
+def slot_targets(
+    slots: tuple[SlotSpec, ...], targets: Targets, fixed: dict[int, Macros]
+) -> dict[int, Macros]:
+    """고를 끼니마다 채울 몫: 하루 목표에서 늘 정해진 끼니(fixed, 먹고 기록하는 아침 등)를 빼고
+    열량 비율대로 나눠요. 아침 몫을 빼는 셈까지 AI에 맡기면 단백질이 모자란 메뉴를 골라요."""
+    left = Macros(targets.kcal, targets.protein, targets.carb, targets.fat)
+    for m in fixed.values():
+        left = left + m.scaled(-1)
+    open_slots = [i for i in range(len(slots)) if i not in fixed]
+    share = sum(slots[i].kcal_share for i in open_slots) or 1.0
+    return {i: left.scaled(slots[i].kcal_share / share) for i in open_slots}
+
+
 def build_user_message(req: WeekRequest) -> str:
     t = req.targets
     body = {
         "dates": [d.isoformat() for d in req.dates],
         "slots": [
             {"slot_index": i, "label": s.label, "kcal_share": s.kcal_share}
+            | (
+                {"kcal": round(m.kcal), "protein_g": round(m.protein)}
+                if (m := req.slot_targets.get(i))
+                else {}
+            )
             for i, s in enumerate(req.slots)
         ],
         "daily_target": {

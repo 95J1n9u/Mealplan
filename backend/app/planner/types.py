@@ -177,6 +177,8 @@ class PlanMeal:
     items: list[PlanItem] = field(default_factory=list)
     # planned / locked / eaten / skipped
     state: str = "planned"
+    # 밥을 뺀 메뉴가 이보다 많으면 되도록 피해요 (1인 가구는 3개, templates.max_dishes)
+    max_dishes: int = 4
 
     @property
     def macros(self) -> Macros:
@@ -196,6 +198,8 @@ class PlanDay:
     meals: list[PlanMeal]
     targets: Targets
     within_tolerance: bool = False
+    # 흠 점수 (planner/quality.py). 작을수록 먹기 좋은 하루예요
+    flaws: float = 0.0
 
     @property
     def macros(self) -> Macros:
