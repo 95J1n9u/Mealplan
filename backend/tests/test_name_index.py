@@ -44,3 +44,18 @@ async def test_build_replaces_broken_index(engine):
     assert await _valid(engine) is False
     assert await ni.build(engine) is True
     assert await _valid(engine) is True
+
+
+async def test_build_cuts_connection_left_by_cancelled_deploy(engine, monkeypatch):
+    """취소된 배포가 함수·색인을 만들다 만 채로 잠금을 쥐고 있어도 색인을 만들어요."""
+    async with engine.begin() as c:
+        await c.execute(text(f"DROP INDEX IF EXISTS {ni.INDEX}"))
+    monkeypatch.setattr(ni, "LEFTOVER_S", 0)
+    left = await engine.connect()
+    await left.exec_driver_sql(ni.CREATE_FUNCTION)  # 확정하지 않고 둬요
+    try:
+        assert await asyncio.wait_for(ni.build(engine), 50) is True
+        assert await _valid(engine) is True
+    finally:
+        await left.invalidate()
+        await left.close()

@@ -12,11 +12,34 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 log = logging.getLogger(__name__)
 
+# 소문자·띄어쓰기 없는 이름의 두 글자 조각 + "마지막 글자$" (한 글자로 찾을 때)
+CREATE_FUNCTION = """
+CREATE OR REPLACE FUNCTION name_grams(name text) RETURNS text[]
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT array_agg(DISTINCT substr(s, i, 2)) || (right(s, 1) || '$')
+    FROM (SELECT replace(lower(name), ' ', '') AS s) AS x,
+         generate_series(1, greatest(length(s) - 1, 1)) AS i
+    GROUP BY s
+$$
+"""
+
 INDEX = "ix_log_foods_name_grams"
 LOCK = 20261226
 RETRY_S = 600
 
 _VALID = text("SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:i)")
+# 취소된 배포가 색인을 만들다 만 채로 남긴 연결. 잠금을 쥐고 있어서 다음 배포와 이 작업을 막아요.
+# 우리 색인을 만들던 것만, 10분 넘게 멈춰 있을 때만 끊어요.
+_LEFTOVER = text(
+    """
+    SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+    WHERE pid <> pg_backend_pid() AND datname = current_database() AND usename = current_user
+      AND query ~* '^\\s*(CREATE (OR REPLACE )?FUNCTION name_grams|CREATE INDEX (IF NOT EXISTS )?'
+                   'ix_log_foods_name_grams|ANALYZE log_foods)'
+      AND state <> 'idle' AND xact_start < now() - make_interval(secs => :s)
+    """
+)
+LEFTOVER_S = 600
 # 한 번 만들어진 색인은 없어지지 않으니 기억해 둬요
 _ready = False
 
@@ -39,12 +62,18 @@ async def build(engine: AsyncEngine) -> bool:
         if not await c.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": LOCK}):
             return False
         try:
+            # 다른 연결에 막히면 끝없이 기다리지 않고 나중에 다시 해요
+            await c.execute(text("SET lock_timeout = '60s'"))
+            cut = (await c.execute(_LEFTOVER, {"s": LEFTOVER_S})).scalars().all()
+            if cut:
+                log.warning("취소된 배포가 남긴 연결 %d개를 끊었어요", len(cut))
             valid = await c.scalar(_VALID, {"i": INDEX})
             if valid is False:
                 # 만들다 끊긴 색인은 못 써요. 지우고 다시 만들어요
                 await c.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"))
             if not valid:
                 log.warning("음식 이름 색인 만들기 시작")
+                await c.exec_driver_sql(CREATE_FUNCTION)
                 await c.execute(
                     text(
                         f"CREATE INDEX CONCURRENTLY {INDEX} "
@@ -56,7 +85,8 @@ async def build(engine: AsyncEngine) -> bool:
                 log.warning("음식 이름 색인 만들기 끝")
             return True
         finally:
-            await c.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK})
+            # 연결을 풀에 돌려주지 않고 닫아요. 잠금과 lock_timeout이 같이 없어져요
+            await c.invalidate()
 
 
 async def build_when_idle(engine: AsyncEngine, delay_s: float = 20) -> None:

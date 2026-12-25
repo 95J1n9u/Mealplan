@@ -45,6 +45,8 @@ def do_run_migrations(connection: Connection) -> None:
         if time.monotonic() > until:
             break
         time.sleep(1)
+    # 다른 연결에 막히면 말없이 멈추지 말고 오류로 끝내서 로그에 남겨요
+    connection.execute(text("SET lock_timeout = '60s'"))
     connection.commit()
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():

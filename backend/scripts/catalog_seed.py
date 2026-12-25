@@ -143,6 +143,8 @@ def _ing_key(rows) -> list[tuple]:
 
 async def _sync(session, seed: dict[str, list[dict]] | None = None) -> dict[str, list[str]]:
     """씨앗 파일의 메뉴를 DB에 맞춰요 (위 설명). 결과: 더함·바꿈·건너뜀 메뉴 이름."""
+    # 배포 때 서버가 켜지기 전에 돌아요. 다른 연결에 막히면 기다리지 말고 끝내요
+    await session.execute(text("SET LOCAL lock_timeout = '30s'"))
     seed = seed if seed is not None else _read_seed()
     foods = _table("foods")
     dishes = _table("dishes")

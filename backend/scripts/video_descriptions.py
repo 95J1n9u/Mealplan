@@ -58,4 +58,5 @@ async def main(dishes: list[str]) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dish", action="append", default=[], help="메뉴 이름 (여러 번 가능)")
-    asyncio.run(main(parser.parse_args().dish))
+    # 배포 때 서버가 켜지기 전에 돌 수 있어요. 1분 안에 못 끝내면 그만둬요
+    asyncio.run(asyncio.wait_for(main(parser.parse_args().dish), timeout=60))
