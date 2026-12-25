@@ -8,6 +8,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/time/clock.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 
@@ -158,6 +159,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
           );
       ref.read(currentPlanProvider.notifier).replaceDay(r.day);
       ref.invalidate(recentMealsProvider);
+      await _keepPhoto(r.day);
       if (!mounted) return;
       if (r.replannedFrom != null) {
         await ref.read(currentPlanProvider.notifier).reload();
@@ -189,6 +191,21 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// 이번에 찍은 사진을 "기록" 탭에 남겨요 (이 휴대폰에만). 못 남겨도 기록은 됐으니 넘어가요.
+  Future<void> _keepPhoto(PlanDay day) async {
+    final photo = _photo;
+    final meal = day.meals.where((m) => m.id == widget.mealId).firstOrNull;
+    if (photo == null || meal == null || _rows.isEmpty) return;
+    try {
+      await ref
+          .read(mealDiaryProvider.notifier)
+          .add(
+            MealPhoto.ofMeal(meal, day.date, ref.read(clockProvider)()),
+            photo,
+          );
+    } catch (_) {}
   }
 
   Future<void> _addDish() async {
@@ -455,36 +472,75 @@ class EatenSearchSheet extends ConsumerStatefulWidget {
   ConsumerState<EatenSearchSheet> createState() => _EatenSearchSheetState();
 }
 
+/// 찾을 말: 앞뒤 빈칸과 아직 다 안 친 낱자(감ㅈ → 감)를 빼요
+String searchTerm(String q) =>
+    q.trim().replaceFirst(RegExp(r'[\u3131-\u318E]+$'), '').trim();
+
+/// 검색 결과 무리 순서: 이름이 꼭 같은 메뉴가 든 무리 먼저, 그다음 집밥·식당·가공식품.
+/// (감자조림을 찾으면 집밥 감자조림이, 콜라를 찾으면 제품 콜라가 맨 위예요)
+List<String> eatenGroupOrder(List<EatenOption> results, String term) {
+  String norm(String s) => s.replaceAll(' ', '').toLowerCase();
+  final exact = {
+    for (final r in results)
+      if (norm(r.name) == norm(term)) r.group,
+  };
+  return [
+    ...eatenGroupNames.keys.where(exact.contains),
+    ...eatenGroupNames.keys.where((g) => !exact.contains(g)),
+  ];
+}
+
 class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
   late List<EatenOption> _results = widget.photo?.options ?? [];
   Timer? _debounce;
   late bool _searched = widget.photo != null;
 
-  void _search(String q) {
+  /// 마지막으로 찾은(찾는 중인) 말과 차례. 늦게 온 앞 글자의 답이 새 답을 덮지 않게 세요.
+  String _asked = '';
+  int _seq = 0;
+  bool _loading = false;
+
+  void _search(String q, {bool now = false}) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () async {
-      if (q.trim().isEmpty) {
-        // 다 지우면 다시 최근 먹은 메뉴를 보여 줘요
-        if (mounted && widget.photo == null) {
-          setState(() {
-            _results = [];
-            _searched = false;
-          });
-        }
-        return;
-      }
-      try {
-        final r = await ref.read(repositoryProvider).searchEaten(q.trim());
-        if (mounted) {
-          setState(() {
-            _results = r;
-            _searched = true;
-          });
-        }
-      } catch (e) {
-        if (mounted) showError(context, e);
-      }
+    final term = searchTerm(q);
+    if (term.isEmpty) {
+      if (q.trim().isNotEmpty) return; // 첫 낱자(ㄱ)만 친 상태
+      // 다 지우면 다시 최근 먹은 메뉴(사진이면 사진에서 찾은 후보)를 보여 줘요
+      setState(() {
+        _seq++;
+        _asked = '';
+        _loading = false;
+        _results = widget.photo?.options ?? [];
+        _searched = widget.photo != null;
+      });
+      return;
+    }
+    if (term == _asked) return;
+    _debounce = Timer(Duration(milliseconds: now ? 0 : 200), () => _run(term));
+  }
+
+  Future<void> _run(String term) async {
+    final seq = ++_seq;
+    setState(() {
+      _asked = term;
+      _loading = true;
     });
+    try {
+      final r = await ref.read(repositoryProvider).searchEaten(term);
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _results = r;
+        _searched = true;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _asked = '';
+        _loading = false;
+      });
+      showError(context, e);
+    }
   }
 
   @override
@@ -506,7 +562,7 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
         groups['recent'] = options.values.take(10).toList();
       }
     }
-    for (final g in eatenGroupNames.keys) {
+    for (final g in eatenGroupOrder(_results, _asked)) {
       final list = [
         for (final r in _results)
           if (r.group == g) r,
@@ -540,13 +596,23 @@ class _EatenSearchSheetState extends ConsumerState<EatenSearchSheet> {
                 hintText: '먹은 메뉴 (예: 김밥, 닭가슴살 도시락)',
                 prefixIcon: Icon(Icons.search),
               ),
+              textInputAction: TextInputAction.search,
               onChanged: _search,
+              onSubmitted: (q) => _search(q, now: true),
             ),
-            const SizedBox(height: 8),
+            SizedBox(
+              height: 8,
+              child: _loading
+                  ? const Align(
+                      alignment: Alignment.bottomCenter,
+                      child: LinearProgressIndicator(minHeight: 2),
+                    )
+                  : null,
+            ),
             Expanded(
               child: ListView(
                 children: [
-                  if (_searched && _results.isEmpty)
+                  if (_searched && _results.isEmpty && !_loading)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(

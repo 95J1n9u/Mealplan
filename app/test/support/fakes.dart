@@ -11,7 +11,40 @@ import 'package:mealplan/core/api/repository.dart';
 import 'package:mealplan/core/models/models.dart';
 import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/time/clock.dart';
+import 'package:mealplan/features/plan/meal_photos.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 사진 기록을 기억만 해요 (파일은 [file] 하나를 같이 써요)
+class FakeMealPhotos implements MealPhotos {
+  FakeMealPhotos({this.saved = const [], this.file = 'none.jpg'});
+
+  List<MealPhoto> saved;
+  final String file;
+  int stored = 0;
+  final List<String> deleted = [];
+
+  @override
+  Future<XFile?> pick({bool gallery = false}) async => XFile(file);
+
+  @override
+  Future<List<MealPhoto>> all() async => saved;
+
+  @override
+  Future<String> store(int id, XFile photo) async {
+    stored++;
+    return file;
+  }
+
+  @override
+  Future<void> write(List<MealPhoto> photos) async => saved = photos;
+
+  @override
+  Future<void> deleteFile(String path) async => deleted.add(path);
+
+  @override
+  Future<void> clearAll() async => saved = [];
+}
 
 Map<String, dynamic> n(double k, double p, double c, double f) => {
   'kcal': k,
@@ -696,6 +729,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
   FakeReminders? reminders,
   DateTime? now,
   MemoryStore? memory,
+  FakeMealPhotos? photos,
 }) async {
   final r = repo ?? FakeRepository();
   final store = memory ?? MemoryStore();
@@ -726,6 +760,7 @@ Future<(FakeRepository, MemoryStore)> pumpApp(
         mealRemindersProvider.overrideWithValue(reminders ?? FakeReminders()),
         bannerAdsProvider.overrideWithValue(false),
         swapAdsProvider.overrideWithValue(NoSwapAds()),
+        mealPhotosProvider.overrideWithValue(photos ?? FakeMealPhotos()),
         // 가짜 식단이 12월 14일에 시작해서, 첫날 탭이 열리게 날짜를 고정해요
         clockProvider.overrideWithValue(() => now ?? DateTime(2026, 12, 14, 9)),
       ],

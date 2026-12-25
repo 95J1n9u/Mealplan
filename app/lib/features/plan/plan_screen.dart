@@ -15,6 +15,7 @@ import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plans/saved_plans_screen.dart';
 import '../coach/coach_button.dart';
+import '../diary/photo_add.dart';
 import 'meal_actions.dart';
 import 'meal_photos.dart';
 import 'plan_state.dart';
@@ -715,8 +716,12 @@ class _MealCardState extends ConsumerState<MealCard> {
                               ),
                             ),
                           ),
-                          if (eaten && widget.planId != null)
-                            _MealThumb(mealId: meal.id),
+                          if (widget.planId != null && widget.day != null)
+                            _MealThumb(
+                              meal: meal,
+                              day: widget.day!,
+                              canAdd: eaten && !widget.readOnly,
+                            ),
                           Text(
                             '${fmt(meal.totals.kcal)}kcal',
                             style: TossTextStyle.st11(
@@ -805,6 +810,8 @@ class _MealCardState extends ConsumerState<MealCard> {
               child: _QuickLog(
                 busy: _busy,
                 logPending: logPending,
+                onPhoto: () =>
+                    addMealPhoto(context, ref, day: widget.day, meal: meal),
                 onEdit: () => context.push('/meal/${meal.id}/edit'),
                 onOut: () => context.push('/meal/${meal.id}/edit?out=1'),
                 onSkip: () => _set('skipped'),
@@ -842,6 +849,7 @@ class _QuickLog extends StatelessWidget {
   const _QuickLog({
     required this.busy,
     required this.logPending,
+    required this.onPhoto,
     required this.onEdit,
     required this.onOut,
     required this.onSkip,
@@ -852,6 +860,9 @@ class _QuickLog extends StatelessWidget {
 
   /// 밖에서 먹었어요: 짜 준 메뉴는 비우고 바로 사진·검색으로 가요
   final VoidCallback onOut;
+
+  /// 사진 남기기: 식단대로 먹은 끼니를 찍어서 기록 탭에 모아요
+  final VoidCallback onPhoto;
   final VoidCallback onEdit;
   final VoidCallback onSkip;
 
@@ -890,6 +901,7 @@ class _QuickLog extends StatelessWidget {
               chip('밖에서 먹었어요', onOut),
             ],
             chip('안 먹었어요', onSkip),
+            chip('사진 남기기', onPhoto),
           ],
         ),
         if (!logPending) ...[
@@ -906,24 +918,57 @@ class _QuickLog extends StatelessWidget {
 
 /// 먹은 끼니에 찍어 둔 사진 (이 폰에만 있어요)
 class _MealThumb extends ConsumerWidget {
-  const _MealThumb({required this.mealId});
+  const _MealThumb({
+    required this.meal,
+    required this.day,
+    required this.canAdd,
+  });
 
-  final int mealId;
+  final Meal meal;
+  final PlanDay day;
+
+  /// 사진이 없으면 카메라 버튼을 보여 줘요 (먹은 끼니)
+  final bool canAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final path = ref.watch(mealPhotoPathProvider(mealId)).value;
-    if (path == null) return const SizedBox.shrink();
+    final path = ref.watch(mealPhotoProvider(meal.id))?.path;
+    if (path == null) {
+      if (!canAdd) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: SizedBox.square(
+          dimension: 32,
+          child: IconButton(
+            tooltip: '${meal.label} 사진 남기기',
+            padding: EdgeInsets.zero,
+            icon: const Icon(
+              Icons.add_a_photo_outlined,
+              size: 19,
+              color: TossColors.grey400,
+            ),
+            onPressed: () => addMealPhoto(context, ref, day: day, meal: meal),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.file(
-          File(path),
-          width: 32,
-          height: 32,
-          fit: BoxFit.cover,
-          cacheWidth: 96,
+      child: Semantics(
+        button: true,
+        label: '${meal.label} 사진 보기',
+        child: GestureDetector(
+          onTap: () => context.push('/diary/${meal.id}'),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.file(
+              File(path),
+              width: 32,
+              height: 32,
+              fit: BoxFit.cover,
+              cacheWidth: 96,
+            ),
+          ),
         ),
       ),
     );

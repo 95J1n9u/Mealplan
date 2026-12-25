@@ -5,6 +5,7 @@ import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/time/clock.dart';
+import 'meal_photos.dart';
 
 /// 화면에 보여줄 지금 식단. offline이면 기기에 저장한 사본이에요.
 /// syncing이면 저장한 사본을 먼저 보여 주고 서버에서 새로 받는 중이에요.
@@ -144,7 +145,10 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
     bool current() => ref.mounted && gen == _gen;
     try {
       final plan = await _withEarlier(await _fetch(id), fetch: true);
-      if (current()) state = AsyncData(PlanView(plan));
+      if (current()) {
+        state = AsyncData(PlanView(plan));
+        ref.read(mealDiaryProvider.notifier).syncDays(plan.days);
+      }
     } on ApiException catch (e) {
       if (!current()) return;
       if (e.status == 404) {
@@ -223,6 +227,7 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
     if (v == null) return;
     final plan = v.plan.withDay(day);
     state = AsyncData(PlanView(plan));
+    ref.read(mealDiaryProvider.notifier).syncDays([day]);
     final changed = plan.days
         .firstWhere((d) => d.date == day.date, orElse: () => day)
         .planId;

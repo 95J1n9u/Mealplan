@@ -6,6 +6,8 @@ import '../../features/auth/consent_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/cook/cook_detail_screen.dart';
 import '../../features/cook/cook_screen.dart';
+import '../../features/diary/diary_photo_screen.dart';
+import '../../features/diary/diary_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/intro/intro_screen.dart';
 import '../../features/plan/meal_detail_screen.dart';
@@ -92,6 +94,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/history', builder: (_, _) => const SavedPlansScreen()),
       GoRoute(path: '/pantry', builder: (_, _) => const PantryScreen()),
       GoRoute(path: '/report', builder: (_, _) => const WeeklyReportScreen()),
+      GoRoute(
+        path: '/diary/:id',
+        builder: (_, state) =>
+            DiaryPhotoScreen(id: int.parse(state.pathParameters['id']!)),
+      ),
       GoRoute(path: '/coach', builder: (_, _) => const CoachScreen()),
       GoRoute(
         path: '/cook/:dishId',
@@ -111,6 +118,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(path: '/cook', builder: (_, _) => const CookScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/diary', builder: (_, _) => const DiaryScreen()),
             ],
           ),
           StatefulShellBranch(

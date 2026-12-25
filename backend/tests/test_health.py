@@ -25,7 +25,9 @@ async def test_health_ok():
 async def test_health_db_down():
     res = await _get_health(db_ok=False)
     assert res.status_code == 503
-    assert res.json() == {"status": "degraded", "db": "unavailable", "videos": None, "menus": None}
+    out = res.json()
+    assert (out.pop("status"), out.pop("db")) == ("degraded", "unavailable")
+    assert set(out.values()) == {None}
 
 
 async def test_legal_pages_fill_operator(monkeypatch):

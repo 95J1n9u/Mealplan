@@ -426,7 +426,7 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (ok != true) return;
     try {
-      await ref.read(mealPhotosProvider).clearAll();
+      await ref.read(mealDiaryProvider.notifier).clearAll();
     } catch (_) {}
     try {
       await ref.read(sessionProvider.notifier).resetAll();
@@ -441,7 +441,7 @@ class SettingsScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('정말 탈퇴할까요?'),
         content: const Text(
-          '목표, 식단, 장보기 기록이 모두 지워지고 되돌릴 수 없어요. '
+          '목표, 식단, 장보기 기록과 이 휴대폰에 모은 식단 사진이 모두 지워지고 되돌릴 수 없어요. '
           '구독은 스토어에서 따로 해지해야 해요.',
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -455,8 +455,12 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
+    final photos = ref.read(mealDiaryProvider.notifier);
     try {
       await ref.read(sessionProvider.notifier).logout(deleteAccount: true);
+      try {
+        await photos.clearAll();
+      } catch (_) {}
     } catch (e) {
       if (context.mounted) showError(context, e);
     }

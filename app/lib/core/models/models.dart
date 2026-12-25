@@ -791,9 +791,9 @@ class RecentMeal {
 }
 
 const eatenGroupNames = {
-  'processed': '편의점·가공식품',
-  'dish': '식당·배달',
   'home': '집밥 메뉴',
+  'dish': '식당·배달',
+  'processed': '편의점·가공식품',
 };
 
 /// 냉장고(짐작). 양은 보여 주지 않아요.

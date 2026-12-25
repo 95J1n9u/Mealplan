@@ -1,4 +1,5 @@
 import contextlib
+import os
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Response, status
@@ -18,6 +19,8 @@ class HealthResponse(BaseModel):
     videos: int | None = None
     # 식단에 쓰는 메뉴 수 (배포 때 catalog_seed sync가 새 메뉴를 넣었는지 밖에서 확인용)
     menus: int | None = None
+    # 지금 도는 코드의 커밋 앞 7자리 (Render가 넣어 주는 값). 로컬에선 없음
+    version: str | None = None
 
 
 async def check_db(session: Annotated[AsyncSession, Depends(get_session)]) -> bool:
@@ -45,4 +48,5 @@ async def health(
         with contextlib.suppress(Exception):
             await session.rollback()
         videos = menus = None
-    return HealthResponse(status="ok", db="ok", videos=videos, menus=menus)
+    version = os.environ.get("RENDER_GIT_COMMIT", "")[:7] or None
+    return HealthResponse(status="ok", db="ok", videos=videos, menus=menus, version=version)
