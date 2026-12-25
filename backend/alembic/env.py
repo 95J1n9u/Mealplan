@@ -1,7 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
@@ -31,7 +31,14 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+# 배포 두 개가 겹치면 마이그레이션도 같이 돌아서 한쪽이 실패해요 (2026-12-25).
+# 앞 배포가 끝날 때까지 줄을 서요. 연결이 끊기면 저절로 풀려요.
+MIGRATION_LOCK = 20261225
+
+
 def do_run_migrations(connection: Connection) -> None:
+    connection.execute(text("SELECT pg_advisory_lock(:k)"), {"k": MIGRATION_LOCK})
+    connection.commit()
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()
