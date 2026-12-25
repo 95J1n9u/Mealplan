@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cook_effort import cook_effort
@@ -46,9 +46,39 @@ class ShoppingRefs:
     family_portion: dict[int, float] = field(default_factory=dict)
 
 
+# 카탈로그를 만드는 표. 하나라도 바뀌면 다시 읽어요 (_load가 읽는 표가 늘면 여기에도 더해요)
+CATALOG_TABLES = (
+    "dishes",
+    "dish_ingredients",
+    "foods",
+    "food_allergens",
+    "food_units",
+    "purchase_units",
+    "recipe_steps",
+)
+_cached: tuple[tuple, list[Dish]] | None = None
+
+
 async def load_catalog(session: AsyncSession) -> list[Dish]:
-    """식단에 쓸 수 있는 메뉴 (status = reviewed)."""
-    return await _load(session, DishRow.status == "reviewed")
+    """식단에 쓸 수 있는 메뉴 (status = reviewed).
+
+    메뉴 1,500개를 읽어 만드는 데 무료 서버에서 몇 초씩 걸려서 기억해 두고 써요. 표의 내용이
+    한 글자라도 바뀌면(알레르기 표시, 숨긴 메뉴 등) 바로 다시 읽어요 (2026-12-25).
+    """
+    global _cached
+    stamp = await _stamp(session)
+    if _cached is None or _cached[0] != stamp:
+        _cached = (stamp, await _load(session, DishRow.status == "reviewed"))
+    return list(_cached[1])
+
+
+async def _stamp(session: AsyncSession) -> tuple:
+    """카탈로그 표들의 내용 지문 (줄마다 해시를 내서 더해요)."""
+    sums = ", ".join(
+        f"(SELECT count(*) FROM {t}), (SELECT sum(hashtextextended(t::text, 0)) FROM {t} t)"
+        for t in CATALOG_TABLES
+    )
+    return tuple((await session.execute(text(f"SELECT {sums}"))).one())
 
 
 async def load_dishes(session: AsyncSession, ids: Iterable[int]) -> dict[int, Dish]:

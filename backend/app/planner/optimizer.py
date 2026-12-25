@@ -44,11 +44,15 @@ CARB_TOL_G = 10.0
 # 탄수화물 허용 오차는 목표의 10%와 10g 중 큰 쪽 (2026-12-24 정함). 하루 350g이면 ±35g이에요.
 CARB_TOL_RATIO = 0.10
 FAT_TOL_G = 10.0
-TIME_LIMIT_MS = 1000
-# 최적값과 2% 안이면 멈춰요 (허용 오차를 판단하기엔 충분하고 훨씬 빨라요). 메뉴까지 고르는 풀이는
-# 10%에서 멈춰요: 식단 품질은 같고 30% 빨라요 (2026-12-25, 사용자 6명 × 3일)
+# 실제 시간이라, CPU가 0.1개인 무료 서버에서는 1초가 계산 0.1초예요. 보통 0.01초면 풀려서
+# 넉넉히 둬도 느려지지 않고, 짧으면 다 풀기 전에 끊겨 답이 나빠져요 (2026-12-25).
+TIME_LIMIT_MS = 3000
+# 최적값과 2% 안이면 멈춰요 (허용 오차를 판단하기엔 충분해요)
 MIP_GAP = 0.02
-MIP_GAP_CHOICES = 0.1
+# 절단면(cut)을 만들지 않아요. 우리 문제는 작아서 절단면을 만드는 데 시간을 거의 다 썼어요:
+# 실제 문제 223개를 푸는 시간이 14.7초 → 2.5초, 가장 오래 걸린 문제가 1.8초 → 0.13초였어요.
+# 그 덕에 메뉴까지 고르는 풀이도 10%가 아니라 2%에서 멈춰서 답도 조금 나아졌어요 (2026-12-25).
+SCIP_PARAMS = "separating/maxrounds = 0\nseparating/maxroundsroot = 0"
 # 단백질 조건 때문에 풀 수 없을 때 단백질 부족에 주는 벌점 (다른 항보다 훨씬 크게)
 PROTEIN_SHORT_PENALTY = 100.0
 # 끼니 비율 벗어남 벌점은 허용 오차 항보다 약하게 둬요
@@ -145,17 +149,22 @@ def solve_day(
     choices: list[Choice] | None = None,
     time_limit_ms: int = TIME_LIMIT_MS,
     soft: bool = True,
+    need_protein: bool = False,
 ) -> SolveResult:
     """고정되지 않은 항목의 양을 맞추고, choices가 있으면 그 자리의 메뉴도 골라 끼니에 넣어요.
 
     결과는 day에 바로 써요. 단백질 조건 때문에 풀 수 없으면 단백질을 벌점으로 바꿔 다시 풀고,
-    그래도 안 되면 꼭 넣을 자리를 선택으로 바꿔 한 번 더 풀어요.
+    그래도 안 되면 꼭 넣을 자리를 선택으로 바꿔 한 번 더 풀어요. need_protein이면 단백질을 못
+    맞출 때 다시 풀지 않고 바로 solved=False로 돌려줘요 (더 나은 후보로 또 풀 기회가 있을 때).
     """
     choices = choices or []
     # soft: 고르는 취향(새 주재료 벌점, 한 끼 단백질·아침 열량 상한)도 목표에 넣어요.
     # 취향 때문에 허용 오차를 벗어나면 부르는 쪽(week.solve_day_with_boost)이 soft=False로
     # 다시 풀어요.
-    result = _solve_all(day, choices, time_limit_ms, soft=soft)
+    if need_protein:
+        result = _solve_hard(day, choices, time_limit_ms, strict=True, soft=soft)
+    else:
+        result = _solve_all(day, choices, time_limit_ms, soft=soft)
     if result.solved:
         free_items = [item for meal in day.meals for item in meal.items if not item.fixed]
         for item, portion in zip(free_items, result.portions, strict=True):
@@ -166,10 +175,43 @@ def solve_day(
     return result
 
 
+def _protein_reach(day: PlanDay, choices: list[Choice]) -> float:
+    """이 후보들로 채울 수 있는 단백질의 최댓값 (끼니당 메뉴 수만 지켜요. 실제로는 더 적어요)."""
+    total = 0.0
+    for m_idx, meal in enumerate(day.meals):
+        total += sum(
+            i.dish.per_serving.protein * (i.portion if i.fixed else _max_portion(i.dish))
+            for i in meal.items
+        )
+        best = sorted(
+            (
+                max(d.per_serving.protein * _max_portion(d) for d in c.candidates)
+                for c in choices
+                if c.meal_index == m_idx and c.candidates
+            ),
+            reverse=True,
+        )
+        total += sum(best[: max(0, MAX_ITEMS_PER_MEAL - len(meal.items))])
+    return total
+
+
+def _max_portion(dish: Dish) -> float:
+    return max(dish.portion_choices) if dish.portion_choices else _bounds(dish)[1] / 10
+
+
+def _solve_hard(
+    day: PlanDay, choices: list[Choice], time_limit_ms: int, strict: bool, soft: bool
+) -> SolveResult:
+    """단백질이 강한 조건인 풀이. 단백질이 모자랄 게 뻔하면 풀지 않아요 (못 푸는 문제의 1/4쯤)."""
+    if _protein_reach(day, choices) < day.targets.protein - 1e-6:
+        return SolveResult(solved=False, objective=math.inf, protein_hard=True)
+    return _solve(day, choices, True, time_limit_ms, strict=strict, soft=soft)
+
+
 def _solve_all(day: PlanDay, choices: list[Choice], time_limit_ms: int, soft: bool) -> SolveResult:
     result = SolveResult(solved=False, objective=math.inf, protein_hard=True)
     for strict in (True, False):
-        result = _solve(day, choices, True, time_limit_ms, strict=strict, soft=soft)
+        result = _solve_hard(day, choices, time_limit_ms, strict=strict, soft=soft)
         if not result.solved:
             result = _solve(day, choices, False, time_limit_ms, strict=strict, soft=soft)
         if result.solved:
@@ -183,38 +225,54 @@ def _solve_all(day: PlanDay, choices: list[Choice], time_limit_ms: int, soft: bo
 
 
 class _Portion:
-    """항목 하나의 양: 식에 쓰는 k(=양×10)와 풀고 난 뒤의 양."""
+    """항목 하나의 양: 식에 쓰는 양(of)과 풀고 난 뒤의 양(value). y는 고를 자리에서 고르면 1."""
 
     def __init__(self, solver, dish: Dish, y=None):
-        self.choices = dish.portion_choices
-        if WHOLE_PORTIONS and self.choices and PLAIN_RICE_TAG not in dish.tags:
-            # 마리로 사는 메뉴 등도 1인분에 가장 가까운 크기 하나만
-            self.choices = (min(self.choices, key=lambda c: abs(c - 1.0)),)
-        if self.choices:
+        self.y = 1.0 if y is None else y
+        self.bigger = None
+        self.dev = None  # 1인분에서 멀어진 정도 (k 단위: 양 × 10)
+        sizes = dish.portion_choices
+        if WHOLE_PORTIONS and PLAIN_RICE_TAG not in dish.tags:
+            # 언제나 1인분 (마리로 사는 메뉴 등은 1인분에 가장 가까운 크기 하나만).
+            # 크기가 하나면 양을 정하는 변수를 따로 만들지 않아요 (식이 작아져 빨라요)
+            sizes = (min(sizes, key=lambda c: abs(c - 1.0)) if sizes else 1.0,)
+        self.sizes = sizes
+        self.k = None
+        if len(sizes) == 1:
+            if abs(sizes[0] - 1.0) > 1e-9:
+                self.dev = self.y * (abs(sizes[0] - 1.0) * 10)
+            return
+        if sizes:
             # 정해진 크기 중 하나 (고를 자리면 y가 1일 때만 하나)
-            self.bs = [solver.BoolVar("") for _ in self.choices]
-            solver.Add(solver.Sum(self.bs) == (1 if y is None else y))
-            self.k = solver.Sum([b * (c * 10) for b, c in zip(self.bs, self.choices, strict=True)])
+            self.bs = [solver.BoolVar("") for _ in sizes]
+            solver.Add(solver.Sum(self.bs) == self.y)
+            self.k = solver.Sum([b * (c * 10) for b, c in zip(self.bs, sizes, strict=True)])
             # 즉석밥은 큰 공기·두 개에 벌점을 줘서, 반찬 양으로 맞출 수 있으면 한 개로 해요
-            rice = PLAIN_RICE_TAG in dish.tags and len(self.bs) == len(RICE_BOWL_PENALTY)
-            self.bigger = (
-                solver.Sum([b * p for b, p in zip(self.bs, RICE_BOWL_PENALTY, strict=True)])
-                if rice
-                else None
-            )
+            if PLAIN_RICE_TAG in dish.tags and len(self.bs) == len(RICE_BOWL_PENALTY):
+                self.bigger = solver.Sum(
+                    [b * p for b, p in zip(self.bs, RICE_BOWL_PENALTY, strict=True)]
+                )
         else:
-            self.bigger = None
             lo, hi = _bounds(dish)
-            if y is None:
-                self.k = solver.IntVar(lo, hi, "")
-            else:
-                self.k = solver.IntVar(0, hi, "")
+            self.k = solver.IntVar(lo if y is None else 0, hi, "")
+            if y is not None:
                 solver.Add(self.k >= lo * y)
                 solver.Add(self.k <= hi * y)
+        self.dev = solver.NumVar(0, solver.infinity(), "")
+        solver.Add(self.dev >= self.k - 10 * self.y)
+        solver.Add(self.dev >= 10 * self.y - self.k)
+
+    def of(self, per_serving: float):
+        """1인분에 per_serving만큼 든 것의 양."""
+        if self.k is None:
+            return self.y * (self.sizes[0] * per_serving)
+        return self.k * (per_serving / 10)
 
     def value(self) -> float:
-        if self.choices:
-            for b, c in zip(self.bs, self.choices, strict=True):
+        if self.k is None:
+            return self.sizes[0]
+        if self.sizes:
+            for b, c in zip(self.bs, self.sizes, strict=True):
                 if b.solution_value() > 0.5:
                     return c
             return 0.0
@@ -244,6 +302,7 @@ def _solve(
     if solver is None:  # pragma: no cover - ortools 설치 문제
         raise RuntimeError("SCIP 솔버를 만들 수 없어요")
     solver.SetTimeLimit(time_limit_ms)
+    solver.SetSolverSpecificParametersAsString(SCIP_PARAMS)
     inf = solver.infinity()
 
     n_meals = len(day.meals)
@@ -283,21 +342,18 @@ def _solve(
                 meal_counts[m_idx].append(1)
                 continue
             portion = _Portion(solver, item.dish)
-            k = portion.k
             if portion.bigger is not None:
                 bigger_terms.append(portion.bigger)
+            if portion.dev is not None:
+                dev_terms.append(portion.dev)
             existing_free.append(portion)
             if item.dish.serving_g:
-                meal_grams[m_idx].append(k * (item.dish.serving_g / 10))
-            _add_nutrition(solver, k, n, meal_terms[m_idx], p_terms, c_terms, f_terms)
-            meal_p_terms[m_idx].append(k * (n.protein / 10))
-            meal_veg[m_idx].append(k * (item.dish.veg_g / 10))
-            sodium_terms.append(k * (item.dish.sodium_mg / 10))
+                meal_grams[m_idx].append(portion.of(item.dish.serving_g))
+            _add_nutrition(portion, n, meal_terms[m_idx], p_terms, c_terms, f_terms)
+            meal_p_terms[m_idx].append(portion.of(n.protein))
+            meal_veg[m_idx].append(portion.of(item.dish.veg_g))
+            sodium_terms.append(portion.of(item.dish.sodium_mg))
             meal_counts[m_idx].append(1)
-            d = solver.NumVar(0, inf, "")
-            solver.Add(d >= k - 10)
-            solver.Add(d >= 10 - k)
-            dev_terms.append(d)
 
     # 2) 고를 자리
     picks: list[tuple[int, Dish, pywraplp.Variable, _Portion]] = []
@@ -310,29 +366,21 @@ def _solve(
                 continue
             y = solver.BoolVar("")
             portion = _Portion(solver, dish, y)
-            k = portion.k
             if portion.bigger is not None:
                 bigger_terms.append(portion.bigger)
-            _add_nutrition(
-                solver,
-                k,
-                dish.per_serving,
-                meal_terms[choice.meal_index],
-                p_terms,
-                c_terms,
-                f_terms,
-            )
-            meal_p_terms[choice.meal_index].append(k * (dish.per_serving.protein / 10))
-            meal_veg[choice.meal_index].append(k * (dish.veg_g / 10))
-            sodium_terms.append(k * (dish.sodium_mg / 10))
-            d = solver.NumVar(0, inf, "")
-            solver.Add(d >= k - 10 * y)
-            solver.Add(d >= 10 * y - k)
-            dev_terms.append(d)
+            if portion.dev is not None:
+                dev_terms.append(portion.dev)
+            m_idx = choice.meal_index
+            _add_nutrition(portion, dish.per_serving, meal_terms[m_idx], p_terms, c_terms, f_terms)
+            meal_p_terms[m_idx].append(portion.of(dish.per_serving.protein))
+            if dish.veg_g:
+                meal_veg[m_idx].append(portion.of(dish.veg_g))
+            if dish.sodium_mg:
+                sodium_terms.append(portion.of(dish.sodium_mg))
             ys.append(y)
             meal_counts[choice.meal_index].append(y)
             if dish.serving_g:
-                meal_grams[choice.meal_index].append(k * (dish.serving_g / 10))
+                meal_grams[choice.meal_index].append(portion.of(dish.serving_g))
             if dish.liquid:
                 meal_liquid[choice.meal_index].append(y)
             if PLAIN_RICE_TAG not in dish.tags:  # 기본 밥은 하루 여러 끼니에 같은 밥을 써요
@@ -479,7 +527,7 @@ def _solve(
 
     solver.Minimize(solver.Sum(objective))
     params = pywraplp.MPSolverParameters()
-    params.SetDoubleParam(params.RELATIVE_MIP_GAP, MIP_GAP_CHOICES if choices else MIP_GAP)
+    params.SetDoubleParam(params.RELATIVE_MIP_GAP, MIP_GAP)
     status = solver.Solve(params)
     if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
         return SolveResult(solved=False, objective=math.inf, protein_hard=protein_hard)
@@ -611,8 +659,8 @@ def _uses_by_meal(solver, picks, pick_choice: list[int], snack: list[bool], keys
     return out
 
 
-def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:
-    kcal_terms.append(k * (n.kcal / 10))
-    p_terms.append(k * (n.protein / 10))
-    c_terms.append(k * (n.carb / 10))
-    f_terms.append(k * (n.fat / 10))
+def _add_nutrition(portion: _Portion, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:
+    kcal_terms.append(portion.of(n.kcal))
+    p_terms.append(portion.of(n.protein))
+    c_terms.append(portion.of(n.carb))
+    f_terms.append(portion.of(n.fat))

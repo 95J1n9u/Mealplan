@@ -11,6 +11,7 @@
 AI가 고른 식단(planner/ai_week.py)도 하루 풀기는 여기 `solve_day_with_boost`를 같이 써요.
 """
 
+import math
 import random
 import time
 from collections.abc import Callable, Iterable
@@ -449,7 +450,10 @@ def _add_veg(
             break
         items = {m.slot_index: list(m.items) for m in day.meals if m.items}
         need_all = [replace(c, required=True) for c in some]
-        d2, o2 = _solve_one(template, items, need_all, targets, soft=False)
+        # 목표를 맞춘 날이면 단백질을 못 맞추는 답은 어차피 버려요
+        d2, o2 = _solve_one(
+            template, items, need_all, targets, soft=False, need_protein=day.within_tolerance
+        )
         better = not day.within_tolerance and _score(d2, o2) < _score(day, o2)
         if d2.within_tolerance or better:
             return d2, o2
@@ -492,12 +496,18 @@ def _solve_stages(
     soft: bool,
     quick: bool = False,
 ) -> tuple[PlanDay, float]:
-    def _solve(template, items, choices, targets):
-        return _solve_one(template, items, choices, targets, soft)
+    # 단백질을 못 맞추는 후보는 바로 넘어가고, 맞춘 답끼리만 견줘요
+    found: list[tuple[PlanDay, float]] = []
 
-    day, objective = _solve(template, items, choices, targets)
-    if not day.within_tolerance:
-        fixed_slots = [si for si, its in items.items() if any(i.fixed for i in its)]
+    def met(choices: list[Choice]) -> bool:
+        day, objective = _solve_one(template, items, choices, targets, soft, need_protein=True)
+        if objective < math.inf:
+            found.append((day, objective))
+        return day.within_tolerance
+
+    fixed_slots = [si for si, its in items.items() if any(i.fixed for i in its)]
+    most = choices
+    if not met(choices):
         # 메뉴는 1인분으로만 넣으니, 먼저 끼니마다 같은 나라의 반찬·주반찬을 하나 더 고를 수 있게
         # 하고, 그래도 모자랄 때만 단백질 보충 메뉴(삶은 달걀 등)를 더해요 (억지로 채운 티가 나서)
         # 취향을 뺀 두 번째 풀이(soft=False)는 처음부터 아침에도 메뉴를 더할 수 있게 해요
@@ -505,20 +515,17 @@ def _solve_stages(
         extra = picker.extra_choices(
             template, fixed_slots, needs, with_boost=False, with_breakfast=bf
         )
-        if extra:
-            day, objective = _solve(template, items, choices + extra, targets)
-        if not day.within_tolerance:
+        done = bool(extra) and met(choices + extra)
+        if not done:
+            # 단백질 보충만 더한 것부터, 안 되면 둘 다 더한 것
             boost = picker.boost_choices(template, fixed_slots, needs, with_breakfast=bf)
+            most = choices + extra + boost
             if boost:
-                # 단백질 보충만 더한 것과 둘 다 더한 것 중 목표에 맞는 쪽 (같으면 벌점이 작은 쪽)
-                best = (not day.within_tolerance, objective, day)
-                for more in (extra + boost,) if quick else (boost, extra + boost):
-                    d2, o2 = _solve(template, items, choices + more, targets)
-                    best = min(best, (not d2.within_tolerance, o2, d2), key=lambda x: x[:2])
-                    if d2.within_tolerance:
-                        break
-                _, objective, day = best
-        if not day.within_tolerance and not quick:
+                done = any(
+                    met(choices + more)
+                    for more in ((extra + boost,) if quick else (boost, extra + boost))
+                )
+        if not done and not quick:
             # 아침은 가볍게 두지만, 그래야만 목표를 맞추면(단백질 목표가 아주 높을 때 등) 아침에도
             # 메뉴·단백질 보충을 더해요
             wide = picker.extra_choices(
@@ -528,10 +535,12 @@ def _solve_stages(
             wide += picker.boost_choices(
                 template, fixed_slots, needs, with_breakfast=True, k=CANDIDATES_PER_CHOICE
             )
-            d2, o2 = _solve(template, items, choices + wide, targets)
-            if _score(d2, o2) < _score(day, objective):
-                day, objective = d2, o2
-    return day, objective
+            most = choices + wide
+            met(most)
+    if not found:
+        # 어떤 후보로도 단백질을 못 맞추면, 후보가 가장 많은 자리에서 단백질을 벌점으로 바꿔 풀어요
+        found.append(_solve_one(template, items, most, targets, soft))
+    return min(found, key=lambda f: _score(*f))
 
 
 def _solve_one(
@@ -540,6 +549,7 @@ def _solve_one(
     choices: list[Choice],
     targets: Targets,
     soft: bool = True,
+    need_protein: bool = False,
 ) -> tuple[PlanDay, float]:
     # 다시 풀 때 앞선 결과가 섞이지 않게 항목을 새로 만들어요 (고정 항목은 양 그대로).
     meals = [
@@ -557,5 +567,5 @@ def _solve_one(
         for m in template
     ]
     day = PlanDay(meals=meals, targets=targets)
-    result = solve_day(day, choices, soft=soft)
+    result = solve_day(day, choices, soft=soft, need_protein=need_protein)
     return day, result.objective

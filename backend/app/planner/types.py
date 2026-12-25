@@ -1,6 +1,8 @@
 """엔진이 주고받는 값들."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import wraps
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,24 @@ class Dish:
     sodium_mg: float = 0.0
 
 
+def per_dish[T](fn: Callable[[Dish], T]) -> Callable[[Dish], T]:
+    """메뉴 하나만 보고 정해지는 값을 그 메뉴에 기억해 둬요 (Dish는 바뀌지 않아요).
+
+    식단 하나를 짜며 같은 메뉴의 주재료·조리법을 수십만 번 다시 구했어요 (2026-12-25).
+    돌려주는 값은 바꿀 수 없는 것(문자열, frozenset 등)이어야 해요.
+    """
+    key = f"_{fn.__name__}"
+
+    @wraps(fn)
+    def cached(dish: Dish) -> T:
+        memo = dish.__dict__
+        if key not in memo:
+            memo[key] = fn(dish)
+        return memo[key]
+
+    return cached
+
+
 # 끼니 자리에 붙는 조건: 이 조건을 모두 만족하는 메뉴만 그 끼니에 넣어요.
 NEED_FREEZER = "freezer"  # 밀프렙 반복 끼니 (냉동 추천)
 NEED_BREAKFAST = "breakfast"  # 아침
@@ -103,6 +123,7 @@ STEW_MIN_PROTEIN_G = 12.0
 SlotNeeds = dict[int, frozenset[str]]
 
 
+@per_dish
 def is_stew(dish: Dish) -> bool:
     """밥과 먹으면 한 끼가 되는 든든한 국·찌개."""
     return dish.slot_role == "soup" and dish.per_serving.protein >= STEW_MIN_PROTEIN_G

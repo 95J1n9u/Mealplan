@@ -24,6 +24,7 @@ from app.auth.providers import AppleVerifier, KakaoVerifier
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.name_index import build_when_idle
+from app.planner.catalog import load_catalog
 from app.planner.llm import AnthropicLLM
 from app.services.ads import AdmobKeys
 from app.services.coach import AnthropicChat
@@ -64,10 +65,20 @@ def _youtube():
     return YouTubeApi(key.get_secret_value())
 
 
+async def _warm_catalog(delay_s: float = 10) -> None:
+    """메뉴 카탈로그를 미리 읽어 둬요. 서버가 막 켜진 뒤 첫 식단을 만들 때 기다리지 않게요."""
+    await asyncio.sleep(delay_s)
+    try:
+        async with SessionLocal() as session:
+            await load_catalog(session)
+    except Exception as e:  # noqa: BLE001 — 못 읽어도 식단을 만들 때 다시 읽어요
+        logging.getLogger(__name__).warning("메뉴 미리 읽기 실패: %s", type(e).__name__)
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     settings = get_settings()
-    tasks = [asyncio.create_task(build_when_idle(engine))]
+    tasks = [asyncio.create_task(_warm_catalog()), asyncio.create_task(build_when_idle(engine))]
     yt = app.state.youtube
     if yt is not None and settings.video_sync_enabled:
         logging.getLogger(__name__).warning(

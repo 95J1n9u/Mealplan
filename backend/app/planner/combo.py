@@ -31,7 +31,7 @@ AI가 고른 끼니도 같은 규칙으로 검사해요.
 from itertools import combinations
 
 from app.planner.templates import PLAIN_RICE_TAG, PROTEIN_BOOST_TAG
-from app.planner.types import Dish, is_stew
+from app.planner.types import Dish, is_stew, per_dish
 
 # 이름이 이걸로 끝나면 그 조리 종류예요. 나물·무침은 두 개여도 흔해서 넣지 않아요.
 COOK_TYPES = ("샐러드", "구이", "조림", "찜", "전", "볶음", "튀김")
@@ -89,12 +89,14 @@ AROMATIC_FOODS = (
 ONE_PER_MEAL_FAMILIES = ("tofu", "egg")
 
 
+@per_dish
 def cook_type(dish: Dish) -> str | None:
     compact = dish.name.replace(" ", "")
     return next((t for t in COOK_TYPES if compact.endswith(t)), None)
 
 
-def key_foods(dish: Dish) -> set[str]:
+@per_dish
+def key_foods(dish: Dish) -> frozenset[str]:
     """많이 들어가는 재료 두 가지 (밥 빼고). 기본 밥(콩밥·잡곡밥 등)은 주재료가 없다고 봐요.
 
     밥을 먼저 빼고 두 가지를 세요. 밥까지 세면 소고기 청경채덮밥(밥, 소고기, 청경채)에서 청경채를
@@ -102,19 +104,30 @@ def key_foods(dish: Dish) -> set[str]:
     겹친다고 봐서 스테이크 옆에 채소볶음을 못 놓았어요 (2026-12-25).
     """
     if PLAIN_RICE_TAG in dish.tags:
-        return set()
+        return frozenset()
     foods = [f for f in dish.main_foods if f not in NOT_MAIN_FOODS]
-    return set([f for i, f in enumerate(foods) if i == 0 or f not in AROMATIC_FOODS][:2])
+    return frozenset([f for i, f in enumerate(foods) if i == 0 or f not in AROMATIC_FOODS][:2])
 
 
-def feature_foods(dish: Dish) -> set[str]:
+@per_dish
+def feature_foods(dish: Dish) -> frozenset[str]:
     """먹을 때 눈에 띄는 주재료: 주재료 두 가지에서 향신 채소를 빼요.
 
     기본 밥과 단백질 보충 메뉴(목표를 맞추려고 더하는 삶은 닭가슴살 등)는 없다고 봐요.
     """
     if PROTEIN_BOOST_TAG in dish.tags:
-        return set()
-    return {f for f in key_foods(dish) if f not in AROMATIC_FOODS}
+        return frozenset()
+    return frozenset(f for f in key_foods(dish) if f not in AROMATIC_FOODS)
+
+
+@per_dish
+def _food_groups(dish: Dish) -> frozenset[int]:
+    """주재료가 드는 "같은 재료로 치는 이름" 묶음(SAME_FOOD_PREFIXES)의 번호."""
+    return frozenset(
+        i
+        for i, names in enumerate(SAME_FOOD_PREFIXES)
+        if any(f.startswith(names) for f in key_foods(dish))
+    )
 
 
 # 같은 주재료를 하루 이만큼까지 (food_uses_free)
@@ -138,6 +151,7 @@ COOK_STYLES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )  # fmt: skip
 
 
+@per_dish
 def cook_style(dish: Dish) -> str:
     """조리법 (볶음·구이·국·무침·생채소 등). 이름으로 모르면 역할로 둬요 (국 역할은 국)."""
     compact = dish.name.replace(" ", "")
@@ -147,6 +161,7 @@ def cook_style(dish: Dish) -> str:
     return "국" if dish.slot_role == "soup" else dish.slot_role
 
 
+@per_dish
 def is_meat_fish(dish: Dish) -> bool:
     """주재료 두 가지 중 고기·생선이 있는 반찬 (밥·국·간식은 빼요). 단백질 보충 메뉴는 세요.
 
@@ -165,6 +180,7 @@ def is_meat_fish(dish: Dish) -> bool:
     )
 
 
+@per_dish
 def is_starchy(dish: Dish) -> bool:
     """탄수화물이 많은 반찬·국 (떡, 면, 잡채, 감자·고구마 요리 등).
 
@@ -186,6 +202,7 @@ def is_starchy(dish: Dish) -> bool:
     return any(f.startswith(STARCH_ANY_FOODS) for f in foods[:2])
 
 
+@per_dish
 def meal_cuisine(dish: Dish) -> str | None:
     """한 끼를 같은 나라 요리로 맞출 때의 분류. 어디에나 어울리는 메뉴면 None.
 
@@ -208,11 +225,7 @@ def clash(a: Dish, b: Dish) -> str | None:
     """두 메뉴를 한 끼에 같이 놓으면 어색한 이유. 괜찮으면 None."""
     if a.id == b.id:
         return None
-    foods_a, foods_b = key_foods(a), key_foods(b)
-    if foods_a & foods_b or any(
-        any(f.startswith(names) for f in foods_a) and any(f.startswith(names) for f in foods_b)
-        for names in SAME_FOOD_PREFIXES
-    ):
+    if key_foods(a) & key_foods(b) or _food_groups(a) & _food_groups(b):
         return "same_food"
     # 고기·생선 두 개를 조리법 겹침보다 먼저 봐요: 최적화가 two_meat_fish만 강한 조건으로
     # 막아서, 볶음 + 볶음이면 same_cook_type으로 나와 벌점만 받고 통과했어요 (2026-12-24)
@@ -245,6 +258,7 @@ def clash(a: Dish, b: Dish) -> str | None:
     return None
 
 
+@per_dish
 def protein_family(dish: Dish) -> str | None:
     """주재료 두 가지(밥 빼고) 중 처음 나오는 단백질 재료 종류."""
     for food in [f for f in dish.main_foods if f not in NOT_MAIN_FOODS][:2]:
@@ -263,6 +277,7 @@ def same_side_protein(a: Dish, b: Dish) -> bool:
     return family in ONE_PER_MEAL_FAMILIES and family == protein_family(b)
 
 
+@per_dish
 def is_day_main(dish: Dish) -> bool:
     """끼니의 중심이 되는 메뉴: 주반찬, 한 그릇 요리, 든든한 찌개 (단백질 보충 메뉴는 빼요)."""
     if PROTEIN_BOOST_TAG in dish.tags:

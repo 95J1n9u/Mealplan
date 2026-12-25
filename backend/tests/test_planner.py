@@ -298,7 +298,7 @@ def test_meal_prep_repeats_slot_within_batch():
 def test_meal_prep_uses_only_freezable_dishes():
     # 반찬·국 일부를 냉동 비추천으로 두면 반복 끼니에는 나머지만 들어가요.
     no_freeze = {20, 30, 12}
-    catalog = [Dish(**{**d.__dict__, "freezable": d.id not in no_freeze}) for d in CATALOG]
+    catalog = [replace(d, freezable=d.id not in no_freeze) for d in CATALOG]
     target = Targets(1800, 90, 220, 55)
     prep = MealPrep(slots=(1,), batch_days=3)
     for seed in range(5):
@@ -514,13 +514,7 @@ def test_breakfast_and_lunchbox_slots_use_fitting_dishes():
     no_breakfast = {12, 40}
     no_lunchbox = {30, 31, 41}
     catalog = [
-        Dish(
-            **{
-                **d.__dict__,
-                "breakfast_ok": d.id not in no_breakfast,
-                "lunchbox_ok": d.id not in no_lunchbox,
-            }
-        )
+        replace(d, breakfast_ok=d.id not in no_breakfast, lunchbox_ok=d.id not in no_lunchbox)
         for d in CATALOG
     ]
     target = Targets(1800, 90, 220, 55)
@@ -583,7 +577,7 @@ def test_cook_effort_rules():
 
 
 def _with_effort(efforts: dict[int, int]) -> list[Dish]:
-    return [Dish(**{**d.__dict__, "effort": efforts.get(d.id, EASY)}) for d in CATALOG]
+    return [replace(d, effort=efforts.get(d.id, EASY)) for d in CATALOG]
 
 
 def test_filter_candidates_easy_only_keeps_easy_but_keeps_thin_roles():
@@ -672,7 +666,7 @@ def test_unusual_dish_rules():
 def test_filter_candidates_familiar_only_keeps_thin_roles():
     # 반찬은 익숙한 게 4개 남아서 낯선 23을 빼요. 국은 2개뿐이라 낯설어도 남겨요.
     extra = [dish(23, "side", 90, 5, 8, 4, unusual=True), dish(24, "side", 70, 3, 8, 3)]
-    catalog = [Dish(**{**d.__dict__, "unusual": d.id == 30}) for d in CATALOG] + extra
+    catalog = [replace(d, unusual=d.id == 30) for d in CATALOG] + extra
     ids = {d.id for d in filter_candidates(catalog, familiar_only=True)}
     assert 23 not in ids and {30, 31} <= ids
     assert 23 in {d.id for d in filter_candidates(catalog)}
@@ -719,10 +713,7 @@ def test_picker_avoids_unusual_dishes():
 
 
 def test_week_mostly_uses_plain_rice_for_staple():
-    catalog = [
-        Dish(**{**d.__dict__, "tags": d.tags | {PLAIN_RICE_TAG}}) if d.id == 1 else d
-        for d in CATALOG
-    ]
+    catalog = [replace(d, tags=d.tags | {PLAIN_RICE_TAG}) if d.id == 1 else d for d in CATALOG]
     target = Targets(1800, 90, 220, 55)
     staples = []
     for seed in range(5):
@@ -739,8 +730,8 @@ def test_week_mostly_uses_plain_rice_for_staple():
 
 def test_one_plain_rice_per_day_and_varies_across_days():
     """하루에 기본 밥은 한 종류이고, 날마다 바뀌어요 (오늘 흰쌀밥, 내일 콩밥)."""
-    white = Dish(**{**CATALOG[0].__dict__, "name": "흰쌀밥", "tags": frozenset({PLAIN_RICE_TAG})})
-    beans = Dish(**{**CATALOG[1].__dict__, "name": "콩밥", "tags": frozenset({PLAIN_RICE_TAG})})
+    white = replace(CATALOG[0], name="흰쌀밥", tags=frozenset({PLAIN_RICE_TAG}))
+    beans = replace(CATALOG[1], name="콩밥", tags=frozenset({PLAIN_RICE_TAG}))
     catalog = [white, beans, *CATALOG[2:]]
     target = Targets(1800, 90, 220, 55)
     week = plan_days(catalog, target, 3, date(2027, 1, 4), seed=3, days=3)
@@ -1116,7 +1107,7 @@ def test_basket_keeps_leftovers_and_two_rice_types():
     from app.planner.basket import Need, pick_basket
 
     rice = [_bought(300 + n, "staple", {f"쌀{n}"}, 300, 6) for n in range(4)]
-    rice = [Dish(**{**r.__dict__, "tags": frozenset({PLAIN_RICE_TAG})}) for r in rice]
+    rice = [replace(r, tags=frozenset({PLAIN_RICE_TAG})) for r in rice]
     mains = [_bought(400, "main", {"시금치"}), _bought(401, "main", {"두부"})]
     picker = RulePicker({}, random.Random(1))
     keys, dishes = pick_basket(
@@ -1174,18 +1165,19 @@ def test_resting_dishes_come_back_only_when_targets_need_them():
     weak += [dish(90 + n, "main", 180, 8, 12, 10) for n in range(3)]
     resting = {d.id for d in strong}
 
-    def used(target: Targets, full) -> tuple[set[int], bool]:
-        week = plan_days(weak, target, 3, start, seed=7, days=1, full=full)
-        day = week.days[0]
-        return {i.dish.id for m in day.meals for i in m.items}, day.within_tolerance
+    def used(target: Targets, full) -> list[tuple[set[int], bool]]:
+        out = []
+        for seed in range(4):  # 후보를 무작위로 뽑으니 여러 번 짜 봐요
+            day = plan_days(weak, target, 3, start, seed=seed, days=1, full=full).days[0]
+            out.append(({i.dish.id for m in day.meals for i in m.items}, day.within_tolerance))
+        return out
 
     hard = Targets(1700, 110, 190, 55)
-    assert not used(hard, None)[1]
-    ids, ok = used(hard, weak + strong)
-    assert ok and ids & resting
+    assert not any(ok for _, ok in used(hard, None))
+    met = [ids for ids, ok in used(hard, weak + strong) if ok]
+    assert len(met) >= 2 and all(ids & resting for ids in met)
     easy = Targets(1400, 35, 220, 38)
-    ids, ok = used(easy, weak + strong)
-    assert ok and not ids & resting
+    assert all(ok and not ids & resting for ids, ok in used(easy, weak + strong))
 
 
 def test_resting_is_skipped_when_few_dishes_are_left():
