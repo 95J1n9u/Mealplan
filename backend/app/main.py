@@ -22,7 +22,8 @@ from app.api import (
 from app.api.errors import install_error_handlers
 from app.auth.providers import AppleVerifier, KakaoVerifier
 from app.config import get_settings
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
+from app.name_index import build_when_idle
 from app.planner.llm import AnthropicLLM
 from app.services.ads import AdmobKeys
 from app.services.coach import AnthropicChat
@@ -66,19 +67,21 @@ def _youtube():
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     settings = get_settings()
-    task = None
+    tasks = [asyncio.create_task(build_when_idle(engine))]
     yt = app.state.youtube
     if yt is not None and settings.video_sync_enabled:
         logging.getLogger(__name__).warning(
             "요리 영상 자동 채우기 켜짐: 하루 검색 %d개", settings.video_daily_searches
         )
-        task = asyncio.create_task(
-            run_forever(
-                SessionLocal, yt, daily_searches=settings.video_daily_searches, every_s=3600
+        tasks.append(
+            asyncio.create_task(
+                run_forever(
+                    SessionLocal, yt, daily_searches=settings.video_daily_searches, every_s=3600
+                )
             )
         )
     yield
-    if task is not None:
+    for task in tasks:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task

@@ -1152,8 +1152,15 @@ async def test_search_eaten_mixes_home_and_mfds(api, db_session):
     assert soup["serving_g"] == 100 and soup["dish_id"] is None
 
 
-async def test_eaten_search_while_typing_and_spacing(api, db_session):
+@pytest.mark.parametrize("indexed", [True, False])
+async def test_eaten_search_while_typing_and_spacing(api, db_session, monkeypatch, indexed):
     """치는 중인 한글(감잦, 감자졸)과 띄어쓰기가 달라도 감자조림이 나와요 (2026-12-25)."""
+
+    # 색인을 만드는 중(indexed=False)에도 결과가 같아야 해요
+    async def ready(session):
+        return indexed
+
+    monkeypatch.setattr("app.api.catalog.grams_ready", ready)
     from app.models import LogFood
 
     db_session.add_all(

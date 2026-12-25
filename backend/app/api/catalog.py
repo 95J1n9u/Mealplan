@@ -23,6 +23,7 @@ from app.models import (
     RecipeStep,
     VideoReport,
 )
+from app.name_index import grams_ready
 from app.name_search import name_grams, norm_name, typing_forms
 from app.schemas.api import (
     DishDetail,
@@ -252,6 +253,15 @@ async def recent_eaten(
     ]
 
 
+def _log_match(log_name, term: str, indexed: bool):
+    """식약처 표에서 이름에 term이 든 줄. 한 글자(김)는 그 글자로 끝나는 이름만."""
+    like = log_name.like(_like(term)[: -1 if len(term) == 1 else None], escape="\\")
+    if not indexed:
+        return like
+    grams = func.name_grams(LogFood.name_ko, type_=ARRAY(Text))
+    return and_(grams.contains(name_grams(term)), like)
+
+
 async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     """이름으로 먹은 메뉴 후보를 찾아요. 영양은 우리 메뉴(foods 계산)나 식약처 표 값이에요."""
     terms = eaten_terms(q)
@@ -289,6 +299,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     # 음식(dish)과 제품(processed)을 따로 앞에서 끊어요: 이름이 같은 제품이 많으면(콜라, 우유)
     # 식당 음식이 밀려서 안 나와요
     log_name = _norm_sql(LogFood.name_ko)
+    indexed = await grams_ready(session)
     found = (
         select(
             LogFood,
@@ -305,15 +316,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
             .label("no"),
         )
         .where(
-            or_(
-                *(
-                    and_(
-                        func.name_grams(LogFood.name_ko, type_=ARRAY(Text)).contains(name_grams(t)),
-                        log_name.like(_like(t), escape="\\"),
-                    )
-                    for t in terms
-                )
-            ),
+            or_(*(_log_match(log_name, t, indexed) for t in terms)),
             LogFood.kcal.is_not(None),
         )
         .subquery()

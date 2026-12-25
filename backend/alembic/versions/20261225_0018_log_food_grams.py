@@ -4,12 +4,16 @@ Revision ID: 0018
 Revises: 0017
 """
 
+from sqlalchemy import text
+
 from alembic import op
 
 revision = "0018"
 down_revision = "0017"
 branch_labels = None
 depends_on = None
+
+SMALL_TABLE = 20_000
 
 
 def upgrade() -> None:
@@ -25,14 +29,20 @@ def upgrade() -> None:
         $$
         """
     )
+    # 41만 줄이 든 작은 운영 DB에서는 색인 만들기가 오래 걸려서, 서버가 15분 안에 못 켜지고 배포가
+    # 취소됐어요 (2026-12-25). 큰 표는 여기서 만들지 않고 서버가 켜진 뒤 뒤에서 만들어요
+    # (app/name_index.py). 새 DB(표가 비어 있음)는 여기서 바로 만들어요.
+    rows = op.get_bind().scalar(
+        text(f"SELECT count(*) FROM (SELECT 1 FROM log_foods LIMIT {SMALL_TABLE + 1}) AS x")
+    )
+    if rows > SMALL_TABLE:
+        return
     op.execute(
         "CREATE INDEX IF NOT EXISTS ix_log_foods_name_grams "
         "ON log_foods USING gin (name_grams(name_ko))"
     )
-    # 식 색인은 통계가 있어야 바로 쓰여요
-    op.execute("ANALYZE log_foods")
 
 
 def downgrade() -> None:
-    op.execute("DROP INDEX ix_log_foods_name_grams")
+    op.execute("DROP INDEX IF EXISTS ix_log_foods_name_grams")
     op.execute("DROP FUNCTION name_grams(text)")

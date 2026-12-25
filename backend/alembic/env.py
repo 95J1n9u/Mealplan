@@ -1,4 +1,5 @@
 import asyncio
+import time
 from logging.config import fileConfig
 
 from sqlalchemy import pool, text
@@ -32,12 +33,18 @@ def run_migrations_offline() -> None:
 
 
 # 배포 두 개가 겹치면 마이그레이션도 같이 돌아서 한쪽이 실패해요 (2026-12-25).
-# 앞 배포가 끝날 때까지 줄을 서요. 연결이 끊기면 저절로 풀려요.
+# 그래서 앞 배포를 잠깐 기다려요.
+# 끝없이 기다리면 서버가 못 켜지니까, 1분이 지나면 그냥 해요.
 MIGRATION_LOCK = 20261225
+LOCK_WAIT_S = 60
 
 
 def do_run_migrations(connection: Connection) -> None:
-    connection.execute(text("SELECT pg_advisory_lock(:k)"), {"k": MIGRATION_LOCK})
+    until = time.monotonic() + LOCK_WAIT_S
+    while not connection.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": MIGRATION_LOCK}):
+        if time.monotonic() > until:
+            break
+        time.sleep(1)
     connection.commit()
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
