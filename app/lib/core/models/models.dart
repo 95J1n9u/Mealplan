@@ -1263,6 +1263,8 @@ class WeeklyReport {
     required this.targetProtein,
     required this.skippedMeals,
     required this.tips,
+    this.recordedMeals = 0,
+    this.totalMeals = 0,
   });
 
   factory WeeklyReport.fromJson(Map<String, dynamic> j) => WeeklyReport(
@@ -1275,9 +1277,15 @@ class WeeklyReport {
     targetProtein: (j['target_protein'] as num).toDouble(),
     skippedMeals: (j['skipped_meals'] as num).toInt(),
     tips: [for (final t in j['tips'] as List) t as String],
+    recordedMeals: (j['recorded_meals'] as num?)?.toInt() ?? 0,
+    totalMeals: (j['total_meals'] as num?)?.toInt() ?? 0,
   );
 
   final int days;
+
+  /// 직접 기록한 끼니 수와 전체 끼니 수
+  final int recordedMeals;
+  final int totalMeals;
   final int recordedDays;
   final int proteinDays;
   final double avgKcal;

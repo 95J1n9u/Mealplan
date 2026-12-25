@@ -23,10 +23,11 @@ from ortools.linear_solver import pywraplp
 
 from app.planner.combo import (
     clash,
-    day_clash,
+    day_repeat,
     day_same_family,
-    day_same_food,
-    day_same_side_protein,
+    feature_foods,
+    is_day_main,
+    protein_family,
 )
 from app.planner.templates import (
     BREAKFAST_LABEL,
@@ -43,9 +44,11 @@ CARB_TOL_G = 10.0
 # 탄수화물 허용 오차는 목표의 10%와 10g 중 큰 쪽 (2026-12-24 정함). 하루 350g이면 ±35g이에요.
 CARB_TOL_RATIO = 0.10
 FAT_TOL_G = 10.0
-TIME_LIMIT_MS = 2000
-# 최적값과 2% 안이면 멈춰요 (허용 오차를 판단하기엔 충분하고 훨씬 빨라요)
+TIME_LIMIT_MS = 1000
+# 최적값과 2% 안이면 멈춰요 (허용 오차를 판단하기엔 충분하고 훨씬 빨라요). 메뉴까지 고르는 풀이는
+# 10%에서 멈춰요: 식단 품질은 같고 30% 빨라요 (2026-12-25, 사용자 6명 × 3일)
 MIP_GAP = 0.02
+MIP_GAP_CHOICES = 0.1
 # 단백질 조건 때문에 풀 수 없을 때 단백질 부족에 주는 벌점 (다른 항보다 훨씬 크게)
 PROTEIN_SHORT_PENALTY = 100.0
 # 끼니 비율 벗어남 벌점은 허용 오차 항보다 약하게 둬요
@@ -67,6 +70,8 @@ OVERWEIGHT_PENALTY_PER_100G = 1.0
 COMBO_PENALTY = 2.0
 # 하루 안 다른 끼니에 재료와 요리(조리법)가 같은 메뉴 하나당 벌점
 DAY_REPEAT_PENALTY = 3.0
+# 주재료만 같고 요리는 다른 메뉴(점심 가지조림 + 저녁 가지나물)는 이 비율만큼만 벌점
+DAY_SHARE_WEIGHT = 0.4
 # 점심·저녁 한 끼에 채소가 적어도 이만큼(반찬 한 접시쯤). 모자라면 벌점이에요: 하나도 없으면
 # VEG_SHORT_PENALTY. 밥 + 고기뿐인 끼니가 30%였어요 (2026-12-24 점검)
 VEG_MEAL_MIN_G = 70.0
@@ -292,8 +297,9 @@ def _solve(
 
     # 2) 고를 자리
     picks: list[tuple[int, Dish, pywraplp.Variable, _Portion]] = []
+    pick_choice: list[int] = []  # picks마다 몇 번째 자리인지
     pick_costs: list = []
-    for choice in choices:
+    for choice_no, choice in enumerate(choices):
         ys = []
         for dish in choice.candidates:
             if dish.id in fixed_dish_ids:
@@ -328,6 +334,7 @@ def _solve(
             if PLAIN_RICE_TAG not in dish.tags:  # 기본 밥은 하루 여러 끼니에 같은 밥을 써요
                 used_by_dish.setdefault(dish.id, []).append(y)
             picks.append((choice.meal_index, dish, y, portion))
+            pick_choice.append(choice_no)
             if soft and (cost := choice.costs.get(dish.id)):
                 pick_costs.append(y * cost)
             if dish.id == choice.keep:
@@ -361,9 +368,8 @@ def _solve(
             solver.Add(solver.Sum(liquid) <= max(0, 1 - meal_liquid_const[m_idx]))
 
     combo_terms = _combo_terms(solver, picks, meal_present, strict)
-    day_terms = _day_terms(
-        solver, picks, meal_present, [_is_snack(m.label) for m in day.meals], strict and soft
-    )
+    snack = [_is_snack(m.label) for m in day.meals]
+    day_terms = _day_terms(solver, picks, pick_choice, meal_present, snack, strict and soft)
 
     k_tot = const.kcal + solver.Sum([x for terms in meal_terms for x in terms])
     p_tot = const.protein + solver.Sum(p_terms)
@@ -458,7 +464,7 @@ def _solve(
 
     solver.Minimize(solver.Sum(objective))
     params = pywraplp.MPSolverParameters()
-    params.SetDoubleParam(params.RELATIVE_MIP_GAP, MIP_GAP)
+    params.SetDoubleParam(params.RELATIVE_MIP_GAP, MIP_GAP_CHOICES if choices else MIP_GAP)
     status = solver.Solve(params)
     if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
         return SolveResult(solved=False, objective=math.inf, protein_hard=protein_hard)
@@ -512,7 +518,12 @@ def _is_snack(label: str) -> bool:
 
 
 def _day_terms(
-    solver, picks, meal_present: list[list[Dish]], snack: list[bool], strict: bool = False
+    solver,
+    picks,
+    pick_choice: list[int],
+    meal_present: list[list[Dish]],
+    snack: list[bool],
+    strict: bool = False,
 ) -> list:
     """하루 안 다른 두 끼니(간식 빼고)에 재료와 요리가 같은 메뉴가 놓이면 1이 되는 항.
 
@@ -526,28 +537,63 @@ def _day_terms(
         for other_meal, present in enumerate(meal_present):
             if other_meal == meal_index or snack[other_meal]:
                 continue
-            if any(_day_repeat(dish, p) for p in present):
+            if any(day_repeat(dish, p) for p in present):
                 terms.append(y)
         for other_meal, other, y2 in seen:
-            if other_meal == meal_index:
+            if other_meal == meal_index or not day_repeat(dish, other):
                 continue
             if strict and day_same_family(dish, other):
-                solver.Add(y + y2 <= 1)
-            elif _day_repeat(dish, other):
-                z = solver.NumVar(0, 1, "")
-                solver.Add(z >= y + y2 - 1)
-                terms.append(z)
+                continue  # 아래에서 단백질 재료마다 묶어서 막아요
+            z = solver.NumVar(0, 1, "")
+            solver.Add(z >= y + y2 - 1)
+            terms.append(z)
         seen.append((meal_index, dish, y))
+    if strict:
+        for used in _uses_by_meal(solver, picks, pick_choice, snack, _day_family).values():
+            if len(used) > 1:
+                solver.Add(solver.Sum(list(used.values())) <= 1)
+    foods = _uses_by_meal(solver, picks, pick_choice, snack, feature_foods)
+    for food, used in foods.items():
+        there = [
+            m
+            for m, present in enumerate(meal_present)
+            if not snack[m] and any(food in feature_foods(d) for d in present)
+        ]
+        terms_of = [u for m, u in used.items() if m not in there]
+        if terms_of and len(terms_of) + len(there) > 1:
+            v = solver.NumVar(0, solver.infinity(), "")
+            solver.Add(v >= solver.Sum(terms_of) + len(there) - 1)
+            terms.append(v * DAY_SHARE_WEIGHT)
     return terms
 
 
-def _day_repeat(a: Dish, b: Dish) -> bool:
-    return (
-        day_clash(a, b)
-        or day_same_food(a, b)
-        or day_same_family(a, b)
-        or day_same_side_protein(a, b)
-    )
+def _day_family(dish: Dish) -> set[str]:
+    """주메뉴의 단백질 재료 (day_same_family와 같은 기준)."""
+    family = protein_family(dish) if is_day_main(dish) else None
+    return {family} if family else set()
+
+
+def _uses_by_meal(solver, picks, pick_choice: list[int], snack: list[bool], keys_of) -> dict:
+    """열쇠(주재료·단백질 재료) → 끼니 → 그 끼니에서 고르면 1이 되는 변수 (간식은 빼요).
+
+    메뉴를 두 개씩 짝지으면 식이 많고 느슨해서 풀이가 느려요. 한 자리에서는 하나만 고르니,
+    같은 자리의 후보는 더해서 한 줄로 써요.
+    """
+    groups: dict[str, dict[int, dict[int, list]]] = {}
+    for (meal_index, dish, y, _), choice_no in zip(picks, pick_choice, strict=True):
+        if snack[meal_index]:
+            continue
+        for key in keys_of(dish):
+            by_meal = groups.setdefault(key, {})
+            by_meal.setdefault(meal_index, {}).setdefault(choice_no, []).append(y)
+    out: dict = {}
+    for key, by_meal in groups.items():
+        for meal_index, by_choice in by_meal.items():
+            u = solver.NumVar(0, 1, "")
+            for ys in by_choice.values():
+                solver.Add(u >= solver.Sum(ys))
+            out.setdefault(key, {})[meal_index] = u
+    return out
 
 
 def _add_nutrition(solver, k, n: Macros, kcal_terms, p_terms, c_terms, f_terms) -> None:

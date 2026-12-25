@@ -89,10 +89,14 @@ async def eaten_photo(
 
 @router.get("/report/weekly", response_model=WeeklyReportOut)
 async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
-    """지난 7일 기록으로 만든 리포트와 코치 한마디 (AI 없이 계산해요)."""
+    """지난 7일 기록으로 만든 리포트와 코치 한마디 (AI 없이 계산해요).
+
+    오늘은 모든 끼니를 기록했을 때만 세요. 아직 안 먹은 점심·저녁까지 먹은 걸로 쳐서, 식단을 만든
+    날 아침부터 "단백질 목표를 채웠어요"가 나왔어요 (2026-12-25).
+    """
     await _require_premium(session, user, "주간 리포트는 구독에서 볼 수 있어요")
     today = usage.today_kst()
-    since = today - timedelta(days=REPORT_DAYS - 1)
+    since = today - timedelta(days=REPORT_DAYS)
     rows = await session.execute(
         select(MealRow, Plan)
         .join(Plan, Plan.id == MealRow.plan_id)
@@ -139,6 +143,8 @@ async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
                 tot.get("carb_g", 0.0),
                 tot.get("fat_g", 0.0),
             )
+        if d == today and recorded < len(meals):
+            continue
         days.append(
             DayRecord(
                 date=d,
@@ -150,7 +156,7 @@ async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
                 skipped_labels=skipped_labels,
             )
         )
-    r = weekly_report(days)
+    r = weekly_report(days[-REPORT_DAYS:])
     return WeeklyReportOut(**r.__dict__)
 
 

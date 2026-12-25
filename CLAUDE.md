@@ -66,6 +66,9 @@ backend/
                 #   (candidates.REST_DAYS), 쉬는 메뉴는 목표를 못 맞춘 날에만 다시 써요. 남은 재료는 다른 요리로 이어 써요 (2026-12-24)
                 # 1인 가구 점심·저녁은 "밥+주반찬", "밥+든든한 찌개(단백질 12g 이상, types.is_stew)", 한 그릇 요리 중 하나예요 (templates.SOLO_MEAL_PATTERNS).
                 #   찌개도 주반찬처럼 14일 쉬고, 같은 날 두부·달걀 메뉴는 되도록 한 번만 넣어요 (combo.day_same_side_protein, 2026-12-25)
+                # 같은 주재료는 3일에 2번, 7일에 4번까지가 기본이에요 (combo.food_uses_free, 2026-12-25). 장바구니는 채소 반찬을
+                #   같은 채소로 2가지까지만 세고(basket.Need.per_food), AI 답은 검사기(validator.Worn)가 같은 날 같은 고기·생선과
+                #   넘친 재료를 바꿔요. AI 메뉴로 목표를 못 맞춘 날은 규칙 선택기가 그날을 다시 짜요 (ai_week._rule_day)
                 # daily(미리 정한 3일 식단: "먹고 기록" 끼니(기본 아침)는 몫만 비워 두고 짜지 않아요. 기록해도 그날 메뉴는 그대로, 단백질 간식 권고만.
                 #   짜 준 끼니를 안 먹으면 내일부터만 남은 재료 먼저 다시 짜요)
     videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), keys(메뉴 이름 → 검색어, 꾸밈말만 빼요),
@@ -74,7 +77,7 @@ backend/
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
     services/   # plans(만들던 서버가 꺼져 멈춘 식단은 2분 뒤 실패로 끝내고 횟수를 돌려줘요), taste, revenuecat, usage, photo(PHOTO_LLM_MODEL로 사진만 큰 모델, 2026-12-24 Sonnet로 정확도 확인. 사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
-                # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
+                # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산. 오늘은 끼니를 다 기록했을 때만 세고, 기록이 절반이 안 되면 칭찬·지적을 안 해요), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
                 # fetch_mafra, parse_mafra, import_own_dishes, import_own_steps, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)

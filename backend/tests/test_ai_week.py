@@ -135,8 +135,10 @@ async def test_valid_answer_is_used_as_is():
         assert same or result.plan.days[d].within_tolerance
         kept += sum(i in g for g, m in zip(got, day.meals, strict=True) for i in m.dish_ids)
         total += sum(len(m.dish_ids) for m in day.meals)
-    # 꼭 필요한 만큼만 바꿔요
-    assert kept / total >= 0.8, (kept, total)
+    # 목표에 드는 날은 AI 메뉴를 그대로 두고, 메뉴를 바꿔도 못 맞춘 날만 규칙 선택기가 다시 짜요
+    # (목표가 먼저, 2026-12-25). 그래서 목표를 못 맞춘 날이 거의 없어야 해요.
+    assert kept / total >= 0.4, (kept, total)
+    assert sum(not d.within_tolerance for d in result.plan.days) <= 1
     for day in result.plan.days:
         for meal in day.meals:
             for item in meal.items:

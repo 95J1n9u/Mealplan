@@ -56,6 +56,7 @@ from app.planner.combo import (
     clash,
     cook_style,
     feature_foods,
+    food_uses_free,
     key_foods,
     meal_cuisine,
     protein_family,
@@ -101,6 +102,10 @@ SAME_STYLE_REUSE_WEIGHT = 0.3
 # 요리로 다시 쓰게 반기고(장보기 효율), 네 번째부터는 낮춰요 (질리지 않게).
 # 예전(0.9 고정)에는 3일 묶음에 한 번만 쓰고 마는 주재료가 평균 9가지였어요 (2026-12-22 검수).
 REUSE_WEIGHTS = (1.8, 1.2, 0.4)
+# 같은 주재료가 combo.food_uses_free번(3일이면 2번) 나왔으면 후보 가중치에 이 값을 곱하고,
+# 그 뒤로 한 번마다 최적화 벌점을 더해요. 3일 여섯 끼 중 다섯 끼가 가지였어요 (2026-12-25)
+FOOD_OVERUSE_WEIGHT = 0.15
+FOOD_REPEAT_COST = 1.5
 
 # 이번 식단에 아직 안 나온 주재료를 새로 들일 때 곱하는 값. 식단에 나온 주재료가
 # NEW_FEATURE_FREE + 하루 NEW_FEATURE_PER_DAY가지를 넘으면부터 매겨요 (3일이면 9가지).
@@ -712,6 +717,7 @@ class RulePicker:
     def veg_choices(self, day: PlanDay, needs: SlotNeeds | None = None) -> list[Choice]:
         """다 짠 하루에서 채소가 거의 없는 점심·저녁에 더할 채소 반찬 후보 (고정한 끼니는 빼요)."""
         used = {i.dish.id for m in day.meals for i in m.items}
+        today = Counter(f for m in day.meals for i in m.items for f in feature_foods(i.dish))
         out = []
         for m in day.meals:
             dishes = [i.dish for i in m.items]
@@ -733,6 +739,9 @@ class RulePicker:
                 and d.id not in used
                 and not any(clash(d, o) for o in dishes)
             ]
+            # 오늘 안 쓴 채소, 이번 식단에 덜 나온 채소부터
+            fresh = [d for d in cands if not self.food_over(d, today)]
+            cands = [d for d in fresh if not feature_foods(d) & today.keys()] or fresh or cands
             if cands:
                 out.append(Choice(m.slot_index, cands, False, self.costs_for(cands)))
         return out
@@ -767,8 +776,11 @@ class RulePicker:
             for d in dishes
             if fresh_this_week(d, self.used_count(d), self.days) and self.spaced(d)
         ]
-        out = self._weighted_sample(fresh, k, need)
+        # 주재료가 이번 식단에 넉넉히 나온 메뉴는 다른 후보가 모자랄 때만 섞어요
+        out = self._weighted_sample([d for d in fresh if self.food_ok(d)], k, need)
+        fresh_ids = {d.id for d in fresh}
         steps = (
+            (min(k, MIN_FRESH_CANDIDATES), lambda d: d.id in fresh_ids),
             (min(k, MIN_FRESH_CANDIDATES), lambda d: not self.week_counts[d.id]),
             (1, self.spaced),
             (1, lambda d: True),
@@ -853,6 +865,13 @@ class RulePicker:
             return True
         return self.egg_count < max(1, round(EGGS_PER_3_DAYS * self.days / 3))
 
+    def food_ok(self, dish: Dish) -> bool:
+        """주재료가 질리지 않을 만큼만 나왔는지. 목표를 못 맞춰 다시 시도할 때는 단백질 재료 메뉴는
+        언제나 돼요 (채소·멸치 반찬은 다른 재료로도 목표를 맞출 수 있어요)."""
+        if not self.spread_families and protein_family(dish) is not None:
+            return True
+        return not self.food_over(dish)
+
     def note_chicken(self, meal_index: int, dishes: Iterable[Dish]) -> None:
         if any(_protein_dish_family(d) == "chicken" for d in dishes):
             self.chicken_meals.add(meal_index)
@@ -868,14 +887,32 @@ class RulePicker:
     ) -> None:
         """day: 이 메뉴를 먹는 날 (식단 첫날이 0). -1이면 오늘, None이면 모르는 날."""
         for dish in dishes:
-            self.week_counts[dish.id] += 1
-            self.note_foods(dish)
-            on = self.today if day == -1 else day
-            if on is not None:
-                self.dish_days[dish.id].append(on)
+            self.count_dish(dish, self.today if day == -1 else day)
             self.week_foods |= shop_keys(dish)
             for amount in dish.buy_amounts:
                 self._use(amount, amount.grams * portion)
+
+    def count_dish(self, dish: Dish, day: int | None) -> None:
+        """사용 횟수만 세요 (남은 재료 양은 그대로)."""
+        self.week_counts[dish.id] += 1
+        self.note_foods(dish)
+        if day is not None:
+            self.dish_days[dish.id].append(day)
+
+    def forget_dish(self, dish: Dish, day: int) -> None:
+        """미리 세어 둔 메뉴(AI가 고른 메뉴)를 다시 고르려고 count_dish를 되돌려요."""
+        self.week_counts[dish.id] -= 1
+        if day in self.dish_days[dish.id]:
+            self.dish_days[dish.id].remove(day)
+        style = cook_style(dish)
+        for f in feature_foods(dish):
+            self.food_uses[f].remove(style)
+            if not self.food_uses[f]:
+                del self.food_uses[f]
+            self.food_style_counts[(f, style)] -= 1
+        self.egg_count -= protein_family(dish) == "egg"
+        if (family := _protein_dish_family(dish)) is not None:
+            self.family_counts[family] -= 1
 
     def note_foods(self, dish: Dish) -> None:
         """메뉴의 주재료와 조리법을 기억해요. 다음에 같은 재료를 쓸 때 가중치에 써요."""
@@ -923,7 +960,18 @@ class RulePicker:
         if PLAIN_RICE_TAG in dish.tags:
             return 0.0
         new = sum(1 for f in feature_foods(dish) if f not in self.food_uses)
-        return NEW_FEATURE_COST * new + over
+        return NEW_FEATURE_COST * new + over + FOOD_REPEAT_COST * self.food_over(dish)
+
+    def food_over(self, dish: Dish, extra: Counter[str] | None = None) -> int:
+        """주재료가 질리지 않을 만큼(food_uses_free) 나온 뒤 몇 번째인지 (많이 나온 재료로 봐요).
+
+        extra: 아직 세지 않은 메뉴(오늘 짠 메뉴)의 주재료 횟수.
+        """
+        free = food_uses_free(self.days)
+        uses = (
+            len(self.food_uses.get(f, ())) + (extra[f] if extra else 0) for f in feature_foods(dish)
+        )
+        return max(0, max(uses, default=0) - free + 1)
 
     def family_over(self, dish: Dish) -> int:
         """같은 단백질 재료(닭·돼지·달걀 등) 요리가 이번 식단에 넉넉히 나온 뒤 몇 번째인지.
@@ -955,7 +1003,7 @@ class RulePicker:
                 w *= SAME_STYLE_REUSE_WEIGHT ** sum(u == style for u in uses)
             else:
                 w *= REUSE_WEIGHTS[min(len(uses), len(REUSE_WEIGHTS)) - 1] if uses else 1.0
-        return w
+        return w * (FOOD_OVERUSE_WEIGHT if self.food_over(dish) else 1.0)
 
     def spaced(self, dish: Dish) -> bool:
         """같은 메뉴를 먹은 날에서 MIN_REPEAT_GAP_DAYS일 넘게 지났는지. 기본 밥은 언제나 돼요."""

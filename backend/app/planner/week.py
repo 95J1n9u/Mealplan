@@ -357,17 +357,23 @@ def solve_day_with_boost(
     targets: Targets,
     needs: SlotNeeds | None = None,
     allow_hard: bool = True,
+    quick: bool = False,
 ) -> tuple[PlanDay, float]:
     """하루를 풀고, 허용 오차를 못 맞추면 메뉴 자리나 단백질 보충 자리를 더해 다시 풀어요.
 
     단백질 보충은 고정한 끼니에는 더하지 않고, 끼니 조건(needs)이 있으면 맞는 메뉴만 더해요.
     고르는 취향(새 주재료 벌점, 한 끼 단백질·아침 열량 상한)을 넣고 다 해 봐도 못 맞추면 취향을
     빼고 한 번 더 해요: 목표가 먼저예요. allow_hard=False면 취향을 뺀 풀이는 하지 않아요 (다른
-    후보로 다시 해 볼 기회가 남았을 때: 채소·다양성을 지킨 답을 먼저 찾아요).
+    후보로 다시 해 볼 기회가 남았을 때: 채소·다양성을 지킨 답을 먼저 찾아요). quick이면 메뉴를
+    더하는 단계를 줄여요 (자리마다 바꿀 후보가 이미 많아 한 번 푸는 데 오래 걸릴 때).
     """
-    day, objective = _solve_stages(picker, template, items, choices, targets, needs, soft=True)
+    day, objective = _solve_stages(
+        picker, template, items, choices, targets, needs, soft=True, quick=quick
+    )
     if not day.within_tolerance and allow_hard:
-        d2, o2 = _solve_stages(picker, template, items, choices, targets, needs, soft=False)
+        d2, o2 = _solve_stages(
+            picker, template, items, choices, targets, needs, soft=False, quick=quick
+        )
         if _score(d2, o2) < _score(day, objective):
             day, objective = d2, o2
     return _add_veg(picker, template, day, objective, targets, needs)
@@ -419,6 +425,7 @@ def _solve_stages(
     targets: Targets,
     needs: SlotNeeds | None,
     soft: bool,
+    quick: bool = False,
 ) -> tuple[PlanDay, float]:
     def _solve(template, items, choices, targets):
         return _solve_one(template, items, choices, targets, soft)
@@ -440,13 +447,13 @@ def _solve_stages(
             if boost:
                 # 단백질 보충만 더한 것과 둘 다 더한 것 중 목표에 맞는 쪽 (같으면 벌점이 작은 쪽)
                 best = (not day.within_tolerance, objective, day)
-                for more in (boost, extra + boost):
+                for more in (extra + boost,) if quick else (boost, extra + boost):
                     d2, o2 = _solve(template, items, choices + more, targets)
                     best = min(best, (not d2.within_tolerance, o2, d2), key=lambda x: x[:2])
                     if d2.within_tolerance:
                         break
                 _, objective, day = best
-        if not day.within_tolerance:
+        if not day.within_tolerance and not quick:
             # 아침은 가볍게 두지만, 그래야만 목표를 맞추면(단백질 목표가 아주 높을 때 등) 아침에도
             # 메뉴·단백질 보충을 더해요
             wide = picker.extra_choices(

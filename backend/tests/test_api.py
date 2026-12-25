@@ -1304,11 +1304,19 @@ async def test_weekly_report_and_coach(api):
     r = await api.c.post("/v1/plans", json={"period": "days3", "start_date": start})
     await api.run_pending()
     plan = (await api.c.get(f"/v1/plans/{r.json()['plan_id']}")).json()
-    meal = next(m for m in plan["days"][0]["meals"] if m["items"])
-    await api.c.put(f"/v1/plans/{plan['id']}/meals/{meal['id']}", json={"state": "skipped"})
+    meals = [m for m in plan["days"][0]["meals"] if m["items"]]
+    url = f"/v1/plans/{plan['id']}/meals"
+    await api.c.put(f"{url}/{meals[0]['id']}", json={"state": "skipped"})
+    await api.run_pending()
+    # 오늘은 아직 안 먹은 끼니가 있으면 세지 않아요
+    assert (await api.c.get("/v1/report/weekly")).json()["days"] == 0
+    for m in meals[1:]:
+        r = await api.c.put(f"{url}/{m['id']}", json={"state": "eaten"})
+        assert r.status_code == 200
     await api.run_pending()
     rep = (await api.c.get("/v1/report/weekly")).json()
     assert rep["days"] == 1 and rep["skipped_meals"] == 1
+    assert rep["recorded_meals"] == rep["total_meals"] == len(meals)
     assert rep["target_protein"] > 0 and 1 <= len(rep["tips"]) <= 3
 
 

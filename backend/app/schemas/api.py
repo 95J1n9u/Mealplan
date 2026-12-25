@@ -182,6 +182,8 @@ class WeeklyReportOut(BaseModel):
     target_protein: float
     skipped_meals: int
     tips: list[str]
+    recorded_meals: int = 0
+    total_meals: int = 0
 
 
 class EatenSearchOut(BaseModel):

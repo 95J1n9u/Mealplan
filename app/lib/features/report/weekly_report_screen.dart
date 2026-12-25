@@ -37,7 +37,7 @@ class WeeklyReportScreen extends ConsumerWidget {
     );
   }
 
-  Widget _stat(String label, String value, String sub) => Expanded(
+  Widget _stat(String label, String value, [String? sub]) => Expanded(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -50,7 +50,8 @@ class WeeklyReportScreen extends ConsumerWidget {
             weight: TossFontWeight.bold,
           ),
         ),
-        Text(sub, style: TossTextStyle.st12(color: AppColors.hint)),
+        if (sub != null)
+          Text(sub, style: TossTextStyle.st12(color: AppColors.hint)),
       ],
     ),
   );
@@ -68,7 +69,11 @@ class WeeklyReportScreen extends ConsumerWidget {
       children: [
         PageTitle(
           '지난 ${r.days}일',
-          description: wrapByWords('기록하지 않은 끼니는 짜 준 대로 먹은 걸로 쳤어요.'),
+          description: wrapByWords(
+            r.recordedMeals == 0
+                ? '기록한 끼니가 없어서 짜 준 대로 먹었다고 보고 셈했어요.'
+                : '기록하지 않은 끼니는 짜 준 대로 먹은 걸로 쳤어요.',
+          ),
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
         ),
         SectionCard(
@@ -90,12 +95,13 @@ class WeeklyReportScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _stat('단백질 채운 날', '${r.proteinDays}/${r.days}일', ''),
+                  _stat('단백질 채운 날', '${r.proteinDays}/${r.days}일'),
                   _stat(
-                    '직접 기록한 날',
-                    '${r.recordedDays}/${r.days}일',
-                    r.skippedMeals > 0 ? '거른 끼니 ${r.skippedMeals}번' : '',
+                    '직접 기록한 끼니',
+                    '${r.recordedMeals}/${r.totalMeals}끼',
+                    r.skippedMeals > 0 ? '거른 끼니 ${r.skippedMeals}번' : null,
                   ),
                 ],
               ),

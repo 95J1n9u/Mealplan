@@ -12,6 +12,8 @@
   덤으로 만들 수 있게 되는 메뉴)는 큰" 메뉴의 재료를 하나씩 더해요.
 - 주반찬·한 그릇 요리의 단백질 재료(닭·돼지·소·생선 등, combo.protein_family)가 MIN_FAMILIES가지
   이상 되게 해요 (연어 요리만 여러 개 열려 매일 연어가 나오지 않게).
+- 주반찬·채소 반찬은 같은 주재료 메뉴를 몇 가지까지만 세어(Need.per_food), 채소가 가지 하나로
+  몰리지 않게 해요.
 - 큰 묶음(1봉 500g 등)을 사서 조금만 쓰는 재료는 비싸게 쳐요.
 - 입맛·목표·쉬운 요리 가중치(RulePicker.weight)를 곱하고, 흔들어서 식단마다 장바구니가 달라요.
 
@@ -20,10 +22,11 @@
 
 import math
 import random
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from app.planner.combo import protein_family
+from app.planner.combo import feature_foods, food_uses_free, protein_family
 from app.planner.rule_picker import (
     BOOST_ALL_GOALS,
     VEG_SIDE_G,
@@ -78,6 +81,9 @@ class Need:
     light: bool = False  # 보통 음식 보충만 (rule_picker.light_boost)
     boost_no_egg: bool = False  # 달걀 말고 단백질을 채울 메뉴 (두부 반찬 등)
     min_veg_g: float = 0.0  # 1인분에 채소가 이만큼 이상인 메뉴
+    # 같은 주재료 메뉴는 이만큼까지만 세요 (0이면 다 세요). 가지 하나로 반찬이 다섯 가지 열려서
+    # 채소 반찬 조건을 가지로만 채우고, 3일 내내 가지가 나왔어요 (2026-12-25)
+    per_food: int = 0
 
     def ok(self, dish: Dish) -> bool:
         if self.role != "*" and dish.slot_role != self.role:
@@ -100,6 +106,29 @@ class Need:
             return is_stew(dish)
         return True
 
+    def count_of(self, dishes: Iterable[Dish]) -> tuple[int, Counter[str]]:
+        """조건에 맞는 메뉴 수와 주재료마다 센 수 (per_food까지만)."""
+        foods: Counter[str] = Counter()
+        n = 0
+        for d in dishes:
+            if not self.ok(d) or self.full(d, foods):
+                continue
+            n += 1
+            if food := first_food(d):
+                foods[food] += 1
+        return n, foods
+
+    def full(self, dish: Dish, foods: Counter[str]) -> bool:
+        """이 메뉴의 주재료로 이미 per_food가지를 채웠는지."""
+        food = first_food(dish)
+        return bool(self.per_food and food and foods[food] >= self.per_food)
+
+
+def first_food(dish: Dish) -> str | None:
+    """메뉴에서 가장 눈에 띄는 주재료 하나."""
+    feature = feature_foods(dish)
+    return next((f for f in dish.main_foods if f in feature), None)
+
 
 def basket_needs(
     specs: tuple[SlotSpec, ...],
@@ -121,11 +150,12 @@ def basket_needs(
     def n(x: float) -> int:
         return max(1, math.ceil(x * scale))
 
+    per_food = food_uses_free(days)
     out = [
-        Need("main", n(meals * 0.45 + breakfasts * 0.3 + 2)),
+        Need("main", n(meals * 0.45 + breakfasts * 0.3 + 2), per_food=per_food),
         Need("side", n((meals + breakfasts) * 0.45 + 3)),
         # 끼니마다 채소 반찬 하나쯤 (optimizer.VEG_MEAL_MIN_G)
-        Need("side", n(meals * 0.6 + 1), min_veg_g=VEG_SIDE_G),
+        Need("side", n(meals * 0.6 + 1), min_veg_g=VEG_SIDE_G, per_food=per_food),
         # 국은 끼니마다 다른 국이 되게 넉넉히 (국 재료는 미역·두부·무처럼 다른 요리에도 써요)
         # 1인 가구는 국을 밥과 먹는 든든한 찌개로만 넣으니(templates.STEW_PATTERN) 찌개만 몇 가지
         Need("soup", n(meals * 0.15), need=NEED_STEW)
@@ -180,9 +210,8 @@ def pick_basket(
 
     while True:
         have = covered()
-        short = {
-            i: max(0, nd.count - sum(1 for d in have if nd.ok(d))) for i, nd in enumerate(needs)
-        }
+        counts = [nd.count_of(have) for nd in needs]
+        short = {i: max(0, nd.count - counts[i][0]) for i, nd in enumerate(needs)}
         families = {protein_family(d) for d in have if d.slot_role in FAMILY_ROLES} - {None}
         family_short = len(families) < min_families
         if not any(short.values()) and not family_short:
@@ -191,7 +220,11 @@ def pick_basket(
         open_dishes = [d for d in usable if not keys[d.id] <= basket]
         scored = []
         for d in open_dishes:
-            gain = sum(1 for i, nd in enumerate(needs) if short[i] and nd.ok(d))
+            gain = sum(
+                1
+                for i, nd in enumerate(needs)
+                if short[i] and nd.ok(d) and not nd.full(d, counts[i][1])
+            )
             if family_short and d.slot_role in FAMILY_ROLES:
                 fam = protein_family(d)
                 gain += fam is not None and fam not in families

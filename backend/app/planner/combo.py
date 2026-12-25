@@ -117,6 +117,9 @@ def feature_foods(dish: Dish) -> set[str]:
     return {f for f in key_foods(dish) if f not in AROMATIC_FOODS}
 
 
+# 같은 주재료를 하루 이만큼까지 (food_uses_free)
+FOOD_USES_PER_DAY = 0.6
+
 # 조리법: 이름 끝으로 나눠요 (앞에 있는 것부터 봐요. 볶음밥은 볶음보다 먼저)
 COOK_STYLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("밥", ("볶음밥", "덮밥", "비빔밥", "주먹밥", "김밥", "국밥", "솥밥", "리조또")),
@@ -320,6 +323,32 @@ def day_same_food(a: Dish, b: Dish) -> bool:
         and bool(feature_foods(a) & feature_foods(b))
         and cook_style(a) == cook_style(b)
     )
+
+
+def day_shares_food(a: Dish, b: Dish) -> bool:
+    """하루 안 다른 두 끼니에 같은 주재료가 또 나와요 (점심 가지 간장조림 + 저녁 가지나물).
+
+    조리법이 다르면 괜찮지만, 다른 날로 나눌 수 있으면 나눠요 (2026-12-25).
+    """
+    return a.id != b.id and bool(feature_foods(a) & feature_foods(b))
+
+
+def day_repeat(a: Dish, b: Dish) -> bool:
+    """하루 안 다른 두 끼니에 놓으면 단조로운 두 메뉴 (위의 day_ 규칙 모두)."""
+    return (
+        day_clash(a, b)
+        or day_same_food(a, b)
+        or day_same_family(a, b)
+        or day_same_side_protein(a, b)
+    )
+
+
+def food_uses_free(days: int) -> int:
+    """한 식단에서 같은 주재료가 나와도 질리지 않는 횟수 (3일이면 2번, 7일이면 4번).
+
+    적은 재료로 짜다 보니 3일 여섯 끼 중 다섯 끼에 가지가 나왔어요 (2026-12-25).
+    """
+    return max(2, round(days * FOOD_USES_PER_DAY))
 
 
 def meal_clashes(dishes: list[Dish]) -> list[tuple[Dish, Dish, str]]:

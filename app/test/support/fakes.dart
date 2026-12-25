@@ -424,6 +424,8 @@ class FakeRepository implements Repository {
     targetProtein: 140,
     skippedMeals: 1,
     tips: ['단백질이 하루 평균 20g 모자랐어요.'],
+    recordedMeals: 7,
+    totalMeals: 9,
   );
 
   @override
