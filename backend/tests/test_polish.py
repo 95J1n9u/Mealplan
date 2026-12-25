@@ -114,6 +114,9 @@ def test_boosts_that_do_not_fit_a_rice_meal():
     yogurt = dish(51, "그릭요거트와 아몬드", "snack", ["그릭요거트"], tags=tags)
     assert boost_ok(whites, "점심", "muscle") and not boost_ok(whites, "점심", "maintain")
     assert not boost_ok(yogurt, "저녁", "maintain") and boost_ok(yogurt, "간식", "maintain")
+    # 보통 메뉴로 단백질 목표를 못 맞춘 날에는 둘 다 써요 (목표가 먼저)
+    assert boost_ok(whites, "점심", "maintain", last=True)
+    assert boost_ok(yogurt, "저녁", "maintain", last=True)
 
 
 def test_slot_targets_leave_out_the_logged_breakfast():

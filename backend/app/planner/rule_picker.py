@@ -305,17 +305,22 @@ def snack_ok(dish: Dish) -> bool:
     return dish.slot_role == "snack"
 
 
-def boost_ok(dish: Dish, label: str, goal: str | None = None) -> bool:
+def boost_ok(dish: Dish, label: str, goal: str | None = None, last: bool = False) -> bool:
     """이 끼니에 넣어도 되는 단백질 보충 메뉴인지.
 
     식사 끼니는 언제나 보통 음식만 (고기·생선은 그 끼니 주반찬 하나로).
-    간식 끼니는 목표 방향에 따라요.
+    간식 끼니는 목표 방향에 따라요. last(보통 메뉴로 목표를 못 맞춘 날)면 달걀흰자·요거트도 돼요:
+    단백질이 열량의 30%인 목표는 이 둘을 빼면 단백질이 모자란 날이 늘었어요 (2026-12-25).
     """
     if label.endswith("간식") and not snack_ok(dish):
         return False
-    if goal not in BOOST_ALL_GOALS and any(w in dish.name for w in GYM_FOOD_WORDS):
+    if not last and goal not in BOOST_ALL_GOALS and any(w in dish.name for w in GYM_FOOD_WORDS):
         return False
-    if label in (LUNCH_LABEL, "저녁") and any(w in dish.name for w in NOT_WITH_RICE_WORDS):
+    if (
+        not last
+        and label in (LUNCH_LABEL, "저녁")
+        and any(w in dish.name for w in NOT_WITH_RICE_WORDS)
+    ):
         return False
     if not label.endswith("간식") or goal in BOOST_LIGHT_GOALS:
         return light_boost(dish)
@@ -910,7 +915,9 @@ class RulePicker:
         return out
 
     def boost_fits(self, dish: Dish, label: str) -> bool:
-        return boost_ok(dish, label, self.goal) and self.chicken_ok(dish)
+        # spread_families를 풀 때(week.build_day의 뒤쪽 시도)는 목표가 먼저예요
+        last = not self.spread_families
+        return boost_ok(dish, label, self.goal, last) and self.chicken_ok(dish)
 
     def chicken_left(self) -> int:
         """이번 식단에 닭고기 요리를 더 내놓을 수 있는 끼니 수 (오늘 후보를 내놓은 끼니도 빼요)."""
