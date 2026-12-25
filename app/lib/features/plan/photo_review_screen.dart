@@ -14,7 +14,7 @@ import '../../core/ui/mascot.dart';
 import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
-import 'meal_edit_screen.dart' show EatenSearchSheet;
+import 'eaten_search.dart';
 import 'meal_photos.dart';
 
 /// 사진에서 고른 음식 하나: DB 메뉴 + 양(인분) + 화면에 보일 이름

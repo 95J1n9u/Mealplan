@@ -10,6 +10,7 @@ import '../../core/time/clock.dart';
 import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../plan/eaten_rows.dart';
 import '../plan/meal_actions.dart';
 import '../plan/meal_camera_screen.dart';
 import '../plan/meal_photos.dart';
@@ -49,10 +50,16 @@ int guessSlot(List<PhotoSlot> slots, DateTime now) {
   return i < 0 ? 0 : i;
 }
 
-/// 먹은 음식 사진 남기기: 찍고 → 끼니와 한 줄 메모 → 저장. AI를 쓰지 않아서 무료예요.
+/// 먹은 메뉴를 식단표에 적어요. [items]가 없으면 식단대로 먹은 거예요. 적었으면 true.
+typedef RecordMeal = Future<bool> Function(
+  Meal meal,
+  List<MealItemInput>? items,
+);
+
+/// 먹은 음식 사진 남기기: 찍고 → 끼니를 고르고 → 식단대로 먹었는지, 다르게 먹었으면 무엇을
+/// 먹었는지 그 자리에서 적어요. 사진에서 AI로 찾기(구독) 말고는 무료예요.
 ///
-/// [meal]을 주면 그 끼니에 남겨요. 아직 기록하지 않은 끼니면 "먹었어요"도 같이 기록해요.
-/// 저장했으면 true.
+/// [meal]을 주면 그 끼니에 남겨요. 저장했으면 true.
 Future<bool> addMealPhoto(
   BuildContext context,
   WidgetRef ref, {
@@ -72,34 +79,35 @@ Future<bool> addMealPhoto(
   final slots = meal != null
       ? [PhotoSlot(meal.label, meal)]
       : photoSlots(target);
-  final saved = await Navigator.of(context).push<PhotoSlot>(
+  // 아래 탭까지 덮는 화면으로 열어요 (알림이 저장 버튼을 가리지 않게)
+  final recorded = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(
       builder: (_) => PhotoSaveScreen(
         photo: photo,
         date: date,
         slots: slots,
         initial: guessSlot(slots, now),
+        record: view == null || view.offline
+            ? null
+            : (m, items) => setMealState(
+                context,
+                ref,
+                planId: view.planIdOfMeal(m.id),
+                meal: m,
+                state: 'eaten',
+                undo: true,
+                items: items,
+              ),
       ),
     ),
   );
-  if (saved == null || !context.mounted) return false;
-  final m = saved.meal;
-  final open = m != null && (m.state == 'planned' || m.state == 'locked');
-  if (open && view != null && !(view.offline)) {
-    await setMealState(
-      context,
-      ref,
-      planId: view.planIdOfMeal(m.id),
-      meal: m,
-      state: 'eaten',
-      undo: true,
-    );
-  } else {
-    showSnack(context, '식단 기록에 남겼어요.');
-  }
+  if (recorded == null) return false;
+  if (!recorded && context.mounted) showSnack(context, '식단 기록에 남겼어요.');
   return true;
 }
 
+/// 사진을 어느 끼니에 남길지, 무엇을 먹었는지 고르는 화면.
+/// 닫힐 때 식단표에도 적었으면 true, 사진만 남겼으면 false를 돌려줘요.
 class PhotoSaveScreen extends ConsumerStatefulWidget {
   const PhotoSaveScreen({
     super.key,
@@ -107,6 +115,7 @@ class PhotoSaveScreen extends ConsumerStatefulWidget {
     required this.date,
     required this.slots,
     this.initial = 0,
+    this.record,
   });
 
   final XFile photo;
@@ -114,14 +123,40 @@ class PhotoSaveScreen extends ConsumerStatefulWidget {
   final List<PhotoSlot> slots;
   final int initial;
 
+  /// 식단표에 적기. 인터넷이 안 되면 null이고, 사진과 메모만 남아요.
+  final RecordMeal? record;
+
   @override
   ConsumerState<PhotoSaveScreen> createState() => _PhotoSaveScreenState();
 }
 
-class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
+class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
+    with EatenRowsPicker {
   final _memo = TextEditingController();
   late int _slot = widget.initial;
   bool _busy = false;
+
+  /// 식단과 다르게 먹어서 메뉴를 고르는 중
+  bool _other = false;
+
+  /// 식단표에는 이미 적었어요 (사진 저장만 다시 할 때)
+  bool _recorded = false;
+
+  Meal? get _meal => widget.slots[_slot].meal;
+  bool get _canRecord => widget.record != null && _meal != null;
+
+  /// 짜 준 메뉴가 있는 끼니
+  bool get _planned => _canRecord && _meal!.items.isNotEmpty;
+  bool get _eaten => _meal?.state == 'eaten';
+
+  /// 메뉴 고르기를 보여 줘요: 다르게 먹었거나, 짜 준 메뉴가 없는 끼니(먹고 기록)
+  bool get _picking => _canRecord && (_other || !_planned);
+
+  @override
+  String? get eatenLabel => widget.slots[_slot].label;
+
+  @override
+  Future<XFile?> photoToRead() async => widget.photo;
 
   @override
   void dispose() {
@@ -129,12 +164,45 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
     super.dispose();
   }
 
+  void _choose(int slot, {bool other = false}) => setState(() {
+    _slot = slot;
+    _other = other;
+    rows.clear();
+    touched = false;
+  });
+
+  /// 다르게 먹었어요: 구독 중이면 방금 찍은 사진에서 바로 찾아요
+  Future<void> _different() async {
+    _choose(_slot, other: true);
+    if (await isPremium() && mounted && _other) await addFromPhoto();
+  }
+
   Future<void> _save() async {
-    setState(() => _busy = true);
     final slot = widget.slots[_slot];
+    final items = _picking && rows.isNotEmpty
+        ? [for (final r in rows) r.toInput()]
+        : null;
+    final record = widget.record;
+    var meal = slot.meal;
+    setState(() => _busy = true);
+    // 짜 준 메뉴 그대로거나 고른 메뉴가 있을 때만 식단표에 적어요
+    if (!_recorded &&
+        record != null &&
+        meal != null &&
+        (items != null || (_planned && !_eaten))) {
+      _recorded = await record(meal, items);
+      if (!mounted) return;
+      // 고른 메뉴를 못 적었으면 그대로 두고 다시 눌러 볼 수 있게 해요
+      if (!_recorded && items != null) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
+    if (meal != null) {
+      meal = ref.read(currentPlanProvider).value?.meal(meal.id) ?? meal;
+    }
     final now = ref.read(clockProvider)();
     final memo = _memo.text.trim();
-    final meal = slot.meal;
     final entry = meal != null
         ? MealPhoto.ofMeal(meal, widget.date, now, memo: memo)
         : MealPhoto(
@@ -146,7 +214,7 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
           );
     try {
       await ref.read(mealDiaryProvider.notifier).add(entry, widget.photo);
-      if (mounted) Navigator.of(context).pop(slot);
+      if (mounted) Navigator.of(context).pop(_recorded);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -154,18 +222,20 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
     }
   }
 
-  String _hint(PhotoSlot s) {
-    final m = s.meal;
+  String get _hint {
+    final m = _meal;
     if (m == null) return '식단표에 없는 끼니라 사진과 메모만 남아요.';
-    if (m.items.isEmpty) return '메뉴는 식단표에서 고를 수 있어요. 고르면 이 사진에도 같이 적혀요.';
+    if (widget.record == null) return '인터넷이 안 돼서 지금은 사진과 메모만 남아요.';
+    if (m.items.isEmpty) return '먹은 메뉴를 고르는 끼니예요.';
     final names = m.items.map((i) => i.name).join(', ');
-    return m.state == 'eaten'
-        ? names
-        : '$names\n이대로 먹은 걸로 같이 기록해요. 다르게 먹었으면 식단표에서 고쳐 주세요.';
+    return _eaten ? '$names\n이렇게 먹은 걸로 기록돼 있어요.' : '식단: $names';
   }
 
   @override
   Widget build(BuildContext context) {
+    final hint = _hint;
+    final date = '${mdKo(widget.date)} (${weekdayKo(widget.date)})';
+    final many = widget.slots.length > 1;
     return Scaffold(
       backgroundColor: AppColors.page,
       appBar: AppBar(
@@ -180,7 +250,8 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: AspectRatio(
-                aspectRatio: 1,
+                // 메뉴를 고를 때는 사진을 낮춰서 고르는 칸이 바로 보이게 해요
+                aspectRatio: _picking ? 2 : 4 / 3,
                 child: Image.file(
                   File(widget.photo.path),
                   fit: BoxFit.cover,
@@ -190,30 +261,37 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
             ),
           ),
           SectionCard(
-            title: '${mdKo(widget.date)} (${weekdayKo(widget.date)}) 어떤 끼니인가요?',
+            title: many
+                ? '$date 어떤 끼니인가요?'
+                : '$date ${widget.slots.single.label}',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (i, s) in widget.slots.indexed)
-                      _Chip(
-                        label: s.label,
-                        on: i == _slot,
-                        onTap: () => setState(() => _slot = i),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
+                if (many) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (i, s) in widget.slots.indexed)
+                        _Chip(
+                          label: s.label,
+                          on: i == _slot,
+                          onTap: _busy || _recorded || i == _slot
+                              ? null
+                              : () => _choose(i),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(
-                  wrapByWords(_hint(widget.slots[_slot])),
+                  wrapByWords(hint),
                   style: TossTextStyle.st11(color: AppColors.sub),
                 ),
               ],
             ),
           ),
+          if (_picking) ...[_pickCard(), recentCard(busy: _busy)],
           SectionCard(
             title: '한 줄 메모',
             child: TextField(
@@ -229,12 +307,112 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: BottomCta(
-        child: FilledButton(
-          onPressed: _busy ? null : _save,
-          child: const Text('남기기'),
-        ),
+      bottomNavigationBar: BottomCta(child: _buttons()),
+    );
+  }
+
+  /// 무엇을 먹었는지 고르는 카드
+  Widget _pickCard() {
+    final left = [
+      if (_planned)
+        for (final i in _meal!.items)
+          if (!rows.any((r) => r.name == i.name)) i,
+    ];
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(0, 20, 0, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              '무엇을 먹었나요?',
+              style: TossTextStyle.t5(
+                color: AppColors.title,
+                weight: TossFontWeight.bold,
+              ),
+            ),
+          ),
+          eatenRowsList(
+            empty: _planned
+                ? '먹은 메뉴를 담아 주세요. 양은 1인분으로 쳐요.'
+                : '메뉴를 담으면 식단표에도 같이 기록해요. 안 담으면 사진만 남아요.',
+            photoLabel: '이 사진에서 찾기 (구독)',
+            busy: _busy,
+          ),
+          if (left.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '식단 메뉴 중에 먹은 게 있으면 눌러 주세요',
+                    style: TossTextStyle.st12(color: AppColors.sub),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final i in left)
+                        _Chip(
+                          label: '+ ${i.name}',
+                          on: false,
+                          onTap: _busy
+                              ? null
+                              : () => addRow(EatenRow.ofItem(i)),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
+    );
+  }
+
+  Widget _buttons() {
+    Widget pair(String other, VoidCallback onOther, String main, bool ready) =>
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _busy || _recorded ? null : onOther,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(other),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: _busy || !ready ? null : _save,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(main),
+              ),
+            ),
+          ],
+        );
+    if (_planned && !_other) {
+      return pair(
+        '다르게 먹었어요',
+        _different,
+        _eaten ? '사진만 남기기' : '식단대로 먹었어요',
+        true,
+      );
+    }
+    if (_planned) {
+      return pair('이전으로', () => _choose(_slot), '이걸로 기록하기', rows.isNotEmpty);
+    }
+    return FilledButton(
+      onPressed: _busy ? null : _save,
+      child: Text(_picking && rows.isNotEmpty ? '이걸로 기록하기' : '사진 남기기'),
     );
   }
 }
@@ -244,7 +422,7 @@ class _Chip extends StatelessWidget {
 
   final String label;
   final bool on;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

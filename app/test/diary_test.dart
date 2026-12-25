@@ -7,9 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mealplan/core/api/repository.dart';
 import 'package:mealplan/core/models/models.dart';
+import 'package:mealplan/core/ui/text_wrap.dart';
 import 'package:mealplan/features/diary/photo_add.dart';
 import 'package:mealplan/features/diary/share_card.dart';
-import 'package:mealplan/features/plan/meal_edit_screen.dart';
+import 'package:mealplan/features/plan/eaten_search.dart';
 import 'package:mealplan/features/plan/meal_photos.dart';
 
 import 'support/fakes.dart';
@@ -44,6 +45,25 @@ class _SlowSearch extends FakeRepository {
   @override
   Future<List<EatenOption>> searchEaten(String q) =>
       (asked[q] = Completer()).future;
+}
+
+/// 끼니 기록이 처음 한 번은 실패해요
+class _FailOnce extends FakeRepository {
+  bool _failed = false;
+
+  @override
+  Future<MealUpdateResult> updateMeal(
+    String planId,
+    int mealId, {
+    required String state,
+    List<MealItemInput>? items,
+  }) {
+    if (!_failed) {
+      _failed = true;
+      throw Exception('연결 실패');
+    }
+    return super.updateMeal(planId, mealId, state: state, items: items);
+  }
 }
 
 void main() {
@@ -186,26 +206,132 @@ void main() {
     expect(find.byType(DiaryShareCard), findsOneWidget);
   });
 
-  testWidgets('끼니 카드에서 사진을 남기면 먹은 걸로 같이 기록해요', (tester) async {
-    final photos = FakeMealPhotos(file: _mascot);
-    final (repo, _) = await pumpApp(tester, photos: photos);
-    await tester.tap(find.text('사진 남기기'));
-    // 카메라를 여는 동안 도는 동그라미가 있어서 pumpAndSettle을 못 써요
+  /// 앨범에서 사진을 골라 "식단 기록 남기기" 화면까지 가요.
+  /// 카메라를 여는 동안 도는 동그라미가 있어서 pumpAndSettle을 못 써요. 테스트에는 카메라가 없어요.
+  Future<void> shoot(WidgetTester tester, String button) async {
+    await tester.tap(find.text(button));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    // 테스트에는 카메라가 없어서 앨범에서 골라요
     await tester.tap(find.text('앨범'));
     await tester.pumpAndSettle();
     expect(find.text('식단 기록 남기기'), findsOneWidget);
+  }
+
+  testWidgets('사진 남기기: 식단대로 먹었으면 한 번에 같이 기록해요', (tester) async {
+    final photos = FakeMealPhotos(file: _mascot);
+    final (repo, _) = await pumpApp(tester, photos: photos);
+    await shoot(tester, '사진 남기기');
+    // 고르기 전에는 먹은 걸로 적지 않아요
+    expect(repo.calls.where((c) => c.contains('eaten')), isEmpty);
     await tester.ensureVisible(find.byType(TextField));
     await tester.enterText(find.byType(TextField), '든든했어요');
-    await tester.tap(find.text('남기기'));
+    await tester.tap(find.text('식단대로 먹었어요'));
     await tester.pumpAndSettle();
     expect(photos.stored, 1);
     final saved = photos.saved.single;
     expect((saved.label, saved.memo), ('아침', '든든했어요'));
     expect(saved.names, ['현미밥', '닭가슴살 구이']);
-    expect(repo.calls.where((c) => c.contains('eaten')), isNotEmpty);
+    expect(repo.calls, contains('updateMeal:101:eaten:null'));
+  });
+
+  testWidgets('기록 탭: 사진을 남기며 다르게 먹은 메뉴를 그 자리에서 골라요', (tester) async {
+    final photos = FakeMealPhotos(file: _mascot);
+    final (repo, _) = await pumpApp(
+      tester,
+      photos: photos,
+      now: DateTime(2026, 12, 14, 12, 30),
+    );
+    await tester.tap(find.text('기록'));
+    await tester.pumpAndSettle();
+    await shoot(tester, '첫 사진 남기기');
+    // 지금 시각에 맞는 끼니(점심)가 골라져 있어요. 아침으로 바꿔요.
+    expect(find.text(wrapByWords('식단: 제육덮밥')), findsOneWidget);
+    await tester.tap(find.text('아침'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다르게 먹었어요'));
+    await tester.pumpAndSettle();
+    // 식단 메뉴 중에 먹은 것(밥)은 눌러서 담고, 나머지는 찾아요
+    await tester.ensureVisible(find.text('+ 현미밥'));
+    await tester.tap(find.text('+ 현미밥'));
+    await tester.pumpAndSettle();
+    expect(find.text('+ 현미밥'), findsNothing);
+    await tester.ensureVisible(find.text('메뉴 검색'));
+    await tester.tap(find.text('메뉴 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '샌드위치');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('편의점 샌드위치'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이걸로 기록하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('식단 기록 남기기'), findsNothing);
+    expect(repo.calls.where((c) => c.startsWith('updateMeal')), [
+      'updateMeal:101:eaten:2',
+    ]);
+    // 사진에도 짜 준 메뉴가 아니라 고른 메뉴가 적혀요
+    expect(photos.saved.single.id, 101);
+    expect(photos.saved.single.names, contains('편의점 샌드위치'));
+    expect(photos.saved.single.names, isNot(contains('닭가슴살 구이')));
+  });
+
+  testWidgets('구독: 다르게 먹었어요를 누르면 방금 찍은 사진에서 바로 찾아요', (tester) async {
+    final photos = FakeMealPhotos(file: _mascot);
+    final repo = FakeRepository()..premium = true;
+    await pumpApp(tester, repo: repo, photos: photos);
+    await shoot(tester, '사진 남기기');
+    await tester.tap(find.text('다르게 먹었어요').last);
+    // 사진 파일을 읽는 진짜 시간이 필요하고, 기다리는 화면의 든든이는 계속 움직여요
+    for (var i = 0; i < 20 && find.text('1개 담기').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    }
+    await tester.tap(find.text('1개 담기'));
+    await tester.pumpAndSettle();
+    expect(find.text('햄 샌드위치'), findsOneWidget);
+    await tester.tap(find.text('이걸로 기록하기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('updateMeal:101:eaten:1'));
+    expect(photos.stored, 1);
+  });
+
+  testWidgets('다르게 먹은 메뉴를 못 적으면 화면에 남아 다시 할 수 있어요', (tester) async {
+    final photos = FakeMealPhotos(file: _mascot);
+    final repo = _FailOnce();
+    await pumpApp(tester, repo: repo, photos: photos);
+    await shoot(tester, '사진 남기기');
+    await tester.tap(find.text('다르게 먹었어요').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('+ 현미밥'));
+    await tester.tap(find.text('+ 현미밥'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이걸로 기록하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('식단 기록 남기기'), findsOneWidget);
+    expect(photos.stored, 0);
+    await tester.tap(find.text('이걸로 기록하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('식단 기록 남기기'), findsNothing);
+    expect(photos.stored, 1);
+  });
+
+  testWidgets('크게 본 사진에서 먹은 메뉴를 바로 고쳐요', (tester) async {
+    final photos = FakeMealPhotos(
+      file: _mascot,
+      saved: [_p(101, DateTime(2026, 12, 14), label: '아침')],
+    );
+    await pumpApp(tester, photos: photos);
+    await tester.tap(find.text('기록'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Image).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('메뉴 고치기'));
+    await tester.pumpAndSettle();
+    expect(find.text('실제로 먹은 것'), findsOneWidget);
+    // 이미 남긴 사진이 있으면 다시 찍지 않고 그 사진에서 찾아요
+    expect(find.text('남긴 사진으로 찾기 (구독)'), findsOneWidget);
   });
 
   testWidgets('기록 탭: 사진이 없으면 첫 사진을 권해요', (tester) async {

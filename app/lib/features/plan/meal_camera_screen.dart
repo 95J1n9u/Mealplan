@@ -11,7 +11,7 @@ import 'meal_photos.dart';
 /// 찍거나 고른 사진을 돌려줘요 (닫으면 null). 카메라를 못 열면 앨범만 쓸 수 있게 보여줘요.
 /// 휴대폰 기본 카메라 앱에는 갤러리 버튼을 넣을 수 없어서 직접 만들었어요.
 Future<XFile?> openMealCamera(BuildContext context, MealPhotos photos) =>
-    Navigator.of(context).push<XFile?>(
+    Navigator.of(context, rootNavigator: true).push<XFile?>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => MealCameraScreen(photos: photos),

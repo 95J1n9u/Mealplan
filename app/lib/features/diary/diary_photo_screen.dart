@@ -8,6 +8,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plan/meal_photos.dart';
+import '../plan/plan_state.dart';
 import 'share_card.dart';
 
 /// 기록 한 장 크게 보기. 옆으로 밀면 앞뒤 기록을 볼 수 있어요.
@@ -102,6 +103,9 @@ class _DiaryPhotoScreenState extends ConsumerState<DiaryPhotoScreen> {
 
   Widget _page(MealPhoto p) {
     final totals = p.totals;
+    // 지금 식단표에 있는 끼니면 여기서 바로 먹은 메뉴를 고칠 수 있어요
+    final view = ref.watch(currentPlanProvider).value;
+    final editable = view != null && !view.offline && view.meal(p.id) != null;
     return ListView(
       children: [
         AspectRatio(
@@ -120,16 +124,28 @@ class _DiaryPhotoScreenState extends ConsumerState<DiaryPhotoScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (p.names.isNotEmpty) ...[
-                Text(
-                  p.names.join(', '),
-                  style: TossTextStyle.t5(
-                    color: AppColors.title,
-                    weight: TossFontWeight.bold,
-                  ),
+              if (p.names.isNotEmpty || editable)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.names.isEmpty ? '아직 메뉴를 안 골랐어요' : p.names.join(', '),
+                        style: TossTextStyle.t5(
+                          color: p.names.isEmpty
+                              ? AppColors.hint
+                              : AppColors.title,
+                          weight: TossFontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (editable)
+                      TextButton(
+                        onPressed: () => context.push('/meal/${p.id}/edit'),
+                        child: const Text('메뉴 고치기'),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-              ],
+              if (p.names.isNotEmpty) const SizedBox(height: 8),
               if (totals != null) ...[
                 MacroLine(totals),
                 const SizedBox(height: 16),
