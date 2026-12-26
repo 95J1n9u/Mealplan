@@ -26,14 +26,14 @@ class PhotoSlot {
 
 const _labels = ['아침', '점심', '저녁', '간식'];
 
-/// 그날 고를 수 있는 끼니: 식단표 끼니 먼저, 없는 끼니 이름은 뒤에
-List<PhotoSlot> photoSlots(PlanDay? day) {
+/// 식단표에 없는 끼니 이름들. 네 끼가 다 식단표에 있으면 간식이에요.
+List<PhotoSlot> extraSlots(PlanDay? day) {
   final meals = day?.meals ?? const <Meal>[];
-  return [
-    for (final m in meals) PhotoSlot(m.label, m),
+  final slots = [
     for (final l in _labels)
       if (!meals.any((m) => m.label.contains(l))) PhotoSlot(l),
   ];
+  return slots.isEmpty ? const [PhotoSlot('간식')] : slots;
 }
 
 /// 지금 시각에 먹었을 끼니
@@ -59,7 +59,8 @@ typedef RecordMeal = Future<bool> Function(
 /// 먹은 음식 사진 남기기: 찍고 → 끼니를 고르고 → 식단대로 먹었는지, 다르게 먹었으면 무엇을
 /// 먹었는지 그 자리에서 적어요. 사진에서 AI로 찾기(구독) 말고는 무료예요.
 ///
-/// [meal]을 주면 그 끼니에 남겨요. 저장했으면 true.
+/// 식단표에서는 끼니를 알고 열어요([meal]). [meal]이 없으면 식단에 없는 음식(간식 등)이고
+/// 사진과 메모만 남아요. 저장했으면 true.
 Future<bool> addMealPhoto(
   BuildContext context,
   WidgetRef ref, {
@@ -71,14 +72,7 @@ Future<bool> addMealPhoto(
   final now = ref.read(clockProvider)();
   final view = ref.read(currentPlanProvider).value;
   final date = day?.date ?? DateTime(now.year, now.month, now.day);
-  final target =
-      day ??
-      view?.plan.days
-          .where((d) => DateUtils.isSameDay(d.date, date))
-          .firstOrNull;
-  final slots = meal != null
-      ? [PhotoSlot(meal.label, meal)]
-      : photoSlots(target);
+  final slots = meal != null ? [PhotoSlot(meal.label, meal)] : extraSlots(day);
   // 아래 탭까지 덮는 화면으로 열어요 (알림이 저장 버튼을 가리지 않게)
   final recorded = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(

@@ -12,9 +12,11 @@ import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../plan/meal_photos.dart';
+import '../plan/plan_state.dart';
 import 'photo_add.dart';
 
 /// "기록" 탭: 먹은 음식 사진을 바둑판으로 모아 봐요. 사진은 이 휴대폰에만 있어요.
+/// 사진은 식단표의 끼니 카드에서 넣어요. 오늘 식단이 없을 때만 여기서 바로 찍어요.
 class DiaryScreen extends ConsumerWidget {
   const DiaryScreen({super.key});
 
@@ -23,15 +25,24 @@ class DiaryScreen extends ConsumerWidget {
     final diary = ref.watch(mealDiaryProvider);
     final now = ref.watch(clockProvider)();
     final photos = diary.value ?? const <MealPhoto>[];
-    void add() => addMealPhoto(context, ref);
+    final planned =
+        ref
+            .watch(currentPlanProvider)
+            .value
+            ?.plan
+            .days
+            .any((d) => DateUtils.isSameDay(d.date, now)) ??
+        false;
+    void add() => planned ? context.go('/plan') : addMealPhoto(context, ref);
     final header = BlueHeader(
       title: '식단 기록',
       actions: [
-        HeaderIconButton(
-          icon: Icons.add_a_photo_outlined,
-          tooltip: '사진 남기기',
-          onPressed: add,
-        ),
+        if (!planned)
+          HeaderIconButton(
+            icon: Icons.add_a_photo_outlined,
+            tooltip: '사진 넣기',
+            onPressed: add,
+          ),
       ],
       children: [
         const SizedBox(height: 12),
@@ -70,12 +81,12 @@ class DiaryScreen extends ConsumerWidget {
                 art: const Mascot(mood: MascotMood.cheer, size: 110),
                 title: '먹은 음식을 찍어 모아요',
                 description: wrapByWords(
-                  '끼니마다 한 장씩 남기면 이렇게 한눈에 볼 수 있어요. 인스타그램에 올릴 그림도 만들어 드려요.',
+                  '식단표에서 끼니마다 사진을 넣으면 여기에 모여요. 인스타그램에 올릴 그림도 만들어 드려요.',
                 ),
                 action: FilledButton.icon(
                   onPressed: add,
                   icon: const Icon(Icons.photo_camera_outlined, size: 20),
-                  label: const Text('첫 사진 남기기'),
+                  label: Text(planned ? '식단표에서 사진 넣기' : '첫 사진 넣기'),
                 ),
               ),
             ),
@@ -115,7 +126,7 @@ class DiaryScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
                 child: Text(
                   wrapByWords(
-                    '사진은 이 휴대폰에만 있어요. 앱을 지우거나 휴대폰을 바꾸면 사라지니, 남기고 싶은 사진은 공유로 저장해 주세요.',
+                    '식단표에서 넣은 사진이 여기에 모여요. 사진은 이 휴대폰에만 있어요. 앱을 지우거나 휴대폰을 바꾸면 사라지니, 남기고 싶은 사진은 공유로 저장해 주세요.',
                   ),
                   textAlign: TextAlign.center,
                   style: TossTextStyle.st13(color: AppColors.hint),

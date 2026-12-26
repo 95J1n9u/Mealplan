@@ -379,6 +379,9 @@ class DayView extends ConsumerWidget {
             readOnly: readOnly,
             current: m.id == next?.id,
           ),
+        if (!readOnly &&
+            !day.date.isAfter(DateTime(now.year, now.month, now.day)))
+          _ExtraPhotos(day: day),
         // 알림 안내는 끼니(열량·탄단지)를 가리지 않게 맨 아래에 둬요
         if (!readOnly && !planEnding(plan, now)) const ReminderPrompt(),
       ],
@@ -716,12 +719,6 @@ class _MealCardState extends ConsumerState<MealCard> {
                               ),
                             ),
                           ),
-                          if (widget.planId != null && widget.day != null)
-                            _MealThumb(
-                              meal: meal,
-                              day: widget.day!,
-                              canAdd: eaten && !widget.readOnly,
-                            ),
                           Text(
                             '${fmt(meal.totals.kcal)}kcal',
                             style: TossTextStyle.st11(
@@ -778,6 +775,12 @@ class _MealCardState extends ConsumerState<MealCard> {
               ),
             ],
           ),
+          if (widget.planId != null && widget.day != null)
+            _MealPhotoBox(
+              meal: meal,
+              day: widget.day!,
+              canAdd: _canCheck && !skipped,
+            ),
           // 최근에 먹은 걸 누르면 찾지 않고 한 번에 기록해요 (먹고 기록 끼니)
           if (current && !readOnlyCard && logPending)
             if (ref.watch(recentMealsProvider(meal.label)).value
@@ -810,8 +813,6 @@ class _MealCardState extends ConsumerState<MealCard> {
               child: _QuickLog(
                 busy: _busy,
                 logPending: logPending,
-                onPhoto: () =>
-                    addMealPhoto(context, ref, day: widget.day, meal: meal),
                 onEdit: () => context.push('/meal/${meal.id}/edit'),
                 onOut: () => context.push('/meal/${meal.id}/edit?out=1'),
                 onSkip: () => _set('skipped'),
@@ -849,7 +850,6 @@ class _QuickLog extends StatelessWidget {
   const _QuickLog({
     required this.busy,
     required this.logPending,
-    required this.onPhoto,
     required this.onEdit,
     required this.onOut,
     required this.onSkip,
@@ -861,8 +861,6 @@ class _QuickLog extends StatelessWidget {
   /// 밖에서 먹었어요: 짜 준 메뉴는 비우고 바로 사진·검색으로 가요
   final VoidCallback onOut;
 
-  /// 사진 남기기: 식단대로 먹은 끼니를 찍어서 기록 탭에 모아요
-  final VoidCallback onPhoto;
   final VoidCallback onEdit;
   final VoidCallback onSkip;
 
@@ -901,7 +899,6 @@ class _QuickLog extends StatelessWidget {
               chip('밖에서 먹었어요', onOut),
             ],
             chip('안 먹었어요', onSkip),
-            chip('사진 남기기', onPhoto),
           ],
         ),
         if (!logPending) ...[
@@ -916,9 +913,9 @@ class _QuickLog extends StatelessWidget {
   }
 }
 
-/// 먹은 끼니에 찍어 둔 사진 (이 폰에만 있어요)
-class _MealThumb extends ConsumerWidget {
-  const _MealThumb({
+/// 끼니 카드의 사진 칸: 없으면 "사진 넣기", 있으면 사진. 넣은 사진은 기록 탭에 모여요 (이 폰에만 있어요)
+class _MealPhotoBox extends ConsumerWidget {
+  const _MealPhotoBox({
     required this.meal,
     required this.day,
     required this.canAdd,
@@ -927,49 +924,156 @@ class _MealThumb extends ConsumerWidget {
   final Meal meal;
   final PlanDay day;
 
-  /// 사진이 없으면 카메라 버튼을 보여 줘요 (먹은 끼니)
+  /// 사진이 없을 때 "사진 넣기"를 보여 줄지 (오늘과 지난 날의 끼니)
   final bool canAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final path = ref.watch(mealPhotoProvider(meal.id))?.path;
-    if (path == null) {
-      if (!canAdd) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(right: 4),
-        child: SizedBox.square(
-          dimension: 32,
-          child: IconButton(
-            tooltip: '${meal.label} 사진 남기기',
-            padding: EdgeInsets.zero,
-            icon: const Icon(
-              Icons.add_a_photo_outlined,
-              size: 19,
-              color: TossColors.grey400,
-            ),
-            onPressed: () => addMealPhoto(context, ref, day: day, meal: meal),
-          ),
-        ),
-      );
-    }
+    if (path == null && !canAdd) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Semantics(
-        button: true,
-        label: '${meal.label} 사진 보기',
-        child: GestureDetector(
-          onTap: () => context.push('/diary/${meal.id}'),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.file(
-              File(path),
-              width: 32,
-              height: 32,
-              fit: BoxFit.cover,
-              cacheWidth: 96,
+      padding: const EdgeInsets.fromLTRB(52, 12, 0, 0),
+      child: path == null
+          ? _AddPhotoButton(
+              label: '사진 넣기',
+              semantics: '${meal.label} 사진 넣기',
+              onTap: () => addMealPhoto(context, ref, day: day, meal: meal),
+            )
+          : Semantics(
+              button: true,
+              label: '${meal.label} 사진 보기',
+              child: GestureDetector(
+                onTap: () => context.push('/diary/${meal.id}'),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: AspectRatio(
+                    aspectRatio: 2,
+                    child: ColoredBox(
+                      color: AppColors.fill,
+                      child: Image.file(
+                        File(path),
+                        fit: BoxFit.cover,
+                        cacheWidth: 900,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// 옅은 회색 "사진 넣기" 버튼
+class _AddPhotoButton extends StatelessWidget {
+  const _AddPhotoButton({
+    required this.label,
+    required this.semantics,
+    required this.onTap,
+  });
+
+  final String label;
+  final String semantics;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semantics,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.page,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.add_a_photo_outlined,
+                  size: 18,
+                  color: AppColors.sub,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TossTextStyle.st11(
+                      color: AppColors.body,
+                      weight: TossFontWeight.semiBold,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 식단에 없는 음식(간식, 야식 등) 사진. 사진과 메모만 남고 하루 합계에는 안 들어가요.
+class _ExtraPhotos extends ConsumerWidget {
+  const _ExtraPhotos({required this.day});
+
+  final PlanDay day;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos = [
+      for (final p in ref.watch(mealDiaryProvider).value ?? const <MealPhoto>[])
+        if (p.id < 0 && _sameDay(p.date, day.date)) p,
+    ];
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (photos.isNotEmpty) ...[
+            Text(
+              '식단에 없는 음식',
+              style: TossTextStyle.t6(
+                color: AppColors.title,
+                weight: TossFontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in photos)
+                  Semantics(
+                    button: true,
+                    label: '${p.label} 사진 보기',
+                    child: GestureDetector(
+                      onTap: () => context.push('/diary/${p.id}'),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(
+                          File(p.path),
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                          cacheWidth: 216,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          _AddPhotoButton(
+            label: '식단에 없는 음식 사진 넣기',
+            semantics: '식단에 없는 음식 사진 넣기',
+            onTap: () => addMealPhoto(context, ref, day: day),
+          ),
+        ],
       ),
     );
   }
