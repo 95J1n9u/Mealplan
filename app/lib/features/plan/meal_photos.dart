@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import 'photo_shrink.dart';
 
 /// 식단 기록 한 장: 먹은 음식 사진과 그 끼니. 이 휴대폰에만 있어요.
 class MealPhoto {
@@ -18,6 +20,7 @@ class MealPhoto {
     this.totals,
     this.memo = '',
     this.path = '',
+    this.extraIds = const [],
   });
 
   factory MealPhoto.fromJson(Map<String, dynamic> j, String dir) => MealPhoto(
@@ -31,6 +34,7 @@ class MealPhoto {
         : Nutrition.fromJson(j['totals'] as Map<String, dynamic>),
     memo: j['memo'] as String? ?? '',
     path: '$dir/${j['file']}',
+    extraIds: [for (final i in j['extras'] as List? ?? const []) i as int],
   );
 
   /// 식단표 끼니의 사진. 메뉴를 아직 안 고른 끼니(먹고 기록)는 이름과 영양이 비어 있어요.
@@ -59,6 +63,9 @@ class MealPhoto {
   /// 사진 파일. 다시 찍으면 파일 이름도 바뀌어서 예전 그림이 남지 않아요.
   final String path;
 
+  /// 식단에 없는 음식의 사진이면, 하루 합계에 더한 음식들의 번호 (식단표에서 빼면 여기서도 빠져요)
+  final List<int> extraIds;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'date': date.toIso8601String().substring(0, 10),
@@ -68,6 +75,7 @@ class MealPhoto {
     'totals': totals?.toJson(),
     'memo': memo,
     'file': path.split('/').last,
+    if (extraIds.isNotEmpty) 'extras': extraIds,
   };
 
   MealPhoto copyWith({String? memo, String? path}) => MealPhoto(
@@ -79,7 +87,35 @@ class MealPhoto {
     totals: totals,
     memo: memo ?? this.memo,
     path: path ?? this.path,
+    extraIds: extraIds,
   );
+
+  /// 하루 합계에 더한 음식의 이름과 영양을 옮겨 적어요.
+  MealPhoto withExtras(Iterable<ExtraFood> foods) {
+    final sum = foods.isEmpty
+        ? null
+        : foods
+              .map((f) => f.nutrition)
+              .reduce(
+                (a, b) => Nutrition(
+                  kcal: a.kcal + b.kcal,
+                  proteinG: a.proteinG + b.proteinG,
+                  carbG: a.carbG + b.carbG,
+                  fatG: a.fatG + b.fatG,
+                ),
+              );
+    return MealPhoto(
+      id: id,
+      date: date,
+      label: label,
+      takenAt: takenAt,
+      names: [for (final f in foods) f.name],
+      totals: sum,
+      memo: memo,
+      path: path,
+      extraIds: [for (final f in foods) f.id],
+    );
+  }
 
   /// 끼니의 메뉴와 영양을 옮겨 적어요 (식단이 지나가도 기록에는 남게).
   MealPhoto _withMeal(Meal meal) {
@@ -98,8 +134,9 @@ class MealPhoto {
 }
 
 /// 먹은 음식 사진은 이 휴대폰 안에만 둬요 (서버는 분석하고 바로 버려요).
+/// 한 폰에서 다른 계정으로 로그인해도 앞사람 사진이 보이지 않게 계정마다 따로 둬요.
 abstract class MealPhotos {
-  /// 사진을 찍거나(gallery=false) 앨범에서 골라요. 취소하면 null. 긴 변 1024px로 줄여요.
+  /// 사진을 찍거나(gallery=false) 앨범에서 골라요. 취소하면 null.
   Future<XFile?> pick({bool gallery = false});
 
   /// 보관한 기록 모두
@@ -114,33 +151,60 @@ abstract class MealPhotos {
   /// 사진 파일 하나를 지워요.
   Future<void> deleteFile(String path);
 
-  /// 이 폰에 보관한 사진과 기록을 모두 지워요 (탈퇴, 개발자 초기화)
-  Future<void> clearAll();
+  /// 이 계정이 폰에 보관한 사진과 기록을 모두 지워요 (탈퇴, 개발자 초기화).
+  /// 이미 로그아웃했으면 [account]로 어느 계정인지 알려 줘요.
+  Future<void> clearAll([String? account]);
 }
 
 class DeviceMealPhotos implements MealPhotos {
-  DeviceMealPhotos([this._base = getApplicationDocumentsDirectory]);
+  DeviceMealPhotos({
+    required this.account,
+    this.base = getApplicationDocumentsDirectory,
+  });
 
-  final Future<Directory> Function() _base;
+  /// 지금 로그인한 계정 번호 (로그아웃했으면 null)
+  final Future<String?> Function() account;
+  final Future<Directory> Function() base;
   static const _index = 'index.json';
 
-  Future<Directory> _dir() async {
-    final d = Directory('${(await _base()).path}/meal_photos');
+  /// 계정의 사진 폴더. 로그아웃했으면 null.
+  Future<Directory?> _dir([String? who]) async {
+    who ??= await account();
+    if (who == null) return null;
+    final root = Directory('${(await base()).path}/meal_photos');
+    final d = Directory('${root.path}/u_$who');
     if (!d.existsSync()) await d.create(recursive: true);
+    await _moveOld(root, d);
     return d;
   }
+
+  /// 계정을 나누기 전에 모은 사진은 지금 계정으로 옮겨요. 목록은 사진을 다 옮긴 뒤에 옮겨서,
+  /// 옮기다 앱이 꺼져도 다음에 이어서 옮겨요.
+  Future<void> _moveOld(Directory root, Directory to) async {
+    final index = File('${root.path}/$_index');
+    if (!index.existsSync() || File('${to.path}/$_index').existsSync()) return;
+    for (final f in root.listSync().whereType<File>()) {
+      if (f.path == index.path) continue;
+      await f.rename('${to.path}/${f.uri.pathSegments.last}');
+    }
+    await index.rename('${to.path}/$_index');
+  }
+
+  Future<Directory> _myDir() async =>
+      await _dir() ?? (throw StateError('로그인이 필요해요'));
 
   @override
   Future<XFile?> pick({bool gallery = false}) => ImagePicker().pickImage(
     source: gallery ? ImageSource.gallery : ImageSource.camera,
-    maxWidth: 1024,
-    maxHeight: 1024,
-    imageQuality: 75,
+    maxWidth: keepSide.toDouble(),
+    maxHeight: keepSide.toDouble(),
+    imageQuality: 85,
   );
 
   @override
   Future<List<MealPhoto>> all() async {
     final dir = await _dir();
+    if (dir == null) return [];
     final f = File('${dir.path}/$_index');
     if (!f.existsSync()) return [];
     final List<dynamic> list;
@@ -158,15 +222,20 @@ class DeviceMealPhotos implements MealPhotos {
   @override
   Future<String> store(int id, XFile photo) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final path = '${(await _dir()).path}/${id}_$stamp.jpg';
-    await photo.saveTo(path);
+    final path = '${(await _myDir()).path}/${id}_$stamp.jpg';
+    final small = await photoToKeep(photo);
+    if (small == null) {
+      await photo.saveTo(path);
+    } else {
+      await File(path).writeAsBytes(small, flush: true);
+    }
     return path;
   }
 
   @override
   Future<void> write(List<MealPhoto> photos) async {
     // 새 파일에 다 쓴 뒤 바꿔 놓아요. 쓰다가 앱이 꺼져도 예전 목록이 남아요.
-    final path = '${(await _dir()).path}/$_index';
+    final path = '${(await _myDir()).path}/$_index';
     final tmp = File('$path.tmp');
     await tmp.writeAsString(
       jsonEncode([for (final p in photos) p.toJson()]),
@@ -182,13 +251,13 @@ class DeviceMealPhotos implements MealPhotos {
   }
 
   @override
-  Future<void> clearAll() async {
-    final d = await _dir();
-    if (d.existsSync()) await d.delete(recursive: true);
-  }
+  Future<void> clearAll([String? account]) async =>
+      (await _dir(account))?.delete(recursive: true);
 }
 
-final mealPhotosProvider = Provider<MealPhotos>((ref) => DeviceMealPhotos());
+final mealPhotosProvider = Provider<MealPhotos>(
+  (ref) => DeviceMealPhotos(account: ref.watch(repositoryProvider).accountId),
+);
 
 /// 식단 기록: 최근 것부터. 아래 "기록" 탭과 끼니 카드의 작은 사진이 같이 봐요.
 class MealDiary extends AsyncNotifier<List<MealPhoto>> {
@@ -248,28 +317,30 @@ class MealDiary extends AsyncNotifier<List<MealPhoto>> {
         for (final d in days)
           for (final m in d.meals) m.id: m,
       };
-      var changed = false;
-      final next = [
-        for (final p in now)
-          if (meals[p.id] case final m?)
-            () {
-              final q = p._withMeal(m);
-              if (jsonEncode(q.toJson()) != jsonEncode(p.toJson())) {
-                changed = true;
-              }
-              return q;
-            }()
-          else
-            p,
-      ];
+      final extras = {for (final d in days) d.date: d.extras};
+      MealPhoto copied(MealPhoto p) {
+        if (meals[p.id] case final m?) return p._withMeal(m);
+        if (p.extraIds.isNotEmpty && extras[p.date] != null) {
+          return p.withExtras(
+            extras[p.date]!.where((e) => p.extraIds.contains(e.id)),
+          );
+        }
+        return p;
+      }
+
+      final next = [for (final p in now) copied(p)];
+      final changed = [
+        for (final (i, p) in now.indexed)
+          jsonEncode(next[i].toJson()) != jsonEncode(p.toJson()),
+      ].contains(true);
       if (changed) await _set(next);
     } catch (_) {
       // 사진 기록을 못 읽어도 식단표는 그대로 써요.
     }
   }
 
-  Future<void> clearAll() async {
-    await _files.clearAll();
+  Future<void> clearAll([String? account]) async {
+    await _files.clearAll(account);
     if (ref.mounted) state = const AsyncData([]);
   }
 }
@@ -299,6 +370,3 @@ int photoStreak(List<MealPhoto> photos, DateTime now) {
   }
   return n;
 }
-
-Future<String> photoBase64(XFile photo) async =>
-    base64Encode(await photo.readAsBytes());

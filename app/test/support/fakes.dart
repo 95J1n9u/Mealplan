@@ -43,7 +43,7 @@ class FakeMealPhotos implements MealPhotos {
   Future<void> deleteFile(String path) async => deleted.add(path);
 
   @override
-  Future<void> clearAll() async => saved = [];
+  Future<void> clearAll([String? account]) async => saved = [];
 }
 
 Map<String, dynamic> n(double k, double p, double c, double f) => {
@@ -248,6 +248,9 @@ class FakeRepository implements Repository {
   Future<bool> hasToken() async => loggedIn;
 
   @override
+  Future<String?> accountId() async => loggedIn ? 'user-1' : null;
+
+  @override
   Future<bool> loginDev([String name = 'local']) async {
     calls.add('loginDev');
     loggedIn = true;
@@ -393,6 +396,64 @@ class FakeRepository implements Repository {
     return PlanDay.fromJson(
       (planData['days'] as List).first as Map<String, dynamic>,
     );
+  }
+
+  int _extraId = 0;
+
+  Map<String, dynamic> _dayOn(DateTime day) => (planData['days'] as List)
+      .cast<Map<String, dynamic>>()
+      .firstWhere((d) => DateTime.parse(d['date'] as String) == day);
+
+  /// 하루의 식단에 없는 음식을 바꾸고 합계를 다시 더해요
+  PlanDay _setExtras(Map<String, dynamic> day, List<dynamic> extras) {
+    day['extras'] = extras;
+    planData = {
+      ...planData,
+      'days': [
+        for (final d in planData['days'] as List)
+          (d as Map)['date'] == day['date'] ? day : d,
+      ],
+    };
+    return PlanDay.fromJson(day);
+  }
+
+  @override
+  Future<PlanDay> addExtras(
+    String planId,
+    DateTime day,
+    List<MealItemInput> items, {
+    String label = '간식',
+  }) async {
+    calls.add('addExtras:$planId:$label:${items.length}');
+    final d = {..._dayOn(day)};
+    return _setExtras(d, [
+      ...d['extras'] as List? ?? const [],
+      for (final v in items)
+        {
+          'id': ++_extraId,
+          'slot_label': label,
+          'dish_id': v is DishItemInput ? v.dishId : null,
+          'name': v is CustomItemInput ? v.name : '메뉴',
+          'portion': 1,
+          'nutrition': n(200, 5, 30, 6),
+        },
+    ]);
+  }
+
+  @override
+  Future<PlanDay> removeExtra(String planId, int extraId) async {
+    calls.add('removeExtra:$planId:$extraId');
+    final d = {
+      ...(planData['days'] as List).cast<Map<String, dynamic>>().firstWhere(
+        (d) => (d['extras'] as List? ?? const []).any(
+          (e) => (e as Map)['id'] == extraId,
+        ),
+      ),
+    };
+    return _setExtras(d, [
+      for (final e in d['extras'] as List)
+        if ((e as Map)['id'] != extraId) e,
+    ]);
   }
 
   List<FridgeItem> fridgeItems = [];

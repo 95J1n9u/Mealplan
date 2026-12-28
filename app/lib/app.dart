@@ -9,6 +9,7 @@ import 'core/notify/meal_reminders.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_store.dart';
 import 'core/ui/theme.dart';
+import 'features/plan/meal_photos.dart';
 import 'features/plan/plan_state.dart';
 import 'features/settings/settings_screen.dart' show entitlementsProvider;
 
@@ -71,6 +72,8 @@ class _MealPlanAppState extends ConsumerState<MealPlanApp>
       if (next == SessionPhase.loggedOut || prev == SessionPhase.loggedOut) {
         ref.invalidate(currentPlanProvider);
         ref.invalidate(entitlementsProvider);
+        // 모은 사진은 계정마다 따로 있어요
+        ref.invalidate(mealDiaryProvider);
       }
     });
     ref.listen(currentPlanProvider, (_, next) {

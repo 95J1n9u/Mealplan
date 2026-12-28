@@ -406,11 +406,23 @@ class PlanItem {
       : DishItemInput(dishId: dishId!, portion: portion <= 0 ? 1 : portion);
 }
 
-/// 먹음으로 표시한 끼니의 합계. 먹은 끼니가 없으면 null이에요.
-Nutrition? eatenTotals(PlanDay day) {
+/// 어제까지의 날인지 (오늘은 아직 먹는 중이에요)
+bool isPastDay(PlanDay day, DateTime now) =>
+    day.date.isBefore(DateTime(now.year, now.month, now.day));
+
+/// 기록하지 않고 지나간 짜 준 끼니. 식단대로 먹은 걸로 쳐요.
+bool assumedEaten(PlanDay day, Meal m, DateTime now) =>
+    isPastDay(day, now) &&
+    (m.state == 'planned' || m.state == 'locked') &&
+    m.items.isNotEmpty;
+
+/// 그날 먹은 것의 합계: 먹음으로 표시한 끼니, 기록 없이 지나간 짜 준 끼니, 식단에 없는 음식.
+/// 먹은 게 없으면 null이에요.
+Nutrition? eatenTotals(PlanDay day, DateTime now) {
   final eaten = [
     for (final m in day.meals)
-      if (m.state == 'eaten') m.totals,
+      if (m.state == 'eaten' || assumedEaten(day, m, now)) m.totals,
+    for (final e in day.extras) e.nutrition,
   ];
   if (eaten.isEmpty) return null;
   return Nutrition(
@@ -459,6 +471,45 @@ class Meal {
   final List<PlanItem> items;
 }
 
+/// 식단에 없는 음식(간식·야식 등) 하나. 하루 합계에 들어가요.
+class ExtraFood {
+  const ExtraFood({
+    required this.id,
+    required this.label,
+    required this.dishId,
+    required this.name,
+    required this.portion,
+    required this.nutrition,
+  });
+
+  factory ExtraFood.fromJson(Map<String, dynamic> j) => ExtraFood(
+    id: (j['id'] as num).toInt(),
+    label: j['slot_label'] as String,
+    dishId: (j['dish_id'] as num?)?.toInt(),
+    name: j['name'] as String,
+    portion: _d(j['portion']),
+    nutrition: Nutrition.fromJson(j['nutrition'] as Map<String, dynamic>),
+  );
+
+  final int id;
+  final String label;
+  final int? dishId;
+  final String name;
+  final double portion;
+  final Nutrition nutrition;
+
+  /// 그대로 다시 더하기 (뺀 것 되돌리기)
+  MealItemInput toInput() => dishId != null
+      ? DishItemInput(dishId: dishId!, portion: portion <= 0 ? 1 : portion)
+      : CustomItemInput(
+          name: name,
+          kcal: nutrition.kcal,
+          proteinG: nutrition.proteinG,
+          carbG: nutrition.carbG,
+          fatG: nutrition.fatG,
+        );
+}
+
 class PlanDay {
   const PlanDay({
     required this.date,
@@ -466,6 +517,7 @@ class PlanDay {
     required this.totals,
     required this.withinTolerance,
     required this.meals,
+    this.extras = const [],
     this.advice,
     this.planId,
   });
@@ -479,6 +531,10 @@ class PlanDay {
       for (final m in j['meals'] as List? ?? [])
         Meal.fromJson(m as Map<String, dynamic>),
     ],
+    extras: [
+      for (final e in j['extras'] as List? ?? [])
+        ExtraFood.fromJson(e as Map<String, dynamic>),
+    ],
     advice: j['advice'] == null
         ? null
         : Advice.fromJson(j['advice'] as Map<String, dynamic>),
@@ -491,15 +547,21 @@ class PlanDay {
     totals: totals,
     withinTolerance: withinTolerance,
     meals: meals,
+    extras: extras,
     advice: advice,
     planId: planId,
   );
 
   final DateTime date;
   final Nutrition targets;
+
+  /// 식단 끼니 + 식단에 없는 음식
   final Nutrition totals;
   final bool withinTolerance;
   final List<Meal> meals;
+
+  /// 식단에 없는 음식(간식·야식 등)
+  final List<ExtraFood> extras;
 
   /// 단백질이 모자랄 것 같으면 간식 권고 (메뉴는 바꾸지 않아요)
   final Advice? advice;
@@ -605,10 +667,16 @@ class Plan {
       if (d.planId == null || d.planId == id) d,
   ];
 
-  /// 아직 안 끝나서 앞에 붙은 식단들 (먼저 끝나는 것부터)
+  /// 앞에 붙은 식단들 (먼저 끝나는 것부터). 어제 끝난 식단도 어제를 기록하게 하루 더 있어요.
   List<String> get earlierPlanIds => {
     for (final d in days)
       if (d.planId != null && d.planId != id) d.planId!,
+  }.toList();
+
+  /// 앞에 붙은 식단 중 오늘 이후가 남은 것
+  List<String> openEarlierPlanIds(DateTime now) => {
+    for (final d in days)
+      if (d.planId != null && d.planId != id && !isPastDay(d, now)) d.planId!,
   }.toList();
 
   /// 하루를 바꾼 응답(PUT meal, swap)을 받아 그날만 갈아 끼워요.

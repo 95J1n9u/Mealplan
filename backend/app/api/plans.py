@@ -19,7 +19,7 @@ from app.api.errors import (
 )
 from app.display import buy_label
 from app.models import Dish as DishRow
-from app.models import Food, Plan, Profile, PurchaseUnit, ShoppingItem
+from app.models import ExtraFood, Food, Plan, Profile, PurchaseUnit, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.models.plan import PLAN_DAYS
@@ -39,6 +39,8 @@ from app.schemas.api import (
     CustomItemIn,
     DayOut,
     DishOut,
+    ExtraOut,
+    ExtrasIn,
     FridgeItemOut,
     FridgeMark,
     FridgeOut,
@@ -61,6 +63,7 @@ from app.schemas.api import (
     SwapOut,
 )
 from app.services import ads, usage
+from app.services import extras as extras_svc
 from app.services import plans as svc
 from app.services import taste as taste_svc
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
@@ -259,11 +262,17 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
     by_date: dict[date, list[MealRow]] = defaultdict(list)
     for m in meals:
         by_date[m.date].append(m)
+    extras = (
+        await extras_svc.extras_between(session, plan.user_id, min(by_date), max(by_date))
+        if by_date
+        else {}
+    )
     out = []
     for d, day_meals in sorted(by_date.items()):
         targets = svc.day_targets(prefs, d)
+        more = extras.get(d, [])
         meal_outs = []
-        total = Macros()
+        total = extras_svc.extras_macros(more)
         expect = Macros()
         for m in day_meals:
             t = _n_dict(m.totals)
@@ -304,6 +313,19 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
                 totals=_n(total),
                 within_tolerance=within_tolerance(total + expect, targets),
                 meals=meal_outs,
+                extras=[
+                    ExtraOut(
+                        id=e.id,
+                        slot_label=e.slot_label,
+                        dish_id=e.dish_id,
+                        name=name,
+                        portion=e.portion,
+                        nutrition=Nutrition(
+                            kcal=e.kcal, protein_g=e.protein_g, carb_g=e.carb_g, fat_g=e.fat_g
+                        ),
+                    )
+                    for e, name in more
+                ],
                 advice=_advice(protein_advice(targets.protein, total + expect)),
             )
         )
@@ -385,6 +407,40 @@ async def add_snack(
     loaded = await svc.add_snack(session, plan, day, catalog_loader=env.catalog_loader)
     if loaded is None:
         raise validation_error("더할 간식이 없어요")
+    await session.commit()
+    return await _day_out(session, plan, day)
+
+
+@router.post("/{plan_id}/days/{day}/extras", response_model=DayOut)
+async def add_extras(
+    plan_id: uuid.UUID, day: date, body: ExtrasIn, user: UserDep, session: SessionDep
+) -> DayOut:
+    """식단에 없는 음식(간식·야식 등)을 그날 먹은 것에 더해요. 식단 메뉴는 바꾸지 않아요."""
+    plan = await _ready_plan(session, user, plan_id)
+    if not plan.start_date <= day < plan.start_date + timedelta(days=plan.days):
+        raise not_found("이 식단에 없는 날이에요")
+    if day > usage.today_kst():
+        raise validation_error("아직 오지 않은 날에는 먹은 음식을 적을 수 없어요")
+    if await extras_svc.count_on(session, user.id, day) + len(body.items) > extras_svc.MAX_PER_DAY:
+        raise validation_error("하루에 적을 수 있는 음식 수를 넘었어요")
+    await extras_svc.add_extras(
+        session, user.id, day, body.slot_label.strip(), await _items_from(session, body.items)
+    )
+    await session.commit()
+    return await _day_out(session, plan, day)
+
+
+@router.delete("/{plan_id}/extras/{extra_id}", response_model=DayOut)
+async def remove_extra(
+    plan_id: uuid.UUID, extra_id: int, user: UserDep, session: SessionDep
+) -> DayOut:
+    plan = await _ready_plan(session, user, plan_id)
+    row = await session.get(ExtraFood, extra_id)
+    end = plan.start_date + timedelta(days=plan.days)
+    if row is None or row.user_id != user.id or not plan.start_date <= row.date < end:
+        raise not_found("기록을 찾을 수 없어요")
+    day = row.date
+    await session.delete(row)
     await session.commit()
     return await _day_out(session, plan, day)
 

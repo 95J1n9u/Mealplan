@@ -57,6 +57,7 @@ dependencies:
   path_provider: ^2.1.7
   camera: ^0.12.2
   wakelock_plus: ^1.8.2
+  image: ^4.15.1
 
 dev_dependencies:
   flutter_test:

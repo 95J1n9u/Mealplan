@@ -84,7 +84,7 @@ class _MealCameraScreenState extends State<MealCameraScreen>
     }
     final c = CameraController(
       _cameras[_index],
-      ResolutionPreset.high,
+      ResolutionPreset.veryHigh, // 1080p: 공유 그림에 늘려 쓰지 않게
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.jpeg,
     );

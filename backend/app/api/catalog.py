@@ -246,10 +246,10 @@ async def recent_eaten(
                         kcal=i.kcal, protein_g=i.protein_g, carb_g=i.carb_g, fat_g=i.fat_g
                     ),
                 )
-                for i, name in items
+                for i, name in meal.items
             ],
         )
-        for meal, items in await recent_meals(session, user.id, label)
+        for meal in await recent_meals(session, user.id, label)
     ]
 
 

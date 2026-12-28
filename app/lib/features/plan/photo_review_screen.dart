@@ -15,7 +15,7 @@ import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import 'eaten_search.dart';
-import 'meal_photos.dart';
+import 'photo_shrink.dart';
 
 /// 사진에서 고른 음식 하나: DB 메뉴 + 양(인분) + 화면에 보일 이름
 class PhotoPick {

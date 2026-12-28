@@ -317,12 +317,25 @@ class MealOut(BaseModel):
     items: list[ItemOut]
 
 
+class ExtraOut(BaseModel):
+    """식단에 없는 음식(간식·야식 등) 하나"""
+
+    id: int
+    slot_label: str
+    dish_id: int | None
+    name: str
+    portion: float
+    nutrition: Nutrition
+
+
 class DayOut(BaseModel):
     date: date
     targets: Nutrition
+    # 식단 끼니 + 식단에 없는 음식(extras)
     totals: Nutrition
     within_tolerance: bool
     meals: list[MealOut]
+    extras: list[ExtraOut] = []
     # 단백질이 모자랄 것 같으면 간식 권고 (메뉴는 바꾸지 않아요)
     advice: "AdviceOut | None" = None
 
@@ -359,6 +372,13 @@ class MealUpdate(BaseModel):
     state: MealState
     # 비우면 지금 메뉴를 그대로 둬요. 보내면 그 끼니의 메뉴를 이걸로 바꿔요.
     items: list[DishItemIn | CustomItemIn] | None = Field(None, max_length=8)
+
+
+class ExtrasIn(BaseModel):
+    """식단에 없는 음식 더하기. 끼니 이름은 "최근 먹은 것"을 보여 줄 때만 써요."""
+
+    items: list[DishItemIn | CustomItemIn] = Field(min_length=1, max_length=8)
+    slot_label: str = Field("간식", min_length=1, max_length=16)
 
 
 class CarryOver(BaseModel):

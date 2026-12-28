@@ -35,6 +35,7 @@ from app.planner.llm import (
     RATE_LIMITED,
     TIMEOUT,
 )
+from app.services import extras
 from app.services import plans as svc
 from app.services.usage import today_kst
 
@@ -89,7 +90,8 @@ SYSTEM = """너는 식단 앱 '잇츠플랜'의 코치 '든든이'야.
 - 식단대로 못 먹어도 꾸짖지 마. 괜찮다고 하고 다음 끼니에서 맞추는 방법을 알려 줘.
 - 식단·음식·식습관과 관계없는 질문은 한 문장으로 정중히 거절하고 식단 이야기로 돌려.
 - 앱 기능: 메뉴를 바꾸려면 끼니 카드의 '바꾸기', 다르게 먹었으면 '다르게 먹었어요',
-  밖에서 먹었으면 '밖에서 먹었어요', 다음 식단은 마지막 날 카드의 '다음 3일 식단 바로 만들기'.
+  밖에서 먹었으면 '밖에서 먹었어요', 식단에 없는 간식·야식은 식단표 맨 아래 '음식 더하기',
+  다음 식단은 마지막 날 카드의 '다음 3일 식단 바로 만들기'.
 
 답하는 방식:
 - 한국어 해요체로, 3~6문장 안으로 짧게. 꼭 필요할 때만 짧은 목록(- )을 써.
@@ -316,15 +318,23 @@ async def tool_today(session: AsyncSession, user_id, profile: Profile) -> dict[s
         if m.state == "eaten" or (m.state == "log" and its):
             for i, k in enumerate(("kcal", "protein_g", "carb_g", "fat_g")):
                 eaten[i] += sum(x[k] for x in its)
+    more = [
+        {"name": name, "portion": round(e.portion, 2), **_m(e.kcal, e.protein_g, e.carb_g, e.fat_g)}
+        for e, name in (await extras.extras_between(session, user_id, today, today)).get(today, [])
+    ]
+    for i, k in enumerate(("kcal", "protein_g", "carb_g", "fat_g")):
+        eaten[i] += sum(x[k] for x in more)
     target = (t.kcal, t.protein, t.carb, t.fat)
     return {
         "date": today.isoformat(),
         "goal": goal,
         "target": _m(*target),
         "meals": out_meals,
+        "extra_foods": more,
         "recorded_eaten": _m(*eaten),
         "left_to_target": _m(*(max(0.0, a - b) for a, b in zip(target, eaten, strict=True))),
-        "note": "recorded_eaten은 '먹음'으로 기록한 끼니만 더한 값이에요.",
+        "note": "recorded_eaten은 '먹음'으로 기록한 끼니와 extra_foods(식단에 없는 음식)를 "
+        "더한 값이에요.",
     }
 
 

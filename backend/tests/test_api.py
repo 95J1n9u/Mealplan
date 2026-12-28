@@ -1495,6 +1495,89 @@ async def test_recent_eaten_meals_for_one_tap_record(api, catalog):
     assert (await api.c.get("/v1/eaten/recent")).json() == []
 
 
+async def test_extra_foods_count_in_day_totals(api, catalog):
+    """식단에 없는 음식(간식·야식)도 하루 합계·리포트·코치에 들어가고, 식단을 바꿔도 남아요."""
+    from app.services.coach import ChatResult
+
+    body = await api.login("extra")
+    await _make_premium(api, body["user"]["id"])
+    await api.setup_profile(allergen_codes=[])
+    plan = await api.make_plan("days3")
+    day = plan["days"][0]
+    url = f"/v1/plans/{plan['id']}"
+    assert day["extras"] == []
+    egg = catalog["by_name"]["테스트 계란말이"]
+    items = [
+        {"dish_id": egg, "portion": 1},
+        {"custom_name": "초코과자", "kcal": 200, "protein_g": 2, "carb_g": 25, "fat_g": 10},
+    ]
+    r = await api.c.post(f"{url}/days/{day['date']}/extras", json={"items": items})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert [e["name"] for e in out["extras"]] == ["테스트 계란말이", "초코과자"]
+    added = sum(e["nutrition"]["kcal"] for e in out["extras"])
+    assert added > 200
+    assert out["totals"]["kcal"] == pytest.approx(day["totals"]["kcal"] + added, abs=1.5)
+    assert out["meals"] == day["meals"]  # 식단 메뉴는 그대로예요
+
+    # 간식을 다시 적을 때는 최근 간식으로 나오고, 점심을 적을 때는 안 나와요
+    got = (await api.c.get("/v1/eaten/recent", params={"label": "간식"})).json()
+    assert [i["name"] for i in got[0]["items"]] == ["테스트 계란말이", "초코과자"]
+    assert (await api.c.get("/v1/eaten/recent", params={"label": "점심"})).json() == []
+
+    # 코치도 더 먹은 음식을 알아요
+    seen = {}
+
+    class FakeChat:
+        model = "fake"
+
+        async def chat(self, system, messages, tools, run_tool):
+            seen.update(await run_tool("get_today", {}))
+            return ChatResult(status="ok", model="fake", text="네")
+
+    api.env.chat_factory = FakeChat
+    try:
+        ask = {"messages": [{"role": "user", "text": "오늘 어때?"}]}
+        assert (await api.c.post("/v1/coach/chat", json=ask)).status_code == 200
+    finally:
+        api.env.chat_factory = None
+    assert [e["name"] for e in seen["extra_foods"]] == ["테스트 계란말이", "초코과자"]
+    assert seen["recorded_eaten"]["kcal"] == pytest.approx(added, abs=1.5)
+
+    # 주간 리포트: 끼니를 다 기록한 오늘은 더 먹은 음식까지 세요
+    for m in day["meals"]:
+        await api.c.put(f"{url}/meals/{m['id']}", json={"state": "eaten"})
+    with_extra = (await api.c.get("/v1/report/weekly")).json()
+
+    # 하나씩 뺄 수 있어요
+    cookie = out["extras"][1]["id"]
+    r = await api.c.delete(f"{url}/extras/{cookie}")
+    assert [e["name"] for e in r.json()["extras"]] == ["테스트 계란말이"]
+    assert (await api.c.delete(f"{url}/extras/{cookie}")).status_code == 404
+    without = (await api.c.get("/v1/report/weekly")).json()
+    assert with_extra["avg_kcal"] - without["avg_kcal"] == pytest.approx(200, abs=1.5)
+
+    # 아직 안 온 날, 식단에 없는 날, 빈 목록은 못 적어요
+    later = plan["days"][1]["date"]
+    r = await api.c.post(f"{url}/days/{later}/extras", json={"items": items})
+    assert r.status_code == 422
+    before = (today_kst() - timedelta(days=1)).isoformat()
+    r = await api.c.post(f"{url}/days/{before}/extras", json={"items": items})
+    assert r.status_code == 404
+    r = await api.c.post(f"{url}/days/{day['date']}/extras", json={"items": []})
+    assert r.status_code == 422
+
+    # 같은 날 식단을 새로 만들어도 먹은 기록은 남아요
+    again = await api.make_plan("days3")
+    assert again["id"] != plan["id"]
+    assert [e["name"] for e in again["days"][0]["extras"]] == ["테스트 계란말이"]
+    left = again["days"][0]["extras"][0]["id"]
+
+    # 다른 사람은 못 지워요
+    await api.login("extra2")
+    assert (await api.c.delete(f"{url}/extras/{left}")).status_code == 404
+
+
 async def test_undo_one_tap_record_goes_back_to_log_slot(api, catalog):
     """한 번에 기록하고 되돌리면 다시 비어 있는 "먹고 기록" 끼니가 돼요."""
     await api.login()

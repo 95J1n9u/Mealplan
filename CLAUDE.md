@@ -37,7 +37,7 @@ backend/
   app/
     main.py, config.py (환경변수), db.py (async 엔진·세션)
     api/        # 라우터. 기능 API는 /v1 아래, /health만 밖에
-    models/     # SQLAlchemy 모델 20개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
+    models/     # SQLAlchemy 모델 21개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
     allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
                   # log_foods(식약처 음식·가공식품)는 먹은 걸 기록할 때 완성 음식·제품을 찾는 용도. 식단 엔진은 안 써요
@@ -101,14 +101,21 @@ app/            # Flutter
                 # ads: 보상형(식단 만들기), 탭 아래 배너, 하루 두 번째 손 바꾸기부터 전면 광고. 구독자는 광고 없음
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 기록(diary) · 냉장고·장보기(fridge + shopping, 위 스위치) · 설정(settings)
                 # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
+                # 식단에 없는 음식(간식·야식 등, 2026-12-28): 식단표 맨 아래 "음식 더하기"(plan/extra_food_screen.dart). 서버 extra_foods 표에 적고
+                #   하루 합계·남은 열량·주간 리포트·AI 코치에 모두 들어가요 (서버 services/extras.py). 그날 메뉴는 안 바뀌어요
+                # 기록 없이 지나간 짜 준 끼니는 다음 날부터 식단대로 먹은 걸로 쳐요 (models.dart assumedEaten: 합계·연속 기록).
+                #   "먹고 기록" 끼니는 먹은 메뉴를 골라야 기록이에요. 서버 주간 리포트는 기록한 끼니만 세요 (2026-12-28)
                 # 기록 탭(diary, 2026-12-25): 먹은 음식 사진을 바둑판으로 모아 봐요. 무료(AI 안 씀)이고 사진·메모는 폰에만 있어요 (서버로 안 보냄).
                 #   사진은 식단표의 끼니 카드 "사진 넣기"로 넣고, 기록 탭은 모아 보기만 해요 (오늘 식단이 없을 때만 기록 탭에서 바로 찍어요, 2026-12-26).
-                #   식단에 없는 음식(간식 등)은 식단표 맨 아래에서 넣고, 사진과 메모만 남아요 (id가 0보다 작은 MealPhoto, 합계에 안 들어감)
+                #   식단에 없는 음식(간식 등)은 식단표 맨 아래에서 넣고, 사진만 남겨도 되고, 먹은 음식을 고르면 하루 합계에도 더해요
+                #   (id가 0보다 작은 MealPhoto, 더한 음식은 extraIds로 이어서 식단표에서 빼면 사진 기록도 따라가요)
                 #   찍은 뒤 [식단대로 먹었어요][다르게 먹었어요]를 눌러야 식단표에 적어요 (말없이 "먹었어요"로 적지 않아요). 다르게 먹었으면 그 화면에서
                 #   검색·최근 먹은 것·식단 메뉴 일부·사진에서 찾기(구독은 바로 AI)로 골라요. 고르는 부분은 plan/eaten_rows.dart를 고치기 화면과 같이 써요.
                 #   메뉴를 고치면 사진 기록도 따라가요(MealDiary.syncDays). 크게 본 사진에서도 "메뉴 고치기"로 바로 가요
+                #   사진은 계정마다 따로 둬요 (meal_photos/u_<계정 번호>/). 로그아웃하면 안 보이고 같은 계정으로 들어오면 다시 보여요.
+                #   긴 변 1920px로 보관하고, AI에 보낼 때만 1024px로 줄여요 (plan/photo_shrink.dart). 구글·iCloud 백업에는 안 올려요
                 #   공유 그림(share_card.dart)은 인스타그램 세로 비율 4:5. 팔로우·공개 피드는 없어요
-                # 다음 식단을 미리 만들면 아직 안 끝난 앞 식단의 오늘부터 남은 날을 앞에 이어 보여줘요 (plan_state.dart `_withEarlier`).
+                # 다음 식단을 미리 만들면 앞 식단의 어제부터 남은 날을 앞에 이어 보여줘요 (plan_state.dart `_withEarlier`. 어제는 뒤늦게 기록하고 사진 넣으라고 남겨요).
                 #   그래서 기록·바꾸기·알림은 plan.id가 아니라 그날의 PlanDay.planId로 보내요
                 # 가입: 목표 화면에서 저장하면 묻지 않고 바로 첫 식단을 만들어요(/create?quick=1). 덜 중요한 칸은 "더 맞추기"에 접어 둬요. 운동 시간대는 묻지 않아요
                 # 최근 먹은 것(plan/recent_meals.dart, 서버 /v1/eaten/recent): 먹고 기록 끼니 카드에서 한 번에, 고치기 화면·검색창에서도 골라요

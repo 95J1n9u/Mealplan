@@ -144,6 +144,76 @@ Future<bool> setMealState(
   }
 }
 
+/// 식단에 없는 음식의 끼니 이름 (최근 먹은 것을 간식끼리 보여 줘요)
+const extraFoodLabel = '간식';
+
+/// 식단에 없는 음식을 그날 먹은 것에 더해요. 더한 음식들을 돌려주고, 못 더했으면 알리고 null.
+Future<List<ExtraFood>?> addExtraFoods(
+  BuildContext context,
+  WidgetRef ref, {
+  required PlanDay day,
+  required List<MealItemInput> items,
+  String label = extraFoodLabel,
+}) async {
+  try {
+    final plan = ref.read(currentPlanProvider).value?.plan;
+    final planId = day.planId ?? plan!.id;
+    final before = {
+      for (final d in plan?.days ?? const <PlanDay>[])
+        for (final e in d.extras) e.id,
+    };
+    final now = await ref
+        .read(repositoryProvider)
+        .addExtras(planId, day.date, items, label: label);
+    ref.read(currentPlanProvider.notifier).replaceDay(now);
+    ref.invalidate(recentMealsProvider);
+    if (context.mounted) showSnack(context, '하루 합계에 더했어요.');
+    return [
+      for (final e in now.extras)
+        if (!before.contains(e.id)) e,
+    ];
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return null;
+  }
+}
+
+/// 하루 합계에서 음식 하나를 빼요. 잘못 눌렀으면 되돌릴 수 있어요.
+Future<void> removeExtraFood(
+  BuildContext context,
+  WidgetRef ref, {
+  required PlanDay day,
+  required ExtraFood food,
+}) async {
+  final repo = ref.read(repositoryProvider);
+  final plans = ref.read(currentPlanProvider.notifier);
+  try {
+    final planId = day.planId ?? ref.read(currentPlanProvider).value!.plan.id;
+    plans.replaceDay(await repo.removeExtra(planId, food.id));
+    if (!context.mounted) return;
+    ref.invalidate(recentMealsProvider);
+    showSnack(
+      context,
+      '${food.name} 기록을 뺐어요.',
+      actionLabel: '되돌리기',
+      // 다른 날로 넘어간 뒤에 눌러도 되게 화면(ref)을 쓰지 않아요
+      onAction: () async {
+        try {
+          plans.replaceDay(
+            await repo.addExtras(planId, day.date, [
+              food.toInput(),
+            ], label: food.label),
+          );
+        } catch (_) {
+          // 되돌리기 실패는 다시 더할 수 있어요
+        }
+      },
+    );
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}
+
 /// 짜 준 끼니를 안 먹어서 내일부터 다시 짠 경우의 안내. 다시 안 짰으면 null.
 String? replanText(MealUpdateResult r) {
   if (r.replannedFrom == null) return null;

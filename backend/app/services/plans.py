@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.allergens import guess_allergens
 from app.display import buy_label
-from app.models import Aisle, Food, Plan, Profile, ShoppingItem
+from app.models import Aisle, ExtraFood, Food, Plan, Profile, ShoppingItem
 from app.models import PlanMeal as MealRow
 from app.models import PlanMealItem as ItemRow
 from app.planner.ai_week import pick_alternatives, plan_week_ai
@@ -61,7 +61,7 @@ from app.planner.types import (
     shop_keys,
 )
 from app.planner.week import WeekPlan, plan_days, plan_days_with_basket
-from app.services import usage
+from app.services import extras, usage
 from app.shelf_life import last_usable_day, shelf_life
 
 log = logging.getLogger(__name__)
@@ -977,23 +977,31 @@ RECENT_DAYS = 30
 RECENT_LIMIT = 8
 
 
+@dataclass
+class RecentMeal:
+    """최근에 먹은 한 묶음: 식단 끼니 하나, 또는 한 번에 적은 식단에 없는 음식."""
+
+    slot_label: str
+    date: date
+    items: list[tuple[ItemRow | ExtraFood, str]]
+
+
 async def recent_meals(
     session: AsyncSession, user_id, label: str | None = None
-) -> list[tuple[MealRow, list[tuple[ItemRow, str]]]]:
+) -> list[RecentMeal]:
     """최근에 먹었다고 적은 끼니 (한 번에 다시 기록하기). 같은 메뉴 묶음은 최근 것 하나만.
 
     직접 고른 끼니(먹고 기록, 직접 입력) → 같은 끼니(label) → 최근 순서예요.
+    식단에 없는 음식은 같은 끼니 이름(간식 등)을 적을 때만 보여 줘요.
     지금 프로필의 알레르기 재료가 든 끼니는 빼요 (직접 적은 이름은 넓게 짐작해요).
     """
+    today = usage.today_kst()
+    since = today - timedelta(days=RECENT_DAYS)
     rows = (
         await session.execute(
             select(MealRow, Plan)
             .join(Plan, Plan.id == MealRow.plan_id)
-            .where(
-                Plan.user_id == user_id,
-                MealRow.state == "eaten",
-                MealRow.date >= usage.today_kst() - timedelta(days=RECENT_DAYS),
-            )
+            .where(Plan.user_id == user_id, MealRow.state == "eaten", MealRow.date >= since)
         )
     ).all()
     items: dict[int, list[ItemRow]] = defaultdict(list)
@@ -1003,37 +1011,39 @@ async def recent_meals(
         .order_by(ItemRow.id)
     ):
         items[item.plan_meal_id].append(item)
-    dishes = await load_dishes(session, {i.dish_id for v in items.values() for i in v if i.dish_id})
+    more: dict[tuple, list[ExtraFood]] = defaultdict(list)
+    for day_rows in (await extras.extras_between(session, user_id, since, today)).values():
+        for e, _ in day_rows:
+            if label in (None, e.slot_label):
+                more[(e.date, e.slot_label, e.created_at)].append(e)
+    groups = [*items.values(), *more.values()]
+    dishes = await load_dishes(session, {i.dish_id for v in groups for i in v if i.dish_id})
     profile = await session.get(Profile, user_id)
     mine = set(profile.allergen_codes or []) if profile else set()
 
-    def codes(i: ItemRow) -> set[str]:
+    def codes(i: ItemRow | ExtraFood) -> set[str]:
         return set(dishes[i.dish_id].allergens) if i.dish_id else guess_allergens(i.custom_name)
 
-    def order(row) -> tuple:
-        meal, plan = row
+    found = []
+    for meal, plan in rows:
+        its = items[meal.id]
         own = str(meal.slot_index) in (plan.targets_snapshot.get("log_expect") or {}) or any(
-            i.dish_id is None for i in items[meal.id]
+            i.dish_id is None for i in its
         )
-        return (not own, meal.slot_label != label, -meal.date.toordinal(), -meal.slot_index)
+        order = (not own, meal.slot_label != label, -meal.date.toordinal(), -meal.slot_index)
+        found.append((order, meal.slot_label, meal.date, its))
+    for (d, slot_label, _), its in more.items():
+        found.append(((False, slot_label != label, -d.toordinal(), -its[0].id), slot_label, d, its))
 
-    out = []
+    out: list[RecentMeal] = []
     seen: set[tuple] = set()
-    for meal, _ in sorted(rows, key=order):
-        mine_items = items[meal.id]
-        key = tuple(sorted((i.dish_id or 0, i.custom_name or "") for i in mine_items))
-        if not mine_items or key in seen or any(codes(i) & mine for i in mine_items):
+    for _, slot_label, d, its in sorted(found, key=lambda f: f[0]):
+        key = tuple(sorted((i.dish_id or 0, i.custom_name or "") for i in its))
+        if not its or key in seen or any(codes(i) & mine for i in its):
             continue
         seen.add(key)
-        out.append(
-            (
-                meal,
-                [
-                    (i, dishes[i.dish_id].name if i.dish_id else i.custom_name or "")
-                    for i in mine_items
-                ],
-            )
-        )
+        named = [(i, dishes[i.dish_id].name if i.dish_id else i.custom_name or "") for i in its]
+        out.append(RecentMeal(slot_label, d, named))
         if len(out) == RECENT_LIMIT:
             break
     return out
@@ -1046,9 +1056,9 @@ def log_slot_expect(prefs: Prefs, meal: PlanMeal) -> Macros:
     return Macros()
 
 
-def day_advice(prefs: Prefs, day: PlanDay) -> ProteinAdvice | None:
-    """오늘 합계(먹은 것 + 짜 준 끼니 + 기록 안 한 끼니 몫)로 단백질 간식을 권고해요."""
-    total = day_macros(day)
+def day_advice(prefs: Prefs, day: PlanDay, extra: Macros | None = None) -> ProteinAdvice | None:
+    """오늘 합계(먹은 것 + 짜 준 끼니 + 기록 안 한 끼니 몫 + 식단에 없는 음식)로 간식을 권고해요."""
+    total = day_macros(day) + (extra or Macros())
     for meal in day.meals:
         total = total + log_slot_expect(prefs, meal)
     return protein_advice(day.targets.protein, total)
@@ -1145,7 +1155,8 @@ async def add_snack(
     """
     prefs = prefs_of(plan)
     loaded = await load_day(session, plan, d)
-    advice = day_advice(prefs, loaded.day)
+    extra = await extras.day_extras_macros(session, plan.user_id, d)
+    advice = day_advice(prefs, loaded.day, extra)
     if advice is None or not loaded.day.meals:
         return None
     catalog = await catalog_loader(session)

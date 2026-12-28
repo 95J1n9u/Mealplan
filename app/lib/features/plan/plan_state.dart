@@ -96,8 +96,9 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
   Future<void> _saveEarlier(List<String> ids) =>
       _store.setJson(Keys.earlierPlans, ids.isEmpty ? null : {'ids': ids});
 
-  /// 다음 식단을 미리 만들었으면, 아직 안 끝난 앞 식단의 오늘부터 남은 날을 앞에 붙여요.
-  /// 그래야 오늘 남은 끼니와 알림이 새 식단에 밀려 사라지지 않아요. 다 끝난 식단은 빼요.
+  /// 앞 식단의 어제부터 남은 날을 앞에 붙여요. 그래야 오늘 남은 끼니와 알림이 새 식단에
+  /// 밀려 사라지지 않고, 어제 끼니도 뒤늦게 기록하거나 사진을 넣을 수 있어요.
+  /// 그저께 전에 끝난 식단은 빼요 (지난 식단 보기에 있어요).
   Future<Plan> _withEarlier(Plan plan, {bool fetch = false}) async {
     final ids = _earlierIds;
     // 뒤늦게 온 앞 식단의 응답이면 목록을 건드리지 않아요 (새 식단으로 막 바꾼 참이에요).
@@ -105,7 +106,7 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
       return plan;
     }
     final now = ref.read(clockProvider)();
-    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
     final days = <DateTime, PlanDay>{};
     final keep = <String>[];
     for (final id in ids) {
@@ -127,7 +128,7 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
       }
       final left = [
         for (final d in old.days)
-          if (!d.date.isBefore(today) && d.date.isBefore(plan.startDate)) d,
+          if (!d.date.isBefore(yesterday) && d.date.isBefore(plan.startDate)) d,
       ];
       if (left.isEmpty) continue;
       keep.add(id);
@@ -170,8 +171,8 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
     await _show(planId);
   }
 
-  /// 새로 만든 식단을 보여줘요. 지금 식단이 아직 안 끝났으면 남은 날을 앞에 이어 붙여요.
-  /// 이어 붙였으면 true.
+  /// 새로 만든 식단을 보여줘요. 지금 식단의 어제부터 남은 날은 앞에 이어 붙여요.
+  /// 지금 식단이 아직 안 끝나서 오늘 이후를 이어 붙였으면 true.
   Future<bool> selectNew(String planId) async {
     final now = state.value?.plan;
     await _store.setString(Keys.currentPlanId, planId);
@@ -180,7 +181,10 @@ class CurrentPlan extends AsyncNotifier<PlanView?> {
         if (id != planId) id,
     ]);
     await _show(planId);
-    return state.value?.plan.earlierPlanIds.isNotEmpty ?? false;
+    final open = state.value?.plan.openEarlierPlanIds(
+      ref.read(clockProvider)(),
+    );
+    return open?.isNotEmpty ?? false;
   }
 
   Future<void> _show(String planId) async {
@@ -263,15 +267,9 @@ final currentPlanProvider = AsyncNotifierProvider<CurrentPlan, PlanView?>(
   CurrentPlan.new,
 );
 
-/// 처음 보여 줄 날: 오늘. 아직 시작 전이면 첫날, 이미 끝난 식단이면 마지막 날
+/// 처음 보여 줄 날: 오늘. 오늘이 없으면 오늘 뒤의 첫날, 이미 끝난 식단이면 마지막 날
 int initialDayIndex(Plan plan, DateTime now) {
-  final today = DateTime(now.year, now.month, now.day);
-  for (var i = 0; i < plan.days.length; i++) {
-    final d = plan.days[i].date;
-    if (d.year == today.year && d.month == today.month && d.day == today.day) {
-      return i;
-    }
-  }
-  final ended = plan.days.isNotEmpty && plan.days.last.date.isBefore(today);
-  return ended ? plan.days.length - 1 : 0;
+  final i = plan.days.indexWhere((d) => !isPastDay(d, now));
+  if (i >= 0) return i;
+  return plan.days.isEmpty ? 0 : plan.days.length - 1;
 }

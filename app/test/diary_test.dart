@@ -1,17 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mealplan/core/api/repository.dart';
+import 'package:mealplan/core/auth/token_store.dart';
 import 'package:mealplan/core/models/models.dart';
 import 'package:mealplan/core/ui/text_wrap.dart';
 import 'package:mealplan/features/diary/photo_add.dart';
 import 'package:mealplan/features/diary/share_card.dart';
 import 'package:mealplan/features/plan/eaten_search.dart';
 import 'package:mealplan/features/plan/meal_photos.dart';
+import 'package:mealplan/features/plan/photo_shrink.dart';
 
 import 'support/fakes.dart';
 
@@ -81,7 +86,10 @@ void main() {
   test('폰에 저장한 기록을 다시 읽어요', () async {
     final base = await Directory.systemTemp.createTemp('diary');
     addTearDown(() => base.delete(recursive: true));
-    final files = DeviceMealPhotos(() async => base);
+    final files = DeviceMealPhotos(
+      account: () async => 'a',
+      base: () async => base,
+    );
     expect(await files.all(), isEmpty);
     final path = await files.store(7, XFile(_mascot));
     final photo = _p(
@@ -96,6 +104,73 @@ void main() {
     // 사진 파일이 사라진 기록은 빼요
     await files.deleteFile(path);
     expect(await files.all(), isEmpty);
+  });
+
+  test('사진은 계정마다 따로 있어요. 나누기 전 사진은 지금 계정으로 옮겨요', () async {
+    final base = await Directory.systemTemp.createTemp('diary');
+    addTearDown(() => base.delete(recursive: true));
+    // 계정을 나누기 전에 저장한 모양: meal_photos 바로 아래에 목록과 사진
+    final old = Directory('${base.path}/meal_photos')..createSync();
+    File(_mascot).copySync('${old.path}/7_1.jpg');
+    final photo = _p(
+      7,
+      DateTime(2026, 12, 25),
+    ).copyWith(path: '${old.path}/7_1.jpg');
+    File('${old.path}/index.json')
+        .writeAsStringSync(jsonEncode([photo.toJson()]));
+
+    String? who = 'a';
+    final files = DeviceMealPhotos(
+      account: () async => who,
+      base: () async => base,
+    );
+    final mine = (await files.all()).single;
+    expect(mine.path, '${old.path}/u_a/7_1.jpg');
+    expect(File('${old.path}/7_1.jpg').existsSync(), isFalse);
+    who = 'b';
+    expect(await files.all(), isEmpty);
+    await files.write([
+      _p(
+        8,
+        DateTime(2026, 12, 26),
+      ).copyWith(path: await files.store(8, XFile(_mascot))),
+    ]);
+    // 로그아웃하면 아무것도 안 보이고, 저장도 안 돼요
+    who = null;
+    expect(await files.all(), isEmpty);
+    expect(files.store(9, XFile(_mascot)), throwsStateError);
+    // 탈퇴: 로그아웃한 뒤에도 그 계정 사진만 지워요
+    await files.clearAll('a');
+    who = 'a';
+    expect(await files.all(), isEmpty);
+    who = 'b';
+    expect((await files.all()).single.id, 8);
+  });
+
+  test('로그인 토큰에서 계정 번호를 읽어요', () {
+    final body = base64Url
+        .encode(utf8.encode('{"sub":"user-1"}'))
+        .replaceAll('=', '');
+    expect(accountOfToken('h.$body.s'), 'user-1');
+    expect(accountOfToken('abc'), isNull);
+    expect(accountOfToken('a.b.c'), isNull);
+    expect(accountOfToken(null), isNull);
+  });
+
+  test('큰 사진은 줄이고 찍은 정보(위치 등)를 빼요', () async {
+    final big = img.Image(width: 3000, height: 1500);
+    img.fill(big, color: img.ColorRgb8(200, 80, 40));
+    big.exif.imageIfd['Make'] = 'Phone';
+    final bytes = img.encodeJpg(big, quality: 95);
+    expect(img.decodeJpg(bytes)!.exif.isEmpty, isFalse);
+    final small = img.decodeJpg(
+      shrink((bytes: bytes, side: keepSide, quality: 85)),
+    )!;
+    expect((small.width, small.height), (1920, 960));
+    expect(small.exif.isEmpty, isTrue);
+    // 사진이 아니면 그대로
+    final junk = Uint8List.fromList([1, 2, 3]);
+    expect(shrink((bytes: junk, side: 100, quality: 85)), junk);
   });
 
   test('같은 끼니에 다시 남기면 바꾸고, 메뉴를 고치면 따라가요', () async {
@@ -203,18 +278,17 @@ void main() {
 
   /// 앨범에서 사진을 골라 "식단 기록 남기기" 화면까지 가요.
   /// 카메라를 여는 동안 도는 동그라미가 있어서 pumpAndSettle을 못 써요. 테스트에는 카메라가 없어요.
-  /// 끼니 카드마다 "사진 넣기"가 있어요. [last]면 맨 아래로 내려서 마지막 것을 눌러요.
+  /// 끼니 카드마다 "사진 넣기"가 있고, 맨 아래에 식단에 없는 음식의 "사진 넣기"가 있어요.
   Future<void> shoot(
     WidgetTester tester, {
-    String button = '사진 넣기',
-    bool last = false,
+    String of = '아침',
+    bool down = false,
   }) async {
-    if (last) {
+    if (down) {
       await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
       await tester.pumpAndSettle();
     }
-    final found = find.text(button);
-    await tester.tap(last ? found.last : found.first);
+    await tester.tap(find.bySemanticsLabel('$of 사진 넣기'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('앨범'));
@@ -252,7 +326,7 @@ void main() {
       now: DateTime(2026, 12, 14, 19),
     );
     // 앞 끼니를 기록하지 않았어도 저녁 사진을 바로 넣을 수 있어요
-    await shoot(tester, last: true);
+    await shoot(tester, of: '저녁', down: true);
     expect(find.text(wrapByWords('식단: 연어 스테이크, 시금치나물')), findsOneWidget);
     await tester.tap(find.text('다르게 먹었어요'));
     await tester.pumpAndSettle();
@@ -370,16 +444,69 @@ void main() {
     expect(photos.saved.single.label, '점심');
   });
 
-  testWidgets('식단에 없는 음식: 사진만 남고 식단표 아래에 보여요', (tester) async {
+  testWidgets('식단에 없는 음식: 사진에서 고른 음식을 하루 합계에 더해요', (tester) async {
     final photos = FakeMealPhotos(file: _mascot);
     final (repo, _) = await pumpApp(tester, photos: photos);
-    await shoot(tester, button: '식단에 없는 음식 사진 넣기', last: true);
+    await shoot(tester, of: '식단에 없는 음식', down: true);
+    await tester.tap(find.text('메뉴 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '샌드위치');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('편의점 샌드위치'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이걸로 기록하기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('addExtras:p1:간식:1'));
+    expect(photos.saved.single.names, ['편의점 샌드위치']);
+    expect(photos.saved.single.totals!.kcal, 200);
+    // 식단표에서 빼면 사진 기록에서도 빠져요
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('편의점 샌드위치 빼기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('removeExtra:p1:1'));
+    expect(photos.saved.single.names, isEmpty);
+    expect(photos.saved.single.totals, isNull);
+    // 잘못 뺐으면 되돌려요
+    await tester.tap(find.text('되돌리기'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('편의점 샌드위치 빼기'), findsOneWidget);
+  });
+
+  testWidgets('식단에 없는 음식: 사진 없이도 더하고, 남은 열량이 줄어요', (tester) async {
+    final (repo, _) = await pumpApp(tester);
+    expect(find.text('1800 kcal'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('음식 더하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('메뉴 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '샌드위치');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('편의점 샌드위치'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('하루 합계에 더하기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('addExtras:p1:간식:1'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    expect(find.text('1600 kcal'), findsOneWidget);
+  });
+
+  testWidgets('식단에 없는 음식: 고르지 않으면 사진만 남고 식단표 아래에 보여요', (tester) async {
+    final photos = FakeMealPhotos(file: _mascot);
+    final (repo, _) = await pumpApp(tester, photos: photos);
+    await shoot(tester, of: '식단에 없는 음식', down: true);
     // 아침·점심·저녁은 식단표에 있으니 간식이에요
     expect(find.text('12/14 (월) 간식'), findsOneWidget);
     await tester.tap(find.text('사진 남기기'));
     await tester.pumpAndSettle();
     expect(photos.saved.single.id, isNegative);
     expect(repo.calls.where((c) => c.startsWith('updateMeal')), isEmpty);
+    expect(repo.calls.where((c) => c.startsWith('addExtras')), isEmpty);
     expect(find.text('식단에 없는 음식'), findsOneWidget);
     expect(find.bySemanticsLabel('간식 사진 보기'), findsOneWidget);
   });

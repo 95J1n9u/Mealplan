@@ -237,7 +237,6 @@ class DiaryShareCard extends StatelessWidget {
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
-      cacheWidth: 1080,
       gaplessPlayback: true,
     );
     const gap = SizedBox(width: 3, height: 3);

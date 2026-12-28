@@ -39,6 +39,10 @@ class Repository {
 
   Future<void> logout() => _tokens.clear();
 
+  /// 지금 로그인한 계정 번호. 폰 안의 사진을 계정마다 따로 둘 때만 써요. 로그아웃했으면 null.
+  Future<String?> accountId() async =>
+      accountOfToken(await _tokens.accessToken());
+
   Future<void> deleteAccount() async {
     await _api.delete('/me');
     await _tokens.clear();
@@ -290,6 +294,25 @@ class Repository {
   Future<PlanDay> addSnack(String planId, DateTime day) async =>
       PlanDay.fromJson(
         await _api.post('/plans/$planId/days/${_ymd(day)}/snack', {})
+            as Map<String, dynamic>,
+      );
+
+  /// 식단에 없는 음식(간식·야식 등)을 그날 먹은 것에 더해요.
+  Future<PlanDay> addExtras(
+    String planId,
+    DateTime day,
+    List<MealItemInput> items, {
+    String label = '간식',
+  }) async => PlanDay.fromJson(
+    await _api.post('/plans/$planId/days/${_ymd(day)}/extras', {
+      'items': [for (final i in items) i.toJson()],
+      'slot_label': label,
+    }) as Map<String, dynamic>,
+  );
+
+  Future<PlanDay> removeExtra(String planId, int extraId) async =>
+      PlanDay.fromJson(
+        await _api.delete('/plans/$planId/extras/$extraId')
             as Map<String, dynamic>,
       );
 

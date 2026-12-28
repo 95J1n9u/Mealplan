@@ -56,11 +56,17 @@ typedef RecordMeal = Future<bool> Function(
   List<MealItemInput>? items,
 );
 
+/// 식단에 없는 음식을 하루 합계에 더해요. 더한 음식들을 돌려주고, 못 더했으면 null.
+typedef RecordExtra = Future<List<ExtraFood>?> Function(
+  String label,
+  List<MealItemInput> items,
+);
+
 /// 먹은 음식 사진 남기기: 찍고 → 끼니를 고르고 → 식단대로 먹었는지, 다르게 먹었으면 무엇을
 /// 먹었는지 그 자리에서 적어요. 사진에서 AI로 찾기(구독) 말고는 무료예요.
 ///
-/// 식단표에서는 끼니를 알고 열어요([meal]). [meal]이 없으면 식단에 없는 음식(간식 등)이고
-/// 사진과 메모만 남아요. 저장했으면 true.
+/// 식단표에서는 끼니를 알고 열어요([meal]). [meal]이 없으면 식단에 없는 음식(간식 등)이고,
+/// 먹은 음식을 고르면 하루 합계에도 더해요. 저장했으면 true.
 Future<bool> addMealPhoto(
   BuildContext context,
   WidgetRef ref, {
@@ -73,6 +79,7 @@ Future<bool> addMealPhoto(
   final view = ref.read(currentPlanProvider).value;
   final date = day?.date ?? DateTime(now.year, now.month, now.day);
   final slots = meal != null ? [PhotoSlot(meal.label, meal)] : extraSlots(day);
+  final online = view != null && !view.offline;
   // 아래 탭까지 덮는 화면으로 열어요 (알림이 저장 버튼을 가리지 않게)
   final recorded = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(
@@ -81,7 +88,16 @@ Future<bool> addMealPhoto(
         date: date,
         slots: slots,
         initial: guessSlot(slots, now),
-        record: view == null || view.offline
+        recordExtra: !online || day == null
+            ? null
+            : (label, items) => addExtraFoods(
+                context,
+                ref,
+                day: day,
+                items: items,
+                label: label,
+              ),
+        record: !online
             ? null
             : (m, items) => setMealState(
                 context,
@@ -110,6 +126,7 @@ class PhotoSaveScreen extends ConsumerStatefulWidget {
     required this.slots,
     this.initial = 0,
     this.record,
+    this.recordExtra,
   });
 
   final XFile photo;
@@ -119,6 +136,9 @@ class PhotoSaveScreen extends ConsumerStatefulWidget {
 
   /// 식단표에 적기. 인터넷이 안 되면 null이고, 사진과 메모만 남아요.
   final RecordMeal? record;
+
+  /// 식단에 없는 음식을 하루 합계에 더하기. 식단이 없는 날이거나 인터넷이 안 되면 null
+  final RecordExtra? recordExtra;
 
   @override
   ConsumerState<PhotoSaveScreen> createState() => _PhotoSaveScreenState();
@@ -136,6 +156,9 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
   /// 식단표에는 이미 적었어요 (사진 저장만 다시 할 때)
   bool _recorded = false;
 
+  /// 하루 합계에 더한 식단에 없는 음식들
+  List<ExtraFood> _extras = const [];
+
   Meal? get _meal => widget.slots[_slot].meal;
   bool get _canRecord => widget.record != null && _meal != null;
 
@@ -143,8 +166,11 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
   bool get _planned => _canRecord && _meal!.items.isNotEmpty;
   bool get _eaten => _meal?.state == 'eaten';
 
-  /// 메뉴 고르기를 보여 줘요: 다르게 먹었거나, 짜 준 메뉴가 없는 끼니(먹고 기록)
-  bool get _picking => _canRecord && (_other || !_planned);
+  /// 식단에 없는 음식이고, 하루 합계에 더할 수 있어요
+  bool get _extra => widget.recordExtra != null && _meal == null;
+
+  /// 메뉴 고르기를 보여 줘요: 다르게 먹었거나, 짜 준 메뉴가 없는 끼니(먹고 기록), 식단에 없는 음식
+  bool get _picking => _extra || _canRecord && (_other || !_planned);
 
   @override
   String? get eatenLabel => widget.slots[_slot].label;
@@ -192,6 +218,16 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
         return;
       }
     }
+    if (!_recorded && _extra && items != null) {
+      final added = await widget.recordExtra!(slot.label, items);
+      if (!mounted) return;
+      if (added == null) {
+        setState(() => _busy = false);
+        return;
+      }
+      _extras = added;
+      _recorded = true;
+    }
     if (meal != null) {
       meal = ref.read(currentPlanProvider).value?.meal(meal.id) ?? meal;
     }
@@ -205,7 +241,7 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
             label: slot.label,
             takenAt: now,
             memo: memo,
-          );
+          ).withExtras(_extras);
     try {
       await ref.read(mealDiaryProvider.notifier).add(entry, widget.photo);
       if (mounted) Navigator.of(context).pop(_recorded);
@@ -218,7 +254,8 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
 
   String get _hint {
     final m = _meal;
-    if (m == null) return '식단표에 없는 끼니라 사진과 메모만 남아요.';
+    if (_extra) return '식단에 없는 음식이에요. 먹은 음식을 고르면 하루 합계에도 더해요.';
+    if (m == null) return '지금은 사진과 메모만 남아요.';
     if (widget.record == null) return '인터넷이 안 돼서 지금은 사진과 메모만 남아요.';
     if (m.items.isEmpty) return '먹은 메뉴를 고르는 끼니예요.';
     final names = m.items.map((i) => i.name).join(', ');
@@ -330,6 +367,8 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
           eatenRowsList(
             empty: _planned
                 ? '먹은 메뉴를 담아 주세요. 양은 1인분으로 쳐요.'
+                : _extra
+                ? '음식을 안 담으면 사진만 남아요.'
                 : '메뉴를 담으면 식단표에도 같이 기록해요. 안 담으면 사진만 남아요.',
             photoLabel: '이 사진에서 찾기 (구독)',
             busy: _busy,

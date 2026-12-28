@@ -56,11 +56,11 @@ class PlanStats {
     var goal = 0.0;
     for (final d in plan.days) {
       if (d.date.isAfter(now)) continue;
-      final eaten = eatenTotals(d);
+      final eaten = eatenTotals(d, now);
       if (eaten == null) continue;
       had += eaten.proteinG;
       goal += d.targets.proteinG;
-      if (dayRecorded(d) &&
+      if (dayRecorded(d, now) &&
           (eaten.kcal - d.targets.kcal).abs() <= d.targets.kcal * 0.1) {
         inTarget++;
       }
@@ -391,7 +391,7 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('로그아웃할까요?'),
         content: const Text(
           '식단과 기록은 계정에 남아 있어서 다시 로그인하면 볼 수 있어요. '
-          '기록 알림은 꺼져요.',
+          '이 휴대폰에 모은 사진도 같은 계정으로 로그인하면 다시 보여요. 기록 알림은 꺼져요.',
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         actions: dialogActions(
@@ -456,10 +456,16 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (ok != true) return;
     final photos = ref.read(mealDiaryProvider.notifier);
+    // 탈퇴하면 토큰이 사라져서, 어느 계정의 사진을 지울지 먼저 알아 둬요.
+    String? account;
+    try {
+      account = await ref.read(repositoryProvider).accountId();
+    } catch (_) {}
+    if (!context.mounted) return;
     try {
       await ref.read(sessionProvider.notifier).logout(deleteAccount: true);
       try {
-        await photos.clearAll();
+        await photos.clearAll(account);
       } catch (_) {}
     } catch (e) {
       if (context.mounted) showError(context, e);

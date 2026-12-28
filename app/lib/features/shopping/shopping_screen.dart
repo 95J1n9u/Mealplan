@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/time/clock.dart';
 import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
 import '../../core/ui/theme.dart';
@@ -41,7 +42,8 @@ class ShoppingController extends AsyncNotifier<ShoppingView?> {
     final plan = await ref.watch(currentPlanProvider.future);
     if (plan == null) return null;
     final picked = ref.watch(shoppingPlanProvider);
-    final id = plan.plan.earlierPlanIds.contains(picked)
+    final id =
+        plan.plan.openEarlierPlanIds(ref.read(clockProvider)()).contains(picked)
         ? picked!
         : plan.plan.id;
     final store = ref.read(localStoreProvider);
@@ -202,7 +204,9 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final weeks = v.list.weeks;
     final w = weeks[_week.clamp(0, weeks.length - 1)];
     final current = ref.watch(currentPlanProvider).value?.plan;
-    final earlier = current?.earlierPlanIds ?? const <String>[];
+    final earlier =
+        current?.openEarlierPlanIds(ref.watch(clockProvider)()) ??
+        const <String>[];
     // 지난 식단에서 남은 재료는 따로 모아요. 살 것이 아니라 개수에서 빼요.
     final carried = [
       for (final a in w.aisles)

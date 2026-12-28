@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
@@ -100,6 +101,30 @@ class PlanMealItem(Base):
     protein_g: Mapped[float] = mapped_column(Float)
     carb_g: Mapped[float] = mapped_column(Float)
     fat_g: Mapped[float] = mapped_column(Float)
+
+
+class ExtraFood(Base):
+    """식단에 없는 음식(간식·야식 등) 하나. 식단이 아니라 사용자와 날짜에 묶어요."""
+
+    __tablename__ = "extra_foods"
+    __table_args__ = (
+        CheckConstraint("dish_id IS NOT NULL OR custom_name IS NOT NULL", name="dish_or_custom"),
+        Index("ix_extra_foods_user_date", "user_id", "date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    date: Mapped[date] = mapped_column(Date)
+    slot_label: Mapped[str] = mapped_column(String(16), server_default="간식")
+    dish_id: Mapped[int | None] = mapped_column(ForeignKey("dishes.id"))
+    custom_name: Mapped[str | None] = mapped_column(String(100))
+    portion: Mapped[float] = mapped_column(Float, server_default="1")
+    grams: Mapped[float | None] = mapped_column(Float)
+    kcal: Mapped[float] = mapped_column(Float)
+    protein_g: Mapped[float] = mapped_column(Float)
+    carb_g: Mapped[float] = mapped_column(Float)
+    fat_g: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class ShoppingItem(Base):

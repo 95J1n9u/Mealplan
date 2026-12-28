@@ -22,7 +22,7 @@ from app.schemas.api import (
     PhotoOut,
     WeeklyReportOut,
 )
-from app.services import coach, usage
+from app.services import coach, extras, usage
 from app.services import plans as svc
 from app.services.photo import MAX_IMAGE_BYTES, MEDIA_TYPES, clean_foods, guess_names
 from app.services.report import DayRecord, weekly_report
@@ -118,11 +118,12 @@ async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
                 continue
             by_day[meal.date] = (plan, [])
         by_day[meal.date][1].append(meal)
+    more = await extras.extras_between(session, user.id, since, today)
     days: list[DayRecord] = []
     for d, (plan, meals) in sorted(by_day.items()):
         prefs = svc.prefs_of(plan)
         t = svc.day_targets(prefs, d)
-        eaten = Macros()
+        eaten = extras.extras_macros(more.get(d, []))
         recorded = skipped = 0
         skipped_labels: list[str] = []
         for m in meals:

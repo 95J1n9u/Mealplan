@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12부터: 먹은 음식 사진은 이 휴대폰에만 있어요. 구글 백업(클라우드)에는 아무것도 올리지 않아요.
+     새 휴대폰으로 직접 옮길 때는 사진만 따라가요. 식단과 기록은 서버에 있어서 다시 로그인하면 보여요. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="app_flutter/meal_photos" />
+    </device-transfer>
+</data-extraction-rules>

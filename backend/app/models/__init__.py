@@ -12,7 +12,7 @@ from app.models.food import (
     PurchaseUnit,
     RecipeStep,
 )
-from app.models.plan import LlmCall, Plan, PlanMeal, PlanMealItem, ShoppingItem
+from app.models.plan import ExtraFood, LlmCall, Plan, PlanMeal, PlanMealItem, ShoppingItem
 from app.models.user import (
     AdReward,
     Consent,
@@ -34,6 +34,7 @@ __all__ = [
     "DishIngredient",
     "DishPref",
     "DishVideo",
+    "ExtraFood",
     "Food",
     "FoodAllergen",
     "FoodUnit",

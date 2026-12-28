@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -33,6 +35,18 @@ class SecureTokenStore implements TokenStore {
   Future<void> clear() async {
     await _s.delete(key: _access);
     await _s.delete(key: _refresh);
+  }
+}
+
+/// 서버 토큰(JWT)에 적힌 계정 번호. 토큰이 없거나 모양이 다르면 null.
+String? accountOfToken(String? jwt) {
+  final parts = jwt?.split('.') ?? const [];
+  if (parts.length != 3) return null;
+  try {
+    final body = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+    return (jsonDecode(body) as Map<String, dynamic>)['sub'] as String?;
+  } catch (_) {
+    return null;
   }
 }
 

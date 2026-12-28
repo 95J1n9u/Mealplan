@@ -13,6 +13,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
+/// 앞 식단(p1)과 지금 식단(p2)을 모두 돌려줘요
+class _TwoPlans extends FakeRepository {
+  _TwoPlans(this.p2);
+
+  final Map<String, dynamic> p2;
+
+  @override
+  Future<(Plan, Map<String, dynamic>)> plan(String id) async =>
+      id == 'p2' && !planOffline ? (Plan.fromJson(p2), p2) : super.plan(id);
+}
+
 void main() {
   testWidgets('처음 열면 안내 → 로그인 → 동의 → 목표 입력 순서로 가요', (tester) async {
     final (repo, store) = await pumpApp(
@@ -515,7 +526,7 @@ void main() {
     final reminders = FakeReminders();
     final (_, store) = await pumpApp(tester, reminders: reminders);
     // 끼니 카드를 가리지 않게 맨 아래에 있어요
-    await tester.drag(find.text('아침').first, const Offset(0, -500));
+    await tester.drag(find.text('아침').first, const Offset(0, -900));
     await tester.pumpAndSettle();
     expect(find.textContaining('기록 알림을 받을까요?'), findsOneWidget);
     await tester.tap(find.text('받기'));
@@ -780,10 +791,13 @@ void main() {
       expect(find.text(d), findsOneWidget);
     }
     expect(find.textContaining('이어 붙였어요'), findsOneWidget);
+    // 어제도 남아 있어서 뒤늦게 기록하거나 사진을 넣을 수 있어요
+    expect(find.text('14'), findsOneWidget);
     // 이미 다음 식단이 있으니 또 만들라고 하지 않아요
     expect(find.text('다음 3일 식단 바로 만들기'), findsNothing);
     // 알림은 오늘 끼니(앞 식단)와 새 식단을 모두 예약해요
     expect(reminders.synced!.days.map((d) => d.planId), [
+      'p1',
       'p1',
       'p2',
       'p2',
@@ -802,10 +816,15 @@ void main() {
     await tester.tap(find.text('지금 식단'));
     await tester.pumpAndSettle();
     expect(repo.shoppingPlanIds.last, 'p1');
-    expect(find.text('12월 15일 식단'), findsOneWidget);
+    expect(find.text('12월 14일 ~ 15일 식단'), findsOneWidget);
   });
 
-  testWidgets('다음 날이 되면 끝난 식단은 빠지고 새 식단만 보여요', (tester) async {
+  /// 15일에 끝난 p1 뒤로 16일부터 p2가 이어진 상태로 [now]에 앱을 열어요.
+  Future<(FakeRepository, MemoryStore)> openAfterP1(
+    WidgetTester tester,
+    DateTime now, {
+    bool offline = false,
+  }) async {
     final memory = MemoryStore();
     final p2 = {
       ...planJson(),
@@ -819,15 +838,88 @@ void main() {
     });
     await memory.setJson(Keys.planCache('p1'), planJson());
     await memory.setJson(Keys.planCache('p2'), p2);
-    await pumpApp(
+    return pumpApp(
       tester,
-      repo: FakeRepository()..planOffline = true,
+      repo: _TwoPlans(p2)..planOffline = offline,
       memory: memory,
-      now: DateTime(2026, 12, 16, 8),
+      now: now,
+    );
+  }
+
+  testWidgets('새 식단이 시작돼도 어제는 남아서 뒤늦게 기록할 수 있어요', (tester) async {
+    final (repo, memory) = await openAfterP1(tester, DateTime(2026, 12, 16, 8));
+    // 그저께는 빠지고 어제부터 보여요. 열린 날은 오늘이에요
+    expect(find.text('14'), findsNothing);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('16'), findsOneWidget);
+    expect(memory.getJson(Keys.earlierPlans), {
+      'ids': ['p1'],
+    });
+    await tester.tap(find.text('15'));
+    await tester.pumpAndSettle();
+    // 기록 없이 지나간 끼니는 식단대로 먹은 걸로 쳐요
+    expect(find.textContaining('먹은 걸로 셌어요'), findsWidgets);
+    expect(find.text('3/3끼 기록'), findsOneWidget);
+    // 어제 끼니는 끝난 식단(p1)에 기록해요
+    await tester.tap(find.bySemanticsLabel('아침 먹었어요'));
+    await tester.pumpAndSettle();
+    expect(repo.mealPlanIds, ['p1']);
+    // 장보기에는 끝난 식단이 안 나와요
+    await tester.tap(find.text('냉장고·장보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('지금 식단'), findsNothing);
+  });
+
+  testWidgets('이틀이 지나면 끝난 식단은 빠지고 새 식단만 보여요', (tester) async {
+    final (_, memory) = await openAfterP1(
+      tester,
+      DateTime(2026, 12, 17, 8),
+      offline: true,
     );
     expect(find.text('15'), findsNothing);
     expect(find.text('16'), findsOneWidget);
     expect(memory.getJson(Keys.earlierPlans), isNull);
+  });
+
+  test('기록 없이 지나간 끼니: 식단대로 먹은 걸로 치고, 직접 고르는 끼니는 빼요', () {
+    final json = dayJson('2026-12-14', 100);
+    final planned = PlanDay.fromJson(json);
+    final today = DateTime(2026, 12, 14, 22);
+    final next = DateTime(2026, 12, 15, 0, 5);
+    // 오늘은 아직 먹는 중이라 기록한 것만 세요
+    expect(eatenTotals(planned, today), isNull);
+    expect(dayRecorded(planned, today), isFalse);
+    expect(eatenTotals(planned, next)!.kcal, 1700);
+    expect(dayRecorded(planned, next), isTrue);
+    // 먹은 메뉴를 고르는 끼니(먹고 기록)를 비워 두면 다 기록한 날이 아니에요
+    final log = PlanDay.fromJson({
+      ...json,
+      'meals': [
+        mealJson(101, 0, '아침', [], state: 'log'),
+        ...(json['meals'] as List).skip(1),
+      ],
+    });
+    expect(dayRecorded(log, next), isFalse);
+    expect(eatenTotals(log, next)!.kcal, 1150);
+    // 안 먹었다고 적은 끼니는 빼고, 식단에 없는 음식은 더해요
+    final extra = PlanDay.fromJson({
+      ...json,
+      'meals': [
+        mealJson(101, 0, '아침', [itemJson(1, 1, '현미밥', 300)], state: 'skipped'),
+      ],
+      'extras': [
+        {
+          'id': 1,
+          'slot_label': '간식',
+          'dish_id': null,
+          'name': '초코과자',
+          'portion': 1,
+          'nutrition': n(200, 2, 25, 10),
+        },
+      ],
+    });
+    expect(eatenTotals(extra, next)!.kcal, 200);
+    expect(eatenTotals(extra, today)!.kcal, 200);
   });
 
   testWidgets('설정: 문의 주소가 있을 때만 문의하기를 보여줘요', (tester) async {

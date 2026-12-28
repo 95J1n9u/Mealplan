@@ -16,6 +16,7 @@ import '../../core/ui/widgets.dart';
 import '../plans/saved_plans_screen.dart';
 import '../coach/coach_button.dart';
 import '../diary/photo_add.dart';
+import 'extra_food_screen.dart';
 import 'meal_actions.dart';
 import 'meal_photos.dart';
 import 'plan_state.dart';
@@ -362,7 +363,7 @@ class DayView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 96), // 든든이 코치 버튼에 가리지 않게
       children: [
-        DaySummary(day: day),
+        DaySummary(day: day, now: now),
         const SizedBox(height: 12),
         if (!readOnly &&
             day.advice != null &&
@@ -381,7 +382,7 @@ class DayView extends ConsumerWidget {
           ),
         if (!readOnly &&
             !day.date.isAfter(DateTime(now.year, now.month, now.day)))
-          _ExtraPhotos(day: day),
+          _ExtraFoods(day: day),
         // 알림 안내는 끼니(열량·탄단지)를 가리지 않게 맨 아래에 둬요
         if (!readOnly && !planEnding(plan, now)) const ReminderPrompt(),
       ],
@@ -430,9 +431,10 @@ class _TodayDone extends ConsumerWidget {
 
 /// 파란 요약: 남은 열량과 탄단지 남은 양. 누르면 자세한 막대와 한마디가 펼쳐져요.
 class DaySummary extends StatefulWidget {
-  const DaySummary({super.key, required this.day});
+  const DaySummary({super.key, required this.day, required this.now});
 
   final PlanDay day;
+  final DateTime now;
 
   @override
   State<DaySummary> createState() => _DaySummaryState();
@@ -444,10 +446,15 @@ class _DaySummaryState extends State<DaySummary> {
   @override
   Widget build(BuildContext context) {
     final day = widget.day;
-    final eaten = eatenTotals(day);
+    final eaten = eatenTotals(day, widget.now);
     final ate = eaten ?? Nutrition.zero;
     final done = day.meals
-        .where((m) => m.state != 'planned' && m.state != 'locked')
+        .where(
+          (m) =>
+              m.state == 'eaten' ||
+              m.state == 'skipped' ||
+              assumedEaten(day, m, widget.now),
+        )
         .length;
     final t = day.totals;
     final g = day.targets;
@@ -510,7 +517,8 @@ class _DaySummaryState extends State<DaySummary> {
                   children: [
                     Flexible(
                       child: Text(
-                        '식단 ${fmt(t.kcal)} / 목표 ${fmt(g.kcal)}kcal',
+                        // 식단에 없는 음식까지 더한 날은 "합계"
+                        '${day.extras.isEmpty ? '식단' : '합계'} ${fmt(t.kcal)} / 목표 ${fmt(g.kcal)}kcal',
                         style: TossTextStyle.st12(color: Colors.white70),
                       ),
                     ),
@@ -590,6 +598,14 @@ class _DayCheer extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = (day.targets.proteinG - day.totals.proteinG).round();
     final (mood, text) = switch (day) {
+      _
+          when !day.withinTolerance &&
+              day.extras.isNotEmpty &&
+              day.totals.kcal > day.targets.kcal =>
+        (
+          MascotMood.basic,
+          '더 먹은 음식까지 하면 목표보다 조금 많아요. 이런 날도 있어요. 다음 끼니부터 다시 식단대로 가요.',
+        ),
       _ when !day.withinTolerance => (
         MascotMood.worried,
         '오늘은 목표에서 조금 벗어났어요. 메뉴를 바꾸면 다시 맞춰 볼게요.',
@@ -659,10 +675,15 @@ class _MealCardState extends ConsumerState<MealCard> {
     final skipped = meal.state == 'skipped';
     final eaten = meal.state == 'eaten';
     final custom = meal.items.any((i) => i.isCustom);
+    final day = widget.day;
+    // 기록 없이 지나간 끼니는 식단대로 먹은 걸로 쳐요 (다르게 먹었으면 카드를 눌러 고쳐요)
+    final assumed =
+        day != null && assumedEaten(day, meal, ref.watch(clockProvider)());
     final status = switch (meal.state) {
       'eaten' when custom => ' · 다르게 먹었어요',
       'eaten' => ' · 먹었어요',
       'skipped' => ' · 안 먹었어요',
+      _ when assumed => ' · 먹은 걸로 셌어요',
       'locked' => ' · 고정',
       'log' => ' · 먹고 기록',
       _ => '',
@@ -844,7 +865,7 @@ class _MealCardState extends ConsumerState<MealCard> {
   }
 }
 
-/// 지금 먹을 끼니의 간단 기록. 기록하지 않아도 먹은 걸로 쳐요.
+/// 지금 먹을 끼니의 간단 기록. 기록하지 않아도 날이 지나면 먹은 걸로 쳐요.
 /// 동그라미를 누르면 먹었어요, 다르게 먹었거나 안 먹었을 때만 아래 글자를 눌러요.
 class _QuickLog extends StatelessWidget {
   const _QuickLog({
@@ -904,7 +925,7 @@ class _QuickLog extends StatelessWidget {
         if (!logPending) ...[
           const SizedBox(height: 6),
           Text(
-            '식단대로 먹었으면 그냥 두셔도 돼요',
+            '식단대로 먹었으면 그냥 두셔도 돼요. 내일 먹은 걸로 셀게요',
             style: TossTextStyle.st13(color: AppColors.hint),
           ),
         ],
@@ -970,8 +991,10 @@ class _AddPhotoButton extends StatelessWidget {
     required this.label,
     required this.semantics,
     required this.onTap,
+    this.icon = Icons.add_a_photo_outlined,
   });
 
+  final IconData icon;
   final String label;
   final String semantics;
   final VoidCallback onTap;
@@ -993,11 +1016,7 @@ class _AddPhotoButton extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.add_a_photo_outlined,
-                  size: 18,
-                  color: AppColors.sub,
-                ),
+                Icon(icon, size: 18, color: AppColors.sub),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
@@ -1017,9 +1036,9 @@ class _AddPhotoButton extends StatelessWidget {
   }
 }
 
-/// 식단에 없는 음식(간식, 야식 등) 사진. 사진과 메모만 남고 하루 합계에는 안 들어가요.
-class _ExtraPhotos extends ConsumerWidget {
-  const _ExtraPhotos({required this.day});
+/// 식단에 없는 음식(간식, 야식 등). 음식을 고르면 하루 합계에 더하고, 사진만 남길 수도 있어요.
+class _ExtraFoods extends ConsumerWidget {
+  const _ExtraFoods({required this.day});
 
   final PlanDay day;
 
@@ -1033,15 +1052,28 @@ class _ExtraPhotos extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (photos.isNotEmpty) ...[
-            Text(
-              '식단에 없는 음식',
-              style: TossTextStyle.t6(
-                color: AppColors.title,
-                weight: TossFontWeight.bold,
-              ),
+          Text(
+            '식단에 없는 음식',
+            style: TossTextStyle.t6(
+              color: AppColors.title,
+              weight: TossFontWeight.bold,
             ),
-            const SizedBox(height: 12),
+          ),
+          if (day.extras.isEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              wrapByWords('간식·야식·음료도 넣으면 하루 합계에 더해요.'),
+              style: TossTextStyle.st11(color: AppColors.sub),
+            ),
+          ],
+          const SizedBox(height: 12),
+          for (final e in day.extras)
+            _ExtraFoodRow(
+              key: ValueKey(e.id),
+              food: e,
+              onRemove: () => removeExtraFood(context, ref, day: day, food: e),
+            ),
+          if (photos.isNotEmpty) ...[
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1068,10 +1100,77 @@ class _ExtraPhotos extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          _AddPhotoButton(
-            label: '식단에 없는 음식 사진 넣기',
-            semantics: '식단에 없는 음식 사진 넣기',
-            onTap: () => addMealPhoto(context, ref, day: day),
+          Row(
+            children: [
+              Expanded(
+                child: _AddPhotoButton(
+                  label: '음식 더하기',
+                  semantics: '식단에 없는 음식 더하기',
+                  icon: Icons.add,
+                  onTap: () => openExtraFood(context, day),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _AddPhotoButton(
+                  label: '사진 넣기',
+                  semantics: '식단에 없는 음식 사진 넣기',
+                  onTap: () => addMealPhoto(context, ref, day: day),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 더 먹은 음식 한 줄: 이름, 영양, 빼기
+class _ExtraFoodRow extends StatefulWidget {
+  const _ExtraFoodRow({super.key, required this.food, required this.onRemove});
+
+  final ExtraFood food;
+  final Future<void> Function() onRemove;
+
+  @override
+  State<_ExtraFoodRow> createState() => _ExtraFoodRowState();
+}
+
+class _ExtraFoodRowState extends State<_ExtraFoodRow> {
+  bool _busy = false;
+
+  Future<void> _remove() async {
+    setState(() => _busy = true);
+    await widget.onRemove();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.food.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TossTextStyle.t6(color: AppColors.body),
+                ),
+                const SizedBox(height: 2),
+                MacroLine(widget.food.nutrition),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: '${widget.food.name} 빼기',
+            onPressed: _busy ? null : _remove,
+            icon: const Icon(Icons.close, size: 20, color: TossColors.grey400),
           ),
         ],
       ),
