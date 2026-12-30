@@ -13,7 +13,7 @@ final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReport>(
   (ref) => ref.read(repositoryProvider).weeklyReport(),
 );
 
-/// 주간 리포트와 코치 한마디 (구독). 기록하지 않은 끼니는 먹은 걸로 쳐요.
+/// 주간 리포트와 코치 한마디 (구독). 기록한 끼니만 세고, 평균은 끼니를 다 기록한 날로 내요.
 class WeeklyReportScreen extends ConsumerWidget {
   const WeeklyReportScreen({super.key});
 
@@ -71,8 +71,10 @@ class WeeklyReportScreen extends ConsumerWidget {
           '지난 ${r.days}일',
           description: wrapByWords(
             r.recordedMeals == 0
-                ? '기록한 끼니가 없어서 짜 준 대로 먹었다고 보고 셈했어요.'
-                : '기록하지 않은 끼니는 짜 준 대로 먹은 걸로 쳤어요.',
+                ? '아직 기록한 끼니가 없어요. 먹은 끼니를 체크하면 여기에 모여요.'
+                : r.recordedDays == 0
+                ? '하루 끼니를 다 기록한 날부터 평균을 보여 드려요.'
+                : '기록한 끼니만 세요. 평균은 끼니를 다 기록한 ${r.recordedDays}일로 냈어요.',
           ),
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
         ),
@@ -83,12 +85,12 @@ class WeeklyReportScreen extends ConsumerWidget {
                 children: [
                   _stat(
                     '단백질 하루 평균',
-                    '${fmt(r.avgProtein)}g',
+                    r.recordedDays == 0 ? '-' : '${fmt(r.avgProtein)}g',
                     '목표 ${fmt(r.targetProtein)}g',
                   ),
                   _stat(
                     '열량 하루 평균',
-                    '${fmt(r.avgKcal)}kcal',
+                    r.recordedDays == 0 ? '-' : '${fmt(r.avgKcal)}kcal',
                     '목표 ${fmt(r.targetKcal)}kcal',
                   ),
                 ],

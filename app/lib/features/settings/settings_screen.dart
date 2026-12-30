@@ -56,11 +56,11 @@ class PlanStats {
     var goal = 0.0;
     for (final d in plan.days) {
       if (d.date.isAfter(now)) continue;
-      final eaten = eatenTotals(d, now);
+      final eaten = eatenTotals(d);
       if (eaten == null) continue;
       had += eaten.proteinG;
       goal += d.targets.proteinG;
-      if (dayRecorded(d, now) &&
+      if (dayRecorded(d) &&
           (eaten.kcal - d.targets.kcal).abs() <= d.targets.kcal * 0.1) {
         inTarget++;
       }

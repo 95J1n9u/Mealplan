@@ -89,7 +89,7 @@ backend/
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
     services/   # plans(만들던 서버가 꺼져 멈춘 식단은 2분 뒤 실패로 끝내고 횟수를 돌려줘요), taste, revenuecat, usage, photo(PHOTO_LLM_MODEL로 사진만 큰 모델, 2026-12-24 Sonnet로 정확도 확인. 사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
-                # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산. 오늘은 끼니를 다 기록했을 때만 세고, 기록이 절반이 안 되면 칭찬·지적을 안 해요), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
+                # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산. 오늘은 끼니를 다 기록했을 때만 세고, 하루 평균은 끼니를 다 기록한 날로만 내요. 기록이 절반이 안 되면 칭찬·지적을 안 해요), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
                 # fetch_mafra, parse_mafra, import_own_dishes, import_own_steps, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)
@@ -103,8 +103,9 @@ app/            # Flutter
                 # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
                 # 식단에 없는 음식(간식·야식 등, 2026-12-28): 식단표 맨 아래 "음식 더하기"(plan/extra_food_screen.dart). 서버 extra_foods 표에 적고
                 #   하루 합계·남은 열량·주간 리포트·AI 코치에 모두 들어가요 (서버 services/extras.py). 그날 메뉴는 안 바뀌어요
-                # 기록 없이 지나간 짜 준 끼니는 다음 날부터 식단대로 먹은 걸로 쳐요 (models.dart assumedEaten: 합계·연속 기록).
-                #   "먹고 기록" 끼니는 먹은 메뉴를 골라야 기록이에요. 서버 주간 리포트는 기록한 끼니만 세요 (2026-12-28)
+                # 체크한 끼니만 먹은 걸로 쳐요 (2026-12-30 사용자 결정). 체크 안 한 끼니는 날이 지나도 합계·연속 기록·주간 리포트에 안 들어가고
+                #   카드에 "기록 안 했어요"로 보여요 (어제까지는 뒤늦게 체크할 수 있어요). 단, 냉장고의 남은 재료와 메뉴 쉬는 기간은
+                #   "안 먹었어요"를 누른 끼니만 안 먹은 걸로 봐요 (먹고 체크를 깜빡하면 없는 재료로 식단을 짜게 돼서)
                 # 기록 탭(diary, 2026-12-25): 먹은 음식 사진을 바둑판으로 모아 봐요. 무료(AI 안 씀)이고 사진·메모는 폰에만 있어요 (서버로 안 보냄).
                 #   사진은 식단표의 끼니 카드 "사진 넣기"로 넣고, 기록 탭은 모아 보기만 해요 (오늘 식단이 없을 때만 기록 탭에서 바로 찍어요, 2026-12-26).
                 #   식단에 없는 음식(간식 등)은 식단표 맨 아래에서 넣고, 사진만 남겨도 되고, 먹은 음식을 고르면 하루 합계에도 더해요

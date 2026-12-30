@@ -58,7 +58,7 @@ GOAL_LABELS = {
     "bulk": "근육 늘리기",
 }
 STATE_LABELS = {
-    "planned": "먹을 예정 (기록 전, 안 바꾸면 먹은 걸로 쳐요)",
+    "planned": "먹을 예정 (아직 기록 전)",
     "locked": "먹을 예정 (고정)",
     "eaten": "먹음",
     "skipped": "안 먹음",

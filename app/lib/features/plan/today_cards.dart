@@ -16,15 +16,10 @@ import '../../core/ui/text_wrap.dart';
 
 // ── 연속 기록 ─────────────────────────────────────────────────────
 
-/// 끼니를 모두 기록한 날 (먹음·안 먹음 어느 쪽이든 기록이에요).
-/// 지난 날의 짜 준 끼니는 기록하지 않았어도 식단대로 먹은 걸로 쳐요. 먹은 메뉴를 직접 고르는
-/// 끼니(먹고 기록)는 골라야 기록이에요.
-bool dayRecorded(PlanDay d, DateTime now) =>
+/// 끼니를 모두 기록한 날 (먹음·안 먹음 어느 쪽이든 기록이에요)
+bool dayRecorded(PlanDay d) =>
     d.meals.isNotEmpty &&
-    d.meals.every(
-      (m) =>
-          m.state == 'eaten' || m.state == 'skipped' || assumedEaten(d, m, now),
-    );
+    d.meals.every((m) => m.state == 'eaten' || m.state == 'skipped');
 
 DateTime _dateOnly(DateTime t) => DateTime(t.year, t.month, t.day);
 
@@ -59,7 +54,7 @@ final streakProvider = Provider<int>((ref) {
     for (final d in plan.days) {
       if (d.date.isAfter(now)) continue;
       final key = _ymd(d.date);
-      if (dayRecorded(d, now)) {
+      if (dayRecorded(d)) {
         if (days.add(key)) changed.add(key);
       } else if (days.remove(key)) {
         changed.add(key);
@@ -99,8 +94,8 @@ class PlanReport {
     var protein = 0;
     for (final d in plan.ownDays) {
       if (d.date.isAfter(now)) continue;
-      if (dayRecorded(d, now)) recorded++;
-      final eaten = eatenTotals(d, now);
+      if (dayRecorded(d)) recorded++;
+      final eaten = eatenTotals(d);
       if (eaten != null && eaten.proteinG >= d.targets.proteinG - 0.5) {
         protein++;
       }

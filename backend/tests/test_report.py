@@ -21,11 +21,19 @@ def test_no_praise_without_records():
 
 
 def test_tips_when_recorded_enough():
-    good = weekly_report([day(TARGET, 3), day(TARGET, 2)])
-    assert good.tips == ["단백질 목표를 매일 채웠어요. 지금처럼만 이어 가요."]
+    # 평균과 한마디는 끼니를 다 기록한 날로만 내요 (빠뜨린 날이 평균을 낮추지 않게)
+    good = weekly_report([day(TARGET, 3), day(Macros(1200, 55, 150, 40), 2)])
+    assert good.tips == ["다 기록한 날은 모두 단백질 목표를 채웠어요. 지금처럼만 이어 가요."]
+    assert (good.avg_kcal, good.recorded_days, good.protein_days, good.days) == (2000, 1, 1, 2)
     low = weekly_report([day(Macros(1500, 60, 200, 40), 3, ("점심",))] * 2)
     assert "단백질이 하루 평균 40g 모자랐어요" in low.tips[0]
     assert any("점심을 2번 걸렀어요" in t for t in low.tips)
+
+
+def test_no_average_without_a_complete_day():
+    r = weekly_report([day(Macros(1200, 55, 150, 40), 2)] * 3)
+    assert (r.avg_kcal, r.recorded_days, r.target_kcal) == (0, 0, 2000)
+    assert r.tips == ["하루 끼니를 다 기록하면 잘한 점과 모자란 점을 알려 드려요."]
 
 
 def test_skip_tip_shows_even_with_few_records():

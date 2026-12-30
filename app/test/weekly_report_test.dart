@@ -31,11 +31,21 @@ WeeklyReport report({required int days, required int recorded}) => WeeklyReport(
 );
 
 void main() {
-  testWidgets('주간 리포트: 기록이 없으면 짜 준 대로 셈했다고 알려요', (tester) async {
+  testWidgets('주간 리포트: 기록이 없으면 평균을 비워 두고 체크하라고 알려요', (tester) async {
     await pumpReport(tester, report(days: 2, recorded: 0));
     expect(find.text('0/6끼'), findsOneWidget);
     expect(
-      find.text(wrapByWords('기록한 끼니가 없어서 짜 준 대로 먹었다고 보고 셈했어요.')),
+      find.text(wrapByWords('아직 기록한 끼니가 없어요. 먹은 끼니를 체크하면 여기에 모여요.')),
+      findsOneWidget,
+    );
+    expect(find.text('-'), findsNWidgets(2));
+  });
+
+  testWidgets('주간 리포트: 평균은 끼니를 다 기록한 날로 냈다고 알려요', (tester) async {
+    await pumpReport(tester, report(days: 2, recorded: 6));
+    expect(find.text('2587kcal'), findsOneWidget);
+    expect(
+      find.text(wrapByWords('기록한 끼니만 세요. 평균은 끼니를 다 기록한 2일로 냈어요.')),
       findsOneWidget,
     );
   });

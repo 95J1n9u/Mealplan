@@ -410,18 +410,12 @@ class PlanItem {
 bool isPastDay(PlanDay day, DateTime now) =>
     day.date.isBefore(DateTime(now.year, now.month, now.day));
 
-/// 기록하지 않고 지나간 짜 준 끼니. 식단대로 먹은 걸로 쳐요.
-bool assumedEaten(PlanDay day, Meal m, DateTime now) =>
-    isPastDay(day, now) &&
-    (m.state == 'planned' || m.state == 'locked') &&
-    m.items.isNotEmpty;
-
-/// 그날 먹은 것의 합계: 먹음으로 표시한 끼니, 기록 없이 지나간 짜 준 끼니, 식단에 없는 음식.
-/// 먹은 게 없으면 null이에요.
-Nutrition? eatenTotals(PlanDay day, DateTime now) {
+/// 그날 먹은 것의 합계: 먹음으로 표시한 끼니와 식단에 없는 음식.
+/// 체크하지 않은 끼니는 날이 지나도 먹은 걸로 치지 않아요. 먹은 게 없으면 null이에요.
+Nutrition? eatenTotals(PlanDay day) {
   final eaten = [
     for (final m in day.meals)
-      if (m.state == 'eaten' || assumedEaten(day, m, now)) m.totals,
+      if (m.state == 'eaten') m.totals,
     for (final e in day.extras) e.nutrition,
   ];
   if (eaten.isEmpty) return null;

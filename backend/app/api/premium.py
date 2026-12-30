@@ -91,8 +91,8 @@ async def eaten_photo(
 async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
     """지난 7일 기록으로 만든 리포트와 코치 한마디 (AI 없이 계산해요).
 
-    오늘은 모든 끼니를 기록했을 때만 세요. 아직 안 먹은 점심·저녁까지 먹은 걸로 쳐서, 식단을 만든
-    날 아침부터 "단백질 목표를 채웠어요"가 나왔어요 (2026-12-25).
+    기록한 끼니와 식단에 없는 음식만 더해요 (체크 안 한 끼니는 안 먹은 걸로, 2026-12-30).
+    오늘은 아직 먹는 중이라 모든 끼니를 기록했을 때만 세요.
     """
     await _require_premium(session, user, "주간 리포트는 구독에서 볼 수 있어요")
     today = usage.today_kst()
@@ -124,6 +124,7 @@ async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
         prefs = svc.prefs_of(plan)
         t = svc.day_targets(prefs, d)
         eaten = extras.extras_macros(more.get(d, []))
+        total = len(meals)
         recorded = skipped = 0
         skipped_labels: list[str] = []
         for m in meals:
@@ -133,25 +134,27 @@ async def weekly(user: UserDep, session: SessionDep) -> WeeklyReportOut:
                 recorded += 1
                 skipped_labels.append(m.slot_label)
                 continue
-            if m.state == "eaten":
-                recorded += 1
-            if m.state == "log" and not tot.get("kcal"):
-                eaten = eaten + prefs.log_expect.get(m.slot_index, Macros())
+            if m.state != "eaten":
+                # "거의 안 먹어요"로 둔 끼니는 기록하지 않아도 빠뜨린 게 아니에요
+                expect = prefs.log_expect.get(m.slot_index)
+                if m.state == "log" and expect is not None and not expect.kcal:
+                    total -= 1
                 continue
+            recorded += 1
             eaten = eaten + Macros(
                 tot.get("kcal", 0.0),
                 tot.get("protein_g", 0.0),
                 tot.get("carb_g", 0.0),
                 tot.get("fat_g", 0.0),
             )
-        if d == today and recorded < len(meals):
+        if d == today and recorded < total:
             continue
         days.append(
             DayRecord(
                 date=d,
                 eaten=eaten,
                 target=Macros(t.kcal, t.protein, t.carb, t.fat),
-                meals=len(meals),
+                meals=total,
                 recorded=recorded,
                 skipped=skipped,
                 skipped_labels=skipped_labels,

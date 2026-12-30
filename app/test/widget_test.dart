@@ -857,13 +857,14 @@ void main() {
     });
     await tester.tap(find.text('15'));
     await tester.pumpAndSettle();
-    // 기록 없이 지나간 끼니는 식단대로 먹은 걸로 쳐요
-    expect(find.textContaining('먹은 걸로 셌어요'), findsWidgets);
-    expect(find.text('3/3끼 기록'), findsOneWidget);
+    // 체크하지 않고 지나간 끼니는 먹은 걸로 치지 않아요
+    expect(find.textContaining('기록 안 했어요'), findsWidgets);
+    expect(find.text('0/3끼 기록'), findsOneWidget);
     // 어제 끼니는 끝난 식단(p1)에 기록해요
     await tester.tap(find.bySemanticsLabel('아침 먹었어요'));
     await tester.pumpAndSettle();
     expect(repo.mealPlanIds, ['p1']);
+    expect(find.text('1/3끼 기록'), findsOneWidget);
     // 장보기에는 끝난 식단이 안 나와요
     await tester.tap(find.text('냉장고·장보기'));
     await tester.pumpAndSettle();
@@ -881,26 +882,23 @@ void main() {
     expect(memory.getJson(Keys.earlierPlans), isNull);
   });
 
-  test('기록 없이 지나간 끼니: 식단대로 먹은 걸로 치고, 직접 고르는 끼니는 빼요', () {
+  test('하루 합계는 체크한 끼니와 식단에 없는 음식만 세요', () {
     final json = dayJson('2026-12-14', 100);
     final planned = PlanDay.fromJson(json);
-    final today = DateTime(2026, 12, 14, 22);
-    final next = DateTime(2026, 12, 15, 0, 5);
-    // 오늘은 아직 먹는 중이라 기록한 것만 세요
-    expect(eatenTotals(planned, today), isNull);
-    expect(dayRecorded(planned, today), isFalse);
-    expect(eatenTotals(planned, next)!.kcal, 1700);
-    expect(dayRecorded(planned, next), isTrue);
-    // 먹은 메뉴를 고르는 끼니(먹고 기록)를 비워 두면 다 기록한 날이 아니에요
-    final log = PlanDay.fromJson({
+    expect(eatenTotals(planned), isNull);
+    expect(dayRecorded(planned), isFalse);
+    final one = PlanDay.fromJson({
       ...json,
       'meals': [
-        mealJson(101, 0, '아침', [], state: 'log'),
+        {
+          ...(json['meals'] as List).first as Map<String, dynamic>,
+          'state': 'eaten',
+        },
         ...(json['meals'] as List).skip(1),
       ],
     });
-    expect(dayRecorded(log, next), isFalse);
-    expect(eatenTotals(log, next)!.kcal, 1150);
+    expect(eatenTotals(one)!.kcal, 550);
+    expect(dayRecorded(one), isFalse);
     // 안 먹었다고 적은 끼니는 빼고, 식단에 없는 음식은 더해요
     final extra = PlanDay.fromJson({
       ...json,
@@ -918,8 +916,8 @@ void main() {
         },
       ],
     });
-    expect(eatenTotals(extra, next)!.kcal, 200);
-    expect(eatenTotals(extra, today)!.kcal, 200);
+    expect(eatenTotals(extra)!.kcal, 200);
+    expect(dayRecorded(extra), isTrue);
   });
 
   testWidgets('설정: 문의 주소가 있을 때만 문의하기를 보여줘요', (tester) async {

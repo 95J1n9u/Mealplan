@@ -1,6 +1,8 @@
 """주간 리포트와 코치 한마디 (구독). AI 없이 기록으로 계산해요 (개인 정보를 밖으로 보내지 않아요).
 
-기록하지 않은 끼니는 먹은 걸로 쳐요. "먹고 기록" 끼니를 기록하지 않았으면 그 끼니 몫(예상)으로 쳐요.
+기록한 끼니와 식단에 없는 음식만 세요. 체크하지 않은 끼니는 먹은 걸로 치지 않아요 (2026-12-30).
+기록을 빠뜨린 날까지 평균에 넣으면 실제보다 적게 나와요.
+그래서 하루 평균과 한마디는 끼니를 다 기록한 날로만 내요.
 """
 
 from dataclasses import dataclass, field
@@ -19,12 +21,16 @@ MIN_RECORDED_RATIO = 0.5
 @dataclass
 class DayRecord:
     date: date
-    eaten: Macros
+    eaten: Macros  # 기록한 끼니 + 식단에 없는 음식
     target: Macros
     meals: int
     recorded: int  # 먹었어요·안 먹었어요·다르게 먹었어요로 직접 기록한 끼니
     skipped: int
     skipped_labels: list[str] = field(default_factory=list)
+
+    @property
+    def complete(self) -> bool:
+        return self.meals > 0 and self.recorded == self.meals
 
 
 @dataclass
@@ -38,7 +44,7 @@ class WeeklyReport:
     target_protein: float
     skipped_meals: int
     tips: list[str]
-    # 직접 기록한 끼니와 전체 끼니. 앱이 "기록이 적어 짐작이 많아요"를 보여줄 때 써요.
+    # 직접 기록한 끼니와 전체 끼니
     recorded_meals: int = 0
     total_meals: int = 0
 
@@ -49,26 +55,30 @@ def weekly_report(days: list[DayRecord]) -> WeeklyReport:
         return WeeklyReport(
             0, 0, 0, 0, 0, 0, 0, 0, ["식단을 만들고 하루가 지나면 리포트가 생겨요."]
         )
-    kcal = sum(d.eaten.kcal for d in days) / n
-    protein = sum(d.eaten.protein for d in days) / n
-    t_kcal = sum(d.target.kcal for d in days) / n
-    t_protein = sum(d.target.protein for d in days) / n
-    protein_days = sum(1 for d in days if d.eaten.protein >= d.target.protein * PROTEIN_OK_RATIO)
-    recorded_days = sum(1 for d in days if d.recorded == d.meals and d.meals > 0)
+    full = [d for d in days if d.complete]
+    kcal = sum(d.eaten.kcal for d in full) / len(full) if full else 0.0
+    protein = sum(d.eaten.protein for d in full) / len(full) if full else 0.0
+    base = full or days
+    t_kcal = sum(d.target.kcal for d in base) / len(base)
+    t_protein = sum(d.target.protein for d in base) / len(base)
     skipped = sum(d.skipped for d in days)
     return WeeklyReport(
         days=n,
-        recorded_days=recorded_days,
-        protein_days=protein_days,
+        recorded_days=len(full),
+        protein_days=sum(1 for d in days if _protein_ok(d)),
         avg_kcal=round(kcal),
         avg_protein=round(protein, 1),
         target_kcal=round(t_kcal),
         target_protein=round(t_protein, 1),
         skipped_meals=skipped,
-        tips=coach_tips(days, kcal, protein, t_kcal, t_protein, protein_days),
+        tips=coach_tips(days, kcal, protein, t_kcal, t_protein),
         recorded_meals=sum(d.recorded for d in days),
         total_meals=sum(d.meals for d in days),
     )
+
+
+def _protein_ok(d: DayRecord) -> bool:
+    return d.eaten.protein >= d.target.protein * PROTEIN_OK_RATIO
 
 
 def coach_tips(
@@ -77,12 +87,11 @@ def coach_tips(
     protein: float,
     t_kcal: float,
     t_protein: float,
-    protein_days: int,
 ) -> list[str]:
     """코치 한마디: 가장 도움이 될 것부터 최대 3개.
 
-    기록이 거의 없으면 숫자는 짜 준 식단 그대로라서 잘했다·모자랐다고 말하지 않아요
-    (기록이 하나도 없는데 "단백질 목표를 매일 채웠어요"가 나왔어요, 2026-12-25).
+    kcal·protein은 끼니를 다 기록한 날의 평균이에요. 기록이 적거나 다 기록한 날이 없으면
+    잘했다·모자랐다고 말하지 않아요.
     """
     tips: list[str] = []
     recorded = sum(d.recorded for d in days)
@@ -93,14 +102,18 @@ def coach_tips(
             else "아직 기록이 적어요. 절반 넘게 기록하면 잘한 점과 모자란 점을 알려 드려요."
         )
         return tips + _skip_tips(days)
+    full = [d for d in days if d.complete]
+    if not full:
+        tips.append("하루 끼니를 다 기록하면 잘한 점과 모자란 점을 알려 드려요.")
+        return tips + _skip_tips(days)
     short = t_protein - protein
     if short >= ADVICE_MIN_SHORT_G:
         tips.append(
             f"단백질이 하루 평균 {round(short)}g 모자랐어요. "
             "간식으로 프로틴 음료나 삶은 달걀을 더해 보세요."
         )
-    elif protein_days == len(days):
-        tips.append("단백질 목표를 매일 채웠어요. 지금처럼만 이어 가요.")
+    elif all(_protein_ok(d) for d in full):
+        tips.append("다 기록한 날은 모두 단백질 목표를 채웠어요. 지금처럼만 이어 가요.")
     if kcal > t_kcal * KCAL_OVER_RATIO:
         tips.append("열량이 목표보다 많았어요. 먹고 기록하는 끼니를 조금 가볍게 해 보세요.")
     elif kcal < t_kcal * KCAL_UNDER_RATIO:

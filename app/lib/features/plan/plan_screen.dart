@@ -363,7 +363,7 @@ class DayView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 96), // 든든이 코치 버튼에 가리지 않게
       children: [
-        DaySummary(day: day, now: now),
+        DaySummary(day: day),
         const SizedBox(height: 12),
         if (!readOnly &&
             day.advice != null &&
@@ -431,10 +431,9 @@ class _TodayDone extends ConsumerWidget {
 
 /// 파란 요약: 남은 열량과 탄단지 남은 양. 누르면 자세한 막대와 한마디가 펼쳐져요.
 class DaySummary extends StatefulWidget {
-  const DaySummary({super.key, required this.day, required this.now});
+  const DaySummary({super.key, required this.day});
 
   final PlanDay day;
-  final DateTime now;
 
   @override
   State<DaySummary> createState() => _DaySummaryState();
@@ -446,15 +445,10 @@ class _DaySummaryState extends State<DaySummary> {
   @override
   Widget build(BuildContext context) {
     final day = widget.day;
-    final eaten = eatenTotals(day, widget.now);
+    final eaten = eatenTotals(day);
     final ate = eaten ?? Nutrition.zero;
     final done = day.meals
-        .where(
-          (m) =>
-              m.state == 'eaten' ||
-              m.state == 'skipped' ||
-              assumedEaten(day, m, widget.now),
-        )
+        .where((m) => m.state == 'eaten' || m.state == 'skipped')
         .length;
     final t = day.totals;
     final g = day.targets;
@@ -676,14 +670,13 @@ class _MealCardState extends ConsumerState<MealCard> {
     final eaten = meal.state == 'eaten';
     final custom = meal.items.any((i) => i.isCustom);
     final day = widget.day;
-    // 기록 없이 지나간 끼니는 식단대로 먹은 걸로 쳐요 (다르게 먹었으면 카드를 눌러 고쳐요)
-    final assumed =
-        day != null && assumedEaten(day, meal, ref.watch(clockProvider)());
+    // 체크하지 않고 지나간 끼니는 먹은 걸로 치지 않아요. 뒤늦게 체크하라고 알려 줘요.
+    final missed = day != null && isPastDay(day, ref.watch(clockProvider)());
     final status = switch (meal.state) {
       'eaten' when custom => ' · 다르게 먹었어요',
       'eaten' => ' · 먹었어요',
       'skipped' => ' · 안 먹었어요',
-      _ when assumed => ' · 먹은 걸로 셌어요',
+      _ when missed => ' · 기록 안 했어요',
       'locked' => ' · 고정',
       'log' => ' · 먹고 기록',
       _ => '',
@@ -865,7 +858,7 @@ class _MealCardState extends ConsumerState<MealCard> {
   }
 }
 
-/// 지금 먹을 끼니의 간단 기록. 기록하지 않아도 날이 지나면 먹은 걸로 쳐요.
+/// 지금 먹을 끼니의 간단 기록. 체크한 끼니만 먹은 걸로 세요.
 /// 동그라미를 누르면 먹었어요, 다르게 먹었거나 안 먹었을 때만 아래 글자를 눌러요.
 class _QuickLog extends StatelessWidget {
   const _QuickLog({
@@ -925,7 +918,7 @@ class _QuickLog extends StatelessWidget {
         if (!logPending) ...[
           const SizedBox(height: 6),
           Text(
-            '식단대로 먹었으면 그냥 두셔도 돼요. 내일 먹은 걸로 셀게요',
+            wrapByWords('먹었으면 동그라미를 눌러 주세요. 체크한 끼니만 합계에 들어가요.'),
             style: TossTextStyle.st13(color: AppColors.hint),
           ),
         ],

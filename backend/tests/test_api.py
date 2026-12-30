@@ -1326,7 +1326,7 @@ async def test_photo_finds_names_then_db_numbers(api, db_session):
         api.env.llm_factory = None
 
 
-async def test_weekly_report_and_coach(api):
+async def test_weekly_report_and_coach(api, db_session):
     body = await api.login("report")
     r = await api.c.get("/v1/report/weekly")
     assert r.json()["error"]["code"] == "premium_required"
@@ -1350,6 +1350,24 @@ async def test_weekly_report_and_coach(api):
     assert rep["days"] == 1 and rep["skipped_meals"] == 1
     assert rep["recorded_meals"] == rep["total_meals"] == len(meals)
     assert rep["target_protein"] > 0 and 1 <= len(rep["tips"]) <= 3
+    assert rep["recorded_days"] == 1 and rep["avg_kcal"] > 0
+
+    # 지난 날에 체크하지 않은 끼니는 먹은 걸로 치지 않고, 평균에도 그날을 안 넣어요
+    from sqlalchemy import update
+
+    from app.models import PlanMeal as MealRow
+
+    await db_session.execute(
+        update(MealRow)
+        .where(MealRow.id.in_([m["id"] for m in plan["days"][0]["meals"]]))
+        .values(date=today_kst() - timedelta(days=1))
+    )
+    await db_session.commit()
+    await api.c.put(f"{url}/{meals[1]['id']}", json={"state": "planned"})
+    await api.run_pending()
+    rep = (await api.c.get("/v1/report/weekly")).json()
+    assert (rep["days"], rep["recorded_days"], rep["avg_kcal"]) == (1, 0, 0)
+    assert rep["recorded_meals"] == len(meals) - 1
 
 
 async def test_tester_kakao_account_gets_premium_and_loses_it(api, monkeypatch):
