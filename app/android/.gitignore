@@ -13,3 +13,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Kotlin이 빌드하는 동안 만드는 임시 폴더
+/.kotlin
