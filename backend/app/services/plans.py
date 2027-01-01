@@ -147,6 +147,7 @@ def make_snapshot(
     log_expect: dict[int, Macros] | None = None,
     solo: bool = False,
     have: list[str] | None = None,
+    dislikes: list[int] | None = None,
 ) -> dict:
     return {
         "kcal": profile.kcal,
@@ -156,7 +157,10 @@ def make_snapshot(
         "meals_per_day": planned_meals(profile.meals_per_day, profile.kcal),
         "household_size": profile.household_size,
         "allergen_codes": list(profile.allergen_codes or []),
-        "dislike_food_ids": list(profile.dislike_food_ids or []),
+        # 고른 재료와 같은 것 전부 (품종·손질 상태가 달라도, services/dislikes.py)
+        "dislike_food_ids": list(
+            dislikes if dislikes is not None else profile.dislike_food_ids or []
+        ),
         "cuisines": list(profile.cuisines or []),
         "goal_type": profile.goal_type,
         "ai_allowed": ai_allowed,
@@ -923,6 +927,7 @@ async def update_meal(
     meal = next(m for m in loaded.day.meals if m.slot_index == meal_row.slot_index)
     was_planned = meal.state in ("planned", "locked") and bool(meal.items)
     skipped_items = list(meal.items)
+    meal_row.off_plan = _is_off_plan(plan, meal_row, meal, state, new_items)
     if new_items is not None:
         meal.items = new_items
     meal.state = state
@@ -939,6 +944,20 @@ async def update_meal(
             replanned = nxt
     changed = await sync_shopping(session, plan)
     return UpdateResult(loaded, changed, replanned, gone)
+
+
+def _is_off_plan(
+    plan: Plan, row: MealRow, meal: PlanMeal, state: str, new_items: list[PlanItem] | None
+) -> bool:
+    """짜 준 메뉴가 아닌 걸 먹은 끼니인지. 메뉴를 그대로 보내면(양만 같게) 식단대로예요."""
+    if state != "eaten":
+        return False
+    if row.slot_index in prefs_of(plan).log_expect:
+        return True
+    if new_items is None:
+        return row.off_plan
+    before = [(i.dish.id, i.portion) for i in meal.items]
+    return row.off_plan or before != [(i.dish.id, i.portion) for i in new_items]
 
 
 LOG_HISTORY_DAYS = 14
@@ -1356,12 +1375,14 @@ async def sync_shopping(session: AsyncSession, plan: Plan, weeks: set[int] | Non
     - 안 산 줄(checked = false): 수량을 새 필요량에 맞추고, 0이 되면 not_needed
     - 산 줄(checked = true): 수량은 그대로, 남는 양을 leftover_g에 적고 남으면 leftover
     - 산 양보다 더 필요해지면 모자란 만큼 안 산 줄을 늘리거나 새로 만들어요
+    - 식단과 다르게 먹은 끼니(off_plan)는 이미 먹은 거라 살 것을 늘리지 않아요. 산 재료를 썼을 수
+      있어서 남는 양에서만 빼요 (사 먹은 제육볶음 재료가 장보기에 들어가던 문제, 2027-01-01)
     """
     prefs = prefs_of(plan)
     n_weeks = max(1, plan.days // WEEK_DAYS)
     weeks = weeks if weeks is not None else set(range(n_weeks))
     rows = await session.execute(
-        select(MealRow.date, ItemRow.dish_id, ItemRow.portion)
+        select(MealRow.date, MealRow.off_plan, ItemRow.dish_id, ItemRow.portion)
         .join(MealRow, MealRow.id == ItemRow.plan_meal_id)
         .where(
             MealRow.plan_id == plan.id,
@@ -1370,18 +1391,23 @@ async def sync_shopping(session: AsyncSession, plan: Plan, weeks: set[int] | Non
         )
     )
     items_by_week: dict[int, list[tuple[int, float]]] = defaultdict(list)
-    for d, dish_id, portion in rows:
-        items_by_week[_week_of(plan, d)].append((dish_id, portion))
+    off_by_week: dict[int, list[tuple[int, float]]] = defaultdict(list)
+    for d, off_plan, dish_id, portion in rows:
+        by_week = off_by_week if off_plan else items_by_week
+        by_week[_week_of(plan, d)].append((dish_id, portion))
     refs = await load_shopping_refs(
-        session, [i for w in weeks for i, _ in items_by_week.get(w, [])]
+        session, [i for w in weeks for i, _ in items_by_week.get(w, []) + off_by_week.get(w, [])]
     )
+
+    def week_needs(items: list[tuple[int, float]]) -> dict[int, float]:
+        return merge_needs(
+            needs_for(items, refs.ingredients, prefs.household_size, refs.whole), refs.canonical
+        )
 
     changed = False
     for w in sorted(weeks):
-        needs = merge_needs(
-            needs_for(items_by_week.get(w, []), refs.ingredients, prefs.household_size, refs.whole),
-            refs.canonical,
-        )
+        needs = week_needs(items_by_week.get(w, []))
+        off = week_needs(off_by_week.get(w, []))
         existing = list(
             (
                 await session.execute(
@@ -1402,7 +1428,14 @@ async def sync_shopping(session: AsyncSession, plan: Plan, weeks: set[int] | Non
             if food_id not in refs.foods:
                 continue
             changed |= _sync_food(
-                session, plan, w, food_id, needs.get(food_id, 0.0), by_food[food_id], refs
+                session,
+                plan,
+                w,
+                food_id,
+                needs.get(food_id, 0.0),
+                off.get(food_id, 0.0),
+                by_food[food_id],
+                refs,
             )
     await session.flush()
     return changed
@@ -1446,9 +1479,11 @@ def _sync_food(
     week: int,
     food_id: int,
     need: float,
+    off_need: float,
     rows: list[ShoppingItem],
     refs: ShoppingRefs,
 ) -> bool:
+    """need: 식단에 필요한 양. off_need: 식단과 다르게 먹은 끼니가 산 재료에서 썼을 양."""
     food = refs.foods[food_id]
     changed = False
     remaining = need
@@ -1458,6 +1493,9 @@ def _sync_food(
         bought = _bought_g(r)
         use = min(bought, max(remaining, 0.0))
         remaining -= use
+        extra = min(bought - use, off_need)
+        off_need -= extra
+        use += extra
         leftover = bought - use
         changed |= _set(
             r,

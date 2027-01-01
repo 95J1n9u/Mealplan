@@ -66,6 +66,7 @@ from app.services import ads, usage
 from app.services import extras as extras_svc
 from app.services import plans as svc
 from app.services import taste as taste_svc
+from app.services.dislikes import expand_dislikes
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium
 from app.shelf_life import keep_tip, last_usable_day, shelf_life
 
@@ -148,6 +149,7 @@ async def create_plan(
             log_expect,
             body.solo,
             [n.strip()[:30] for n in body.have_items if n.strip()],
+            await expand_dislikes(session, profile.dislike_food_ids),
         ),
         household_size=profile.household_size,
         request_note=(trim_note(body.request_note) or None) if ai_allowed else None,

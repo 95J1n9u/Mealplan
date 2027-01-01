@@ -353,6 +353,9 @@ async def test_search_foods_and_dishes(api, catalog):
     await api.login()
     r = await api.c.get("/v1/foods/search", params={"q": "테스트두"})
     assert [f["name"] for f in r.json()] == ["테스트두부"]
+    # 싫어하는 재료 찾기는 품종마다 말고 재료마다 한 줄이고, 저장한 번호는 같은 이름으로 보여요
+    found = (await api.c.get("/v1/foods/dislike-search", params={"q": "테스트돼지"})).json()
+    assert len(found) == 1 and found[0]["id"] == catalog["food_ids"]["pork"]
     r = await api.c.get("/v1/dishes/search", params={"q": "테스트", "role": "soup"})
     assert {d["name"] for d in r.json()} == {
         "테스트 된장국",
@@ -1108,6 +1111,32 @@ async def test_breakfast_is_logged_not_planned(api):
     assert out["replanned_from"] is None
     assert out["day"]["meals"][1]["items"] == day0["meals"][1]["items"]
     assert out["day"]["meals"][2]["items"] == day0["meals"][2]["items"]
+
+
+async def test_eating_out_does_not_add_shopping(api, catalog):
+    """사 먹은 메뉴의 재료가 장보기에 들어가면 안 돼요 (2027-01-01)."""
+    await api.login()
+    await api.setup_profile(meals_per_day=3, allergen_codes=[])
+    plan = await api.make_plan()
+
+    async def rows():
+        r = await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")
+        items = [i for w in r.json()["weeks"] for a in w["aisles"] for i in a["items"]]
+        return {i["name"]: i["need_g"] for i in items}
+
+    before = await rows()
+    meal = plan["days"][0]["meals"][0]
+    assert meal["state"] == "log"
+    eaten = [{"dish_id": catalog["by_name"]["테스트 돼지수육"], "portion": 1.5}]
+    url = f"/v1/plans/{plan['id']}/meals/{meal['id']}"
+    r = await api.c.put(url, json={"state": "eaten", "items": eaten})
+    assert r.status_code == 200, r.text
+    assert await rows() == before and r.json()["shopping_changed"] is False
+
+    # 짜 준 메뉴를 그대로 먹으면 산 재료를 쓴 거라 장보기에 그대로 남아요
+    lunch = plan["days"][0]["meals"][1]
+    r = await api.c.put(f"/v1/plans/{plan['id']}/meals/{lunch['id']}", json={"state": "eaten"})
+    assert await rows() == before
 
 
 async def test_search_eaten_mixes_home_and_mfds(api, db_session):

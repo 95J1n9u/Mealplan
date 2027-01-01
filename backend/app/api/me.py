@@ -11,6 +11,7 @@ from app.api.errors import ERROR_RESPONSES, ApiError, limit_reached, not_found, 
 from app.auth.tokens import revoke_all
 from app.config import get_settings
 from app.display import food_label
+from app.food_groups import choice_name
 from app.models import Consent, Feedback, Food, Profile, User
 from app.schemas.api import (
     ConsentIn,
@@ -23,6 +24,7 @@ from app.schemas.api import (
     ProfileOut,
 )
 from app.services.ads import ad_required
+from app.services.dislikes import food_names
 from app.services.plans import ai_plan_available, is_first_plan
 from app.services.revenuecat import get_subscription, is_dev_account, is_premium, save_state
 
@@ -45,12 +47,11 @@ async def _profile_out(session, profile: Profile) -> ProfileOut:
     out = ProfileOut.model_validate(profile, from_attributes=True)
     ids = list(profile.dislike_food_ids or [])
     if ids:
-        rows = (await session.execute(select(Food).where(Food.id.in_(ids)))).scalars()
-        by_id = {f.id: f for f in rows}
+        names = await food_names(session)
         out.dislike_foods = [
-            FoodOut(id=i, name=food_label(by_id[i].name_ko), aisle_code=by_id[i].aisle_code)
+            FoodOut(id=i, name=name, aisle_code="etc")
             for i in ids
-            if i in by_id
+            if (name := choice_name(i, names)) is not None
         ]
     return out
 

@@ -11,6 +11,8 @@ from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
 from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
+from app.eat_out import EatOutMenu, find_eat_out, is_canteen, serving_grams
+from app.food_groups import search_choices
 from app.kitchen_units import kitchen_unit
 from app.models import Dish as DishRow
 from app.models import (
@@ -37,6 +39,7 @@ from app.schemas.api import (
     RecentMealOut,
     SlotRole,
 )
+from app.services.dislikes import food_names
 
 router = APIRouter(tags=["catalog"], responses=ERROR_RESPONSES)
 
@@ -64,6 +67,8 @@ EATEN_ALIASES: dict[str, tuple[str, ...]] = {
     # 식당 김은 대개 맛김(조미김). DB에는 맛김이라는 이름이 없어서 조미김으로 찾아요
     "김": ("조미김", "구운김", "재래김", "도시락김"),
     "맛김": ("조미김", "도시락김", "구운김"),
+    "편의점도시락": ("도시락",),
+    "편의점 도시락": ("도시락",),
 }
 # 이 이름은 재료(생것)를 먼저 보여줘요: 식당에서 쌈으로 나오는 생채소
 RAW_FIRST = {
@@ -179,6 +184,28 @@ async def search_foods(
             return [
                 FoodOut(id=f.id, name=food_label(f.name_ko), aisle_code=f.aisle_code) for f in found
             ]
+    return []
+
+
+@router.get("/foods/dislike-search", response_model=list[FoodOut])
+async def search_dislikes(
+    _: UserDep, session: SessionDep, q: Annotated[str, Query(min_length=1, max_length=50)]
+) -> list[FoodOut]:
+    """싫어하는 재료 찾기: 품종마다가 아니라 재료마다 한 줄 (app/food_groups.py)."""
+    names = await food_names(session)
+    used = dict(
+        (
+            await session.execute(
+                select(DishIngredient.food_id, func.count(DishIngredient.dish_id.distinct()))
+                .join(DishRow, DishRow.id == DishIngredient.dish_id)
+                .where(DishRow.status == "reviewed")
+                .group_by(DishIngredient.food_id)
+            )
+        ).all()
+    )
+    for form in typing_forms(q):
+        if found := search_choices(form, names, used, SEARCH_LIMIT):
+            return [FoodOut(id=c.id, name=c.name, aisle_code="etc") for c in found]
     return []
 
 
@@ -308,6 +335,10 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
                 partition_by=LogFood.kind,
                 order_by=(
                     case((log_name.in_(terms), 0), else_=1),
+                    # 급식 조사 줄은 뒤로 (한 접시가 아주 작고 묽어요)
+                    case(
+                        (and_(LogFood.kind == "dish", LogFood.code.op("~")("^D[567]")), 1), else_=0
+                    ),
                     func.length(LogFood.name_ko),
                     LogFood.name_ko,
                     LogFood.id,
@@ -325,7 +356,9 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
     logs = await session.execute(select(log).where(found.c.no <= limit * 5))
     # 식약처 표에는 같은 이름이 여러 줄이에요 (조사마다).
     # 음식은 이름마다 하나, 가공식품은 회사마다 하나만 보여줘요
-    seen: set[tuple[str, str | None]] = set()
+    eat_out = await eat_out_candidates(session, find_eat_out(terms, limit))
+    out += eat_out
+    seen: set[tuple[str, str | None]] = {(e.name, None) for e in eat_out}
     picked = []
     # 같은 단계면 식당 음식(dish)을 회사 제품(processed)보다 먼저 보여줘요
     for f in sorted(
@@ -335,6 +368,7 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
             f.kind == "processed",
             _term_pos(f.name_ko, terms),
             len(f.name_ko),
+            f.kind == "dish" and is_canteen(f.code),
             f.id,
         ),
     ):
@@ -343,25 +377,40 @@ async def eaten_candidates(session, q: str, limit: int) -> list[EatenSearchOut]:
             seen.add(key)
             picked.append(f)
     for f in picked[: limit * 2]:
-        grams = f.serving_g or f.package_g or 100.0
-        k = grams / 100.0
-        out.append(
-            EatenSearchOut(
-                group="processed" if f.kind == "processed" else "dish",
-                name=f.name_ko.replace("_", " "),
-                maker=f.maker,
-                serving_g=grams,
-                per_serving=Nutrition(
-                    kcal=round((f.kcal or 0) * k, 1),
-                    protein_g=round((f.protein or 0) * k, 1),
-                    carb_g=round((f.carb or 0) * k, 1),
-                    fat_g=round((f.fat or 0) * k, 1),
-                ),
-            )
-        )
+        out.append(_log_out(f, f.name_ko.replace("_", " "), serving_grams(f)))
     if not out or q.strip() in RAW_FIRST:
         out = await _raw_candidates(session, terms, limit) + out
     return out
+
+
+def _log_out(f: LogFood, name: str, grams: float) -> EatenSearchOut:
+    """식약처 표 한 줄 × 무게. 영양은 언제나 표의 100g당 값으로 계산해요."""
+    k = grams / 100.0
+    return EatenSearchOut(
+        group="processed" if f.kind == "processed" else "dish",
+        name=name,
+        maker=f.maker,
+        serving_g=grams,
+        per_serving=Nutrition(
+            kcal=round((f.kcal or 0) * k, 1),
+            protein_g=round((f.protein or 0) * k, 1),
+            carb_g=round((f.carb or 0) * k, 1),
+            fat_g=round((f.fat or 0) * k, 1),
+        ),
+    )
+
+
+async def eat_out_candidates(session, menus: list[EatOutMenu]) -> list[EatenSearchOut]:
+    """식당 1인분으로 맞춰 둔 메뉴 (app/eat_out.py). 표에 없는 코드는 빼요."""
+    if not menus:
+        return []
+    rows = await session.scalars(
+        select(LogFood).where(
+            LogFood.code.in_([m.log_code for m in menus]), LogFood.kcal.is_not(None)
+        )
+    )
+    by_code = {f.code: f for f in rows}
+    return [_log_out(by_code[m.log_code], m.name, m.grams) for m in menus if m.log_code in by_code]
 
 
 async def _raw_candidates(session, terms: list[str], limit: int) -> list[EatenSearchOut]:

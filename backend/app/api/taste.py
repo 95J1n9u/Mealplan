@@ -34,6 +34,7 @@ from app.schemas.api import (
     TasteSummaryOut,
 )
 from app.services import taste as taste_svc
+from app.services.dislikes import expand_dislikes
 
 router = APIRouter(tags=["taste"], responses=ERROR_RESPONSES)
 
@@ -59,7 +60,9 @@ async def _candidates(session, env, profile: Profile | None) -> list[Dish]:
     return filter_candidates(
         catalog,
         allergens=profile.allergen_codes if profile else (),
-        dislike_food_ids=profile.dislike_food_ids if profile else (),
+        dislike_food_ids=await expand_dislikes(
+            session, profile.dislike_food_ids if profile else ()
+        ),
         familiar_only=True,
     )
 
@@ -94,7 +97,7 @@ async def preview(
     cands = filter_candidates(
         catalog,
         allergens=profile.allergen_codes,
-        dislike_food_ids=profile.dislike_food_ids,
+        dislike_food_ids=await expand_dislikes(session, profile.dislike_food_ids),
         cuisines=profile.cuisines,
         familiar_only=True,
     )

@@ -78,6 +78,8 @@ class PlanMeal(Base):
     slot_index: Mapped[int] = mapped_column(SmallInteger)
     slot_label: Mapped[str] = mapped_column(String(16))
     state: Mapped[str] = mapped_column(String(8), server_default="planned")
+    # 식단과 다르게 먹은 끼니(먹고 기록, 다르게 먹었어요). 이미 먹은 거라 장보기에 재료를 안 넣어요.
+    off_plan: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     totals: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
