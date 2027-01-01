@@ -207,6 +207,9 @@ flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000   # 실제 폰
 # 카카오 로그인: 빌드할 때 --dart-define=KAKAO_NATIVE_APP_KEY=<네이티브 앱 키> (저장소에 넣지 않아요). 서버는 Render 환경변수 KAKAO_APP_ID로 우리 앱 토큰만 받아요
 #   Apple 로그인 버튼은 iPhone에서만 보여요 (Android는 카카오만)
 # 결제: --dart-define=REVENUECAT_GOOGLE_KEY=<RevenueCat 공개 SDK 키 goog_...> (없으면 결제 버튼이 "쓸 수 없어요"로 막혀요)
+# 내 폰에 줄 점검용 APK: 디버그(263MB)는 받는 데 오래 걸려서 작은 빌드(56MB, 더 빨라요)로 줘요. 서명이 같아서 기존 앱 위에 설치돼요 (2027-01-01)
+#   광고는 테스트 광고, 설정의 개발자 모드도 보여요. 64비트 휴대폰 전용
+flutter build apk --profile --target-platform android-arm64 --dart-define=API_BASE_URL=... --dart-define=KAKAO_NATIVE_APP_KEY=...
 flutter analyze && flutter test
 dart format lib test
 ```

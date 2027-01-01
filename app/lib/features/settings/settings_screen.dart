@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -262,7 +262,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
             ],
           ),
-          if (kDebugMode)
+          // 점검용 빌드(debug, profile)에서만 보여요
+          if (!kReleaseMode)
             _Group(
               title: '개발자 모드',
               children: [
