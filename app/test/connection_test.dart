@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/auth/token_store.dart';
 import 'package:mealplan/core/notify/meal_reminders.dart';
+import 'package:mealplan/core/notify/meal_times.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 로그인 유지와 알림 기록: 진짜 HTTP로 확인해요 (화면 테스트는 네트워크를 막아서 따로 둬요).
@@ -94,7 +95,7 @@ void main() {
       final reminders = LocalMealReminders((plan, meal, state) async {
         final status = {1: 401, 2: 404, 3: 0}[meal];
         if (status != null) throw ApiException(status, 'x', '');
-      });
+      }, () => const MealTimes({}));
       expect(await reminders.flush(), isTrue);
       expect(await queue(), [record(1), record(3)]);
     });
@@ -106,7 +107,7 @@ void main() {
       final reminders = LocalMealReminders((plan, meal, state) async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList('reminder_queue', [record(1), record(2)]);
-      });
+      }, () => const MealTimes({}));
       expect(await reminders.flush(), isTrue);
       expect(await queue(), [record(2)]);
     });

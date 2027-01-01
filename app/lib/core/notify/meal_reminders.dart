@@ -16,6 +16,8 @@ import '../api/api_client.dart';
 import '../api/repository.dart';
 import '../auth/token_store.dart';
 import '../models/models.dart';
+import '../storage/local_store.dart';
+import 'meal_times.dart';
 
 /// 끼니 기록 알림: 끼니마다 한 번, 알림의 버튼으로 앱을 열지 않고 바로 기록해요.
 /// [먹었어요] [안 먹었어요] [다르게 먹었어요] (먹고 기록 끼니는 [먹은 메뉴 고르기] [안 먹었어요]).
@@ -34,9 +36,6 @@ abstract class MealReminders {
   Future<bool> flush();
 }
 
-/// 끼니 이름 → 알림 시각 (시, 분). 여기 없는 끼니(간식 등)는 알림을 안 보내요.
-const reminderTimes = {'아침': (9, 30), '점심': (13, 30), '저녁': (20, 0)};
-
 String reminderBody(String label, {required bool logMeal}) {
   final base = logMeal
       ? '$label 드셨나요? 먹은 메뉴만 골라 주세요.'
@@ -45,8 +44,7 @@ String reminderBody(String label, {required bool logMeal}) {
   return !kIsWeb && Platform.isIOS ? '$base (길게 눌러 기록)' : base;
 }
 
-/// 식단 마지막 날 이 시각에 다음 식단을 권해요 (저녁 기록 알림 뒤)
-const nextPlanTime = (20, 30);
+/// 식단 마지막 날 저녁 기록 알림 뒤에 다음 식단을 권해요
 const nextPlanBody = '내일부터 먹을 식단이 아직 없어요. 눌러서 남은 재료로 3일 식단을 이어서 만들어요.';
 // 끼니 알림 id(1000부터)와 겹치지 않게
 const _nextPlanId = 7;
@@ -164,10 +162,13 @@ String? _routeOf(NotificationResponse r) {
 }
 
 class LocalMealReminders implements MealReminders {
-  LocalMealReminders(this._send);
+  LocalMealReminders(this._send, this._times);
 
   /// 앱 안에서는 토큰 시간이 지나도 새로 받아 보내는 서버 연결을 써요.
   final RecordSender _send;
+
+  /// 설정에서 고른 식사 시간. 기록 알림은 밥 먹고 한 시간 뒤에 와요.
+  final MealTimes Function() _times;
   Future<bool>? _flushing;
 
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -307,20 +308,22 @@ class LocalMealReminders implements MealReminders {
     await _plugin.cancelAll();
     final now = tz.TZDateTime.now(tz.local);
     final until = now.add(const Duration(days: 3));
+    final times = _times();
     for (final d in plan.days) {
       for (final m in d.meals) {
-        final time = reminderTimes[m.label];
+        // 시각을 정해 두지 않은 끼니(간식 등)는 알림을 안 보내요
+        final time = times.reminderAt(m.label, d.date);
         if (time == null) continue;
         final logMeal = m.state == 'log' && m.items.isEmpty;
         final open = m.state == 'planned' || m.state == 'locked' || logMeal;
         if (!open) continue;
         final at = tz.TZDateTime(
           tz.local,
-          d.date.year,
-          d.date.month,
-          d.date.day,
-          time.$1,
-          time.$2,
+          time.year,
+          time.month,
+          time.day,
+          time.hour,
+          time.minute,
         );
         if (!at.isAfter(now) || at.isAfter(until)) continue;
         await _plugin.zonedSchedule(
@@ -343,14 +346,14 @@ class LocalMealReminders implements MealReminders {
 
   /// 식단 마지막 날 저녁: 다음 3일 식단을 이어서 만들자고 알려요 (누르면 바로 만들어요).
   Future<void> _scheduleNext(Plan plan, tz.TZDateTime now) async {
-    final last = plan.days.last.date;
+    final next = _times().nextPlanAt(plan.days.last.date);
     final at = tz.TZDateTime(
       tz.local,
-      last.year,
-      last.month,
-      last.day,
-      nextPlanTime.$1,
-      nextPlanTime.$2,
+      next.year,
+      next.month,
+      next.day,
+      next.hour,
+      next.minute,
     );
     if (!at.isAfter(now)) return;
     await _plugin.zonedSchedule(
@@ -380,5 +383,6 @@ final mealRemindersProvider = Provider<MealReminders>(
   (ref) => LocalMealReminders(
     (planId, mealId, state) =>
         ref.read(repositoryProvider).updateMeal(planId, mealId, state: state),
+    () => MealTimes.load(ref.read(localStoreProvider)),
   ),
 );

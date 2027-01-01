@@ -109,7 +109,12 @@ class _CoachTipAreaState extends ConsumerState<CoachTipArea> {
           child: widget.child,
         ),
         if (_tip && widget.enabled)
-          Positioned(top: 4, right: 60, child: _Tip(onClose: _hide)),
+          Positioned(
+            // 머리의 버튼 줄(높이 44) 바로 아래. 날짜 줄 오른쪽 빈 곳이에요
+            top: MediaQuery.paddingOf(context).top + 48,
+            right: 64,
+            child: _Tip(onClose: _hide),
+          ),
       ],
     );
   }

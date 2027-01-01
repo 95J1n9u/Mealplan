@@ -18,12 +18,20 @@ import 'recent_meals.dart';
 
 /// 8. 먹은 걸로 고치기: 메뉴 검색 또는 직접 입력, 양 조절, 바뀐 내용 안내
 class MealEditScreen extends ConsumerStatefulWidget {
-  const MealEditScreen({super.key, required this.mealId, this.eatOut = false});
+  const MealEditScreen({
+    super.key,
+    required this.mealId,
+    this.eatOut = false,
+    this.picked,
+  });
 
   final int mealId;
 
   /// 밖에서 먹었어요: 짜 준 메뉴 없이 시작하고, 바로 사진(구독)이나 메뉴 검색을 열어요.
   final bool eatOut;
+
+  /// 외식 메뉴 룰렛에서 고른 메뉴. 있으면 검색을 열지 않고 이 메뉴부터 담아 둬요.
+  final EatenOption? picked;
 
   @override
   ConsumerState<MealEditScreen> createState() => _MealEditScreenState();
@@ -45,7 +53,10 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen>
     final meal = widget.eatOut
         ? null
         : ref.read(currentPlanProvider).value?.meal(widget.mealId);
-    if (widget.eatOut) {
+    if (widget.picked case final o?) {
+      rows.add(EatenRow.ofOption(o));
+      touched = true;
+    } else if (widget.eatOut) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         final premium = await isPremium();
@@ -216,10 +227,16 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen>
         ],
       ),
       bottomNavigationBar: BottomCta(
-        child: FilledButton(
-          onPressed: _busy ? null : _save,
-          child: Text(rows.isEmpty ? '안 먹은 걸로 기록하기' : '이걸로 기록하기'),
-        ),
+        // 아무것도 안 골랐을 때 큰 파란 버튼을 무심코 눌러 안 먹은 걸로 적지 않게 해요
+        child: rows.isEmpty
+            ? OutlinedButton(
+                onPressed: _busy ? null : _save,
+                child: const Text('안 먹은 걸로 기록하기'),
+              )
+            : FilledButton(
+                onPressed: _busy ? null : _save,
+                child: const Text('이걸로 기록하기'),
+              ),
       ),
     );
   }

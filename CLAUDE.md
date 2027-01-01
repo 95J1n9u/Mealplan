@@ -57,6 +57,10 @@ backend/
     name_index.py    # 그 색인을 서버가 켜진 뒤 뒤에서 만들어요. 배포 때(마이그레이션) 오래 걸리는 일을 하면 Render가 15분 뒤 배포를 취소해요.
                      # 큰 표를 건드리는 색인·데이터 채우기는 마이그레이션에 넣지 말고 이렇게 해요 (2026-12-25)
     familiar.py      # 낯선 메뉴(요리 대회 레시피 같은 창작 요리) 판정. 엔진이 고를 때 빼요, 태그 익숙한메뉴·낯선메뉴로 바로잡음
+    food_groups.py   # 싫어하는 재료 묶기 (2027-01-01): 오이를 고르면 품종이 달라도 모두 빼요. 번호가 0보다 작으면 무리 전체(돼지고기 전체),
+                     #   BROAD_BASE보다 작으면 버섯·생선·조개 전체. 고르는 화면은 /v1/foods/dislike-search. DB 읽기는 services/dislikes.py
+    eat_out.py, eat_out.csv  # 자주 먹는 외식 메뉴 90가지의 식당 1인분(그램)·알레르기·주재료. 영양은 log_foods 100g당 값 × 그램.
+                     #   먹은 메뉴 검색에서 먼저 보여주고, 외식 메뉴 룰렛(/v1/eat-out)은 알레르기·싫어하는 재료가 든 메뉴를 빼요
     ingest/     # 식약처 데이터 가져오기: foods_csv, recipe_parser, review(검수 기준), loaders(DB)
     schemas/    # Pydantic 요청·응답 (예정)
     planner/    # 식단 엔진 (DB 없는 순수 함수): templates(끼니 틀), candidates(후보 거르기), rule_picker(규칙 선택기),
@@ -79,6 +83,8 @@ backend/
                 #   AI에게는 끼니마다 채울 열량·단백질 몫을 서버가 계산해서 알려 줘요 (llm_prompt.slot_targets)
                 # daily(미리 정한 3일 식단: "먹고 기록" 끼니(기본 아침)는 몫만 비워 두고 짜지 않아요. 기록해도 그날 메뉴는 그대로, 단백질 간식 권고만.
                 #   짜 준 끼니를 안 먹으면 내일부터만 남은 재료 먼저 다시 짜요)
+                #   "먹고 기록" 끼니가 많아도 짜는 끼니에 단백질이 몰리지 않게 나눠요 (daily.planning_logs, 몫의 1.25배까지, 2027-01-01)
+                #   밖에서 먹은 끼니(plan_meals.off_plan)는 장보기에 새로 살 재료를 더하지 않아요
                 # 속도(2026-12-25): 무료 서버는 CPU가 아주 작아 계산 1초가 기다림 10초쯤 돼요. 그래서 SCIP 절단면을 끄고(optimizer.SCIP_PARAMS),
                 #   단백질을 못 맞추는 후보는 바로 넘어가고(need_protein), 메뉴 하나만 보고 정해지는 값은 메뉴에 기억해요(types.per_dish.
                 #   그래서 Dish를 바꿔 복사할 때는 __dict__ 말고 dataclasses.replace를 써요).
@@ -101,6 +107,14 @@ app/            # Flutter
                 # ads: 보상형(식단 만들기), 탭 아래 배너, 하루 두 번째 손 바꾸기부터 전면 광고. 구독자는 광고 없음
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 기록(diary) · 냉장고·장보기(fridge + shopping, 위 스위치) · 설정(settings)
                 # 의견 보내기(settings/feedback_screen.dart, 서버 POST /v1/me/feedback → feedback 표, 2027-01-01). 읽을 때는 PC에서 맨 위 read_feedback.bat
+                # 가상 사용자 점검과 실제 사용자 의견 반영 (2027-01-01):
+                #   화면 글은 "식단을 짜다" 대신 "만들다"로 써요. 든든이 코치 버튼은 떠다니지 않고 식단표 오른쪽 위(+ 옆)에 있어요
+                #   식사 시간(설정, core/notify/meal_times.dart): 30분씩 옮기고, 기록 알림은 밥 먹고 한 시간 뒤. 정하면 끼니 카드에 시각이 보여요
+                #   몸무게 기록(weight/, 설정 안): 폰에만, 계정마다 따로(weight_log_<계정>). 로그아웃해도 남고 탈퇴하면 지워요. 서버로 안 보내요.
+                #     늘고 준 것을 칭찬·지적하지 않아요. 목표를 계산한 몸무게와 2kg 넘게 다르면 목표 다시 계산을 권해요
+                #   외식 메뉴 룰렛(roulette/): 식단표 ⋮ 메뉴와 오늘 맨 아래 카드. 나온 메뉴는 오늘 끼니 기록 화면으로 이어져요
+                #   아래 버튼이 없는 화면의 목록 끝은 bottomGap(context)으로 띄워요 (휴대폰 버튼 줄에 글자가 가려져요)
+                #   미룬 것: 한 끼 예상 금액(가격, 사용자가 후순위로), 게시판, 동네 맛집, 프리미엄 체험권(출시 때)
                 # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
                 # 식단에 없는 음식(간식·야식 등, 2026-12-28): 식단표 맨 아래 "음식 더하기"(plan/extra_food_screen.dart). 서버 extra_foods 표에 적고
                 #   하루 합계·남은 열량·주간 리포트·AI 코치에 모두 들어가요 (서버 services/extras.py). 그날 메뉴는 안 바뀌어요
@@ -119,7 +133,7 @@ app/            # Flutter
                 #   공유 그림(share_card.dart)은 인스타그램 세로 비율 4:5. 팔로우·공개 피드는 없어요
                 # 다음 식단을 미리 만들면 앞 식단의 어제부터 남은 날을 앞에 이어 보여줘요 (plan_state.dart `_withEarlier`. 어제는 뒤늦게 기록하고 사진 넣으라고 남겨요).
                 #   그래서 기록·바꾸기·알림은 plan.id가 아니라 그날의 PlanDay.planId로 보내요
-                # 가입: 목표 화면에서 저장하면 묻지 않고 바로 첫 식단을 만들어요(/create?quick=1). 덜 중요한 칸은 "더 맞추기"에 접어 둬요. 운동 시간대는 묻지 않아요
+                # 가입(2027-01-01: 성별을 미리 골라 두지 않고, 식단에 넣을 끼니를 같은 화면에서 골라요): 목표 화면에서 저장하면 묻지 않고 바로 첫 식단을 만들어요(/create?quick=1). 덜 중요한 칸은 "더 맞추기"에 접어 둬요. 운동 시간대는 묻지 않아요
                 # 최근 먹은 것(plan/recent_meals.dart, 서버 /v1/eaten/recent): 먹고 기록 끼니 카드에서 한 번에, 고치기 화면·검색창에서도 골라요
                 # 탭 화면 맨 위는 파란 머리(core/ui/blue_header.dart: BlueHeader, HeaderChip, HeaderTile)
   packages/toss_design_system/  # 토스 스타일 디자인 시스템 (MIT, material_ui에 맞춰 고침)

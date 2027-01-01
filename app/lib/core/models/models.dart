@@ -779,6 +779,38 @@ class EatenOption {
   String get key => dishId != null ? 'd$dishId' : 'f$group$name${maker ?? ''}';
 }
 
+/// 외식 메뉴 룰렛에 나오는 메뉴. 영양은 식당 1인분 어림값이에요.
+class EatOutMenu {
+  const EatOutMenu({
+    required this.name,
+    required this.category,
+    required this.perServing,
+    this.servingG,
+  });
+
+  factory EatOutMenu.fromJson(Map<String, dynamic> j) => EatOutMenu(
+    name: j['name'] as String,
+    category: j['category'] as String,
+    perServing: Nutrition.fromJson(j['per_serving'] as Map<String, dynamic>),
+    servingG: _dn(j['serving_g']),
+  );
+
+  final String name;
+  final String category;
+  final Nutrition perServing;
+  final double? servingG;
+
+  /// 먹은 메뉴로 적을 때 (검색해서 고른 것과 같아요)
+  EatenOption toOption() => EatenOption(
+    group: 'dish',
+    dishId: null,
+    name: name,
+    maker: null,
+    perServing: perServing,
+    servingG: servingG,
+  );
+}
+
 /// 최근에 먹은 메뉴 하나. 우리 메뉴는 dishId, 나머지는 그때 적은 이름과 영양이에요.
 class RecentItem {
   const RecentItem({

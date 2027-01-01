@@ -374,6 +374,21 @@ class FakeRepository implements Repository {
   Future<List<RecentMeal>> recentEaten(String label) async => recent;
 
   @override
+  Future<List<EatOutMenu>> eatOutMenus() async => [
+    for (final (name, category, kcal) in [
+      ('비빔밥', '한식', 620.0),
+      ('쌀국수', '아시안', 480.0),
+      ('짜장면', '중식', 800.0),
+    ])
+      EatOutMenu(
+        name: name,
+        category: category,
+        perServing: makeDish(9, name, kcal).perServing,
+        servingG: 500,
+      ),
+  ];
+
+  @override
   Future<List<EatenOption>> searchEaten(String q) async => [
     EatenOption(
       group: 'processed',

@@ -312,6 +312,12 @@ class Repository {
       EatenOption.fromJson(e as Map<String, dynamic>),
   ];
 
+  /// 외식 메뉴 룰렛: 내 알레르기와 싫어하는 재료가 든 메뉴는 서버가 빼요
+  Future<List<EatOutMenu>> eatOutMenus() async => [
+    for (final m in await _api.get('/eat-out') as List)
+      EatOutMenu.fromJson(m as Map<String, dynamic>),
+  ];
+
   /// 간식 더하기: 권고한 단백질을 채우는 간식을 그날 식단과 장보기에 넣어요
   Future<PlanDay> addSnack(String planId, DateTime day) async =>
       PlanDay.fromJson(

@@ -1,6 +1,6 @@
 """싫어하는 재료 묶기 (app/food_groups.py)."""
 
-from app.food_groups import BROAD_BASE, choice_name, expand_ids, search_choices
+from app.food_groups import BROAD_BASE, choice_name, dislikes_menu, expand_ids, search_choices
 
 NAMES = {
     1: "오이_개량종_생것",
@@ -45,3 +45,17 @@ def test_search_shows_one_line_per_food():
         assert choice_name(c.id, NAMES) == c.name
     # 메뉴에 안 쓰는 재료는 쓰는 것이 있으면 안 보여요
     assert [c.name for c in search_choices("오이", NAMES, {1: 0, 2: 5})] == ["오이"]
+
+
+def test_eat_out_menu_with_disliked_food():
+    def no(ids, menu, *foods):
+        return dislikes_menu(ids, NAMES, menu, foods)
+
+    assert no([1], "물냉면", "오이", "달걀")
+    assert not no([1], "불고기", "소고기")
+    # 삼겹살만 싫으면 삼겹살집만, 돼지고기 전체가 싫으면 돈가스도
+    assert no([5], "삼겹살", "돼지고기") and not no([5], "돈가스", "돼지고기")
+    assert no([-5], "돈가스", "돼지고기")
+    # 생선 전체: 초밥(생선)과 고등어구이 모두
+    assert no([BROAD_BASE - 1], "초밥", "생선", "새우") and no([BROAD_BASE - 1], "구이", "고등어")
+    assert not no([999], "초밥", "생선")

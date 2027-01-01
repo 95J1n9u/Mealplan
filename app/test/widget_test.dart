@@ -321,6 +321,8 @@ void main() {
     await pumpApp(tester, repo: repo, billing: billing);
     await tester.tap(find.byIcon(Icons.settings_outlined).first);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('구독 관리'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('구독 관리'));
     await tester.pumpAndSettle();
     // 스토어 가격을 보여 줘요
@@ -339,6 +341,8 @@ void main() {
     await tester.tap(find.text('월간으로 시작하기'));
     await tester.pumpAndSettle();
     expect(billing.calls, ['buy:user-1:monthly']);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await tester.pumpAndSettle();
     expect(find.text('프리미엄 이용 중'), findsWidgets);
   });
 
@@ -968,6 +972,8 @@ void main() {
     await tester.tap(find.text('설정'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('의견 보내기'), 200);
+    await tester.ensureVisible(find.text('의견 보내기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('의견 보내기'));
     await tester.pumpAndSettle();
     // 빈 글은 못 보내요

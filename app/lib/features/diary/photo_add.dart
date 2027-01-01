@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/models/models.dart';
+import '../../core/notify/meal_times.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
@@ -37,15 +38,12 @@ List<PhotoSlot> extraSlots(PlanDay? day) {
 }
 
 /// 지금 시각에 먹었을 끼니
-int guessSlot(List<PhotoSlot> slots, DateTime now) {
-  final label = switch (now.hour) {
-    < 4 => '간식',
-    < 11 => '아침',
-    < 15 => '점심',
-    < 17 => '간식',
-    < 21 => '저녁',
-    _ => '간식',
-  };
+int guessSlot(
+  List<PhotoSlot> slots,
+  DateTime now, [
+  MealTimes times = const MealTimes({}),
+]) {
+  final label = times.labelAt(now);
   final i = slots.indexWhere((s) => s.label.contains(label));
   return i < 0 ? 0 : i;
 }
@@ -87,7 +85,7 @@ Future<bool> addMealPhoto(
         photo: photo,
         date: date,
         slots: slots,
-        initial: guessSlot(slots, now),
+        initial: guessSlot(slots, now, ref.read(mealTimesProvider)),
         recordExtra: !online || day == null
             ? null
             : (label, items) => addExtraFoods(

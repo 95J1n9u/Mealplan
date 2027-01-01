@@ -7,6 +7,7 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/api/repository.dart';
 import '../../core/models/models.dart';
+import '../../core/notify/meal_times.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
@@ -85,25 +86,25 @@ class _PlanTabs extends ConsumerWidget {
       initialIndex: initialDayIndex(plan, now),
       child: Scaffold(
         backgroundColor: AppColors.page,
-        body: Column(
-          children: [
-            _PlanHeader(view: view),
-            if (view.offline) const OfflineBanner(),
-            // 저장한 식단을 먼저 보여 주는 동안 새로 받는 중이라는 표시
-            Container(
-              color: AppColors.primary,
-              height: 2,
-              child: view.syncing
-                  ? const LinearProgressIndicator(
-                      minHeight: 2,
-                      color: Colors.white,
-                      backgroundColor: AppColors.primary,
-                    )
-                  : null,
-            ),
-            Expanded(
-              child: CoachTipArea(
-                enabled: !view.offline,
+        body: CoachTipArea(
+          enabled: !view.offline,
+          child: Column(
+            children: [
+              _PlanHeader(view: view),
+              if (view.offline) const OfflineBanner(),
+              // 저장한 식단을 먼저 보여 주는 동안 새로 받는 중이라는 표시
+              Container(
+                color: AppColors.primary,
+                height: 2,
+                child: view.syncing
+                    ? const LinearProgressIndicator(
+                        minHeight: 2,
+                        color: Colors.white,
+                        backgroundColor: AppColors.primary,
+                      )
+                    : null,
+              ),
+              Expanded(
                 child: _ScrollShadow(
                   child: TabBarView(
                     children: [
@@ -121,8 +122,8 @@ class _PlanTabs extends ConsumerWidget {
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -228,6 +229,7 @@ class _PlanHeader extends ConsumerWidget {
           ),
           onSelected: (v) => switch (v) {
             'saved' => context.push('/history'),
+            'roulette' => context.push('/roulette'),
             _ => confirmDeletePlan(
               context,
               ref,
@@ -236,6 +238,7 @@ class _PlanHeader extends ConsumerWidget {
             ),
           },
           itemBuilder: (_) => const [
+            PopupMenuItem(value: 'roulette', child: Text('외식 메뉴 룰렛')),
             PopupMenuItem(value: 'saved', child: Text('지난 식단 보기')),
             PopupMenuItem(value: 'delete', child: Text('이 식단 지우기')),
           ],
@@ -380,6 +383,7 @@ class DayView extends ConsumerWidget {
         if (!readOnly &&
             !day.date.isAfter(DateTime(now.year, now.month, now.day)))
           _ExtraFoods(day: day),
+        if (!readOnly && today && next != null) const _RouletteCard(),
         // 간식 권고·입맛·알림 안내는 오늘 메뉴를 가리지 않게 끼니 아래에 둬요
         if (!readOnly &&
             day.advice != null &&
@@ -730,6 +734,15 @@ class _MealCardState extends ConsumerState<MealCard> {
                               weight: TossFontWeight.bold,
                             ),
                           ),
+                          // 설정에서 식사 시간을 정했으면 시각도 보여 줘요
+                          if (ref.watch(mealTimesProvider).chosen(meal.label)
+                              case final t?) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              clockText(t),
+                              style: TossTextStyle.st11(color: AppColors.hint),
+                            ),
+                          ],
                           Expanded(
                             child: Text(
                               status,
@@ -1069,6 +1082,43 @@ class _AddPhotoButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 밖에서 먹을 때: 외식 메뉴 룰렛으로 가는 한 줄
+class _RouletteCard extends StatelessWidget {
+  const _RouletteCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+      onTap: () => context.push('/roulette'),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '오늘 밖에서 먹나요?',
+                  style: TossTextStyle.t6(
+                    color: AppColors.title,
+                    weight: TossFontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '외식 메뉴 룰렛 돌리기',
+                  style: TossTextStyle.st11(color: AppColors.sub),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: TossColors.grey300),
+        ],
       ),
     );
   }

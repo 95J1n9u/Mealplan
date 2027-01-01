@@ -11,8 +11,8 @@ from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, not_found
 from app.cook_effort import EASY, HARD, cook_effort
 from app.display import food_label
-from app.eat_out import EatOutMenu, find_eat_out, is_canteen, serving_grams
-from app.food_groups import search_choices
+from app.eat_out import EatOutMenu, eat_out_menus, find_eat_out, is_canteen, serving_grams
+from app.food_groups import dislikes_menu, search_choices
 from app.kitchen_units import kitchen_unit
 from app.models import Dish as DishRow
 from app.models import (
@@ -22,6 +22,7 @@ from app.models import (
     FoodAllergen,
     FoodUnit,
     LogFood,
+    Profile,
     RecipeStep,
     VideoReport,
 )
@@ -33,13 +34,14 @@ from app.schemas.api import (
     DishOut,
     DishVideoOut,
     EatenSearchOut,
+    EatOutOut,
     FoodOut,
     Nutrition,
     RecentItemOut,
     RecentMealOut,
     SlotRole,
 )
-from app.services.dislikes import food_names
+from app.services.dislikes import aisles_of, food_names
 
 router = APIRouter(tags=["catalog"], responses=ERROR_RESPONSES)
 
@@ -205,7 +207,8 @@ async def search_dislikes(
     )
     for form in typing_forms(q):
         if found := search_choices(form, names, used, SEARCH_LIMIT):
-            return [FoodOut(id=c.id, name=c.name, aisle_code="etc") for c in found]
+            aisles = await aisles_of(session, [c.id for c in found])
+            return [FoodOut(id=c.id, name=c.name, aisle_code=aisles[c.id]) for c in found]
     return []
 
 
@@ -398,6 +401,36 @@ def _log_out(f: LogFood, name: str, grams: float) -> EatenSearchOut:
             fat_g=round((f.fat or 0) * k, 1),
         ),
     )
+
+
+@router.get("/eat-out", response_model=list[EatOutOut])
+async def eat_out_list(user: UserDep, session: SessionDep) -> list[EatOutOut]:
+    """외식 메뉴 룰렛에 넣을 메뉴. 프로필의 알레르기와 싫어하는 재료가 든 메뉴는 빼요.
+
+    영양은 log_foods 값이라 가게마다 다른 어림값이에요. 알레르기도 가게마다 달라서
+    앱에서 먹기 전에 가게에 확인하라고 함께 알려 줘요.
+    """
+    p = await session.get(Profile, user.id)
+    allergens = set(p.allergen_codes) if p else set()
+    dislikes = list(p.dislike_food_ids) if p else []
+    names = await food_names(session) if dislikes else {}
+    menus = {
+        m.name: m
+        for m in eat_out_menus()
+        # 재료를 안 적은 것(공기밥)은 메뉴가 아니에요
+        if m.foods
+        and not (m.allergens & allergens)
+        and not dislikes_menu(dislikes, names, m.name, m.foods)
+    }
+    return [
+        EatOutOut(
+            name=c.name,
+            category=menus[c.name].category,
+            serving_g=c.serving_g,
+            per_serving=c.per_serving,
+        )
+        for c in await eat_out_candidates(session, list(menus.values()))
+    ]
 
 
 async def eat_out_candidates(session, menus: list[EatOutMenu]) -> list[EatenSearchOut]:

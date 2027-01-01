@@ -10,6 +10,7 @@ import '../../core/auth/session.dart';
 import '../../core/billing/billing.dart';
 import '../../core/legal.dart';
 import '../../core/models/models.dart';
+import '../../core/notify/meal_times.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/blue_header.dart';
@@ -22,6 +23,8 @@ import '../plan/reminder_prompt.dart';
 import '../plan/today_cards.dart';
 import '../plans/saved_plans_screen.dart';
 import '../subscription/purchase_flow.dart';
+import '../weight/weight_log.dart';
+import 'meal_times_sheet.dart';
 
 final entitlementsProvider = FutureProvider.autoDispose<Entitlements>(
   (ref) => ref.read(repositoryProvider).entitlements(),
@@ -167,6 +170,15 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/history'),
               ),
               _Item(
+                icon: Icons.monitor_weight_outlined,
+                title: '몸무게 기록',
+                value: switch (ref.watch(weightLogProvider).value) {
+                  final l? when l.isNotEmpty => '${fmtKg(l.last.kg)}kg',
+                  _ => null,
+                },
+                onTap: () => context.push('/weight'),
+              ),
+              _Item(
                 icon: Icons.insights_outlined,
                 title: '주간 리포트',
                 value: ent?.premium == true ? null : '구독',
@@ -200,6 +212,15 @@ class SettingsScreen extends ConsumerWidget {
                     showSnack(context, '끼니 기록 알림을 껐어요.');
                   }
                 },
+              ),
+              _Item(
+                icon: Icons.schedule,
+                title: '식사 시간',
+                value: [
+                  for (final l in MealTimes.labels)
+                    clockText(ref.watch(mealTimesProvider).of(l)!),
+                ].join(' · '),
+                onTap: () => showMealTimes(context),
               ),
               _Switch(
                 icon: Icons.soup_kitchen_outlined,

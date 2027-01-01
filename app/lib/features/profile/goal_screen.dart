@@ -15,14 +15,18 @@ import '../../core/ui/widgets.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/ui/emoji.dart';
 import '../plan/plan_state.dart';
+import '../weight/weight_log.dart';
 import 'macro_calculator.dart';
 import '../../core/ui/text_wrap.dart';
 
 /// 3. 목표 입력. 처음 설정(editing=false)과 설정에서 고치기(editing=true)에 같이 써요.
 class GoalScreen extends ConsumerStatefulWidget {
-  const GoalScreen({super.key, this.editing = false});
+  const GoalScreen({super.key, this.editing = false, this.weightKg});
 
   final bool editing;
+
+  /// 몸무게 기록에서 "목표 다시 계산하기"로 왔으면 그 몸무게
+  final double? weightKg;
 
   @override
   ConsumerState<GoalScreen> createState() => _GoalScreenState();
@@ -87,7 +91,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
       _sex = body.sex;
       _age.text = '${body.age}';
       _height.text = fmt(body.heightCm);
-      _weight.text = fmt(body.weightKg);
+      _weight.text = fmtKg(widget.weightKg ?? body.weightKg);
       _activity = body.activity;
     }
     try {
@@ -104,6 +108,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
           final goal = _goal;
           _manual =
               widget.editing &&
+              widget.weightKg == null &&
               goal != null &&
               body != null &&
               !body.targets(goal).sameAs(p.kcal, p.proteinG, p.carbG, p.fatG);
@@ -209,6 +214,11 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
         await ref
             .read(localStoreProvider)
             .setJson(Keys.bodyInfo, body.toJson());
+        // 몸무게가 처음이거나 달라졌으면 몸무게 기록에도 남겨요 (이 기기에만)
+        final log = await ref.read(weightLogProvider.future);
+        if (log.isEmpty || log.last.kg != body.weightKg) {
+          await ref.read(weightLogProvider.notifier).put(body.weightKg);
+        }
       }
       await ref
           .read(repositoryProvider)

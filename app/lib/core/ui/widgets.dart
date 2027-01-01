@@ -11,6 +11,10 @@ import 'emoji.dart';
 
 String fmt(double v) => v.round().toString();
 
+/// 몸무게: 소수 한 자리, .0은 빼요 (72, 72.5)
+String fmtKg(double v) =>
+    v.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 String weekdayKo(DateTime d) => _weekdays[d.weekday - 1];

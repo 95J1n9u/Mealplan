@@ -118,6 +118,32 @@ def expand_ids(ids: Iterable[int], names: Mapping[int, str]) -> set[int]:
     return out
 
 
+def dislikes_menu(
+    ids: Iterable[int], names: Mapping[int, str], menu: str, foods: Iterable[str]
+) -> bool:
+    """재료 번호가 없는 외식 메뉴(이름과 주재료 낱말만 있음)에 싫어하는 재료가 들었는지."""
+    words = set(foods)
+    for i in ids:
+        if i <= BROAD_BASE:
+            no = BROAD_BASE - i
+            if no < len(_BROAD):
+                word, match = _BROAD[no]
+                if word in words or any(match(w) for w in words):
+                    return True
+        elif (name := names.get(abs(i))) is None:
+            continue
+        elif i < 0:
+            if head_of(name) in words:
+                return True
+        else:
+            # 부위까지 고른 고기(돼지고기 (삼겹살))는 이름에 그 부위가 나오는 메뉴만 빼요
+            kind, _, part = kind_of(name).partition(" (")
+            part = part.rstrip(")")
+            if part in menu if part else kind in words:
+                return True
+    return False
+
+
 def choice_name(i: int, names: Mapping[int, str]) -> str | None:
     """저장한 번호를 화면에 보여줄 이름으로."""
     if i <= BROAD_BASE:

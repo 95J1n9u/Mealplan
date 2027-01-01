@@ -1139,6 +1139,35 @@ async def test_eating_out_does_not_add_shopping(api, catalog):
     assert await rows() == before
 
 
+async def test_eat_out_roulette_skips_allergens(api, db_session):
+    from app.eat_out import eat_out_menus
+    from app.models import LogFood
+
+    for m in {m.log_code: m for m in eat_out_menus()}.values():
+        if await db_session.scalar(select(LogFood.id).where(LogFood.code == m.log_code)) is None:
+            db_session.add(
+                LogFood(
+                    code=m.log_code,
+                    kind="dish",
+                    name_ko=m.name,
+                    kcal=100,
+                    protein=5,
+                    carb=10,
+                    fat=3,
+                )
+            )
+    await db_session.commit()
+    await api.login()
+    everything = {m["name"]: m for m in (await api.c.get("/v1/eat-out")).json()}
+    assert "공기밥" not in everything and len(everything) > 80
+    kimchi = everything["김치찌개"]
+    assert kimchi["category"] == "한식" and kimchi["per_serving"]["kcal"] > 0
+    await api.setup_profile(allergen_codes=["pork", "wheat"])
+    names = {m["name"] for m in (await api.c.get("/v1/eat-out")).json()}
+    bad = {m.name for m in eat_out_menus() if m.allergens & {"pork", "wheat"}}
+    assert names and names < set(everything) and not names & bad
+
+
 async def test_search_eaten_mixes_home_and_mfds(api, db_session):
     from app.models import LogFood
 

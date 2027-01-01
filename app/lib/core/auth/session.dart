@@ -102,9 +102,20 @@ class SessionController extends Notifier<SessionPhase> {
     state = SessionPhase.ready;
   }
 
+  /// 탈퇴하면 토큰이 사라져서, 어느 계정의 몸무게 기록을 지울지 먼저 알아 둬요.
+  Future<String> _accountId() async {
+    try {
+      return await _repo.accountId() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<void> logout({bool deleteAccount = false}) async {
     if (deleteAccount) {
+      final account = await _accountId();
       await _repo.deleteAccount();
+      await _store.setString(Keys.weightLog(account), null);
     } else {
       await _repo.logout();
     }
@@ -121,12 +132,14 @@ class SessionController extends Notifier<SessionPhase> {
   /// 개발자 모드: 서버 계정과 이 폰의 기록을 모두 지우고 처음 설치한 상태로 돌아가요.
   /// 다시 로그인하면 새 계정으로 가입부터 해요.
   Future<void> resetAll() async {
+    final account = await _accountId();
     try {
       await _repo.deleteAccount();
     } catch (_) {
       await _repo.logout();
     }
     await _store.clearUserData();
+    await _store.setString(Keys.weightLog(account), null);
     await _store.setBool(Keys.introSeen, false);
     try {
       await ref.read(billingProvider).logOut();

@@ -51,6 +51,17 @@ class Keys {
   static const mealModes = 'meal_modes';
   // 든든이 코치 버튼 말풍선을 한 번 보여 줬는지
   static const coachTipSeen = 'coach_tip_seen';
+  // 식사 시간: 끼니 이름 → '8:30' (직접 고른 것만)
+  static const mealTimes = 'meal_times';
+  // 몸무게 변화 기록 ({'2027-01-01': 72.5}). 기기 안에만, 계정마다 따로 둬요.
+  // 로그아웃해도 남기고 탈퇴·초기화할 때 지워요 (session.dart)
+  static const weightPrefix = 'weight_log_';
+  static String weightLog(String account) => '$weightPrefix$account';
+
+  /// 로그아웃할 때 남길 것
+  static bool keepOnLogout(String key) =>
+      key == introSeen || key.startsWith(weightPrefix);
+
   static String planCache(String id) => 'plan_cache_$id';
   static String shoppingCache(String id) => 'shopping_cache_$id';
 }
@@ -81,7 +92,7 @@ class PrefsStore extends LocalStore {
   @override
   Future<void> clearUserData() async {
     for (final k in _p.getKeys().toList()) {
-      if (k != Keys.introSeen) await _p.remove(k);
+      if (!Keys.keepOnLogout(k)) await _p.remove(k);
     }
   }
 }
@@ -109,7 +120,7 @@ class MemoryStore extends LocalStore {
 
   @override
   Future<void> clearUserData() async =>
-      _m.removeWhere((k, _) => k != Keys.introSeen);
+      _m.removeWhere((k, _) => !Keys.keepOnLogout(k));
 }
 
 /// main()에서 SharedPreferences를 읽은 뒤 override 해요.

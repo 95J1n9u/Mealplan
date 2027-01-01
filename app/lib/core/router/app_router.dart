@@ -22,8 +22,10 @@ import '../../features/fridge/fridge_screen.dart';
 import '../../features/fridge/pantry_screen.dart';
 import '../../features/coach/coach_screen.dart';
 import '../../features/report/weekly_report_screen.dart';
+import '../../features/roulette/roulette_screen.dart';
 import '../../features/subscription/paywall_screen.dart';
 import '../../features/taste/taste_screen.dart';
+import '../../features/weight/weight_screen.dart';
 import '../auth/session.dart';
 import '../models/models.dart';
 
@@ -63,8 +65,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
       GoRoute(
         path: '/goal',
-        builder: (_, state) =>
-            GoalScreen(editing: state.uri.queryParameters['edit'] == '1'),
+        builder: (_, state) => GoalScreen(
+          editing: state.uri.queryParameters['edit'] == '1',
+          weightKg: double.tryParse(state.uri.queryParameters['weight'] ?? ''),
+        ),
       ),
       GoRoute(
         path: '/create',
@@ -88,6 +92,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => MealEditScreen(
               mealId: int.parse(state.pathParameters['mealId']!),
               eatOut: state.uri.queryParameters['out'] == '1',
+              picked: state.extra is EatenOption
+                  ? state.extra as EatenOption
+                  : null,
             ),
           ),
         ],
@@ -95,6 +102,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/history', builder: (_, _) => const SavedPlansScreen()),
       GoRoute(path: '/pantry', builder: (_, _) => const PantryScreen()),
       GoRoute(path: '/feedback', builder: (_, _) => const FeedbackScreen()),
+      GoRoute(path: '/roulette', builder: (_, _) => const RouletteScreen()),
+      GoRoute(path: '/weight', builder: (_, _) => const WeightScreen()),
       GoRoute(path: '/report', builder: (_, _) => const WeeklyReportScreen()),
       GoRoute(
         path: '/diary/:id',

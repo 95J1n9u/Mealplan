@@ -21,3 +21,13 @@ async def expand_dislikes(session: AsyncSession, ids: Iterable[int] | None) -> l
     if not ids:
         return []
     return sorted(expand_ids(ids, await food_names(session)))
+
+
+async def aisles_of(session: AsyncSession, ids: Iterable[int]) -> dict[int, str]:
+    """고른 번호마다 매장 구역. 무리 전체(0보다 작은 번호)는 대표 재료의 구역이에요."""
+    ids = list(ids)
+    rows = await session.execute(
+        select(Food.id, Food.aisle_code).where(Food.id.in_({abs(i) for i in ids}))
+    )
+    found = dict(rows.all())
+    return {i: found.get(abs(i), "etc") for i in ids}

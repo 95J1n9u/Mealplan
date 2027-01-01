@@ -209,6 +209,15 @@ class EatenSearchOut(BaseModel):
     serving_g: float | None = None
 
 
+class EatOutOut(BaseModel):
+    """외식 메뉴 룰렛에 넣을 메뉴 하나. 영양은 식당 1인분 어림값이에요."""
+
+    name: str
+    category: str
+    per_serving: Nutrition
+    serving_g: float | None = None
+
+
 class RecentItemOut(BaseModel):
     """최근에 먹은 메뉴 하나. 우리 메뉴는 dish_id, 나머지는 그때 적은 이름과 영양이에요."""
 
