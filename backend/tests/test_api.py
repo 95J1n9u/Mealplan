@@ -1620,3 +1620,29 @@ async def test_undo_one_tap_record_goes_back_to_log_slot(api, catalog):
     assert (await api.c.get(f"/v1/plans/{pid}")).json()["days"] == before
     r = await api.c.put(url, json={"state": "skipped"})
     assert r.json()["replanned_from"] is None  # 안 먹어도 내일부터 다시 짜지 않아요
+
+
+async def test_feedback_is_saved_and_deleted_with_account(api, db_session, monkeypatch):
+    from app.models import Feedback
+    from scripts.read_feedback import lines, recent
+
+    await api.login("feedback")
+    url = "/v1/me/feedback"
+    body = {"kind": "idea", "text": "  아침 도시락도 짜 주세요  ", "platform": "android"}
+    assert (await api.c.post(url, json=body)).status_code == 204
+    for bad in ({**body, "text": "   "}, {**body, "text": "가" * 1001}, {**body, "kind": "x"}):
+        assert (await api.c.post(url, json=bad)).status_code == 422
+
+    mine = [f for f in await recent(db_session, 1) if f.text == "아침 도시락도 짜 주세요"]
+    assert len(mine) == 1
+    shown = "\n".join(lines(mine))
+    assert "이런 게 있으면 좋겠어요 (android)" in shown and str(mine[0].user_id) not in shown
+
+    monkeypatch.setattr("app.api.me.FEEDBACK_PER_DAY", 1)
+    r = await api.c.post(url, json=body)
+    assert (r.status_code, r.json()["error"]["code"]) == (429, "limit_reached")
+
+    user_id = mine[0].user_id
+    assert (await api.c.delete("/v1/me")).status_code == 204
+    left = await db_session.scalars(select(Feedback.id).where(Feedback.user_id == user_id))
+    assert left.all() == []

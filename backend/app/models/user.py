@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
@@ -27,6 +28,8 @@ CONSENT_KINDS = ("terms", "privacy", "sensitive", "ai_transfer")
 WORKOUT_TIMES = ("morning", "afternoon", "evening", "none")
 # 목표 방향: 감량 / 유지 / 근력 / 벌크업 (메뉴 태그 용도_다이어트·유지·근력·벌크업과 짝)
 GOAL_TYPES = ("diet", "maintain", "muscle", "bulk")
+# 의견 종류: 불편해요 / 이런 게 있으면 좋겠어요 / 메뉴·영양이 이상해요 / 기타
+FEEDBACK_KINDS = ("bug", "idea", "menu", "other")
 
 
 class User(Base):
@@ -161,6 +164,24 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(128), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class Feedback(Base):
+    """설정의 "의견 보내기". 탈퇴하면 같이 지워져요."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (
+        CheckConstraint(in_values("kind", FEEDBACK_KINDS), name="kind"),
+        Index("ix_feedback_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(String(1000))
+    # android / ios
+    platform: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = created_at_column()
 
 

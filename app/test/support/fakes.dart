@@ -537,6 +537,20 @@ class FakeRepository implements Repository {
   @override
   Future<void> reportVideo(int dishId) async => videoReported.add(dishId);
 
+  /// 보낸 의견 (종류, 글). [feedbackError]가 있으면 못 보내요.
+  final feedback = <(String, String)>[];
+  Object? feedbackError;
+
+  @override
+  Future<void> sendFeedback({
+    required String kind,
+    required String text,
+    required String platform,
+  }) async {
+    if (feedbackError case final e?) throw e;
+    feedback.add((kind, text));
+  }
+
   @override
   Future<String> createPlan({
     required String period,

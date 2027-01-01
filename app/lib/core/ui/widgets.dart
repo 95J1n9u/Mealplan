@@ -668,3 +668,43 @@ class _WakingLoaderState extends State<WakingLoader> {
     );
   }
 }
+
+/// 여럿 중 하나를 고르는 둥근 칩 (고르면 파란색)
+class PickChip extends StatelessWidget {
+  const PickChip({
+    super.key,
+    required this.label,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on ? AppColors.primary : AppColors.fill,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Text(
+              label,
+              style: TossTextStyle.st11(
+                color: on ? Colors.white : AppColors.body,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

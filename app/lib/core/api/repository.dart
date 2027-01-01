@@ -104,6 +104,19 @@ class Repository {
     await _api.post('/dishes/$dishId/video/report');
   }
 
+  /// 설정의 "의견 보내기"
+  Future<void> sendFeedback({
+    required String kind,
+    required String text,
+    required String platform,
+  }) async {
+    await _api.post('/me/feedback', {
+      'kind': kind,
+      'text': text,
+      'platform': platform,
+    });
+  }
+
   // ── 입맛 ──
   List<TasteDish> _tasteDishes(dynamic j) => [
     for (final d in (j as Map<String, dynamic>)['dishes'] as List)

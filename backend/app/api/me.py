@@ -1,19 +1,21 @@
 """내 정보: 프로필(목표), 동의, 구독 상태, 회원 탈퇴."""
 
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from app.api.deps import SessionDep, UserDep, revenuecat
-from app.api.errors import ERROR_RESPONSES, ApiError, not_found, validation_error
+from app.api.errors import ERROR_RESPONSES, ApiError, limit_reached, not_found, validation_error
 from app.auth.tokens import revoke_all
 from app.config import get_settings
 from app.display import food_label
-from app.models import Consent, Food, Profile, User
+from app.models import Consent, Feedback, Food, Profile, User
 from app.schemas.api import (
     ConsentIn,
     EntitlementsOut,
+    FeedbackIn,
     FoodOut,
     PantryFoodOut,
     PantryIn,
@@ -28,6 +30,8 @@ router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
 
 # 저칼로리 안전 하한 (임시값). 숫자와 안내 문구는 영양사 검토 뒤 확정해요.
 MIN_KCAL = 1200
+# 한 사람이 하루(24시간)에 보낼 수 있는 의견 수 (도배 막기)
+FEEDBACK_PER_DAY = 20
 
 
 async def has_consent(session, user_id, kind: str) -> bool:
@@ -156,6 +160,25 @@ async def delete_me(user: UserDep, session: SessionDep) -> Response:
     """
     await revoke_all(session, user.id)
     await session.execute(delete(User).where(User.id == user.id))
+    await session.commit()
+    return Response(status_code=204)
+
+
+# ── 의견 보내기 ─────────────────────────────────────────────────────
+
+
+@router.post("/feedback", status_code=204)
+async def send_feedback(body: FeedbackIn, user: UserDep, session: SessionDep) -> Response:
+    """앱에서 보낸 의견을 모아 둬요. scripts.read_feedback으로 읽어요 (로그에는 글을 안 남겨요)."""
+    since = datetime.now(UTC) - timedelta(days=1)
+    sent = await session.scalar(
+        select(func.count())
+        .select_from(Feedback)
+        .where(Feedback.user_id == user.id, Feedback.created_at >= since)
+    )
+    if sent >= FEEDBACK_PER_DAY:
+        raise limit_reached("의견을 많이 보내 주셨어요. 내일 다시 보내 주세요")
+    session.add(Feedback(user_id=user.id, kind=body.kind, text=body.text, platform=body.platform))
     await session.commit()
     return Response(status_code=204)
 

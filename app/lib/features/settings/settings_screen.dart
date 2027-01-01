@@ -250,6 +250,11 @@ class SettingsScreen extends ConsumerWidget {
             title: '정보',
             children: [
               _Item(
+                icon: Icons.rate_review_outlined,
+                title: '의견 보내기',
+                onTap: () => context.push('/feedback'),
+              ),
+              _Item(
                 icon: Icons.description_outlined,
                 title: '약관 및 정보',
                 onTap: () => _legalSheet(context),
@@ -258,6 +263,7 @@ class SettingsScreen extends ConsumerWidget {
                 _Item(
                   icon: Icons.mail_outline,
                   title: '문의하기',
+                  value: '메일',
                   onTap: () => openContact(context, email),
                 ),
             ],

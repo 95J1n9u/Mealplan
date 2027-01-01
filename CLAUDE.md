@@ -37,7 +37,7 @@ backend/
   app/
     main.py, config.py (환경변수), db.py (async 엔진·세션)
     api/        # 라우터. 기능 API는 /v1 아래, /health만 밖에
-    models/     # SQLAlchemy 모델 21개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
+    models/     # SQLAlchemy 모델 22개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
     allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
                   # log_foods(식약처 음식·가공식품)는 먹은 걸 기록할 때 완성 음식·제품을 찾는 용도. 식단 엔진은 안 써요
@@ -92,7 +92,7 @@ backend/
                 # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산. 오늘은 끼니를 다 기록했을 때만 세고, 하루 평균은 끼니를 다 기록한 날로만 내요. 기록이 절반이 안 되면 칭찬·지적을 안 해요), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
-                # fetch_mafra, parse_mafra, import_own_dishes, import_own_steps, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions (`uv run python -m scripts.<이름>`)
+                # fetch_mafra, parse_mafra, import_own_dishes, import_own_steps, export_review, apply_review, m1_status, eval_engine, eval_shopping, eval_llm, sync_videos, prefill_videos, video_descriptions, read_feedback (`uv run python -m scripts.<이름>`)
   tests/
 app/            # Flutter
   lib/core/     # api client, router, auth, ui(theme·공통 위젯·3D 이모지), ads(무료 식단 보상형 광고, 개발 빌드는 테스트 광고), billing(RevenueCat 구독·복원), legal(약관 열기),
@@ -100,6 +100,7 @@ app/            # Flutter
                 #   못 보낸 기록(로그인 시간 1시간이 지난 것 포함)은 기기에 쌓았다가 앱을 열 때 보내요. 알림 글에 메뉴·개인 정보 없음)
                 # ads: 보상형(식단 만들기), 탭 아래 배너, 하루 두 번째 손 바꾸기부터 전면 광고. 구독자는 광고 없음
   lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 기록(diary) · 냉장고·장보기(fridge + shopping, 위 스위치) · 설정(settings)
+                # 의견 보내기(settings/feedback_screen.dart, 서버 POST /v1/me/feedback → feedback 표, 2027-01-01). 읽을 때는 PC에서 맨 위 read_feedback.bat
                 # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
                 # 식단에 없는 음식(간식·야식 등, 2026-12-28): 식단표 맨 아래 "음식 더하기"(plan/extra_food_screen.dart). 서버 extra_foods 표에 적고
                 #   하루 합계·남은 열량·주간 리포트·AI 코치에 모두 들어가요 (서버 services/extras.py). 그날 메뉴는 안 바뀌어요
@@ -192,6 +193,7 @@ uv run python -m scripts.sync_videos --dry-run --limit 5   # 영상 5개 찾아 
 uv run --with yt-dlp python -m scripts.prefill_videos   # 요리 영상 후보를 yt-dlp(비공식)로 미리 찾아 app/videos/seed_videos.csv에 저장 (손으로 한 번, 요청 사이 2초 쉬어요)
                                                         # 서버는 이 후보를 공식 API로 확인해서 재생되는 영상만 붙여요 (검색 하루 100번 제한을 아껴요)
 uv run python -m scripts.video_descriptions   # 후보 영상 설명란(재료 줄) → data/raw/video_descriptions.csv. 레시피를 영상에 맞출 때 (PC에선 맨 위 video_descriptions.bat)
+uv run python -m scripts.read_feedback --days 30   # 설정의 "의견 보내기"로 받은 글 (읽기만). 운영 DB는 PC에서 맨 위 read_feedback.bat
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```
 

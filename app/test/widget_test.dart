@@ -929,6 +929,38 @@ void main() {
     expect(find.text('문의하기'), findsOneWidget);
   });
 
+  testWidgets('설정: 의견을 적어 보내요. 못 보내면 적은 글이 남아요', (tester) async {
+    final repo = FakeRepository()
+      ..feedbackError = const ApiException(
+        429,
+        'limit_reached',
+        '오늘은 더 보낼 수 없어요',
+      );
+    await pumpApp(tester, repo: repo);
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('의견 보내기'), 200);
+    await tester.tap(find.text('의견 보내기'));
+    await tester.pumpAndSettle();
+    // 빈 글은 못 보내요
+    final send = find.widgetWithText(FilledButton, '보내기');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    await tester.tap(find.text('이런 게 있으면 좋겠어요'));
+    await tester.enterText(find.byType(TextField), ' 아침 도시락도 짜 주세요 ');
+    await tester.pump();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('오늘은 더 보낼 수 없어요'), findsOneWidget);
+    expect(find.text(' 아침 도시락도 짜 주세요 '), findsOneWidget);
+    repo.feedbackError = null;
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(repo.feedback, [('idea', '아침 도시락도 짜 주세요')]);
+    expect(find.text('의견을 보냈어요. 고마워요.'), findsOneWidget);
+    expect(find.text('문의하기'), findsNothing);
+    expect(send, findsNothing);
+  });
+
   testWidgets('저장한 식단이 있으면 서버를 기다리지 않고 먼저 보여줘요', (tester) async {
     final repo = FakeRepository()..planOffline = true;
     final memory = MemoryStore();

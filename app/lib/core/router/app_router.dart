@@ -16,6 +16,7 @@ import '../../features/plan/plan_create_screen.dart';
 import '../../features/plan/plan_screen.dart';
 import '../../features/plans/saved_plans_screen.dart';
 import '../../features/profile/goal_screen.dart';
+import '../../features/settings/feedback_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/fridge/fridge_screen.dart';
 import '../../features/fridge/pantry_screen.dart';
@@ -93,6 +94,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/history', builder: (_, _) => const SavedPlansScreen()),
       GoRoute(path: '/pantry', builder: (_, _) => const PantryScreen()),
+      GoRoute(path: '/feedback', builder: (_, _) => const FeedbackScreen()),
       GoRoute(path: '/report', builder: (_, _) => const WeeklyReportScreen()),
       GoRoute(
         path: '/diary/:id',

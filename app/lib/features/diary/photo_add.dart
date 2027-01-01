@@ -304,7 +304,7 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
                     runSpacing: 8,
                     children: [
                       for (final (i, s) in widget.slots.indexed)
-                        _Chip(
+                        PickChip(
                           label: s.label,
                           on: i == _slot,
                           onTap: _busy || _recorded || i == _slot
@@ -389,7 +389,7 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
                     runSpacing: 8,
                     children: [
                       for (final i in left)
-                        _Chip(
+                        PickChip(
                           label: '+ ${i.name}',
                           on: false,
                           onTap: _busy
@@ -446,40 +446,6 @@ class _PhotoSaveScreenState extends ConsumerState<PhotoSaveScreen>
     return FilledButton(
       onPressed: _busy ? null : _save,
       child: Text(_picking && rows.isNotEmpty ? '이걸로 기록하기' : '사진 남기기'),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.on, required this.onTap});
-
-  final String label;
-  final bool on;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: on,
-      child: Material(
-        color: on ? AppColors.primary : AppColors.fill,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Text(
-              label,
-              style: TossTextStyle.st11(
-                color: on ? Colors.white : AppColors.body,
-                weight: TossFontWeight.semiBold,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

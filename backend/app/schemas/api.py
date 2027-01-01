@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.allergens import ALLERGENS
 from app.models.food import CUISINES, SLOT_ROLES
@@ -75,6 +75,16 @@ class ConsentIn(BaseModel):
     type: ConsentKind
     version: str = Field(min_length=1, max_length=32)
     agreed: bool
+
+
+class FeedbackIn(BaseModel):
+    """앱 설정의 의견 보내기"""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    kind: Literal["bug", "idea", "menu", "other"]
+    text: str = Field(min_length=1, max_length=1000)
+    platform: Literal["android", "ios"] | None = None
 
 
 class EntitlementsOut(BaseModel):
