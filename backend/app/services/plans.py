@@ -34,7 +34,7 @@ from app.planner.daily import (
     ProteinAdvice,
     log_fixed,
     log_item,
-    planning_macros,
+    planning_logs,
     protein_advice,
     strip_log_items,
 )
@@ -305,8 +305,8 @@ async def _generate(env: PlanEnv, session: AsyncSession, plan: Plan) -> None:
     ]
     specs = day_template(prefs.meals_per_day)
     log_slots = {
-        si: (specs[si].label, planning_macros(m))
-        for si, m in prefs.log_expect.items()
+        si: (specs[si].label, m)
+        for si, m in planning_logs(prefs.targets, prefs.log_expect).items()
         if si < len(specs)
     }
     use_ai = env.llm_factory is not None and prefs.ai_allowed
@@ -1104,6 +1104,7 @@ async def replan_from(
         return False
     loaded = [await load_day(session, plan, d) for d in dates]
     skipped_ids = {i.dish.id for i in skipped}
+    log_macros = planning_logs(prefs.targets, prefs.log_expect)
     fixed: dict[tuple[int, int], list[PlanItem]] = {}
     gone = False
     stock_items = list(skipped)
@@ -1118,7 +1119,7 @@ async def replan_from(
                 stock_items += meal.items
                 continue
             if meal.state == "log" and not meal.items:
-                exp = planning_macros(prefs.log_expect.get(meal.slot_index, Macros()))
+                exp = log_macros.get(meal.slot_index, Macros())
                 fixed[(di, meal.slot_index)] = [log_item(meal.slot_index, meal.label, exp)]
             else:
                 fixed[(di, meal.slot_index)] = [

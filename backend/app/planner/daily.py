@@ -8,7 +8,7 @@
 - 짜 준 끼니를 안 먹으면 내일부터만 다시 짜요 (남은 재료, 상하기 쉬운 재료 먼저: rule_picker).
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from app.planner.types import Dish, Macros, PlanDay, PlanItem, Targets
@@ -18,6 +18,10 @@ LOG_TAG = "기록끼니"
 LOG_ROLE = "logged"
 # 자리 표시 단백질은 끼니 비율의 이만큼만 쳐요 (나머지는 짜 주는 끼니가 채워서 여유를 둬요)
 LOG_PROTEIN_RATIO = 0.6
+# 대신 짜 주는 끼니의 단백질이 제 몫(열량 비율)의 이 배수를 넘지 않게 해요. 저녁 하나만 짜는
+# 식단에서 하루 단백질의 60% 이상을 저녁이 떠맡아 닭가슴살만 나왔어요 (2027-01-01).
+# 덜 먹은 만큼은 protein_advice가 간식으로 권해요.
+PLANNED_PROTEIN_MAX = 1.25
 # 이만큼 기록이 모이면 평균으로 배워요
 MIN_HISTORY = 3
 # 배운 열량은 끼니 비율 열량의 이 배수 안으로 묶어요 (기록 실수로 식단이 크게 흔들리지 않게)
@@ -36,7 +40,7 @@ def expected_log_macros(
     """ "먹고 기록" 끼니에 비워 둘 영양.
 
     skips_meal("아침은 거의 안 먹어요")이면 0이에요. 기록(안 먹은 날은 0)이 MIN_HISTORY개 이상이면
-    그 평균, 아니면 끼니 비율로 쳐요. 식단을 짤 때는 `planning_macros`로 단백질을 줄여 넣어요.
+    그 평균, 아니면 끼니 비율로 쳐요. 식단을 짤 때는 `planning_logs`로 단백질을 줄여 넣어요.
     """
     if skips_meal:
         return Macros()
@@ -54,9 +58,20 @@ def expected_log_macros(
     return base
 
 
-def planning_macros(expected: Macros) -> Macros:
-    """식단을 짤 때 자리 표시에 넣는 영양: 단백질만 LOG_PROTEIN_RATIO만큼 쳐서 여유를 둬요."""
-    return Macros(expected.kcal, expected.protein * LOG_PROTEIN_RATIO, expected.carb, expected.fat)
+def planning_logs(targets: Targets, expected: Mapping[int, Macros]) -> dict[int, Macros]:
+    """식단을 짤 때 자리 표시에 넣는 영양: 단백질만 줄여서(LOG_PROTEIN_RATIO) 여유를 둬요.
+
+    먹고 기록하는 끼니가 많을수록 덜 줄여요. 그러지 않으면 짜 주는 끼니가 너무 무거워져요
+    (PLANNED_PROTEIN_MAX).
+    """
+    kcal = sum(m.kcal for m in expected.values())
+    protein = sum(m.protein for m in expected.values())
+    if protein <= 0 or targets.kcal <= 0:
+        return dict(expected)
+    planned_share = max(0.0, 1 - kcal / targets.kcal)
+    need = targets.protein * (1 - PLANNED_PROTEIN_MAX * planned_share) / protein
+    ratio = min(1.0, max(LOG_PROTEIN_RATIO, need))
+    return {si: Macros(m.kcal, m.protein * ratio, m.carb, m.fat) for si, m in expected.items()}
 
 
 def log_dish(slot_index: int, label: str, macros: Macros) -> Dish:

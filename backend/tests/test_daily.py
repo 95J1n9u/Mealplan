@@ -4,10 +4,11 @@ from datetime import date
 
 from app.planner.daily import (
     LOG_PROTEIN_RATIO,
+    PLANNED_PROTEIN_MAX,
     expected_log_macros,
     is_log_item,
     log_fixed,
-    planning_macros,
+    planning_logs,
     protein_advice,
     strip_log_items,
 )
@@ -22,7 +23,7 @@ def test_expected_log_macros_default_learned_and_skip():
     base = expected_log_macros(TARGET, 0.22)
     assert round(base.kcal) == round(1800 * 0.22)
     assert abs(base.protein - 90 * 0.22) < 1e-6
-    assert abs(planning_macros(base).protein - 90 * 0.22 * LOG_PROTEIN_RATIO) < 1e-6
+    assert abs(planning_logs(TARGET, {0: base})[0].protein - 90 * 0.22 * LOG_PROTEIN_RATIO) < 1e-6
     assert expected_log_macros(TARGET, 0.22, skips_meal=True) == Macros()
     # 기록이 적으면 비율, 충분하면 평균 (안 먹은 날 0 포함)
     few = [Macros(600, 10, 80, 20)] * 2
@@ -35,7 +36,7 @@ def test_expected_log_macros_default_learned_and_skip():
 
 
 def test_log_slot_is_not_planned_and_stripped():
-    breakfast = planning_macros(expected_log_macros(TARGET, 0.22))
+    breakfast = planning_logs(TARGET, {0: expected_log_macros(TARGET, 0.22)})[0]
     fixed = log_fixed(3, {0: ("아침", breakfast)})
     week = plan_days(CATALOG, TARGET, 3, date(2027, 1, 4), seed=7, days=3, fixed=fixed)
     for day in week.days:
@@ -46,6 +47,16 @@ def test_log_slot_is_not_planned_and_stripped():
             assert planned.protein + breakfast.protein >= TARGET.protein - 1e-6
         strip_log_items(day)
         assert day.meals[0].items == [] and day.meals[0].state == "log"
+
+
+def test_dinner_only_plan_is_not_overloaded():
+    """저녁만 짜면 저녁이 제 몫보다 훨씬 많은 단백질을 떠맡지 않아요 (2027-01-01)."""
+    logs = {0: expected_log_macros(TARGET, 0.22), 1: expected_log_macros(TARGET, 0.41)}
+    planned = planning_logs(TARGET, logs)
+    dinner = TARGET.protein - sum(m.protein for m in planned.values())
+    assert abs(dinner - TARGET.protein * 0.37 * PLANNED_PROTEIN_MAX) < 1e-6
+    assert [m.kcal for m in planned.values()] == [m.kcal for m in logs.values()]
+    assert planning_logs(TARGET, {0: Macros()}) == {0: Macros()}
 
 
 def test_protein_advice():
