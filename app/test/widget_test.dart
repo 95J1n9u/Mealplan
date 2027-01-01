@@ -74,9 +74,16 @@ void main() {
     );
     // 목표를 안 고르면 저장하지 않아요.
     await tester.tap(find.text('저장하고 식단 받기'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(repo.calls, isNot(contains(startsWith('saveProfile'))));
     await tester.tap(find.text('지금 몸 유지하기'));
+    await tester.pump();
+    // 성별은 미리 골라 두지 않아요. 안 고르면 저장하지 않고 그 칸을 보여 줘요.
+    await tester.tap(find.text('저장하고 식단 받기'));
+    await tester.pumpAndSettle();
+    expect(find.text('성별을 골라 주세요.'), findsOneWidget);
+    expect(repo.calls, isNot(contains(startsWith('saveProfile'))));
+    await tester.tap(find.text('남성'));
     await tester.enterText(find.widgetWithText(TextField, '나이'), '28');
     await tester.enterText(find.widgetWithText(TextField, '키'), '175');
     await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');
@@ -87,6 +94,16 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('하루 2310kcal'), findsOneWidget);
+    // 점심은 밖에서 먹어요: 식단에서 빼고 먹고 기록해요
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilterChip, '점심'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.widgetWithText(FilterChip, '점심'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, '점심'));
+    await tester.pump();
     await tester.tap(find.text('저장하고 식단 받기'));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -100,6 +117,11 @@ void main() {
     expect(repo.profile!.goalType, 'maintain');
     // 몸 정보는 기기에만 있고 서버로 보내는 값에는 없어요.
     expect(store.getJson(Keys.bodyInfo)!['weight_kg'], 72);
+    expect(store.getJson(Keys.mealModes), {
+      '아침': 'log',
+      '점심': 'log',
+      '저녁': 'plan',
+    });
     expect(repo.profile!.toJson().keys, isNot(contains('weight_kg')));
 
     // 입맛 고르기는 가입 때 묻지 않고 바로 식단표로 가요
@@ -118,6 +140,7 @@ void main() {
     expect(find.widgetWithText(TextField, '몸무게'), findsOneWidget);
     expect(find.text('숫자 직접 입력'), findsNothing);
     await tester.tap(find.text('근육 늘리기'));
+    await tester.tap(find.text('남성'));
     await tester.enterText(find.widgetWithText(TextField, '나이'), '28');
     await tester.enterText(find.widgetWithText(TextField, '키'), '175');
     await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');
@@ -133,6 +156,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(find.text('1분이면 돼요'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('1분이면 돼요'));
     await tester.pumpAndSettle();
     expect(find.text('입맛 고르기 1/2'), findsOneWidget);
@@ -347,7 +372,9 @@ void main() {
     await tester.tap(find.text('이걸로 기록하기'));
     await tester.pumpAndSettle();
     expect(repo.calls, contains('updateMeal:101:eaten:3'));
-    expect(find.textContaining('다른 끼니 메뉴는 그대로'), findsOneWidget);
+    // 확인 창 없이 아래 알림만 보여 주고 돌아와요
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('먹은 걸로 기록했어요.'), findsOneWidget);
   });
 
   Map<String, dynamic> planWithLogBreakfast() {
@@ -426,6 +453,7 @@ void main() {
       profile: const Profile(kcal: 1800, proteinG: 110, carbG: 200, fatG: 55),
     );
     await tester.tap(find.text('지금 몸 유지하기'));
+    await tester.tap(find.text('여성'));
     await tester.enterText(find.widgetWithText(TextField, '나이'), '28');
     await tester.enterText(find.widgetWithText(TextField, '키'), '175');
     await tester.enterText(find.widgetWithText(TextField, '몸무게'), '72');

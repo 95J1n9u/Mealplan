@@ -72,7 +72,7 @@ class _CookDetailScreenState extends ConsumerState<CookDetailScreen> {
         if (i.name != '물') i,
     ];
     return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
+      padding: EdgeInsets.fromLTRB(0, 4, 0, bottomGap(context)),
       children: [
         SectionCard(
           child: Column(

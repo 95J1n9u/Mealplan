@@ -67,6 +67,11 @@ class PageTitle extends StatelessWidget {
   }
 }
 
+/// 아래에 버튼 줄이 없는 화면의 목록 끝 여백. 휴대폰 아래 버튼 줄(뒤로·홈)만큼 더 띄워서
+/// 마지막 글자가 그 밑에 가려지지 않게 해요.
+double bottomGap(BuildContext context, [double gap = 24]) =>
+    gap + MediaQuery.paddingOf(context).bottom;
+
 /// 회색 배경 위에 올리는 흰 카드
 class SectionCard extends StatelessWidget {
   const SectionCard({

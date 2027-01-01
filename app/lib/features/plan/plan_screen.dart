@@ -102,7 +102,7 @@ class _PlanTabs extends ConsumerWidget {
                   : null,
             ),
             Expanded(
-              child: CoachFabArea(
+              child: CoachTipArea(
                 enabled: !view.offline,
                 child: _ScrollShadow(
                   child: TabBarView(
@@ -198,7 +198,7 @@ class _PlanHeader extends ConsumerWidget {
     final controller = DefaultTabController.of(context);
     final now = ref.watch(clockProvider)();
     final tags = [
-      plan.generator == 'llm' ? 'AI 추천' : '기본 추천',
+      if (plan.generator == 'llm') 'AI 추천',
       if (plan.mealPrep != null) '밀프렙 ${plan.mealPrep!.batchDays}일분',
       if (plan.lunchbox) '점심 도시락',
       if (plan.easyCooking) '쉬운 요리',
@@ -212,6 +212,7 @@ class _PlanHeader extends ConsumerWidget {
           ? HeaderChip('$streak일 연속', icon: Icons.local_fire_department)
           : null,
       actions: [
+        CoachHeaderButton(enabled: !view.offline),
         HeaderIconButton(
           tooltip: '새 식단 만들기',
           icon: Icons.add,
@@ -244,7 +245,7 @@ class _PlanHeader extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: Text(
-            '${mdKo(first)} ~ ${mdKo(last)} · ${tags.join(' · ')}',
+            ['${mdKo(first)} ~ ${mdKo(last)}', ...tags].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TossTextStyle.st11(color: Colors.white70),
@@ -302,11 +303,12 @@ class _DayButton extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            width: 46,
-            height: 58,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 46, minHeight: 58),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   today ? '오늘' : weekdayKo(day.date),
@@ -361,16 +363,11 @@ class DayView extends ConsumerWidget {
       }
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96), // 든든이 코치 버튼에 가리지 않게
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
         DaySummary(day: day),
         const SizedBox(height: 12),
-        if (!readOnly &&
-            day.advice != null &&
-            !day.date.isBefore(DateTime(now.year, now.month, now.day)))
-          AdviceCard(day: day, planId: day.planId ?? plan.id),
         if (!readOnly && planEnding(plan, now)) PlanEndCard(plan: plan),
-        if (!readOnly && today) const TasteNudgeCard(),
         if (today && !readOnly && next == null) const _TodayDone(),
         for (final m in day.meals)
           MealCard(
@@ -383,7 +380,12 @@ class DayView extends ConsumerWidget {
         if (!readOnly &&
             !day.date.isAfter(DateTime(now.year, now.month, now.day)))
           _ExtraFoods(day: day),
-        // 알림 안내는 끼니(열량·탄단지)를 가리지 않게 맨 아래에 둬요
+        // 간식 권고·입맛·알림 안내는 오늘 메뉴를 가리지 않게 끼니 아래에 둬요
+        if (!readOnly &&
+            day.advice != null &&
+            !day.date.isBefore(DateTime(now.year, now.month, now.day)))
+          AdviceCard(day: day, planId: day.planId ?? plan.id),
+        if (!readOnly && today) const TasteNudgeCard(),
         if (!readOnly && !planEnding(plan, now)) const ReminderPrompt(),
       ],
     );
@@ -453,6 +455,8 @@ class _DaySummaryState extends State<DaySummary> {
     final t = day.totals;
     final g = day.targets;
     final leftKcal = (g.kcal - ate.kcal).round();
+    // 아직 안 적은 "먹고 기록" 끼니가 있으면 식단 합계가 목표보다 적은 게 당연해요
+    final waiting = day.meals.any((m) => m.state == 'log' && m.items.isEmpty);
     String left(double target, double had, {bool protein = false}) {
       final r = (target - had).round();
       if (r > 0) return '${r}g 남음';
@@ -507,25 +511,31 @@ class _DaySummaryState extends State<DaySummary> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        // 식단에 없는 음식까지 더한 날은 "합계"
-                        '${day.extras.isEmpty ? '식단' : '합계'} ${fmt(t.kcal)} / 목표 ${fmt(g.kcal)}kcal',
-                        style: TossTextStyle.st12(color: Colors.white70),
+                if (waiting)
+                  Text(
+                    '목표 ${fmt(g.kcal)}kcal 중 식단 ${fmt(t.kcal)}kcal, 나머지는 먹고 기록해요',
+                    style: TossTextStyle.st12(color: Colors.white70),
+                  )
+                else
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          // 식단에 없는 음식까지 더한 날은 "합계"
+                          '${day.extras.isEmpty ? '식단' : '합계'} ${fmt(t.kcal)} / 목표 ${fmt(g.kcal)}kcal',
+                          style: TossTextStyle.st12(color: Colors.white70),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      day.withinTolerance ? '목표 범위 안' : '목표와 차이 있음',
-                      style: TossTextStyle.st12(
-                        color: Colors.white,
-                        weight: TossFontWeight.semiBold,
+                      const SizedBox(width: 6),
+                      Text(
+                        day.withinTolerance ? '목표 범위 안' : '목표와 차이 있음',
+                        style: TossTextStyle.st12(
+                          color: Colors.white,
+                          weight: TossFontWeight.semiBold,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 14),
                 HeaderTiles(
                   tiles: [
@@ -750,7 +760,7 @@ class _MealCardState extends ConsumerState<MealCard> {
                         )
                       else if (logPending)
                         Text(
-                          wrapByWords('앱이 짜지 않는 끼니예요. 드신 뒤 메뉴만 골라 주세요.'),
+                          wrapByWords('메뉴를 정해 두지 않은 끼니예요. 드신 뒤 메뉴만 골라 주세요.'),
                           style: TossTextStyle.t6(color: AppColors.hint),
                         )
                       else
@@ -820,6 +830,18 @@ class _MealCardState extends ConsumerState<MealCard> {
                   ],
                 ),
               ),
+          if (!current && logPending && _canCheck) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(left: 52),
+              child: _PickChip(
+                label: '먹은 메뉴 고르기',
+                onTap: _busy
+                    ? null
+                    : () => context.push('/meal/${meal.id}/edit'),
+              ),
+            ),
+          ],
           if (current && !readOnlyCard) ...[
             const SizedBox(height: 10),
             Padding(
@@ -881,24 +903,7 @@ class _QuickLog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget chip(String label, VoidCallback onTap, {bool strong = false}) =>
-        Material(
-          color: strong ? AppColors.primary : AppColors.page,
-          borderRadius: BorderRadius.circular(999),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: busy ? null : onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              child: Text(
-                label,
-                style: TossTextStyle.st12(
-                  color: strong ? Colors.white : AppColors.body,
-                  weight: TossFontWeight.semiBold,
-                ),
-              ),
-            ),
-          ),
-        );
+        _PickChip(label: label, strong: strong, onTap: busy ? null : onTap);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -923,6 +928,46 @@ class _QuickLog extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 끼니 카드 안 둥근 버튼 (다르게 먹었어요, 먹은 메뉴 고르기 …)
+class _PickChip extends StatelessWidget {
+  const _PickChip({
+    required this.label,
+    required this.onTap,
+    this.strong = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Material(
+        color: strong ? AppColors.primary : AppColors.page,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Text(
+              label,
+              style: TossTextStyle.st12(
+                color: strong ? Colors.white : AppColors.body,
+                weight: TossFontWeight.semiBold,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

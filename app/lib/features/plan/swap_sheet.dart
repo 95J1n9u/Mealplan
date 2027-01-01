@@ -111,7 +111,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         20,
         0,
         20,
-        20 + MediaQuery.of(context).viewInsets.bottom,
+        bottomGap(context, 20) + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -18,37 +18,40 @@ class HomeShell extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const BottomBanner(),
-          NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (i) =>
-                shell.goBranch(i, initialLocation: i == shell.currentIndex),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.restaurant_menu_outlined),
-                selectedIcon: Icon(Icons.restaurant_menu),
-                label: '식단표',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.soup_kitchen_outlined),
-                selectedIcon: Icon(Icons.soup_kitchen),
-                label: '요리',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.photo_library_outlined),
-                selectedIcon: Icon(Icons.photo_library),
-                label: '기록',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.kitchen_outlined),
-                selectedIcon: Icon(Icons.kitchen),
-                label: '냉장고·장보기',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: '설정',
-              ),
-            ],
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.1,
+            child: NavigationBar(
+              selectedIndex: shell.currentIndex,
+              onDestinationSelected: (i) =>
+                  shell.goBranch(i, initialLocation: i == shell.currentIndex),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.restaurant_menu_outlined),
+                  selectedIcon: Icon(Icons.restaurant_menu),
+                  label: '식단표',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.soup_kitchen_outlined),
+                  selectedIcon: Icon(Icons.soup_kitchen),
+                  label: '요리',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.photo_library_outlined),
+                  selectedIcon: Icon(Icons.photo_library),
+                  label: '기록',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.kitchen_outlined),
+                  selectedIcon: Icon(Icons.kitchen),
+                  label: '냉장고·장보기',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(Icons.settings),
+                  label: '설정',
+                ),
+              ],
+            ),
           ),
         ],
       ),

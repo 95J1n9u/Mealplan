@@ -82,26 +82,30 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen>
         await ref.read(currentPlanProvider.notifier).reload();
       }
       if (!mounted) return;
-      final lines = [
-        replanText(r) ??
-            (rows.isEmpty
-                ? '안 먹은 걸로 기록했어요.'
-                : widget.eatOut
-                ? '밖에서 먹은 것도 잘 기록했어요. 식단대로 못 먹어도 괜찮아요.'
-                : '먹은 걸로 기록했어요. 다른 끼니 메뉴는 그대로예요.'),
-        if (r.day.advice case final a?) a.message,
-      ];
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(r.lunchboxGone ? '내일 도시락이 없어졌어요' : '기록했어요'),
-          content: Text(lines.join('\n\n')),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          actions: [
-            FilledButton(onPressed: () => ctx.pop(), child: const Text('확인')),
-          ],
-        ),
-      );
+      final text =
+          replanText(r) ??
+          (rows.isEmpty
+              ? '안 먹은 걸로 기록했어요.'
+              : widget.eatOut
+              ? '밖에서 먹은 것도 잘 기록했어요.'
+              : '먹은 걸로 기록했어요.');
+      // 기록할 때마다 확인을 누르지 않게 아래 알림으로만 알려요.
+      // 내일 도시락이 없어지는 것처럼 꼭 봐야 하는 것만 창으로 보여 줘요.
+      if (r.lunchboxGone) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('내일 도시락이 없어졌어요'),
+            content: Text(text),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            actions: [
+              FilledButton(onPressed: () => ctx.pop(), child: const Text('확인')),
+            ],
+          ),
+        );
+      } else {
+        showSnack(context, text);
+      }
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) showError(context, e);

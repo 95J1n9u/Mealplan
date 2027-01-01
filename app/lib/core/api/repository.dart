@@ -83,6 +83,15 @@ class Repository {
       );
 
   // ── 재료와 메뉴 ──
+  /// 싫어하는 재료 찾기: 품종마다가 아니라 재료마다 한 줄이에요 (오이, 돼지고기 전체)
+  Future<List<FoodRef>> searchDislikes(String q) async {
+    final r = await _api.get(
+      '/foods/dislike-search',
+      query: {'q': q},
+    ) as List<dynamic>;
+    return [for (final f in r) FoodRef.fromJson(f as Map<String, dynamic>)];
+  }
+
   Future<List<FoodRef>> searchFoods(String q) async => [
     for (final f in await _api.get('/foods/search', query: {'q': q}) as List)
       FoodRef.fromJson(f as Map<String, dynamic>),

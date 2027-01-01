@@ -261,7 +261,7 @@ void main() {
     await pumpApp(tester, photos: photos);
     await tester.tap(find.text('기록'));
     await tester.pumpAndSettle();
-    expect(find.text('3끼'), findsOneWidget);
+    expect(find.text('이번 달 사진'), findsOneWidget);
     expect(find.text('2일'), findsOneWidget);
     await tester.tap(find.text('14일 점심'));
     await tester.pumpAndSettle();

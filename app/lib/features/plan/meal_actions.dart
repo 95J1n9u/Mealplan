@@ -46,8 +46,8 @@ Future<bool> confirmSkip(BuildContext context, WidgetRef ref, Meal meal) async {
       title: Text('${meal.label}은 안 먹은 걸로 할까요?'),
       content: Text(
         wrapByWords(
-          '남은 재료를 먼저 쓰도록 ${mdKo(from)}부터 식단을 다시 짜요. '
-          '다시 짠 식단은 되돌릴 수 없어요.',
+          '남은 재료를 먼저 쓰도록 ${mdKo(from)}부터 식단을 다시 만들어요. '
+          '다시 만든 식단은 되돌릴 수 없어요.',
         ),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -219,7 +219,7 @@ String? replanText(MealUpdateResult r) {
   if (r.replannedFrom == null) return null;
   if (r.lunchboxGone) {
     return '오늘 저녁을 안 만들어서 내일 도시락으로 쌀 몫이 없어요. '
-        '내일 점심은 남은 재료로 다시 짰어요. 사 먹을 거면 내일 점심을 "먹고 기록"으로 적어 주세요.';
+        '내일 점심은 남은 재료로 다시 만들었어요. 사 먹을 거면 내일 점심을 "먹고 기록"으로 적어 주세요.';
   }
-  return '기록했어요. 남은 재료를 먼저 쓰게 내일부터 식단을 다시 짰어요.';
+  return '기록했어요. 남은 재료를 먼저 쓰게 내일부터 식단을 다시 만들었어요.';
 }

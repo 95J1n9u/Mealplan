@@ -163,7 +163,7 @@ class PlanEndCard extends ConsumerWidget {
           if (items.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              wrapByWords('남은 ${leftoverText(items)}부터 써서 다음 식단을 짜요.'),
+              wrapByWords('남은 ${leftoverText(items)}부터 써서 다음 식단을 만들어요.'),
               style: TossTextStyle.st11(color: AppColors.body),
             ),
           ],

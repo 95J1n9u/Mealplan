@@ -27,7 +27,7 @@ class WeeklyReportScreen extends ConsumerWidget {
         title: const Text('주간 리포트'),
       ),
       body: switch (r) {
-        AsyncData(:final value) => _body(value),
+        AsyncData(:final value) => _body(context, value),
         AsyncError(:final error) => ErrorView(
           error: error,
           onRetry: () => ref.invalidate(weeklyReportProvider),
@@ -56,7 +56,7 @@ class WeeklyReportScreen extends ConsumerWidget {
     ),
   );
 
-  Widget _body(WeeklyReport r) {
+  Widget _body(BuildContext context, WeeklyReport r) {
     if (r.days == 0) {
       return const EmptyState(
         art: Mascot(mood: MascotMood.basic, size: 110),
@@ -65,7 +65,7 @@ class WeeklyReportScreen extends ConsumerWidget {
       );
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: bottomGap(context)),
       children: [
         PageTitle(
           '지난 ${r.days}일',

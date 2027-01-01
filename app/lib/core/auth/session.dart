@@ -24,7 +24,12 @@ class SessionController extends Notifier<SessionPhase> {
   @override
   SessionPhase build() {
     final repo = ref.read(repositoryProvider);
-    repo.onSessionExpired = () => state = SessionPhase.loggedOut;
+    repo.onSessionExpired = () {
+      // 처음 켰을 때 로그인 없이 보낸 요청이 401로 끝나도 소개 화면을 건너뛰지 않아요.
+      // 아직 단계를 정하는 중이면 refresh가 정해요.
+      if (state == SessionPhase.loading || state == SessionPhase.intro) return;
+      state = SessionPhase.loggedOut;
+    };
     Future.microtask(refresh);
     return SessionPhase.loading;
   }

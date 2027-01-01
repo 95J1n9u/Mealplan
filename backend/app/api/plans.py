@@ -120,7 +120,7 @@ async def create_plan(
     if any(s < 0 or s >= len(specs) for s in [*log_slots, *body.skip_slots]):
         raise validation_error("기록할 끼니를 확인해 주세요")
     if len(set(log_slots)) >= len(specs):
-        raise validation_error("앱이 짜 줄 끼니를 하나 이상 남겨 주세요")
+        raise validation_error("식단에 넣을 끼니를 하나 이상 남겨 주세요")
     targets = Macros(profile.kcal, profile.protein_g, profile.carb_g, profile.fat_g)
     log_expect = {}
     for si in sorted(set(log_slots)):

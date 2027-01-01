@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +5,6 @@ import 'package:toss_design_system/toss_design_system.dart';
 
 import '../../core/storage/local_store.dart';
 import '../../core/ui/mascot.dart';
-import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 
@@ -31,36 +29,69 @@ Future<void> openCoach(BuildContext context, WidgetRef ref) async {
   await context.push('/coach');
 }
 
-/// 식단표 오른쪽 아래에 떠 있는 든든이 코치 버튼.
-/// 목록을 내리면 숨고 올리면 다시 나와요. 처음 한 번은 말풍선으로 알려 줘요.
-class CoachFabArea extends ConsumerStatefulWidget {
-  const CoachFabArea({super.key, required this.child, this.enabled = true});
+/// 식단표 파란 머리 오른쪽 위의 든든이 코치 버튼 (새 식단 만들기 + 옆).
+/// 화면을 따라다니며 글자를 가리지 않게 머리에 붙여 뒀어요 (2027-01-01 사용자 의견).
+class CoachHeaderButton extends ConsumerWidget {
+  const CoachHeaderButton({super.key, this.enabled = true});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Tooltip(
+      message: '든든이 코치에게 묻기',
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: '든든이 코치에게 묻기',
+        child: InkResponse(
+          radius: 24,
+          onTap: enabled
+              ? () {
+                  ref.read(localStoreProvider).setBool(Keys.coachTipSeen, true);
+                  openCoach(context, ref);
+                }
+              : null,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Opacity(
+                opacity: enabled ? 1 : 0.5,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Mascot(mood: MascotMood.cheer, size: 30),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 처음 한 번만 머리 아래 오른쪽에 뜨는 말풍선. 누르거나 목록을 움직이면 사라져요.
+class CoachTipArea extends ConsumerStatefulWidget {
+  const CoachTipArea({super.key, required this.child, this.enabled = true});
 
   final Widget child;
   final bool enabled;
 
   @override
-  ConsumerState<CoachFabArea> createState() => _CoachFabAreaState();
+  ConsumerState<CoachTipArea> createState() => _CoachTipAreaState();
 }
 
-class _CoachFabAreaState extends ConsumerState<CoachFabArea> {
-  bool _shown = true;
+class _CoachTipAreaState extends ConsumerState<CoachTipArea> {
   late bool _tip = !ref.read(localStoreProvider).getBool(Keys.coachTipSeen);
 
-  bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
-    if (n is UserScrollNotification) {
-      final shown = switch (n.direction) {
-        ScrollDirection.reverse => false, // 아래로 내리는 중
-        ScrollDirection.forward => true,
-        ScrollDirection.idle => _shown,
-      };
-      if (shown != _shown) setState(() => _shown = shown);
-    }
-    return false;
-  }
-
-  void _hideTip() {
+  void _hide() {
     if (!_tip) return;
     setState(() => _tip = false);
     ref.read(localStoreProvider).setBool(Keys.coachTipSeen, true);
@@ -70,71 +101,16 @@ class _CoachFabAreaState extends ConsumerState<CoachFabArea> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        NotificationListener<ScrollNotification>(
-          onNotification: _onScroll,
+        NotificationListener<UserScrollNotification>(
+          onNotification: (_) {
+            _hide();
+            return false;
+          },
           child: widget.child,
         ),
-        if (widget.enabled)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: AnimatedSlide(
-              offset: _shown ? Offset.zero : const Offset(0, 1.6),
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              child: AnimatedOpacity(
-                opacity: _shown ? 1 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (_tip) _Tip(onClose: _hideTip),
-                    _FabButton(
-                      onTap: () {
-                        _hideTip();
-                        openCoach(context, ref);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        if (_tip && widget.enabled)
+          Positioned(top: 4, right: 60, child: _Tip(onClose: _hide)),
       ],
-    );
-  }
-}
-
-class _FabButton extends StatelessWidget {
-  const _FabButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: '든든이 코치에게 묻기',
-      child: Semantics(
-        button: true,
-        label: '든든이 코치에게 묻기',
-        child: Material(
-          color: Colors.white,
-          shape: const CircleBorder(
-            side: BorderSide(color: AppColors.primary, width: 2),
-          ),
-          elevation: 6,
-          shadowColor: const Color(0x40000000),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: const SizedBox(
-              width: 60,
-              height: 60,
-              child: Center(child: Mascot(mood: MascotMood.cheer, size: 50)),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -149,7 +125,6 @@ class _Tip extends StatelessWidget {
     return GestureDetector(
       onTap: onClose,
       child: Container(
-        margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         decoration: BoxDecoration(
           color: TossColors.grey900,

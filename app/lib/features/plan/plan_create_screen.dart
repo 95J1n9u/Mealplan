@@ -326,7 +326,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
   String _modeOf(String label) =>
       _modes[label] ?? (label == '아침' ? 'log' : 'plan');
 
-  /// 끼니마다: 앱이 짜요 / 먹고 기록 (아침은 "거의 안 먹어요"도)
+  /// 끼니마다: 식단에 넣기 / 먹고 기록 (아침은 "거의 안 먹어요"도)
   Widget _mealModes() {
     final n = ref.watch(_mealsPerDayProvider).value ?? 3;
     final labels = mealSlotLabels[n] ?? mealSlotLabels[3]!;
@@ -356,7 +356,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
                       segments: [
                         const ButtonSegment(
                           value: 'plan',
-                          label: Text('앱이 짜요'),
+                          label: Text('식단에 넣기'),
                         ),
                         const ButtonSegment(value: 'log', label: Text('먹고 기록')),
                         if (l == '아침')
@@ -373,7 +373,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
                               (next[x] ?? (x == '아침' ? 'log' : 'plan')) !=
                               'plan',
                         )) {
-                          showSnack(context, '앱이 짜 줄 끼니를 하나 이상 남겨 주세요');
+                          showSnack(context, '식단에 넣을 끼니를 하나 이상 남겨 주세요');
                           return;
                         }
                         setState(() => _modes[l] = s.first);
@@ -385,7 +385,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             ),
           Text(
             wrapByWords(
-              '먹고 기록하는 끼니는 메뉴를 짜지 않고 보통 한 끼 몫만 비워 둬요. '
+              '먹고 기록하는 끼니는 메뉴를 정하지 않고 보통 한 끼 몫만 비워 둬요. '
               '기록할수록 그 몫이 몸에 맞춰져요.',
             ),
             style: TossTextStyle.st11(color: AppColors.sub),
@@ -420,7 +420,7 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            wrapByWords('고른 재료부터 쓰게 짜고, 나머지만 장보기에 넣어요. 양은 묻지 않아요.'),
+            wrapByWords('고른 재료부터 쓰게 만들고, 나머지만 장보기에 넣어요. 양은 묻지 않아요.'),
             style: TossTextStyle.st11(color: AppColors.sub),
           ),
         ],
@@ -669,14 +669,14 @@ class _PlanCreateScreenState extends ConsumerState<PlanCreateScreen> {
             children: [
               _switch(
                 title: '만들기 쉬운 요리 위주로',
-                subtitle: '튀김·베이킹·김치 담그기처럼 손이 많이 가는 메뉴는 빼고 짜요.',
+                subtitle: '튀김·베이킹·김치 담그기처럼 손이 많이 가는 메뉴는 빼고 만들어요.',
                 value: _easy,
                 onChanged: (v) => setState(() => _easy = v),
               ),
               if (_hasLunch)
                 _switch(
                   title: '점심은 도시락으로',
-                  subtitle: '전날 저녁을 2인분 만들어 1인분을 싸요. 국물·면 없이 싸 가기 좋은 메뉴로 짜요.',
+                  subtitle: '전날 저녁을 2인분 만들어 1인분을 싸요. 국물·면 없이 싸 가기 좋은 메뉴로 만들어요.',
                   value: _lunchbox,
                   onChanged: (v) => setState(() => _lunchbox = v),
                 ),

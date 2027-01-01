@@ -309,6 +309,9 @@ class FakeRepository implements Repository {
   }
 
   @override
+  Future<List<FoodRef>> searchDislikes(String q) => searchFoods(q);
+
+  @override
   Future<List<FoodRef>> searchFoods(String q) async => [
     const FoodRef(id: 7, name: '오이'),
   ];

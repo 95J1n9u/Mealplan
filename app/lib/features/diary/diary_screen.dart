@@ -49,9 +49,9 @@ class DiaryScreen extends ConsumerWidget {
         HeaderTiles(
           tiles: [
             HeaderTile(
-              label: '이번 달',
+              label: '이번 달 사진',
               value:
-                  '${photos.where((p) => p.date.year == now.year && p.date.month == now.month).length}끼',
+                  '${photos.where((p) => p.date.year == now.year && p.date.month == now.month).length}장',
             ),
             HeaderTile(label: '사진 이어서', value: '${photoStreak(photos, now)}일'),
             HeaderTile(label: '모은 사진', value: '${photos.length}장'),

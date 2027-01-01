@@ -31,7 +31,8 @@ class GoalScreen extends ConsumerStatefulWidget {
 class _GoalScreenState extends ConsumerState<GoalScreen> {
   // 목표 방향과 몸 정보 (몸 정보는 기기 안에만)
   Goal? _goal;
-  Sex _sex = Sex.male;
+  // 미리 골라 두지 않아요: 남성이 골라져 있어서 여성이 그냥 지나치면 목표가 크게 달라졌어요
+  Sex? _sex;
   final _age = TextEditingController();
   final _height = TextEditingController();
   final _weight = TextEditingController();
@@ -49,8 +50,28 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
   final Set<String> _cuisines = {};
   // 처음 설정에서 덜 중요한 칸(함께 먹는 사람·싫어하는 재료·음식 종류)을 펼쳤는지
   bool _more = false;
+  // 처음 설정: 식단에 넣을 끼니 (나머지는 먹고 기록). 아침은 기본으로 빼 둬요.
+  final Set<String> _planned = {
+    for (final l in mealSlotLabels.values.expand((x) => x))
+      if (l != '아침') l,
+  };
   bool _loading = true;
   bool _saving = false;
+  final _scroll = ScrollController();
+  final _goalKey = GlobalKey();
+  final _bodyKey = GlobalKey();
+
+  /// 빠뜨린 칸이 보이게 화면을 옮겨요 (저장 버튼은 늘 보여서 어디가 빠졌는지 안 보였어요).
+  Future<void> _showCard(GlobalKey key) async {
+    const time = Duration(milliseconds: 250);
+    if (key.currentContext == null && _scroll.hasClients) {
+      await _scroll.animateTo(0, duration: time, curve: Curves.easeOut);
+    }
+    final card = key.currentContext;
+    if (card != null && card.mounted) {
+      await Scrollable.ensureVisible(card, duration: time, alignment: 0.05);
+    }
+  }
 
   @override
   void initState() {
@@ -102,6 +123,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     for (final c in [_age, _height, _weight, _kcal, _protein, _carb, _fat]) {
       c.dispose();
     }
@@ -112,9 +134,10 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
     final age = int.tryParse(_age.text);
     final h = double.tryParse(_height.text);
     final w = double.tryParse(_weight.text);
-    if (age == null || h == null || w == null) return null;
+    final sex = _sex;
+    if (sex == null || age == null || h == null || w == null) return null;
     final b = BodyInfo(
-      sex: _sex,
+      sex: sex,
       age: age,
       heightCm: h,
       weightKg: w,
@@ -165,11 +188,13 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
     } else {
       if (_goal == null) {
         showSnack(context, '목표를 골라 주세요.');
+        unawaited(_showCard(_goalKey));
         return;
       }
       final t = _computed;
       if (t == null) {
-        showSnack(context, '나이·키·몸무게를 확인해 주세요.');
+        showSnack(context, _sex == null ? '성별을 골라 주세요.' : '나이·키·몸무게를 확인해 주세요.');
+        unawaited(_showCard(_bodyKey));
         return;
       }
       kcal = t.kcal;
@@ -208,6 +233,9 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
       } else {
         // 처음이면 다른 걸 묻지 않고 바로 첫 식단을 만들어요 (기본 설정: 아침은 먹고 기록, 쉬운 요리).
         // 입맛 고르기는 첫 식단을 본 뒤 식단표 카드로 권해요. 식단이 이미 있으면 식단표로 가요.
+        await ref.read(localStoreProvider).setJson(Keys.mealModes, {
+          for (final l in _slotLabels) l: _planned.contains(l) ? 'plan' : 'log',
+        });
         await ref.read(sessionProvider.notifier).profileSaved();
         var first = false;
         try {
@@ -253,15 +281,17 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              controller: _scroll,
               padding: const EdgeInsets.only(bottom: 24),
               children: [
                 if (!widget.editing)
                   const PageTitle(
                     '하루에 얼마나 먹으면 좋을까요?',
-                    description: '몇 가지만 알려 주시면 양을 계산해서\n바로 3일 식단을 짜 드려요.',
+                    description: '몇 가지만 알려 주시면 양을 계산해서\n바로 3일 식단을 만들어 드려요.',
                     padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
                   ),
                 SectionCard(
+                  key: _goalKey,
                   title: '목표',
                   child: Column(
                     children: [
@@ -278,14 +308,21 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
                 _targetCard(),
                 SectionCard(
                   title: '하루 끼니 수',
-                  child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final n in [2, 3, 4, 5])
-                        ButtonSegment(value: n, label: Text('$n끼')),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SegmentedButton<int>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final n in [2, 3, 4, 5])
+                            ButtonSegment(value: n, label: Text('$n끼')),
+                        ],
+                        selected: {_meals},
+                        onSelectionChanged: (s) =>
+                            setState(() => _meals = s.first),
+                      ),
+                      if (!widget.editing) ..._plannedMeals(),
                     ],
-                    selected: {_meals},
-                    onSelectionChanged: (s) => setState(() => _meals = s.first),
                   ),
                 ),
                 SectionCard(
@@ -439,7 +476,46 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
     );
   }
 
+  List<String> get _slotLabels => mealSlotLabels[_meals] ?? mealSlotLabels[3]!;
+
+  /// 처음 설정: 집에서 만들어 먹을 끼니만 식단에 넣어요. 나머지는 먹고 나서 기록만 해요.
+  List<Widget> _plannedMeals() => [
+    const SizedBox(height: 16),
+    Text(
+      '식단에 넣을 끼니',
+      style: TossTextStyle.t6(
+        color: AppColors.title,
+        weight: TossFontWeight.semiBold,
+      ),
+    ),
+    const SizedBox(height: 4),
+    Text(
+      wrapByWords('회사나 밖에서 먹는 끼니는 빼 주세요. 뺀 끼니는 먹고 나서 기록만 해요.'),
+      style: TossTextStyle.st11(color: AppColors.sub),
+    ),
+    const SizedBox(height: 10),
+    Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final l in _slotLabels)
+          FilterChip(
+            label: Text(l),
+            selected: _planned.contains(l),
+            onSelected: (on) {
+              if (!on && _slotLabels.where(_planned.contains).length <= 1) {
+                showSnack(context, '식단에 넣을 끼니를 하나 이상 남겨 주세요');
+                return;
+              }
+              setState(() => on ? _planned.add(l) : _planned.remove(l));
+            },
+          ),
+      ],
+    ),
+  ];
+
   Widget _bodyCard() => SectionCard(
+    key: _bodyKey,
     title: '내 몸 정보',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -455,8 +531,9 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
             ButtonSegment(value: Sex.male, label: Text('남성')),
             ButtonSegment(value: Sex.female, label: Text('여성')),
           ],
-          selected: {_sex},
-          onSelectionChanged: (s) => setState(() => _sex = s.first),
+          emptySelectionAllowed: true,
+          selected: {?_sex},
+          onSelectionChanged: (s) => setState(() => _sex = s.firstOrNull),
         ),
         const SizedBox(height: 12),
         Row(
@@ -520,7 +597,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
       trailing: widget.editing ? switchButton : null,
       child: t == null
           ? Text(
-              _goal == null ? '목표를 고르면 계산해 드려요.' : '나이·키·몸무게를 넣으면 계산해 드려요.',
+              _goal == null ? '목표를 고르면 계산해 드려요.' : '성별·나이·키·몸무게를 넣으면 계산해 드려요.',
               style: TossTextStyle.st11(color: AppColors.hint),
             )
           : TargetSummary(targets: t),
@@ -686,7 +763,7 @@ class _FoodSearchSheetState extends ConsumerState<_FoodSearchSheet> {
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       if (q.trim().isEmpty) return;
       try {
-        final r = await ref.read(repositoryProvider).searchFoods(q.trim());
+        final r = await ref.read(repositoryProvider).searchDislikes(q.trim());
         if (mounted) setState(() => _results = r);
       } catch (e) {
         if (mounted) showError(context, e);

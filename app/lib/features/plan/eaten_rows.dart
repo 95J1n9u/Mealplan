@@ -319,7 +319,7 @@ class _CustomSheetState extends State<_CustomSheet> {
         20,
         0,
         20,
-        20 + MediaQuery.of(context).viewInsets.bottom,
+        bottomGap(context, 20) + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

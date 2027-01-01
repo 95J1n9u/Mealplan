@@ -17,6 +17,9 @@ void main() {
     expect(dishEmoji('소고기 미역국'), '🍲');
     expect(dishEmoji('제육볶음'), '🍳');
     expect(dishEmoji('닭가슴살 구이'), '🍖');
+    expect(dishEmoji('삶은 닭가슴살'), '🍖');
+    expect(dishEmoji('두부 구이'), '🍳');
+    expect(dishEmoji('가지 된장구이'), '🥗');
     expect(dishEmoji('시금치나물'), '🥗');
     expect(dishEmoji('닭가슴살 샌드위치'), '🥪');
     expect(dishEmoji('그릭요거트'), '🍽️');

@@ -74,7 +74,7 @@ class SavedPlansScreen extends ConsumerWidget {
         AsyncData(:final value) => RefreshIndicator(
           onRefresh: () async => ref.invalidate(plansListProvider),
           child: ListView(
-            padding: const EdgeInsets.only(top: 4, bottom: 24),
+            padding: EdgeInsets.only(top: 4, bottom: bottomGap(context)),
             children: [
               SectionCard(
                 padding: const EdgeInsets.symmetric(vertical: 8),
