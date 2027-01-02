@@ -215,7 +215,7 @@ uv run python -m scripts.sync_videos --dry-run --limit 5   # 영상 5개 찾아 
 uv run --with yt-dlp python -m scripts.prefill_videos   # 요리 영상 후보를 yt-dlp(비공식)로 미리 찾아 app/videos/seed_videos.csv에 저장 (손으로 한 번, 요청 사이 2초 쉬어요)
                                                         # 서버는 이 후보를 공식 API로 확인해서 재생되는 영상만 붙여요 (검색 하루 100번 제한을 아껴요)
 uv run python -m scripts.video_descriptions   # 후보 영상 설명란(재료 줄) → data/raw/video_descriptions.csv. 레시피를 영상에 맞출 때 (PC에선 맨 위 video_descriptions.bat)
-uv run python -m scripts.build_food_prices --kca 생필품.csv --at 소매가격.csv   # 재료 값 다시 만들기 (공공데이터포털 15083256 매달, 15087482 일 년에 한 번)
+uv run python -m scripts.build_food_prices --kca 생필품.csv --at 소매가격.csv --eka 고기.csv   # 재료 값 다시 만들기 (공공데이터포털 15083256 매달, 15087482 일 년에 한 번. 고기.csv는 fetch_meat_prices --end 2026-12 --out 으로 받아요)
 uv run python -m scripts.read_feedback --days 30   # 설정의 "의견 보내기"로 받은 글 (읽기만). 운영 DB는 PC에서 맨 위 read_feedback.bat
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```

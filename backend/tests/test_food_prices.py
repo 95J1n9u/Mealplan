@@ -3,7 +3,8 @@
 import csv
 
 from app.food_prices import CSV_PATH, buying_cost, cost_of, food_prices
-from scripts.build_food_prices import MAP_PATH, at_prices, build, kca_prices
+from scripts.build_food_prices import MAP_PATH, at_prices, build, eka_prices, kca_prices
+from scripts.fetch_meat_prices import parse_months
 
 
 def test_price_table_matches_the_map():
@@ -53,3 +54,15 @@ def test_build_uses_the_middle_price():
         {"kca": kca, "at": at},
     )
     assert {r["label"]: r["won_100g"] for r in rows} == {"두부": 500, "대파": 350}
+
+
+def test_meat_prices_come_from_the_average_column():
+    page = (
+        "<table><tr><td>26년 12월</td><td>2,734</td><td>2,848</td></tr>"
+        "<tr><td>26년 11월</td><td>2,795</td></tr></table>"
+    )
+    months = parse_months(page)
+    assert months == {"2026-12": 2734, "2026-11": 2795}
+    rows = [{"name": "돼지/삼겹살", "won": str(w)} for w in months.values()]
+    assert eka_prices(rows) == {"돼지/삼겹살": 2764.5}
+    assert parse_months("<p>점검 중</p>") == {}
