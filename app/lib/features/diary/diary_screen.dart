@@ -11,6 +11,7 @@ import '../../core/ui/mascot.dart';
 import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
+import '../community/community_state.dart';
 import '../plan/meal_photos.dart';
 import '../plan/plan_state.dart';
 import 'photo_add.dart';
@@ -45,7 +46,8 @@ class DiaryScreen extends ConsumerWidget {
           ),
       ],
       children: [
-        const SizedBox(height: 12),
+        const DiarySwitch(),
+        const SizedBox(height: 4),
         HeaderTiles(
           tiles: [
             HeaderTile(
@@ -153,6 +155,18 @@ class DiaryScreen extends ConsumerWidget {
     }
     return [for (final e in out.entries) (e.key, e.value)];
   }
+}
+
+/// 파란 머리 안 [내 기록 | 이야기] 스위치
+class DiarySwitch extends ConsumerWidget {
+  const DiarySwitch({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => HeaderSwitch(
+    labels: const ['내 기록', '이야기'],
+    index: ref.watch(diaryTalkProvider) ? 1 : 0,
+    onPick: (i) => ref.read(diaryTalkProvider.notifier).show(i == 1),
+  );
 }
 
 class _Cell extends StatelessWidget {

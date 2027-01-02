@@ -44,51 +44,11 @@ class KitchenSwitch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fridge = ref.watch(kitchenFridgeProvider);
-    Widget tab(String text, bool on, bool value) => Expanded(
-      child: Semantics(
-        selected: on,
-        button: true,
-        child: Material(
-          color: on ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => ref.read(kitchenFridgeProvider.notifier).show(value),
-            child: SizedBox(
-              height: 40,
-              child: Center(
-                child: Text(
-                  text,
-                  style: TossTextStyle.t6(
-                    color: on ? AppColors.primary : Colors.white,
-                    weight: TossFontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
     final badge = shoppingBadge;
-    return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 8),
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: headerDeep,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          tab('냉장고', fridge, true),
-          tab(
-            badge != null && badge > 0 ? '장보기 $badge' : '장보기',
-            !fridge,
-            false,
-          ),
-        ],
-      ),
+    return HeaderSwitch(
+      labels: ['냉장고', badge != null && badge > 0 ? '장보기 $badge' : '장보기'],
+      index: ref.watch(kitchenFridgeProvider) ? 0 : 1,
+      onPick: (i) => ref.read(kitchenFridgeProvider.notifier).show(i == 0),
     );
   }
 }

@@ -234,3 +234,62 @@ class HeaderIconButton extends StatelessWidget {
     );
   }
 }
+
+/// 파란 머리 안에서 두 화면을 오가는 스위치 (냉장고 | 장보기, 내 기록 | 이야기)
+class HeaderSwitch extends StatelessWidget {
+  const HeaderSwitch({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onPick,
+  });
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: headerDeep,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (final (i, text) in labels.indexed)
+            Expanded(
+              child: Semantics(
+                selected: i == index,
+                button: true,
+                child: Material(
+                  color: i == index ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => onPick(i),
+                    child: SizedBox(
+                      height: 40,
+                      child: Center(
+                        child: Text(
+                          text,
+                          style: TossTextStyle.t6(
+                            color: i == index
+                                ? AppColors.primary
+                                : Colors.white,
+                            weight: TossFontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

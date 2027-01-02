@@ -7,7 +7,6 @@ import '../../features/auth/login_screen.dart';
 import '../../features/cook/cook_detail_screen.dart';
 import '../../features/cook/cook_screen.dart';
 import '../../features/diary/diary_photo_screen.dart';
-import '../../features/diary/diary_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/intro/intro_screen.dart';
 import '../../features/plan/meal_detail_screen.dart';
@@ -21,12 +20,17 @@ import '../../features/settings/settings_screen.dart';
 import '../../features/fridge/fridge_screen.dart';
 import '../../features/fridge/pantry_screen.dart';
 import '../../features/coach/coach_screen.dart';
+import '../../features/community/admin_reports_screen.dart';
+import '../../features/community/community_screen.dart';
+import '../../features/community/post_screen.dart';
+import '../../features/community/post_write_screen.dart';
 import '../../features/report/weekly_report_screen.dart';
 import '../../features/roulette/roulette_screen.dart';
 import '../../features/subscription/paywall_screen.dart';
 import '../../features/taste/taste_screen.dart';
 import '../../features/weight/weight_screen.dart';
 import '../auth/session.dart';
+import '../models/community.dart';
 import '../models/models.dart';
 
 /// 단계마다 갈 수 있는 첫 화면
@@ -111,6 +115,23 @@ final routerProvider = Provider<GoRouter>((ref) {
             DiaryPhotoScreen(id: int.parse(state.pathParameters['id']!)),
       ),
       GoRoute(path: '/coach', builder: (_, _) => const CoachScreen()),
+      // extra: 새 글이면 처음 고를 종류(PostKind), 고치기면 그 글(Post)
+      GoRoute(
+        path: '/community/write',
+        builder: (_, state) => PostWriteScreen(
+          kind: state.extra is PostKind ? state.extra as PostKind : null,
+          edit: state.extra is Post ? state.extra as Post : null,
+        ),
+      ),
+      GoRoute(
+        path: '/community/admin',
+        builder: (_, _) => const AdminReportsScreen(),
+      ),
+      GoRoute(
+        path: '/community/:id',
+        builder: (_, state) =>
+            PostScreen(id: int.parse(state.pathParameters['id']!)),
+      ),
       GoRoute(
         path: '/cook/:dishId',
         builder: (_, state) => CookDetailScreen(
@@ -133,7 +154,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/diary', builder: (_, _) => const DiaryScreen()),
+              GoRoute(path: '/diary', builder: (_, _) => const DiaryTab()),
             ],
           ),
           StatefulShellBranch(

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/token_store.dart';
+import '../models/community.dart';
 import '../models/models.dart';
 import 'api_client.dart';
 
@@ -85,6 +86,92 @@ class Repository {
   /// 프리미엄 7일 체험권 쓰기 (카드 없이, 계정당 한 번)
   Future<Entitlements> startTrial() async =>
       Entitlements.fromJson(await _api.post('/me/trial'));
+
+  // ── 이야기 (게시판·동네 맛집) ──
+  Future<CommunityMember> communityMember() async =>
+      CommunityMember.fromJson(await _api.get('/community/me'));
+
+  Future<void> setNickname(String name) =>
+      _api.put('/community/me', {'nickname': name, 'agreed': true});
+
+  /// 새 글부터 20개. 더 있으면 다음에 이어 부를 번호도 줘요.
+  Future<(List<Post>, int?)> posts(PostFilter f, {int? before}) async {
+    final r = await _api.get(
+      '/community/posts',
+      query: {
+        'kind': ?f.kind?.name,
+        'sido': ?f.sido,
+        if (f.query.isNotEmpty) 'q': f.query,
+        if (f.mine) 'mine': true,
+        'before': ?before,
+      },
+    ) as Map<String, dynamic>;
+    return (
+      [
+        for (final p in r['posts'] as List)
+          Post.fromJson(p as Map<String, dynamic>),
+      ],
+      (r['next_before'] as num?)?.toInt(),
+    );
+  }
+
+  Future<Post> post(int id) async =>
+      Post.fromJson(await _api.get('/community/posts/$id'));
+
+  Future<Post> writePost(PostDraft d) async =>
+      Post.fromJson(await _api.post('/community/posts', d.toJson()));
+
+  Future<Post> editPost(int id, PostDraft d) async =>
+      Post.fromJson(await _api.put('/community/posts/$id', d.toJson()));
+
+  Future<void> deletePost(int id) => _api.delete('/community/posts/$id');
+
+  Future<void> likePost(int id, bool on) => on
+      ? _api.put('/community/posts/$id/like', null)
+      : _api.delete('/community/posts/$id/like');
+
+  Future<void> addComment(int postId, String body) =>
+      _api.post('/community/posts/$postId/comments', {'body': body});
+
+  Future<void> deleteComment(int id) => _api.delete('/community/comments/$id');
+
+  Future<void> reportCommunity({
+    int? postId,
+    int? commentId,
+    required String reason,
+  }) => _api.post('/community/reports', {
+    'post_id': postId,
+    'comment_id': commentId,
+    'reason': reason,
+  });
+
+  /// 그 글이나 댓글을 쓴 사람의 글을 안 봐요
+  Future<void> blockAuthor({int? postId, int? commentId}) => _api.post(
+    '/community/blocks',
+    {'post_id': postId, 'comment_id': commentId},
+  );
+
+  Future<List<String>> communityBlocks() async => [
+    for (final b in await _api.get('/community/blocks') as List)
+      (b as Map<String, dynamic>)['nickname'] as String,
+  ];
+
+  Future<void> unblockAuthor(String nickname) =>
+      _api.delete('/community/blocks/${Uri.encodeComponent(nickname)}');
+
+  /// 운영자: 신고받은 글과 댓글
+  Future<List<ReportedItem>> reportedItems() async => [
+    for (final r in await _api.get('/community/admin/reports') as List)
+      ReportedItem.fromJson(r as Map<String, dynamic>),
+  ];
+
+  /// 운영자: hide 숨기기 / keep 괜찮아요 / suspend 글쓰기 막기
+  Future<void> adminAct(String action, {int? postId, int? commentId}) =>
+      _api.post('/community/admin/actions', {
+        'post_id': postId,
+        'comment_id': commentId,
+        'action': action,
+      });
 
   // ── 재료와 메뉴 ──
   /// 싫어하는 재료 찾기: 품종마다가 아니라 재료마다 한 줄이에요 (오이, 돼지고기 전체)

@@ -38,7 +38,7 @@ class HomeShell extends StatelessWidget {
                 NavigationDestination(
                   icon: Icon(Icons.photo_library_outlined),
                   selectedIcon: Icon(Icons.photo_library),
-                  label: '기록',
+                  label: '기록·이야기',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.kitchen_outlined),

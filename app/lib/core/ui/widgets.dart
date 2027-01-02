@@ -685,10 +685,14 @@ class PickChip extends StatelessWidget {
     required this.label,
     required this.on,
     required this.onTap,
+    this.offColor = AppColors.fill,
   });
 
   final String label;
   final bool on;
+
+  /// 고르지 않았을 때 바탕색 (회색 배경 위에서는 흰색)
+  final Color offColor;
   final VoidCallback? onTap;
 
   @override
@@ -697,7 +701,7 @@ class PickChip extends StatelessWidget {
       button: true,
       selected: on,
       child: Material(
-        color: on ? AppColors.primary : AppColors.fill,
+        color: on ? AppColors.primary : offColor,
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),

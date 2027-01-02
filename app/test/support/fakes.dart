@@ -8,6 +8,7 @@ import 'package:mealplan/core/billing/billing.dart';
 import 'package:mealplan/core/notify/meal_reminders.dart';
 import 'package:mealplan/core/api/api_client.dart';
 import 'package:mealplan/core/api/repository.dart';
+import 'package:mealplan/core/models/community.dart';
 import 'package:mealplan/core/models/models.dart';
 import 'package:mealplan/core/storage/local_store.dart';
 import 'package:mealplan/core/time/clock.dart';
@@ -320,6 +321,184 @@ class FakeRepository implements Repository {
   Future<String> rewardToken() async {
     calls.add('rewardToken');
     return 'ad-1';
+  }
+
+  // ── 이야기 ──
+  String? nickname;
+  bool communityAdmin = false;
+  ApiException? writeError;
+  final blocked = <String>[];
+  List<ReportedItem> reported = [];
+  List<Post> community = [
+    Post(
+      id: 2,
+      kind: PostKind.place,
+      title: '든든식당',
+      body: '반찬이 여섯 가지나 나와요. 혼자 가기 좋아요.',
+      author: '바삭한두부7',
+      createdAt: DateTime(2026, 12, 14, 8, 30),
+      sido: '서울',
+      area: '망원동',
+      menu: '제육 정식',
+      likes: 3,
+    ),
+    Post(
+      id: 1,
+      kind: PostKind.tip,
+      title: '두부 안 부서지게 굽는 법',
+      body: '키친타월로 10분 눌러 두었다가 전분을 살짝 묻혀요.',
+      author: '고소한감자3',
+      createdAt: DateTime(2026, 12, 13, 9),
+      comments: 1,
+      commentList: [
+        PostComment(
+          id: 9,
+          body: '해 봤는데 정말 안 부서져요!',
+          author: '바삭한두부7',
+          createdAt: DateTime(2026, 12, 13, 10),
+        ),
+      ],
+    ),
+  ];
+
+  @override
+  Future<CommunityMember> communityMember() async => CommunityMember(
+    nickname: nickname,
+    suggestion: nickname == null ? '든든한만두5' : null,
+    admin: communityAdmin,
+    sidos: const ['서울', '경기', '부산'],
+  );
+
+  @override
+  Future<void> setNickname(String name) async {
+    calls.add('setNickname:$name');
+    nickname = name;
+  }
+
+  @override
+  Future<(List<Post>, int?)> posts(PostFilter f, {int? before}) async => (
+    [
+      for (final p in community)
+        if ((f.kind == null || p.kind == f.kind) &&
+            (f.sido == null || p.sido == f.sido) &&
+            (!f.mine || p.mine) &&
+            !blocked.contains(p.author) &&
+            '${p.title}${p.body}${p.area}${p.menu}'.contains(f.query))
+          p,
+    ],
+    null,
+  );
+
+  @override
+  Future<Post> post(int id) async => community.firstWhere((p) => p.id == id);
+
+  void _putPost(Post p, {int? likes, bool? liked, List<PostComment>? list}) {
+    final next = Post(
+      id: p.id,
+      kind: p.kind,
+      title: p.title,
+      body: p.body,
+      author: p.author,
+      createdAt: p.createdAt,
+      sido: p.sido,
+      area: p.area,
+      menu: p.menu,
+      mine: p.mine,
+      likes: likes ?? p.likes,
+      liked: liked ?? p.liked,
+      comments: (list ?? p.commentList).length,
+      commentList: list ?? p.commentList,
+    );
+    community = [for (final x in community) x.id == p.id ? next : x];
+  }
+
+  Post _made(int id, PostDraft d) => Post(
+    id: id,
+    kind: d.kind,
+    title: d.title,
+    body: d.body,
+    author: nickname!,
+    createdAt: DateTime(2026, 12, 14, 9),
+    sido: d.sido,
+    area: d.area,
+    menu: d.menu,
+    mine: true,
+  );
+
+  @override
+  Future<Post> writePost(PostDraft d) async {
+    if (writeError case final e?) throw e;
+    calls.add('writePost:${d.kind.name}:${d.title}:${d.sido}');
+    community = [_made(100 + community.length, d), ...community];
+    return community.first;
+  }
+
+  @override
+  Future<Post> editPost(int id, PostDraft d) async {
+    final next = _made(id, d);
+    community = [for (final x in community) x.id == id ? next : x];
+    return next;
+  }
+
+  @override
+  Future<void> deletePost(int id) async =>
+      community = community.where((p) => p.id != id).toList();
+
+  @override
+  Future<void> likePost(int id, bool on) async {
+    final p = await post(id);
+    _putPost(p, likes: p.likes + (on ? 1 : -1), liked: on);
+  }
+
+  @override
+  Future<void> addComment(int postId, String body) async {
+    final p = await post(postId);
+    _putPost(
+      p,
+      list: [
+        ...p.commentList,
+        PostComment(
+          id: 50 + p.commentList.length,
+          body: body,
+          author: nickname!,
+          createdAt: DateTime(2026, 12, 14, 9),
+          mine: true,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> deleteComment(int id) async {
+    for (final p in community) {
+      _putPost(p, list: p.commentList.where((c) => c.id != id).toList());
+    }
+  }
+
+  @override
+  Future<void> reportCommunity({
+    int? postId,
+    int? commentId,
+    required String reason,
+  }) async => calls.add('report:$postId:$commentId:$reason');
+
+  @override
+  Future<void> blockAuthor({int? postId, int? commentId}) async =>
+      blocked.add((await post(postId!)).author);
+
+  @override
+  Future<List<String>> communityBlocks() async => [...blocked];
+
+  @override
+  Future<void> unblockAuthor(String nickname) async => blocked.remove(nickname);
+
+  @override
+  Future<List<ReportedItem>> reportedItems() async => reported;
+
+  @override
+  Future<void> adminAct(String action, {int? postId, int? commentId}) async {
+    calls.add('admin:$action:$postId:$commentId');
+    reported = [];
   }
 
   @override
