@@ -338,6 +338,9 @@ class MealOut(BaseModel):
     state: MealState
     totals: Nutrition
     items: list[ItemOut]
+    # 재료를 쓰는 만큼의 값(원, 어림)과 값을 몰라서 뺀 재료. 모르는 재료가 많으면 없어요.
+    cost_won: int | None = None
+    cost_missing: list[str] = []
 
 
 class ExtraOut(BaseModel):
@@ -469,6 +472,8 @@ class ShoppingItemOut(BaseModel):
     # 낱개로 파는 재료(달걀)의 필요량·남는 양 글자 (예: "8구"). 없으면 g으로 보여줘요.
     need_text: str | None = None
     leftover_text: str | None = None
+    # 이만큼 사면 드는 돈(원, 어림). 값을 모르거나 이미 산 재료면 없어요.
+    price_won: int | None = None
 
 
 class AisleGroup(BaseModel):
@@ -482,6 +487,9 @@ class ShoppingWeek(BaseModel):
     aisles: list[AisleGroup]
     # 소금·간장처럼 수량 없이 "집에 있는지 확인"만 하는 재료
     pantry: list[ShoppingItemOut]
+    # 다 사면 드는 돈(원, 어림. 기본 재료와 넘겨받은 재료는 빼요)과 값을 모르는 재료
+    cost_won: int | None = None
+    cost_missing: list[str] = []
 
 
 class ShoppingListOut(BaseModel):

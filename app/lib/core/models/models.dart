@@ -464,6 +464,7 @@ class Meal {
     required this.state,
     required this.totals,
     required this.items,
+    this.cost,
   });
 
   factory Meal.fromJson(Map<String, dynamic> j) => Meal(
@@ -476,6 +477,7 @@ class Meal {
       for (final i in j['items'] as List? ?? [])
         PlanItem.fromJson(i as Map<String, dynamic>),
     ],
+    cost: Cost.fromJson(j),
   );
 
   final int id;
@@ -484,6 +486,47 @@ class Meal {
   final String state;
   final Nutrition totals;
   final List<PlanItem> items;
+
+  /// 재료를 쓰는 만큼의 어림 값. 서버가 값을 모르면 없어요.
+  final Cost? cost;
+}
+
+/// 재료 값 어림 (서버가 공공데이터 가격으로 계산해요)
+class Cost {
+  const Cost(this.won, [this.missing = const []]);
+
+  static Cost? fromJson(Map<String, dynamic> j) => switch (j['cost_won']) {
+    final num won => Cost(won.toInt(), [
+      for (final n in j['cost_missing'] as List? ?? []) n as String,
+    ]),
+    _ => null,
+  };
+
+  final int won;
+
+  /// 값을 몰라서 뺀 재료 이름
+  final List<String> missing;
+
+  /// "약 3,400원", 뺀 재료가 있으면 "약 3,400원 (부추 빼고)"
+  String get label {
+    final base = '약 ${wonText(won)}';
+    return switch (missing) {
+      [] => base,
+      [final one] => '$base ($one 빼고)',
+      [final first, ...] => '$base ($first 등 ${missing.length}가지 빼고)',
+    };
+  }
+}
+
+/// 12,300원
+String wonText(int won) {
+  final s = '$won';
+  final out = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) out.write(',');
+    out.write(s[i]);
+  }
+  return '$out원';
 }
 
 /// 식단에 없는 음식(간식·야식 등) 하나. 하루 합계에 들어가요.
@@ -1042,6 +1085,7 @@ class ShoppingItem {
     this.serverBuyText,
     this.needText,
     this.leftoverText,
+    this.priceWon,
   });
 
   factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -1061,7 +1105,11 @@ class ShoppingItem {
     serverBuyText: j['buy_text'] as String?,
     needText: j['need_text'] as String?,
     leftoverText: j['leftover_text'] as String?,
+    priceWon: (j['price_won'] as num?)?.toInt(),
   );
+
+  /// 이만큼 사면 드는 돈 (어림). 값을 모르거나 이미 산 재료면 없어요.
+  final int? priceWon;
 
   final int id;
   final String name;
@@ -1151,6 +1199,7 @@ class ShoppingWeek {
     required this.weekIndex,
     required this.aisles,
     required this.pantry,
+    this.cost,
   });
 
   factory ShoppingWeek.fromJson(Map<String, dynamic> j) => ShoppingWeek(
@@ -1163,8 +1212,11 @@ class ShoppingWeek {
       for (final i in j['pantry'] as List? ?? [])
         ShoppingItem.fromJson(i as Map<String, dynamic>),
     ],
+    cost: Cost.fromJson(j),
   );
 
+  /// 다 사면 드는 돈 (어림. 기본 재료와 지난 식단에서 남은 재료는 빼요)
+  final Cost? cost;
   final int weekIndex;
   final List<AisleGroup> aisles;
   final List<ShoppingItem> pantry;

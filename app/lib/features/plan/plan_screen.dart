@@ -805,6 +805,13 @@ class _MealCardState extends ConsumerState<MealCard> {
                       if (!skipped && !logPending) ...[
                         const SizedBox(height: 8),
                         MacroLine(meal.totals, showKcal: false),
+                        if (meal.cost case final c?) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '재료비 ${c.label}',
+                            style: TossTextStyle.st12(color: AppColors.hint),
+                          ),
+                        ],
                       ],
                     ],
                   ),

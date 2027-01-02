@@ -37,7 +37,7 @@ backend/
   app/
     main.py, config.py (환경변수), db.py (async 엔진·세션)
     api/        # 라우터. 기능 API는 /v1 아래, /health만 밖에
-    models/     # SQLAlchemy 모델 22개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
+    models/     # SQLAlchemy 모델 28개 테이블 (user, food, plan). Alembic이 models/__init__ 를 읽음
     allergens.py  # 알레르기 코드와 재료 이름 → 코드 자동 추정 (넓게 잡음)
     nutrition.py  # foods 100g당 값으로만 영양 합계 계산
                   # log_foods(식약처 음식·가공식품)는 먹은 걸 기록할 때 완성 음식·제품을 찾는 용도. 식단 엔진은 안 써요
@@ -89,12 +89,19 @@ backend/
                 #   단백질을 못 맞추는 후보는 바로 넘어가고(need_protein), 메뉴 하나만 보고 정해지는 값은 메뉴에 기억해요(types.per_dish.
                 #   그래서 Dish를 바꿔 복사할 때는 __dict__ 말고 dataclasses.replace를 써요).
                 #   카탈로그는 기억해 두고, 표 내용의 지문이 바뀌면 바로 다시 읽어요 (catalog.CATALOG_TABLES. _load가 읽는 표를 늘리면 여기에도 더해요)
+    food_prices.py, food_prices.csv  # 재료 값(장보기 이름 → 100g에 몇 원, 2027-01-02). 식단표 끼니의 "재료비 약 3,400원"과 장보기 "다 사면 약 …원"에만 쓰고
+                     #   식단을 고르는 데는 안 써요. 값을 모르는 재료는 지어내지 않고 이름을 알려요("부추 빼고"). 많이 모르면(무게 25% 넘게) 금액을 안 보여줘요.
+                     #   값은 공공데이터 가운데 값. 상품 짝과 무게는 사람이 data/price_map.csv에 적고 scripts/build_food_prices로 다시 만들어요
+    community_text.py  # 게시판 글 거르기 (욕설·광고·링크·전화번호·굶기와 약 정보). api/community.py, services/community.py, models/community.py
+                     # 이야기(게시판·동네 맛집, 2027-01-02): 별명으로만 보이고 user_id는 응답에 없어요. 글에 사진은 못 넣어요.
+                     #   서로 다른 3명이 신고하면 자동으로 가려지고, 운영자(환경변수 ADMIN_KAKAO_IDS의 카카오 회원번호)가 앱의 "신고 보기"에서
+                     #   괜찮아요·숨기기·글쓰기 막기를 눌러요. COMMUNITY_ENABLED=false면 게시판을 닫아요
     videos/     # 요리 영상: youtube(Data API v3 연결, 키는 X-Goog-Api-Key 헤더), keys(메뉴 이름 → 검색어, 꾸밈말만 빼요),
                 # picker(후보 거르기·점수), sync(미리 찾은 후보 seed_videos.csv를 공식 API로 확인해 붙이고, 없으면 메뉴마다 따로 검색, 점검·고정. 검색은 하루 100번 제한이라 90번까지. 비슷한 메뉴끼리 묶지 않아요.
                 #   메뉴 이름에 든 재료가 제목에 없으면 다른 요리로 봐요(picker.missing_food). 틀린 영상보다 영상 없이 순서 글만 있는 쪽이 나아요, 2026-12-25)
     legal/      # 이용약관·개인정보처리방침 HTML. /legal/terms, /legal/privacy로 보여줘요 (운영자·문의처는 LEGAL_* 환경변수)
     auth/providers.py  # 카카오(토큰 정보 + 앱 ID 확인)·Apple(JWKS) 토큰 확인
-    services/   # plans(만들던 서버가 꺼져 멈춘 식단은 2분 뒤 실패로 끝내고 횟수를 돌려줘요), taste, revenuecat, usage, photo(PHOTO_LLM_MODEL로 사진만 큰 모델, 2026-12-24 Sonnet로 정확도 확인. 사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
+    services/   # plans(만들던 서버가 꺼져 멈춘 식단은 2분 뒤 실패로 끝내고 횟수를 돌려줘요), taste, revenuecat(구독과 7일 체험권: 계정마다 한 번, 카드 없이 POST /v1/me/trial, 끝나면 저절로 무료. 체험 중 사진 찾기는 하루 10장), usage, photo(PHOTO_LLM_MODEL로 사진만 큰 모델, 2026-12-24 Sonnet로 정확도 확인. 사진 → Claude는 음식 이름·찾을 이름·양 단계·위치만, 영양은 DB 값. 사진은 저장 안 함, 구독, 횟수 제한 없음),
                 # report(주간 리포트·코치 한마디: AI 없이 기록으로 계산. 오늘은 끼니를 다 기록했을 때만 세고, 하루 평균은 끼니를 다 기록한 날로만 내요. 기록이 절반이 안 되면 칭찬·지적을 안 해요), coach(AI 코치 든든이 대화: Claude가 도구 get_today·get_plan_days·find_food로 DB 값을 받아 답해요. 몸 정보·user_id 안 보냄, 알레르기는 음식마다 있음/없음만, 대화는 저장 안 함), ads(보상형 광고: 표 발급, AdMob 서버 측 확인 서명 검사. AD_REWARD_REQUIRED로 켜요)
   alembic/      # 마이그레이션
   scripts/      # import_foods, import_reference, fetch_recipes, parse_recipes,
@@ -105,7 +112,7 @@ app/            # Flutter
                 # notify(끼니 기록 알림: 끼니마다 한 번, 버튼 [먹었어요][안 먹었어요][다르게 먹었어요]로 앱을 안 열고 기록.
                 #   못 보낸 기록(로그인 시간 1시간이 지난 것 포함)은 기기에 쌓았다가 앱을 열 때 보내요. 알림 글에 메뉴·개인 정보 없음)
                 # ads: 보상형(식단 만들기), 탭 아래 배너, 하루 두 번째 손 바꾸기부터 전면 광고. 구독자는 광고 없음
-  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 기록(diary) · 냉장고·장보기(fridge + shopping, 위 스위치) · 설정(settings)
+  lib/features/<기능>/  # 화면, 상태, API 호출을 같이 둠. 아래 탭: 식단표(plan) · 요리(cook) · 기록·이야기(diary + community, 위 스위치) · 냉장고·장보기(fridge + shopping, 위 스위치) · 설정(settings)
                 # 의견 보내기(settings/feedback_screen.dart, 서버 POST /v1/me/feedback → feedback 표, 2027-01-01). 읽을 때는 PC에서 맨 위 read_feedback.bat
                 # 가상 사용자 점검과 실제 사용자 의견 반영 (2027-01-01):
                 #   화면 글은 "식단을 짜다" 대신 "만들다"로 써요. 든든이 코치 버튼은 떠다니지 않고 식단표 오른쪽 위(+ 옆)에 있어요
@@ -114,7 +121,8 @@ app/            # Flutter
                 #     늘고 준 것을 칭찬·지적하지 않아요. 목표를 계산한 몸무게와 2kg 넘게 다르면 목표 다시 계산을 권해요
                 #   외식 메뉴 룰렛(roulette/): 식단표 ⋮ 메뉴와 오늘 맨 아래 카드. 나온 메뉴는 오늘 끼니 기록 화면으로 이어져요
                 #   아래 버튼이 없는 화면의 목록 끝은 bottomGap(context)으로 띄워요 (휴대폰 버튼 줄에 글자가 가려져요)
-                #   미룬 것: 한 끼 예상 금액(가격, 사용자가 후순위로), 게시판, 동네 맛집, 프리미엄 체험권(출시 때)
+                # 이야기(community/, 2027-01-02): 자유·요리 팁·질문·동네 맛집. 읽기는 바로, 처음 쓸 때 별명과 이용 규칙 동의를 받아요.
+                #   글·댓글마다 신고와 "이 사람 글 안 보기"가 있어요 (스토어의 이용자 글 규칙). 팔로우·사진 피드는 없어요
                 # 지난 식단(plans)·주간 리포트(report)·기본 재료(fridge/pantry)는 설정 안에. 먹은 음식 사진은 폰에만(plan/meal_photos.dart)
                 # 식단에 없는 음식(간식·야식 등, 2026-12-28): 식단표 맨 아래 "음식 더하기"(plan/extra_food_screen.dart). 서버 extra_foods 표에 적고
                 #   하루 합계·남은 열량·주간 리포트·AI 코치에 모두 들어가요 (서버 services/extras.py). 그날 메뉴는 안 바뀌어요
@@ -207,6 +215,7 @@ uv run python -m scripts.sync_videos --dry-run --limit 5   # 영상 5개 찾아 
 uv run --with yt-dlp python -m scripts.prefill_videos   # 요리 영상 후보를 yt-dlp(비공식)로 미리 찾아 app/videos/seed_videos.csv에 저장 (손으로 한 번, 요청 사이 2초 쉬어요)
                                                         # 서버는 이 후보를 공식 API로 확인해서 재생되는 영상만 붙여요 (검색 하루 100번 제한을 아껴요)
 uv run python -m scripts.video_descriptions   # 후보 영상 설명란(재료 줄) → data/raw/video_descriptions.csv. 레시피를 영상에 맞출 때 (PC에선 맨 위 video_descriptions.bat)
+uv run python -m scripts.build_food_prices --kca 생필품.csv --at 소매가격.csv   # 재료 값 다시 만들기 (공공데이터포털 15083256 매달, 15087482 일 년에 한 번)
 uv run python -m scripts.read_feedback --days 30   # 설정의 "의견 보내기"로 받은 글 (읽기만). 운영 DB는 PC에서 맨 위 read_feedback.bat
 uv run python -m scripts.eval_llm --model claude-haiku-5-5 --count 20   # M3: 실제 Claude 평가 (돈이 들어요, 손으로만)
 ```

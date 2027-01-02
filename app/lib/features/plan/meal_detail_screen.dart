@@ -114,7 +114,24 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                   meal.totals,
                   style: TossTextStyle.st10(color: AppColors.sub),
                 ),
+                if (meal.cost case final c?) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '재료비 ${c.label}',
+                    style: TossTextStyle.st10(color: AppColors.sub),
+                  ),
+                ],
                 const SizedBox(height: 4),
+                if (meal.cost != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      wrapByWords(
+                        '재료비는 쓰는 만큼만 공공 가격 자료로 계산한 어림값이에요. 사는 곳과 때에 따라 달라요.',
+                      ),
+                      style: TossTextStyle.st11(color: AppColors.hint),
+                    ),
+                  ),
                 Text(
                   wrapByWords(
                     '열량은 재료마다 식약처 열량값을 더한 값이라, 탄·단·지에 4·4·9를 곱한 값과 몇 % 다를 수 있어요.',

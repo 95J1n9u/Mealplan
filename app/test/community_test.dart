@@ -41,7 +41,7 @@ void main() {
     expect(find.text(wrapByWords('두부 안 부서지게 굽는 법')), findsOneWidget);
     await _tap(tester, find.text('동네 맛집'));
     expect(find.text(wrapByWords('두부 안 부서지게 굽는 법')), findsNothing);
-    expect(find.text('든든식당'), findsOneWidget);
+    expect(find.text(wrapByWords('든든식당')), findsOneWidget);
 
     await _tap(tester, find.byTooltip('글쓰기'));
     await _tap(tester, find.text('규칙에 동의하고 시작하기'));
@@ -57,7 +57,7 @@ void main() {
     await _tap(tester, find.text('부산'));
     await _tap(tester, send);
     expect(repo.calls, contains('writePost:place:바다횟집:부산'));
-    expect(find.text('바다횟집'), findsOneWidget);
+    expect(find.text(wrapByWords('바다횟집')), findsOneWidget);
   });
 
   testWidgets('올리지 못하면 까닭을 보여 주고 적은 글은 그대로예요', (tester) async {
@@ -112,11 +112,11 @@ void main() {
     expect(repo.calls, contains('report:1:null:spam'));
     expect(find.text(wrapByWords('두부 안 부서지게 굽는 법')), findsNothing);
 
-    await _tap(tester, find.text('든든식당'));
+    await _tap(tester, find.text(wrapByWords('든든식당')));
     await _tap(tester, find.byTooltip('더 보기'));
     await _tap(tester, find.text('이 사람 글 안 보기'));
     await _tap(tester, find.text('차단하기'));
-    expect(find.text('든든식당'), findsNothing);
+    expect(find.text(wrapByWords('든든식당')), findsNothing);
     await _tap(tester, find.byTooltip('더 보기'));
     await _tap(tester, find.text('차단한 사람'));
     await _tap(tester, find.text('차단 풀기'));

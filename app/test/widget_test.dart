@@ -1067,7 +1067,7 @@ void main() {
     expect(find.text('정육·계란'), findsOneWidget);
     // 달걀은 10구·30구 한 판으로 사고, 필요량·남는 양도 개수로 보여줘요.
     expect(find.text('10구'), findsOneWidget);
-    expect(find.text('필요 9구 · 남는 양 1구'), findsOneWidget);
+    expect(find.text('필요 9구 · 남는 양 1구 · 약 6,700원'), findsOneWidget);
     expect(find.text('0 / 2 담음'), findsOneWidget);
     expect(find.text('2개 남음'), findsOneWidget);
     expect(find.text('2개 남았어요'), findsOneWidget);

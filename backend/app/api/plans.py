@@ -18,6 +18,7 @@ from app.api.errors import (
     validation_error,
 )
 from app.display import buy_label
+from app.food_prices import buying_cost, cost_of, dish_uses, food_prices, round_won
 from app.models import Dish as DishRow
 from app.models import ExtraFood, Food, Plan, Profile, PurchaseUnit, ShoppingItem
 from app.models import PlanMeal as MealRow
@@ -244,6 +245,14 @@ def _n_dict(d: dict | None) -> Nutrition:
     )
 
 
+def _meal_cost(meal: MealRow, items: list[ItemRow], uses: dict) -> dict:
+    """해 먹는 끼니의 재료비. 밖에서 먹었거나 직접 적은 음식이 있으면 셈하지 않아요."""
+    if meal.off_plan or meal.state == "skipped" or not items or any(not i.dish_id for i in items):
+        return {}
+    cost = cost_of((n, g * i.portion) for i in items for n, g in uses.get(i.dish_id, []))
+    return {} if cost is None else {"cost_won": cost.won, "cost_missing": list(cost.missing)}
+
+
 async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOut]:
     stmt = select(MealRow).where(MealRow.plan_id == plan.id)
     if only is not None:
@@ -259,7 +268,9 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
         )
         for item, name in rows:
             items[item.plan_meal_id].append((item, name))
-    infos = await load_amount_infos(session, [i.dish_id for its in items.values() for i, _ in its])
+    dish_ids = [i.dish_id for its in items.values() for i, _ in its]
+    infos = await load_amount_infos(session, dish_ids)
+    uses = await dish_uses(session, dish_ids)
     prefs = svc.prefs_of(plan)
     by_date: dict[date, list[MealRow]] = defaultdict(list)
     for m in meals:
@@ -288,6 +299,7 @@ async def _days_out(session, plan: Plan, only: date | None = None) -> list[DayOu
                     label=m.slot_label,
                     state=m.state,
                     totals=t,
+                    **_meal_cost(m, [i for i, _ in items[m.id]], uses),
                     items=[
                         ItemOut(
                             id=i.id,
@@ -583,7 +595,10 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
         )
     ).scalars():
         units[pu.food_id].append(BuyUnit(pu.label, pu.grams))
-    weeks: dict[int, dict] = defaultdict(lambda: {"aisles": defaultdict(list), "pantry": []})
+    weeks: dict[int, dict] = defaultdict(
+        lambda: {"aisles": defaultdict(list), "pantry": [], "buys": []}
+    )
+    prices = food_prices()
     # 사용자가 고른 기본 재료(설정)가 있으면 그걸로, 없으면 기본 목록(foods.is_pantry)
     profile = await session.get(Profile, user.id)
     my_pantry = (
@@ -614,15 +629,23 @@ async def shopping_list(plan_id: uuid.UUID, user: UserDep, session: SessionDep) 
             leftover_text=leftover_text,
         )
         w = weeks[row.week_index]
+        if not pantry and row.bought_on is None and row.status != "not_needed":
+            grams = row.need_g + (row.leftover_g or 0.0)
+            w["buys"].append((shown, grams))
+            if shown in prices:
+                out.price_won = round_won(prices[shown] * grams / 100)
         if pantry:
             w["pantry"].append(out)
         else:
             w["aisles"][row.aisle_code].append(out)
+    costs = {wi: buying_cost(w["buys"]) for wi, w in weeks.items()}
     return ShoppingListOut(
         plan_id=plan.id,
         weeks=[
             ShoppingWeek(
                 week_index=wi,
+                cost_won=c.won if (c := costs[wi]) else None,
+                cost_missing=list(c.missing) if c else [],
                 aisles=[
                     AisleGroup(
                         aisle_code=code,

@@ -259,7 +259,7 @@ void main() {
       file: _mascot,
     );
     await pumpApp(tester, photos: photos);
-    await tester.tap(find.text('기록'));
+    await tester.tap(find.text('기록·이야기'));
     await tester.pumpAndSettle();
     expect(find.text('이번 달 사진'), findsOneWidget);
     expect(find.text('2일'), findsOneWidget);
@@ -313,7 +313,7 @@ void main() {
     expect(repo.calls, contains('updateMeal:101:eaten:null'));
     // 넣은 사진은 끼니 카드에 크게 보이고, 기록 탭에도 모여요
     expect(find.bySemanticsLabel('아침 사진 보기'), findsOneWidget);
-    await tester.tap(find.text('기록'));
+    await tester.tap(find.text('기록·이야기'));
     await tester.pumpAndSettle();
     expect(find.text('14일 아침'), findsOneWidget);
   });
@@ -403,7 +403,7 @@ void main() {
       saved: [_p(101, DateTime(2026, 12, 14), label: '아침')],
     );
     await pumpApp(tester, photos: photos);
-    await tester.tap(find.text('기록'));
+    await tester.tap(find.text('기록·이야기'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Image).last);
     await tester.pumpAndSettle();
@@ -416,7 +416,7 @@ void main() {
 
   testWidgets('기록 탭: 사진이 없으면 식단표에서 넣게 보내요', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('기록'));
+    await tester.tap(find.text('기록·이야기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('식단표에서 사진 넣기'));
     await tester.pumpAndSettle();
@@ -430,7 +430,7 @@ void main() {
       repo: FakeRepository()..hasPlan = false,
       photos: photos,
     );
-    await tester.tap(find.text('기록'));
+    await tester.tap(find.text('기록·이야기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('첫 사진 넣기'));
     await tester.pump();

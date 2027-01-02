@@ -88,6 +88,10 @@ Map<String, dynamic> mealJson(
     'state': state,
     'totals': n(sum('kcal'), sum('protein_g'), sum('carb_g'), sum('fat_g')),
     'items': items,
+    if (label == '점심') ...{
+      'cost_won': 3400,
+      'cost_missing': ['부추'],
+    },
   };
 }
 
@@ -128,6 +132,8 @@ Map<String, dynamic> shoppingJson() => {
   'weeks': [
     {
       'week_index': 0,
+      'cost_won': 23600,
+      'cost_missing': ['닭가슴살'],
       'aisles': [
         {
           'aisle_code': 'meat',
@@ -161,6 +167,7 @@ Map<String, dynamic> shoppingJson() => {
               'id': 2,
               'food_id': 11,
               'name': '달걀',
+              'price_won': 6700,
               'need_g': 420.0,
               'buy_label': '10구',
               'buy_qty': 1.0,

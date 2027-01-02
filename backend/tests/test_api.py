@@ -1140,6 +1140,32 @@ async def test_eating_out_does_not_add_shopping(api, catalog):
     assert await rows() == before
 
 
+async def test_meals_and_shopping_show_cost(api, catalog, db_session, monkeypatch):
+    """짜 준 끼니에는 재료비가, 장보기에는 다 살 때 금액이 보여요. 밖에서 먹으면 안 보여요."""
+    from app.display import buy_label
+
+    names = (await db_session.execute(select(Food.name_ko))).scalars().all()
+    table = {buy_label(n): 1000.0 for n in names}
+    monkeypatch.setattr("app.food_prices.food_prices", lambda: table)
+    monkeypatch.setattr("app.api.plans.food_prices", lambda: table)
+    await api.login()
+    await api.setup_profile(meals_per_day=3, allergen_codes=[])
+    plan = await api.make_plan()
+    breakfast, lunch = plan["days"][0]["meals"][:2]
+    assert breakfast["cost_won"] is None  # 먹고 기록 끼니
+    assert lunch["cost_won"] > 0 and lunch["cost_missing"] == []
+
+    week = (await api.c.get(f"/v1/plans/{plan['id']}/shopping-list")).json()["weeks"][0]
+    items = [i for a in week["aisles"] for i in a["items"]]
+    assert all(i["price_won"] > 0 for i in items)
+    assert abs(week["cost_won"] - sum(i["price_won"] for i in items)) <= 50 * len(items) + 50
+
+    eaten = [{"dish_id": catalog["by_name"]["테스트 돼지수육"], "portion": 1}]
+    url = f"/v1/plans/{plan['id']}/meals/{breakfast['id']}"
+    r = await api.c.put(url, json={"state": "eaten", "items": eaten})
+    assert r.json()["day"]["meals"][0]["cost_won"] is None
+
+
 async def test_eat_out_roulette_skips_allergens(api, db_session):
     from app.eat_out import eat_out_menus
     from app.models import LogFood

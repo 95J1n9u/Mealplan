@@ -268,7 +268,7 @@ class _Kinds extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onSido,
                 icon: const Icon(Icons.place_outlined, size: 18),
-                label: Text('${filter.sido ?? '전국'} 바꾸기'),
+                label: Text('지역: ${filter.sido ?? '전국'}'),
               ),
             ),
           ),

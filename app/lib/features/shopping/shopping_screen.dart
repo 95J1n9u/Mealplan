@@ -11,6 +11,7 @@ import '../../core/storage/local_store.dart';
 import '../../core/time/clock.dart';
 import '../../core/ui/blue_header.dart';
 import '../../core/ui/mascot.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/widgets.dart';
 import '../fridge/fridge_screen.dart';
@@ -273,6 +274,13 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                             weight: TossFontWeight.bold,
                           ),
                         ),
+                        if (w.cost case final c?) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            wrapByWords('다 사면 ${c.label}'),
+                            style: TossTextStyle.st11(color: Colors.white),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -539,6 +547,7 @@ class _ItemTile extends ConsumerWidget {
           '남는 양 ${item.leftoverText}'
         else if (item.needText == null && (item.leftoverG ?? 0) >= 1)
           '남는 양 ${item.leftoverG!.round()}g',
+        if (item.priceWon case final won?) '약 ${wonText(won)}',
         if (item.keepTip != null && !item.checked) item.keepTip!,
       ],
       if (item.status == 'leftover' && until == null) '산 것 중 남음',
