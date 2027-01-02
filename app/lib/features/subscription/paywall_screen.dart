@@ -6,8 +6,10 @@ import 'package:toss_design_system/toss_design_system.dart';
 import '../../core/api/repository.dart';
 import '../../core/billing/billing.dart';
 import '../../core/legal.dart';
+import '../../core/time/clock.dart';
 import '../../core/ui/theme.dart';
 import '../../core/ui/emoji.dart';
+import '../../core/ui/text_wrap.dart';
 import '../../core/ui/widgets.dart';
 import '../settings/settings_screen.dart' show entitlementsProvider;
 import 'purchase_flow.dart';
@@ -101,6 +103,23 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     }
   }
 
+  /// 카드 없이 7일 체험. 끝나면 결제 없이 무료로 돌아가요.
+  Future<void> _startTrial() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(repositoryProvider).startTrial();
+      ref.invalidate(entitlementsProvider);
+      if (!mounted) return;
+      showSnack(context, '7일 동안 프리미엄을 모두 써 보세요.');
+      context.pop();
+    } catch (e) {
+      ref.invalidate(entitlementsProvider);
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _restore() async {
     setState(() => _busy = true);
     try {
@@ -127,6 +146,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ent = ref.watch(entitlementsProvider).value;
+    final paid = ent != null && ent.premium && !ent.onTrial;
+    final canTry = ent?.trialAvailable == true && !paid;
+    final daysLeft = ent?.trialDaysLeft(ref.watch(clockProvider)());
     return Scaffold(
       appBar: AppBar(title: const Text('프리미엄')),
       body: ListView(
@@ -176,6 +199,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
               ),
             ),
           const SizedBox(height: 8),
+          if (canTry || daysLeft != null) ...[
+            _TrialCard(daysLeft: daysLeft),
+            const SizedBox(height: 16),
+          ],
           _plan(
             '연간',
             '${_offer(true)?.price ?? _won(_yearlyWon)} / 년',
@@ -219,21 +246,36 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         ],
       ),
       bottomNavigationBar: BottomCta(
-        child: FilledButton(
-          onPressed: _busy || _premium ? null : _buy,
-          child: Text(
-            _premium
-                ? '프리미엄 이용 중'
-                : _yearly
-                ? '연간으로 시작하기'
-                : '월간으로 시작하기',
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (canTry) ...[
+              FilledButton(
+                onPressed: _busy ? null : _startTrial,
+                child: const Text('7일 무료로 써 보기'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _busy ? null : _buy,
+                child: Text(_yearly ? '연간으로 시작하기' : '월간으로 시작하기'),
+              ),
+            ] else
+              FilledButton(
+                onPressed: _busy || paid ? null : _buy,
+                child: Text(
+                  paid
+                      ? '프리미엄 이용 중'
+                      : _yearly
+                      ? '연간으로 시작하기'
+                      : '월간으로 시작하기',
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
-
-  bool get _premium => ref.watch(entitlementsProvider).value?.premium ?? false;
 
   Widget _plan(
     String name,
@@ -296,6 +338,54 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 체험권 안내. [daysLeft]가 있으면 이미 체험 중이에요.
+class _TrialCard extends StatelessWidget {
+  const _TrialCard({this.daysLeft});
+
+  final int? daysLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.primaryWeak,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const AppEmoji('🎁', size: 32),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  daysLeft == null ? '7일 체험권이 있어요' : '체험이 $daysLeft일 남았어요',
+                  style: TossTextStyle.t6(
+                    color: AppColors.title,
+                    weight: TossFontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  wrapByWords(
+                    daysLeft == null
+                        ? '카드 없이 바로 써 보세요. 끝나도 저절로 결제되지 않아요.'
+                        : '끝나면 무료로 돌아가고, 기록은 그대로 남아요.',
+                  ),
+                  style: TossTextStyle.st11(color: AppColors.sub),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

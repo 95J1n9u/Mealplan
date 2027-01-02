@@ -26,7 +26,15 @@ from app.schemas.api import (
 from app.services.ads import ad_required
 from app.services.dislikes import aisles_of, food_names
 from app.services.plans import ai_plan_available, is_first_plan
-from app.services.revenuecat import get_subscription, is_dev_account, is_premium, save_state
+from app.services.revenuecat import (
+    get_subscription,
+    is_dev_account,
+    is_premium,
+    on_trial,
+    save_state,
+    start_trial,
+    trial_available,
+)
 
 router = APIRouter(prefix="/me", tags=["me"], responses=ERROR_RESPONSES)
 
@@ -131,11 +139,23 @@ async def _entitlements(session, user_id) -> EntitlementsOut:
         ),
         expires_at=sub.expires_at if sub else None,
         product_id=sub.product_id if sub else None,
+        trial_available=trial_available(sub),
+        on_trial=on_trial(sub),
+        trial_expires_at=sub.trial_expires_at if sub else None,
     )
 
 
 @router.get("/entitlements", response_model=EntitlementsOut)
 async def get_entitlements(user: UserDep, session: SessionDep) -> EntitlementsOut:
+    return await _entitlements(session, user.id)
+
+
+@router.post("/trial", response_model=EntitlementsOut)
+async def use_trial(user: UserDep, session: SessionDep) -> EntitlementsOut:
+    """프리미엄 7일 체험권 쓰기 (카드 없이, 계정당 한 번). 끝나면 저절로 무료로 돌아가요."""
+    if not await start_trial(session, user.id):
+        raise ApiError(409, "trial_used", "체험권은 한 번만 쓸 수 있어요")
+    await session.commit()
     return await _entitlements(session, user.id)
 
 

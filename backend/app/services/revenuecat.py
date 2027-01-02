@@ -7,11 +7,12 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import httpx
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -73,11 +74,56 @@ def is_dev_account(sub: Subscription | None) -> bool:
     return sub is not None and sub.store == DEV_STORE
 
 
-def is_premium(sub: Subscription | None, now: datetime | None = None) -> bool:
+def is_paid(sub: Subscription | None, now: datetime | None = None) -> bool:
+    """스토어에서 구독 중인지 (체험권은 빼고)."""
     now = now or datetime.now(UTC)
     if sub is None or sub.entitlement != ENTITLEMENT or sub.status != "active":
         return False
     return sub.expires_at is None or sub.expires_at > now
+
+
+# 체험권: 카드 없이 7일 동안 프리미엄 기능을 모두 써요. 저절로 결제되지 않고 그냥 끝나요.
+TRIAL_DAYS = 7
+
+
+def on_trial(sub: Subscription | None, now: datetime | None = None) -> bool:
+    """체험 중인지. 체험하다 구독하면 구독으로 봐요."""
+    now = now or datetime.now(UTC)
+    if sub is None or sub.trial_expires_at is None or is_paid(sub, now):
+        return False
+    return sub.trial_expires_at > now
+
+
+def trial_available(sub: Subscription | None) -> bool:
+    """체험권을 받을 수 있는지: 계정당 한 번, 구독한 적이 없을 때만."""
+    return sub is None or (sub.trial_expires_at is None and sub.product_id is None)
+
+
+def is_premium(sub: Subscription | None, now: datetime | None = None) -> bool:
+    """프리미엄 기능을 쓸 수 있는지 (구독 중이거나 체험 중)."""
+    return is_paid(sub, now) or on_trial(sub, now)
+
+
+async def start_trial(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """체험권을 써요. 이미 썼거나 구독한 적이 있으면 False."""
+    await session.execute(
+        insert(Subscription)
+        .values(user_id=user_id, entitlement=ENTITLEMENT, status="inactive")
+        .on_conflict_do_nothing()
+    )
+    sub = (
+        await session.execute(
+            select(Subscription)
+            .where(Subscription.user_id == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if not trial_available(sub):
+        return False
+    sub.trial_expires_at = datetime.now(UTC) + timedelta(days=TRIAL_DAYS)
+    await session.flush()
+    return True
 
 
 async def get_subscription(session: AsyncSession, user_id: uuid.UUID) -> Subscription | None:

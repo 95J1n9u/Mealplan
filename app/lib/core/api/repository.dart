@@ -82,6 +82,10 @@ class Repository {
             : await _api.get('/me/entitlements'),
       );
 
+  /// 프리미엄 7일 체험권 쓰기 (카드 없이, 계정당 한 번)
+  Future<Entitlements> startTrial() async =>
+      Entitlements.fromJson(await _api.post('/me/trial'));
+
   // ── 재료와 메뉴 ──
   /// 싫어하는 재료 찾기: 품종마다가 아니라 재료마다 한 줄이에요 (오이, 돼지고기 전체)
   Future<List<FoodRef>> searchDislikes(String q) async {

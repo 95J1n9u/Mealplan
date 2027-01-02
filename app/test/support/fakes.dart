@@ -238,6 +238,8 @@ class FakeRepository implements Repository {
   ApiException? alternativesError;
   bool adRequired = false;
   bool premium = false;
+  DateTime? trialExpiresAt;
+  bool trialAvailable = false;
   // 광고 확인이 늦게 오는 걸 흉내 내요: 이만큼 ad_pending을 돌려줘요
   int adPending = 0;
 
@@ -300,7 +302,19 @@ class FakeRepository implements Repository {
         adRequired: adRequired,
         appUserId: 'user-1',
         contact: contact,
+        trialAvailable: trialAvailable,
+        onTrial: trialExpiresAt != null,
+        trialExpiresAt: trialExpiresAt,
       );
+
+  @override
+  Future<Entitlements> startTrial() async {
+    calls.add('startTrial');
+    premium = true;
+    trialAvailable = false;
+    trialExpiresAt = DateTime(2026, 12, 21, 9);
+    return entitlements();
+  }
 
   @override
   Future<String> rewardToken() async {

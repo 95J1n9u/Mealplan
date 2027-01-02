@@ -110,7 +110,13 @@ class SettingsScreen extends ConsumerWidget {
             bottomRadius: 24,
             chip: ent == null
                 ? null
-                : HeaderChip(ent.premium ? '프리미엄 이용 중' : '무료 이용 중'),
+                : HeaderChip(
+                    ent.onTrial
+                        ? '프리미엄 체험 중'
+                        : ent.premium
+                        ? '프리미엄 이용 중'
+                        : '무료 이용 중',
+                  ),
             children: [
               const SizedBox(height: 8),
               Row(
@@ -241,7 +247,13 @@ class SettingsScreen extends ConsumerWidget {
               _Item(
                 icon: Icons.workspace_premium_outlined,
                 title: '구독 관리',
-                value: ent == null ? null : (ent.premium ? '이용 중' : '무료'),
+                value: switch (ent) {
+                  null => null,
+                  final e when e.onTrial => '체험 ${e.trialDaysLeft(now)}일 남음',
+                  final e when e.premium => '이용 중',
+                  final e when e.trialAvailable => '7일 무료 체험',
+                  _ => '무료',
+                },
                 onTap: () => context.push('/paywall'),
               ),
               _Item(

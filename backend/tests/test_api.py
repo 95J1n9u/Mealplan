@@ -23,6 +23,7 @@ from app.models import (
     LlmCall,
     Plan,
     ShoppingItem,
+    Subscription,
     UsageCounter,
 )
 from app.models import PlanMeal as MealRow
@@ -1704,3 +1705,32 @@ async def test_feedback_is_saved_and_deleted_with_account(api, db_session, monke
     assert (await api.c.delete("/v1/me")).status_code == 204
     left = await db_session.scalars(select(Feedback.id).where(Feedback.user_id == user_id))
     assert left.all() == []
+
+
+async def test_trial_opens_premium_once(api, db_session, monkeypatch):
+    """체험권: 카드 없이 7일, 계정당 한 번. 끝나면 무료로 돌아가고 다시 못 써요."""
+    me = await api.login("trial")
+    await api.setup_profile()
+    r = await api.c.get("/v1/me/entitlements")
+    assert r.json()["trial_available"] and not r.json()["premium"]
+    assert (await api.c.get("/v1/report/weekly")).status_code == 403
+
+    r = await api.c.post("/v1/me/trial")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["premium"] and body["on_trial"] and not body["trial_available"]
+    left = datetime.fromisoformat(body["trial_expires_at"]) - datetime.now(UTC)
+    assert timedelta(days=6, hours=23) < left <= timedelta(days=7)
+    assert (await api.c.get("/v1/report/weekly")).status_code == 200
+
+    # 스토어에 구독이 없다는 소식이 와도 체험은 그대로예요
+    api.rc.state = EntitlementState(False, None, None, None)
+    assert (await api.c.post("/v1/me/entitlements/refresh")).json()["on_trial"]
+
+    sub = await db_session.get(Subscription, uuid.UUID(me["user"]["id"]))
+    sub.trial_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    await db_session.flush()
+    body = (await api.c.get("/v1/me/entitlements")).json()
+    assert not body["premium"] and not body["trial_available"]
+    r = await api.c.post("/v1/me/trial")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "trial_used"

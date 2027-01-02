@@ -143,6 +143,9 @@ class Entitlements {
     this.productId,
     this.kakaoId,
     this.contact,
+    this.trialAvailable = false,
+    this.onTrial = false,
+    this.trialExpiresAt,
   });
 
   factory Entitlements.fromJson(Map<String, dynamic> j) => Entitlements(
@@ -156,7 +159,25 @@ class Entitlements {
     productId: j['product_id'] as String?,
     kakaoId: j['kakao_id'] as String?,
     contact: j['contact'] as String?,
+    trialAvailable: j['trial_available'] as bool? ?? false,
+    onTrial: j['on_trial'] as bool? ?? false,
+    trialExpiresAt: j['trial_expires_at'] == null
+        ? null
+        : DateTime.parse(j['trial_expires_at'] as String),
   );
+
+  /// 카드 없이 받는 7일 체험권을 받을 수 있는지 (계정당 한 번)
+  final bool trialAvailable;
+  final bool onTrial;
+  final DateTime? trialExpiresAt;
+
+  /// 체험이 며칠 남았는지 (마지막 날은 1일). 체험 중이 아니면 null.
+  int? trialDaysLeft(DateTime now) => !onTrial || trialExpiresAt == null
+      ? null
+      : (trialExpiresAt!.difference(now).inMinutes / (24 * 60)).ceil().clamp(
+          1,
+          99,
+        );
 
   /// 문의하기가 메일을 보낼 주소. 서버에 없으면 메뉴를 숨겨요.
   final String? contact;

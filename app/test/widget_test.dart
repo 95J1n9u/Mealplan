@@ -346,6 +346,32 @@ void main() {
     expect(find.text('프리미엄 이용 중'), findsWidgets);
   });
 
+  testWidgets('체험권이 있으면 카드 없이 7일 동안 프리미엄을 써요', (tester) async {
+    final repo = FakeRepository()..trialAvailable = true;
+    final billing = FakeBilling(repo);
+    await pumpApp(tester, repo: repo, billing: billing);
+    await tester.tap(find.byIcon(Icons.settings_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('구독 관리'));
+    await tester.pumpAndSettle();
+    expect(find.text('7일 무료 체험'), findsOneWidget);
+    await tester.tap(find.text('구독 관리'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('7일 무료로 써 보기'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, contains('startTrial'));
+    expect(billing.calls, isEmpty);
+    expect(find.text('체험 7일 남음'), findsOneWidget);
+
+    // 체험 중에도 구독할 수 있어요
+    await tester.tap(find.text('구독 관리'));
+    await tester.pumpAndSettle();
+    expect(find.text('7일 무료로 써 보기'), findsNothing);
+    await tester.tap(find.text('연간으로 시작하기'));
+    await tester.pumpAndSettle();
+    expect(billing.calls, ['buy:user-1:yearly']);
+  });
+
   testWidgets('구매 복원은 스토어 구매를 가져와 서버에 다시 확인해요', (tester) async {
     final repo = FakeRepository();
     final billing = FakeBilling(repo);

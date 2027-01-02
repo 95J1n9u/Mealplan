@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.api.catalog import eaten_candidates
 from app.api.deps import PlanEnvDep, SessionDep, UserDep
 from app.api.errors import ERROR_RESPONSES, ApiError, premium_required, validation_error
-from app.models import Plan, Profile
+from app.models import Plan, Profile, Subscription
 from app.models import PlanMeal as MealRow
 from app.planner.llm_log import save_llm_call
 from app.planner.types import Macros
@@ -26,7 +26,7 @@ from app.services import coach, extras, usage
 from app.services import plans as svc
 from app.services.photo import MAX_IMAGE_BYTES, MEDIA_TYPES, clean_foods, guess_names
 from app.services.report import DayRecord, weekly_report
-from app.services.revenuecat import get_subscription, is_dev_account, is_premium
+from app.services.revenuecat import get_subscription, is_dev_account, is_premium, on_trial
 
 router = APIRouter(tags=["premium"], responses=ERROR_RESPONSES)
 
@@ -35,10 +35,11 @@ REPORT_DAYS = 7
 REFUSAL_REPLY = "그 질문에는 답하기 어려워요. 식단이나 음식 이야기라면 언제든 물어봐 주세요."
 
 
-async def _require_premium(session, user, message: str) -> None:
+async def _require_premium(session, user, message: str) -> Subscription | None:
     sub = await get_subscription(session, user.id)
     if not (is_premium(sub) or is_dev_account(sub)):
         raise premium_required(message)
+    return sub
 
 
 @router.post("/eaten/photo", response_model=PhotoOut)
@@ -49,7 +50,7 @@ async def eaten_photo(
 
     사진은 저장하지 않고 이 요청이 끝나면 버려요. 영양 숫자는 언제나 DB 값이에요.
     """
-    await _require_premium(session, user, "사진으로 기록하기는 구독에서 쓸 수 있어요")
+    sub = await _require_premium(session, user, "사진으로 기록하기는 구독에서 쓸 수 있어요")
     if body.media_type not in MEDIA_TYPES:
         raise validation_error("사진 형식을 확인해 주세요")
     try:
@@ -62,7 +63,7 @@ async def eaten_photo(
         raise ApiError(
             503, "ai_unavailable", "지금은 사진 찾기를 쓸 수 없어요. 검색으로 골라 주세요"
         )
-    await usage.count_photo(session, user.id)
+    await usage.count_photo(session, user.id, trial=on_trial(sub))
     await session.commit()
     photo_llm = env.photo_llm_factory or env.llm_factory
     result = await guess_names(photo_llm(), body.image_b64, body.media_type)

@@ -131,6 +131,8 @@ class Subscription(Base):
     product_id: Mapped[str | None] = mapped_column(String(128))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(32))
+    # 카드 없이 받는 체험권이 끝나는 때. 한 번 받으면 지나도 남겨 둬요 (계정당 한 번).
+    trial_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

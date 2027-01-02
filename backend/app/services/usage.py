@@ -78,9 +78,13 @@ async def count_llm_call(session: AsyncSession, user_id: uuid.UUID) -> None:
 
 
 # 사진으로 먹은 메뉴 찾기: 구독 기능이라 횟수 제한 없음 (2026-12-24 정함). 쓴 횟수만 세요.
+# 체험 중에는 돈을 내지 않아서 하루 이만큼까지만 (끼니마다 두세 번 찍어도 넉넉해요)
+TRIAL_PHOTOS_PER_DAY = 10
 
 
-async def count_photo(session: AsyncSession, user_id: uuid.UUID) -> None:
+async def count_photo(session: AsyncSession, user_id: uuid.UUID, trial: bool = False) -> None:
     """오늘 사진 찾기를 쓴 횟수를 하나 더해요 (비용 확인용)."""
     row = await counter(session, user_id, today_kst())
+    if trial and row.photos >= TRIAL_PHOTOS_PER_DAY:
+        raise limit_reached(f"체험 중에는 사진을 하루 {TRIAL_PHOTOS_PER_DAY}번까지 찾을 수 있어요")
     row.photos += 1

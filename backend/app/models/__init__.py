@@ -1,6 +1,14 @@
 """SQLAlchemy 모델. Alembic autogenerate가 Base.metadata를 보도록 모델은 모두 여기서 import해요."""
 
 from app.models.base import Base
+from app.models.community import (
+    CommunityMember,
+    Post,
+    PostComment,
+    PostLike,
+    PostReport,
+    UserBlock,
+)
 from app.models.food import (
     Aisle,
     Dish,
@@ -30,6 +38,7 @@ __all__ = [
     "AdReward",
     "Aisle",
     "Base",
+    "CommunityMember",
     "Consent",
     "Dish",
     "DishIngredient",
@@ -45,6 +54,10 @@ __all__ = [
     "Plan",
     "PlanMeal",
     "PlanMealItem",
+    "Post",
+    "PostComment",
+    "PostLike",
+    "PostReport",
     "Profile",
     "PurchaseUnit",
     "RecipeStep",
@@ -53,5 +66,6 @@ __all__ = [
     "Subscription",
     "UsageCounter",
     "User",
+    "UserBlock",
     "VideoReport",
 ]
